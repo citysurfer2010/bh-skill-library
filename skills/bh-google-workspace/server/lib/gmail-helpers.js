@@ -42,7 +42,8 @@ function listAttachments(part, out = []) {
 // Address headers are left alone (display names would need per-address encoding; ours are plain addresses).
 const ADDRESS_HEADERS = new Set(['to', 'cc', 'bcc', 'reply-to', 'from']);
 function encodeHeaderValue(name, value) {
-  const v = String(value ?? '');
+  // A line break inside a header would start a new header.
+  const v = String(value ?? '').replace(/[\r\n]+\s*/g, ' ');
   if (ADDRESS_HEADERS.has(String(name).toLowerCase()) || /^[\x20-\x7e]*$/.test(v)) return v;
   // encoded-words must stay short (RFC 2047: max 75 chars) — split on whole characters
   const words = [];

@@ -5,7 +5,7 @@ const store = require('../lib/store');
 const agent = require('../lib/agent');
 const routines = require('../lib/routines');
 const lessons = require('../lib/lessons');
-const { subscribe } = require('../lib/events');
+const { subscribe, snapshot, lastSeq } = require('../lib/events');
 
 const MAX_TEXT = 20_000;
 const PING_MS = 15_000;
@@ -30,7 +30,7 @@ function buildRouter() {
   r.get('/chats', (req, res) => res.json({ chats: store.listChats(req.user.email) }));
   r.post('/chats', (req, res) => res.status(201).json(store.createChat(req.user.email)));
   r.get('/chats/:id', owned, (req, res) => (store.setUnread(req.chat.id, false), res.json({
-    chat: { id: req.chat.id, title: req.chat.title, mode: req.chat.mode }, messages: store.visibleMessages(req.chat.id), cards: store.cardsOf(req.chat.id), steps: store.stepsOf(req.chat.id), busy: agent.isRunning(req.chat.id),
+    chat: { id: req.chat.id, title: req.chat.title, mode: req.chat.mode }, messages: store.visibleMessages(req.chat.id), cards: store.cardsOf(req.chat.id), steps: store.stepsOf(req.chat.id), busy: agent.isRunning(req.chat.id) || store.cardsOf(req.chat.id).some((c) => c.status === 'running'), run: snapshot(req.chat.id), seq: lastSeq(),
   })));
   r.patch('/chats/:id', owned, (req, res) => {
     const { title, mode } = req.body || {};
@@ -44,6 +44,7 @@ function buildRouter() {
     const text = String(req.body?.text || '').trim();
     if (!text || text.length > MAX_TEXT) return res.status(400).json({ error: 'Bitte einen Text angeben' });
     if (agent.isRunning(req.chat.id)) return res.status(409).json({ error: 'Zottel arbeitet noch' });
+    if (store.cardsOf(req.chat.id).some((c) => c.status === 'running')) return res.status(409).json({ error: 'Zottel führt gerade etwas aus' });
     if (store.pendingCount(req.chat.id)) return res.status(409).json({ error: 'Bitte zuerst die offene Karte beantworten' });
     agent.sendMessage(req.chat, req.user.email, text).catch((e) => console.error(`[zottel] ${e.message}`));
     return res.status(202).end();

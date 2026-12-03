@@ -30,3 +30,16 @@
 - Ergebnisse landen in einem eigenen Gespräch mit Markierung „neu“. Änderungen brauchen auch dort eine Karte.
 - Höchstens 20 Routinen je User.
 
+
+## Mails und Anhänge
+
+- Antworten gehen mit `replyToMessageId` in den bestehenden Mailverlauf, mit Zitat. Anhänge liest `gmail.attachmentText`.
+- Vor jeder Mail-Karte vergleicht ein zweiter Durchgang (`lib/draft-check.js`) den Text mit dem Gesagten und Gefundenen. Nicht belegte Stellen gehen einmal zurück, danach steht ein Hinweis auf der Karte. Fällt die Prüfung aus, erscheint die Karte ohne Hinweis.
+- Auch eine dauerhaft erlaubte Mail-Aktion zeigt eine Karte, wenn etwas nicht belegt ist.
+- Ein Lese-Werkzeug mit Speicherpfad gilt als Änderung und braucht eine Karte.
+
+## Warten und Schreiben
+
+- Die Wartezeile sagt, was gerade passiert, und wird ohne Sprung zur Antwort. Die Spur darüber bleibt stehen, auch fehlgeschlagene Abfragen.
+- Nach Neuladen oder Verbindungsabbruch lädt das Fenster den Stand des Laufs. Ereignisse tragen eine laufende Nummer, damit nichts doppelt erscheint.
+- Stopp wartet nicht auf langsame Abfragen, auf begonnene Änderungen aber immer. Sichtbarer Teiltext bleibt erhalten.

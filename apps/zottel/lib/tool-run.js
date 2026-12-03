@@ -5,6 +5,7 @@ const gateway = require('./gateway');
 const { isSafe } = require('./tool-policy');
 const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
+const draftCheck = require('./draft-check');
 
 const RESULT_LIMIT = 16 * 1024;
 const BATCH_LIMIT = 32 * 1024;
@@ -14,14 +15,14 @@ const LOOK_ONLY = 'Du bist im Modus „Nur schauen“. Änderungen sind dort nic
 const clip = (text, limit = RESULT_LIMIT) => (text.length > limit ? `${text.slice(0, limit)}\n[gekürzt]` : text);
 function parseArgs(call) { try { return JSON.parse(call.function.arguments || '{}'); } catch { return null; } }
 
-async function runPlatformTool(chat, email, name, args) {
-  publish(chat.id, { type: 'tool', state: 'start', name });
+async function runPlatformTool(chat, email, name, args, action = false) {
+  publish(chat.id, { type: 'tool', state: 'start', name, action });
   try {
     const result = clip(await gateway.callTool(email, name, args));
-    publish(chat.id, { type: 'tool', state: 'done', name });
+    publish(chat.id, { type: 'tool', state: 'done', name, action });
     return result;
   } catch (e) {
-    publish(chat.id, { type: 'tool', state: 'failed', name });
+    publish(chat.id, { type: 'tool', state: 'failed', name, action });
     return `Fehler: ${e.message}`;
   }
 }
@@ -32,7 +33,7 @@ async function runBatch(chat, email, calls) {
   const limit = Math.min(RESULT_LIMIT, Math.floor(BATCH_LIMIT / entries.length));
   const results = await Promise.all(entries.map(async (c) => {
     const name = String(c?.name || '');
-    if (!isSafe(name)) return `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
+    if (!isSafe(name, c.arguments)) return `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
     return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
   }));
   if (calls.length > MAX_BATCH) results.push(`Nicht ausgeführt: ${calls.length - MAX_BATCH} weitere Aufrufe, höchstens ${MAX_BATCH} je Sammelaufruf.`);
@@ -48,24 +49,39 @@ async function runCall(chat, email, call) {
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
   const name = String(args.name || '');
   const toolArgs = args.arguments || {};
-  if (!isSafe(name) && chat.mode === 'look') return { content: LOOK_ONLY, name };
-  if (isSafe(name) || store.isTrusted(email, name)) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
-  publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id }) });
+  const safe = isSafe(name, toolArgs);
+  if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
+  if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
+  const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
+  if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
+  // Trusted actions run without a card, unless the text needs a look.
+  if (store.isTrusted(email, name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }
 
 const isReading = (call) => {
   const args = parseArgs(call);
   if (call.function.name === 'find_tools') return true;
-  return call.function.name === 'use_tool' && !!args && (args.calls?.length ? true : isSafe(String(args.name || '')));
+  return call.function.name === 'use_tool' && !!args && (args.calls?.length ? true : isSafe(String(args.name || ''), args.arguments));
 };
 
+const STOPPED = Symbol('stopped');
+/** Stopping does not wait for a slow lookup. Changes are always waited for, otherwise nobody knows whether they happened. */
+function orStopped(work, signal) {
+  if (!signal) return work;
+  if (signal.aborted) return STOPPED;
+  return new Promise((resolve) => { signal.addEventListener('abort', () => resolve(STOPPED), { once: true }); work.then(resolve); });
+}
+
 /** Every call gets a result, also when it breaks: a missing result would block the whole conversation. */
-async function runCalls(chat, email, calls) {
+async function runCalls(chat, email, calls, signal) {
   const guarded = (call) => runCall(chat, email, call).catch((e) => ({ content: `Fehler: ${e.message}`, name: call.function.name }));
   const early = new Map(calls.filter(isReading).map((c) => [c, guarded(c)]));
   for (const call of calls) {
-    const r = await (early.get(call) || guarded(call));
+    const work = early.get(call) || (signal?.aborted ? null : guarded(call));
+    const r = await (isReading(call) ? orStopped(work, signal) : work) || null;
+    if (r === STOPPED || (!work && signal?.aborted)) { store.addMessage(chat.id, { role: 'tool', content: 'Angehalten, nicht ausgeführt.', toolCallId: call.id, toolName: call.function.name }); continue; }
     if (r) store.addMessage(chat.id, { role: 'tool', content: r.content, toolCallId: call.id, toolName: r.name });
   }
 }

@@ -39,8 +39,8 @@ async function compact(chat) {
 }
 
 
-async function oneRound(chatId, email, chat, last, signal) {
-  const onText = (text) => publish(chatId, { type: 'text', text });
+async function oneRound(chatId, email, chat, last, signal, seen) {
+  const onText = (text) => { seen.text += text; publish(chatId, { type: 'text', text }); };
   const catalog = await gateway.listTools(email).catch(() => []);
   const areas = chat.kind === 'setup' ? [...new Set(catalog.map((t) => t.name.split('_')[0]))] : [];
   const system = systemPrompt(email, chat, areas, commonTools(catalog));
@@ -56,7 +56,7 @@ async function oneRound(chatId, email, chat, last, signal) {
   const usable = last && reply.toolCalls.length ? '' : reply.content;
   if (toolCalls.length || usable.trim()) return { content: usable, toolCalls };
   // Half a text may already be on the screen, the answer gets its own message.
-  if (reply.content) publish(chatId, { type: 'message_end' });
+  if (seen.text) { publish(chatId, { type: 'message_end' }); seen.text = ''; }
   const content = await rescue({ model: MODEL, system, messages: history, cards: store.cardsOf(chatId), signal, onText });
   return { content, toolCalls };
 }
@@ -64,6 +64,7 @@ async function oneRound(chatId, email, chat, last, signal) {
 async function loop(chatId, email) {
   if (running.has(chatId)) return;
   const controller = new AbortController();
+  const seen = { text: '' };
   running.set(chatId, controller);
   publish(chatId, { type: 'state', state: 'thinking' });
   try {
@@ -73,18 +74,22 @@ async function loop(chatId, email) {
       // Summarising only saves space, a failure there must not cost the answer.
       await compact(chat).catch((e) => console.error(`[zottel] compact: ${e.message}`));
       const fresh = store.chatOf(email, chatId);
-      const { content, toolCalls } = await oneRound(chatId, email, fresh, round === MAX_ROUNDS - 1, controller.signal);
+      const { content, toolCalls } = await oneRound(chatId, email, fresh, round === MAX_ROUNDS - 1, controller.signal, seen);
+      seen.text = '';
       store.addMessage(chatId, { role: 'assistant', content, toolCalls: toolCalls.length ? toolCalls : null });
       publish(chatId, { type: 'message_end' });
       if (!toolCalls.length) break;
-      await runCalls(fresh, email, toolCalls);
+      await runCalls(fresh, email, toolCalls, controller.signal);
       if (store.pendingCount(chatId)) { publish(chatId, { type: 'state', state: 'waiting' }); return; }
+      controller.signal.throwIfAborted();
     }
     publish(chatId, { type: 'state', state: 'done' });
   } catch (e) {
     const aborted = controller.signal.aborted;
     if (!aborted) console.error(`[zottel] ${e.message}`);
     if (store.chatOf(email, chatId)) {
+      // What was already on the screen stays.
+      if (seen.text.trim()) { store.addMessage(chatId, { role: 'assistant', content: seen.text }); publish(chatId, { type: 'message_end' }); }
       const text = aborted ? `Angehalten. ${CONTINUE}` : `Das hat gerade nicht geklappt. ${CONTINUE}`;
       store.addMessage(chatId, { role: 'assistant', content: text });
       publish(chatId, { type: 'text', text });
@@ -120,13 +125,15 @@ async function decide(card, email, decision) {
     store.finishCard(card.id, 'running', null);
     const chat = store.chatOf(email, card.chat_id);
     let status = 'done'; let result;
-    publish(chat.id, { type: 'tool', state: 'start', name: card.tool });
-    try { result = clip(await gateway.callTool(email, card.tool, card.args)); publish(chat.id, { type: 'tool', state: 'done', name: card.tool }); } catch (e) { status = 'failed'; result = `Fehler: ${e.message}`; publish(chat.id, { type: 'tool', state: 'failed', name: card.tool }); }
+    publish(chat.id, { type: 'state', state: 'thinking' });
+    publish(chat.id, { type: 'tool', state: 'start', name: card.tool, action: true });
+    try { result = clip(await gateway.callTool(email, card.tool, card.args)); publish(chat.id, { type: 'tool', state: 'done', name: card.tool, action: true }); } catch (e) { status = 'failed'; result = `Fehler: ${e.message}`; publish(chat.id, { type: 'tool', state: 'failed', name: card.tool, action: true }); }
     store.finishCard(card.id, status, result.slice(0, 500));
     store.addMessage(card.chat_id, { role: 'tool', content: result, toolCallId: card.tool_call_id, toolName: card.tool });
   }
   publish(card.chat_id, { type: 'card', card: store.cardById(card.id) });
   if (!store.pendingCount(card.chat_id)) await loop(card.chat_id, email);
+  else publish(card.chat_id, { type: 'state', state: 'waiting' });
 }
 
 /** Starts every routine that is due. Changes still wait for a card. */

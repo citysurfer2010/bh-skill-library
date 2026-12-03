@@ -1,7 +1,7 @@
 'use strict';
 /** The figure: a shaggy fringe with eyes peeking out. Drawn from a seed, so it is identical everywhere. */
 window.ZottelFigure = (() => {
-  const LOOK = { idle: [0, 3], look: [5, 2], think: [-3, -5], happy: [0, 0], sleepy: [0, 5], error: [0, 4] };
+  const LOOK = { idle: [0, 3], look: [5, 2], think: [-3, -5], write: [1, 5], happy: [0, 0], sleepy: [0, 5], error: [0, 4] };
   const seeded = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const strand = (x, y, len, w, sway, cls) => `<path class="${cls}" d="M${x - w} ${y}C${x - w + sway * 0.4} ${y + len * 0.4} ${x - w + sway} ${y + len * 0.7} ${x + sway} ${y + len}C${x + w + sway * 0.8} ${y + len * 0.7} ${x + w + sway * 0.3} ${y + len * 0.4} ${x + w} ${y}Z"/>`;
 
@@ -10,7 +10,7 @@ window.ZottelFigure = (() => {
       if (mood === 'happy') return `<path class="zf-smile" d="M${x - 13} ${cy + 3}Q${x} ${cy - 13} ${x + 13} ${cy + 3}"/>`;
       const [dx, dy] = LOOK[mood] || LOOK.idle;
       const lid = mood === 'sleepy' ? `<rect class="zf-body" x="${x - 17}" y="${cy - 17}" width="34" height="17"/>` : '';
-      return `<g class="zf-eye"><circle class="zf-white" cx="${x}" cy="${cy}" r="16"/><circle class="zf-pupil" cx="${x + dx}" cy="${cy + dy}" r="${pupil}"/><circle class="zf-white" cx="${x + dx + 2.5}" cy="${cy + dy - 2.5}" r="2.2"/></g>${lid}`;
+      return `<g class="zf-eye"><circle class="zf-white" cx="${x}" cy="${cy}" r="16"/><g class="zf-gaze"><circle class="zf-pupil" cx="${x + dx}" cy="${cy + dy}" r="${pupil}"/><circle class="zf-white" cx="${x + dx + 2.5}" cy="${cy + dy - 2.5}" r="2.2"/></g></g>${lid}`;
     }).join('');
   }
 
