@@ -113,8 +113,9 @@ test('live events reach subscribers, a model failure gives a plain message', asy
   const chat = store.createChat(ME); const got = []; const off = events.subscribe(chat.id, (e) => got.push(e));
   llm.setStream(async () => { throw new Error('intern geheim'); });
   await agent.sendMessage(chat, ME, 'x'); off();
-  const err = got.find((e) => e.type === 'error');
-  assert.ok(err); assert.doesNotMatch(err.message, /geheim/); assert.equal(agent.isRunning(chat.id), false);
+  const last = store.visibleMessages(chat.id).at(-1);
+  assert.equal(last.role, 'assistant'); assert.match(last.content, /nicht fertig/); assert.doesNotMatch(last.content, /geheim/);
+  assert.equal(got.at(-1).state, 'done'); assert.equal(agent.isRunning(chat.id), false);
 });
 
 test('first start: setup chat introduces Zottel, hides the trigger and knows the unlocked areas', async () => {
@@ -134,4 +135,88 @@ test('normal chats carry the coach mission but not the setup steps', async () =>
   const seen = script({ content: 'ok' });
   await agent.sendMessage(chat, ME, 'Hilf mir bei Mathe');
   assert.match(seen[0][0].content, /make your person better/); assert.doesNotMatch(seen[0][0].content, /very first conversation/);
+});
+
+const endless = (last, rescued) => {
+  const requests = [];
+  llm.setStream(async ({ messages, tools: offered, toolChoice, onText }) => {
+    requests.push({ messages, offered, toolChoice });
+    const r = !offered ? rescued : toolChoice === 'none' ? last : { calls: [call(`e${requests.length}`, 'use_tool', { name: 'icloud_events', arguments: {} })] };
+    if (r.content) onText?.(r.content);
+    return { content: r.content || '', toolCalls: r.calls || [] };
+  });
+  return requests;
+};
+
+test('regression 03.12.2026: at the round limit Zottel answers instead of ending silently', async () => {
+  const chat = store.createChat(ME); const calls = tools(); const got = []; const off = events.subscribe(chat.id, (e) => got.push(e));
+  const requests = endless({ content: 'Das habe ich gefunden.' });
+  await agent.sendMessage(chat, ME, 'Was soll ich antworten?'); off();
+  assert.equal(store.visibleMessages(chat.id).at(-1).content, 'Das habe ich gefunden.');
+  assert.equal(requests.length, agent.MAX_ROUNDS); assert.equal(calls.length, agent.MAX_ROUNDS - 1);
+  assert.match(requests.at(-1).messages[0].content, /last step/); assert.doesNotMatch(requests[0].messages[0].content, /last step/);
+  assert.equal(got.at(-1).state, 'done');
+});
+
+test('tools demanded in the last round never run, a call without tools brings the answer', async () => {
+  const chat = store.createChat(ME); const calls = tools(() => ({ content: [{ type: 'text', text: 'Zahnarzt um 9' }] }));
+  const requests = endless({ calls: [call('z', 'use_tool', { name: 'google_gmail_send', arguments: {} })] }, { content: 'Gefunden: Zahnarzt.' });
+  await agent.sendMessage(chat, ME, 'Was steht an?');
+  const last = store.visibleMessages(chat.id).at(-1);
+  assert.match(last.content, /^Gefunden: Zahnarzt\.\n\nSchreib „weiter“/); assert.equal(last.tool_calls, null);
+  assert.equal(calls.length, agent.MAX_ROUNDS - 1); assert.equal(store.cardsOf(chat.id).length, 0);
+  assert.match(requests.at(-1).messages[1].content, /Was steht an\?[\s\S]*Zahnarzt um 9/); assert.equal(requests.at(-1).messages.length, 2);
+});
+
+test('no model answer at all: fixed summary instead of silence', async () => {
+  const chat = store.createChat(ME); tools(() => ({ content: [{ type: 'text', text: 'kaputt' }], isError: true }));
+  endless({}, {});
+  await agent.sendMessage(chat, ME, 'Los');
+  assert.match(store.visibleMessages(chat.id).at(-1).content, /nicht fertig[\s\S]*15 Abfragen gemacht, davon 15 ohne Erfolg[\s\S]*„weiter“/);
+});
+
+test('stopping leaves a message too', async () => {
+  const chat = store.createChat(ME); tools();
+  llm.setStream(({ signal }) => new Promise((_, no) => { signal.addEventListener('abort', () => no(new Error('abort'))); }));
+  const run = agent.sendMessage(chat, ME, 'Los'); await new Promise((r) => setTimeout(r, 20)); agent.stop(chat.id); await run;
+  assert.match(store.visibleMessages(chat.id).at(-1).content, /^Angehalten/);
+});
+
+test('batch: reads run at the same time, changes are refused, one failure does not stop the others', async () => {
+  const chat = store.createChat(ME); let open = 0; let peak = 0;
+  const calls = tools(async (p) => { peak = Math.max(peak, ++open); await new Promise((r) => setTimeout(r, 15)); open--; return p.arguments.n === 2 ? { content: [{ type: 'text', text: 'kaputt' }], isError: true } : { content: [{ type: 'text', text: `ok${p.arguments.n}` }] }; });
+  const seen = script({ calls: [call('1', 'use_tool', { calls: [{ name: 'icloud_events', arguments: { n: 1 } }, { name: 'icloud_events', arguments: { n: 2 } }, { name: 'google_gmail_send', arguments: {} }] }), call('2', 'use_tool', { name: 'icloud_events', arguments: { n: 3 } })] }, { content: 'x' });
+  await agent.sendMessage(chat, ME, 'los');
+  const results = seen.at(-1).filter((m) => m.role === 'tool').map((m) => m.content);
+  assert.equal(peak, 3); assert.deepEqual(calls.map((c) => c[1]), Array(3).fill('icloud_events')); assert.equal(store.cardsOf(chat.id).length, 0);
+  assert.match(results[0], /ok1[\s\S]*Fehler: kaputt[\s\S]*nur Lesen/); assert.equal(results[1], 'ok3');
+});
+
+test('batch never runs trusted changes and is limited', async () => {
+  store.trust(ME, 'google_gmail_send');
+  const chat = store.createChat(ME); const calls = tools();
+  const seen = script({ calls: [call('1', 'use_tool', { calls: [{ name: 'google_gmail_send' }, ...Array(7).fill({ name: 'icloud_events' })] })] }, { content: 'x' });
+  await agent.sendMessage(chat, ME, 'los');
+  assert.deepEqual(calls.map((c) => c[1]), Array(5).fill('icloud_events')); assert.match(seen.at(-1).at(-1).content, /2 weitere Aufrufe/);
+});
+
+test('frequent reading tools are named in the prompt, only if unlocked; find_tools takes several searches', async () => {
+  const chat = store.createChat(ME); tools();
+  const seen = script({ calls: [call('1', 'find_tools', { query: 'calendar', also: ['mail'] })] }, { content: 'ok' });
+  await agent.sendMessage(chat, ME, 'hi');
+  assert.match(seen[0][0].content, /- icloud_events\(/); assert.doesNotMatch(seen[0][0].content, /google_gmail_search\(/);
+  assert.match(seen.at(-1).at(-1).content, /icloud_events[\s\S]*google_gmail_send/);
+});
+
+test('after a restart cut-off conversations get a message and stay usable, finished and waiting ones are untouched', async () => {
+  const { recoverInterrupted } = require('../lib/recover');
+  const cut = store.createChat(ME); store.addMessage(cut.id, { role: 'user', content: 'x' });
+  store.addMessage(cut.id, { role: 'assistant', content: '', toolCalls: [call('t1', 'use_tool', {})] });
+  const done = store.createChat(ME); store.addMessage(done.id, { role: 'assistant', content: 'fertig' });
+  const wait = store.createChat(ME); store.addMessage(wait.id, { role: 'assistant', content: '', toolCalls: [call('t2', 'use_tool', {})] }); store.addCard(wait.id, { tool: 'google_gmail_send', args: {}, toolCallId: 't2' });
+  assert.ok(recoverInterrupted() >= 1);
+  const m = store.activeMessages(cut.id);
+  assert.equal(m.at(-2).tool_call_id, 't1'); assert.match(m.at(-1).content, /unterbrochen/);
+  assert.equal(store.activeMessages(done.id).length, 1); assert.equal(store.activeMessages(wait.id).length, 1);
+  const n = m.length; recoverInterrupted(); assert.equal(store.activeMessages(cut.id).length, n);
 });

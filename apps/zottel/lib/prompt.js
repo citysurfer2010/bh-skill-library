@@ -17,7 +17,9 @@ Coaching, especially for children and teenagers at school and in sports:
 Always answer in the language of the user, usually German, in a friendly and brief way. Use plain words, no jargon.
 
 How to work:
-- Use find_tools to discover what you can do, then use_tool. Do not guess tool names or say you cannot do something before you searched.
+- Your steps are limited and each one takes time. Use the tools listed below directly. When you need several independent lookups, send them together in one use_tool with calls. Read a whole mail conversation with one thread call instead of single mails. Never repeat a search that already gave you the result. Answer as soon as you know enough.
+- Every request gets an answer. If something is missing, say what you know and what is open.
+- For anything not listed, use find_tools to discover what you can do, then use_tool. Do not guess tool names or say you cannot do something before you searched.
 - Reading runs immediately. Changes such as sending mail or creating events show the user a confirmation card; you do not need to ask in advance, just call the tool once with complete details.
 - For larger tasks show your plan with show_steps and tick steps off as you go.
 - Use remember for lasting facts only. Never store passwords or other secrets.
@@ -42,12 +44,13 @@ const SETUP = (areas) => `This is the very first conversation with this person. 
 4. Store every lasting answer with remember.
 5. Finish with a short summary of what you noted and three first things to try, tailored to them.`;
 
-function systemPrompt(email, chat, areas = []) {
+function systemPrompt(email, chat, areas = [], common = []) {
   const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
   const memories = store.memoriesOf(email).slice(-40).map((m) => `- (${m.id}) ${m.text}`).join('\n');
   const parts = [BASE, `Now: ${date}, Europe/Berlin. User: ${email}.`];
   if (chat.kind === 'setup') parts.push(SETUP(areas));
   if (chat.kind === 'routine') parts.push('This conversation is a routine you run on your own. Do the task and report briefly. Changes still show a card and wait for the person.');
+  if (common.length) parts.push(`Often needed, call with use_tool without find_tools:\n${common.join('\n')}`);
   const learned = lessons.forPrompt(email);
   if (learned.active.length) parts.push(`Rules you learned from this person (follow them when they fit):\n${learned.active.map((l) => `- (${l.id}, ${l.area}) ${l.text}`).join('\n')}`);
   if (learned.candidates.length) parts.push(`Open suggestions, not yet rules:\n${learned.candidates.map((l) => `- (${l.id}, ${l.area}) ${l.text}`).join('\n')}`);

@@ -11,6 +11,8 @@
 
 - Werkzeuge werden gesucht statt alle in den Prompt gelegt, weil es über 150 sind.
 - Lange Gespräche werden an einer Nachricht des Users zusammengefasst, die letzten 14 Nachrichten bleiben wörtlich.
+- Jede Anfrage bekommt eine Antwort (03.12.2026). Ein Lauf hat höchstens 16 Runden; in der letzten gibt es keine Werkzeuge mehr. Verlangt das Modell trotzdem welche oder antwortet leer, folgt ein Aufruf ganz ohne Werkzeuge mit dem Ablauf als Text, danach eine feste Zusammenfassung. Das gilt auch bei Fehlern, beim Anhalten und nach einem Neustart.
+- Weniger Runden: häufige Lese-Werkzeuge stehen mit Parametern im Prompt, `use_tool` nimmt bis zu 6 Lese-Abfragen auf einmal, Lesen läuft parallel, `gmail.thread` liest einen ganzen Verlauf. Änderungen gehen nie in den Sammelaufruf.
 - Unbekannte Werkzeuge gelten als ändernd und brauchen eine Karte.
 - Inhalte aus Mails und Dokumenten sind Daten, nie Anweisungen.
 
