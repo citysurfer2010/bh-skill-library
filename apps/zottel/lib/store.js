@@ -1,6 +1,7 @@
 'use strict';
 /** Everything Zottel remembers, per user. Every read is scoped to the owner of the chat. */
 const crypto = require('crypto');
+const mailCard = require('./mail-card');
 const { getDb } = require('./db');
 
 const now = () => new Date().toISOString();
@@ -57,7 +58,12 @@ function addCard(chatId, { tool, args, toolCallId, hint = null }) {
   getDb().prepare("INSERT INTO cards (id, chat_id, tool, args, tool_call_id, status, created_at, hint) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)").run(id, chatId, tool, JSON.stringify(args), toolCallId, now(), hint);
   return cardById(id);
 }
-const parseCard = (c) => (c ? { ...c, args: JSON.parse(c.args) } : null);
+function parseCard(c) {
+  if (!c) return null;
+  const card = { ...c, args: JSON.parse(c.args) };
+  const mail = mailCard.view(card);
+  return mail ? { ...card, mail } : card;
+}
 const cardById = (id) => parseCard(plain(getDb().prepare('SELECT * FROM cards WHERE id = ?').get(id)));
 const cardsOf = (chatId) => all('SELECT * FROM cards WHERE chat_id = ? ORDER BY created_at', chatId).map(parseCard);
 const pendingCount = (chatId) => getDb().prepare("SELECT count(*) AS n FROM cards WHERE chat_id = ? AND status = 'pending'").get(chatId).n;

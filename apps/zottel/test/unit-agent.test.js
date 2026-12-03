@@ -53,7 +53,7 @@ test('a change waits for the card and runs only after approval', async () => {
   const [card] = store.cardsOf(chat.id);
   assert.equal(card.status, 'pending');
   await agent.decide(card, ME, 'once');
-  assert.deepEqual(calls, [[ME, 'google_gmail_send', { to: 'a@b.de' }]]);
+  assert.deepEqual(calls, [[ME, 'google_gmail_send', { to: 'a@b.de', body: '', html: true }]]);
   assert.equal(store.cardById(card.id).status, 'done');
   assert.equal(store.visibleMessages(chat.id).at(-1).content, 'Gesendet.');
 });

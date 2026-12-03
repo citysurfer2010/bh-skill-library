@@ -6,6 +6,7 @@ const { isSafe } = require('./tool-policy');
 const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
 const draftCheck = require('./draft-check');
+const mailCard = require('./mail-card');
 
 const RESULT_LIMIT = 16 * 1024;
 const BATCH_LIMIT = 32 * 1024;
@@ -23,7 +24,7 @@ function parseArgs(call) {
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * A page is opened without asking only if its address came from a search or from the person.
+ * A page is opened only if its address came from a search or from the person.
  * Otherwise text in a mail could send private data out, hidden in an address.
  */
 function knownPage(chat, name, args) {
@@ -31,6 +32,8 @@ function knownPage(chat, name, args) {
   const url = String(args?.url || '');
   return /^https?:\/\//.test(url) && store.activeMessages(chat.id).some((m) => (m.role === 'user' || (m.role === 'tool' && m.tool_name === 'web_search')) && m.content.split(/[\s<>"')\]]+/).some((w) => w === url || w.replace(/[.,;:!?]+$/, '') === url));
 }
+
+const UNKNOWN_PAGE = 'Fehler: Diese Adresse kommt weder aus einer Suche noch vom User. Suche zuerst mit web_search und öffne eine Adresse aus den Treffern.';
 
 /** A call without a real tool must never become a card. An unreachable catalog does not block known names. */
 async function problemWith(email, name, args) {
@@ -61,7 +64,7 @@ async function runBatch(chat, email, calls) {
   const limit = Math.min(RESULT_LIMIT, Math.floor(BATCH_LIMIT / entries.length));
   const results = await Promise.all(entries.map(async (c) => {
     const name = String(c?.name || '');
-    if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
+    if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return isSafe(name, c.arguments) ? `## ${name}\n${UNKNOWN_PAGE}` : `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
     return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
   }));
   if (calls.length > MAX_BATCH) results.push(`Nicht ausgeführt: ${calls.length - MAX_BATCH} weitere Aufrufe, höchstens ${MAX_BATCH} je Sammelaufruf.`);
@@ -79,13 +82,15 @@ async function runCall(chat, email, call) {
   const toolArgs = args.arguments || {};
   const problem = await problemWith(email, name, args.arguments);
   if (problem) return { content: problem, name: name || fn };
-  const safe = isSafe(name, toolArgs) && knownPage(chat, name, toolArgs);
+  if (!knownPage(chat, name, toolArgs)) return { content: UNKNOWN_PAGE, name };
+  const safe = isSafe(name, toolArgs);
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
+  if (mailCard.lacksReply(name, toolArgs) && !store.activeMessages(chat.id).some((m) => m.content === mailCard.REPLY_MISSING)) return { content: mailCard.REPLY_MISSING, name };
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look.
-  if (store.isTrusted(email, name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  if (store.isTrusted(email, name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, mailCard.isComposer(name) ? mailCard.compose(toolArgs) : toolArgs, true), name };
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }

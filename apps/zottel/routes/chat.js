@@ -1,6 +1,8 @@
 'use strict';
 /** Zottel API. Every chat and card belongs to the signed-in user; foreign ids answer 404. */
 const express = require('express');
+const mailCard = require('../lib/mail-card');
+const gateway = require('../lib/gateway');
 const store = require('../lib/store');
 const agent = require('../lib/agent');
 const routines = require('../lib/routines');
@@ -69,12 +71,36 @@ function buildRouter() {
     req.on('close', () => { clearInterval(ping); off(); });
   });
 
-  r.post('/cards/:id', (req, res) => {
-    const card = store.cardById(req.params.id);
-    if (!card || !store.chatOf(req.user.email, card.chat_id)) return res.status(404).json({ error: 'Karte nicht gefunden' });
+  const card = (req, res, next) => {
+    req.card = store.cardById(req.params.id);
+    if (!req.card || !store.chatOf(req.user.email, req.card.chat_id)) return res.status(404).json({ error: 'Karte nicht gefunden' });
+    return next();
+  };
+  // The mail a reply quotes, or the stored draft that would be sent.
+  r.get('/cards/:id/mail', card, async (req, res) => {
+    const { replyToMessageId, draftId } = req.card.args;
+    try {
+      if (replyToMessageId && req.card.mail) return res.json(JSON.parse(await gateway.callTool(req.user.email, 'google_gmail_getQuote', { messageId: replyToMessageId })));
+      if (!draftId || !/_sendDraft$/.test(req.card.tool)) return res.status(404).json({ error: 'Keine E-Mail' });
+      const d = JSON.parse(await gateway.callTool(req.user.email, 'google_gmail_getDraft', { draftId }));
+      return res.json({ ...d, body: undefined, html: mailCard.view({ tool: 'google_gmail_send', args: d }).html });
+    } catch (e) { console.error(`[zottel] mail preview: ${e.message}`); return res.status(502).json({ error: 'Die E-Mail ließ sich nicht laden' }); }
+  });
+  // Changes in the composer are kept, so a reload loses nothing. Nothing is sent here.
+  r.patch('/cards/:id', card, (req, res) => {
+    if (!req.card.mail || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
+    const edits = req.body?.args;
+    if (!edits || typeof edits !== 'object' || Object.values(edits).some((v) => typeof v !== 'string' || v.length > 60_000)) return res.status(400).json({ error: 'Ungültige Angaben' });
+    store.setCardArgs(req.card.id, mailCard.compose(req.card.args, edits));
+    return res.status(204).end();
+  });
+  r.post('/cards/:id', card, (req, res) => {
+    const { card } = req;
     if (card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
     const { decision, args } = req.body || {};
     if (!['once', 'always', 'reject'].includes(decision)) return res.status(400).json({ error: 'Unbekannte Antwort' });
+    const wrong = card.mail && decision !== 'reject' ? mailCard.problem({ to: card.args.to, cc: card.args.cc || '', bcc: card.args.bcc || '', ...args }) : null;
+    if (wrong) return res.status(400).json({ error: wrong });
     agent.decide(card, req.user.email, decision, args).catch((e) => console.error(`[zottel] ${e.message}`));
     return res.status(202).end();
   });

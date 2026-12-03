@@ -46,7 +46,10 @@
 
 ## Karten, Dateien, Qualität
 
-- Texte auf einer offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.
+- Eine Mail-Karte ist ein Composer: vollständig, formatiert, An, Kopie, Blindkopie, Betreff und Text direkt änderbar, darunter die zitierte E-Mail. Gesendet wird genau das Gezeigte als bereinigtes HTML (`lib/mail-html.js`, Positivliste). Änderungen werden laufend gespeichert. Beim Senden mit offenen Platzhaltern fragt die Karte nach.
+- Eine Antwort ohne `replyToMessageId` geht einmal an das Modell zurück.
+- Beim Senden eines gespeicherten Entwurfs zeigt die Karte ihn vollständig, aber nur lesend.
+- Texte auf einer anderen offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.
 - Dateien und Fotos (`lib/uploads.js`): Fotos liest das Modell, alles andere `files.text`. Die Datei selbst wird nie gespeichert, ihr Text gilt als Daten und nie als Anweisung.
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
 - Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.
@@ -54,4 +57,4 @@
 ## Internet
 
 - Suche und Seiten lesen über `web_search` und `web_fetch` (Skill bh-websearch). Suchanfragen enthalten keine privaten Angaben, Antworten nennen Quellen.
-- Eine Seite öffnet Zottel ohne Karte nur, wenn die Adresse aus einer Suche oder von der Person kam.
+- Eine Seite öffnet Zottel nur, wenn die Adresse aus einer Suche oder von der Person kam.
