@@ -71,6 +71,8 @@
 .zt-look[hidden] { display: none; }
 .zt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .zt-card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
+.zt-card:focus { outline: none; }
+.zt-card:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 2px; }
 .zt-card--open { border-color: var(--bh-primary); }
 .zt-page .zt-card-title { font-size: 16px; font-weight: 700; }
 .zt-card-hint { margin: 0; color: var(--bh-muted); font-size: 12px; }
@@ -133,7 +135,7 @@
 .zt-attach { flex: none; width: 44px; padding: 0; }
 .zt-attach svg { width: 20px; height: 20px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; }
 .zt-page:has(.zt-editor:not([hidden])) .zt-latest { display: none; }
-.zt-files { flex: none; display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; padding: 8px max(24px, calc((100% - 760px) / 2)) 0; background: var(--bh-surface); }
+.zt-files { flex: none; display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; padding: 8px max(24px, calc((100% - 760px) / 2)) 8px; background: var(--bh-surface); }
 .zt-file { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(340px, calc(100vw - 24px)); box-sizing: border-box; padding-left: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); font-size: 13px; }
 .zt-file > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zt-file-state { flex: none; color: var(--bh-muted); }

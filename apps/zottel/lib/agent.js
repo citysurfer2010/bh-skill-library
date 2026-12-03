@@ -18,7 +18,12 @@ const KEEP_RECENT = 14;
 
 const running = new Map();
 const isRunning = (chatId) => running.has(chatId);
-const stop = (chatId) => running.get(chatId)?.abort();
+const stopWishes = new Set();
+/** A card action that already started is finished first, then the chat stops. */
+function stop(chatId) {
+  if (running.has(chatId)) running.get(chatId).abort();
+  if (store.cardsOf(chatId).some((c) => c.status === 'running')) stopWishes.add(chatId);
+}
 
 const toApi = (m) => (m.role === 'tool'
   ? { role: 'tool', tool_call_id: m.tool_call_id, content: m.content }
@@ -85,7 +90,7 @@ async function loop(chatId, email) {
       publish(chatId, { type: 'message_end' });
       if (!toolCalls.length) break;
       await runCalls(fresh, email, toolCalls, controller.signal);
-      if (store.pendingCount(chatId)) { publish(chatId, { type: 'state', state: 'waiting' }); return; }
+      if (store.openCount(chatId)) { if (store.pendingCount(chatId)) publish(chatId, { type: 'state', state: 'waiting' }); return; }
       controller.signal.throwIfAborted();
     }
     publish(chatId, { type: 'state', state: 'done' });
@@ -153,8 +158,16 @@ async function decide(shown, email, decision, edits) {
     store.addMessage(card.chat_id, { role: 'tool', content: result, toolCallId: card.tool_call_id, toolName: card.tool });
   }
   publish(card.chat_id, { type: 'card', card: store.cardById(card.id) });
-  if (!store.pendingCount(card.chat_id)) await loop(card.chat_id, email);
-  else publish(card.chat_id, { type: 'state', state: 'waiting' });
+  if (store.openCount(card.chat_id)) {
+    if (store.pendingCount(card.chat_id)) publish(card.chat_id, { type: 'state', state: 'waiting' });
+    return;
+  }
+  if (stopWishes.delete(card.chat_id) && !running.has(card.chat_id)) {
+    store.addMessage(card.chat_id, { role: 'assistant', content: `Angehalten. Die bestätigte Aktion ist noch gelaufen. ${CONTINUE}` });
+    publish(card.chat_id, { type: 'state', state: 'done' });
+    return;
+  }
+  await loop(card.chat_id, email);
 }
 
 /** Starts every routine that is due. Changes still wait for a card. */

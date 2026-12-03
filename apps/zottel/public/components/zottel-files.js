@@ -22,20 +22,21 @@ window.ZottelFiles = (() => {
       box.innerHTML = list.map((f) => `<div class="zt-file"><span>${esc(f.name)}</span><span class="zt-file-state" role="status">${f.id ? 'bereit' : 'wird gelesen …'}</span><button type="button" data-unfile="${f.key}" aria-label="${esc(f.name)} entfernen">✕</button></div>`).join('');
       onChange();
     }
-    const remove = (key) => { list = list.filter((f) => String(f.key) !== String(key)); paint(); };
+    const remove = (key) => { list.find((f) => String(f.key) === String(key))?.control.abort(); list = list.filter((f) => String(f.key) !== String(key)); paint(); };
     async function read(entry, file) {
+      if (!list.includes(entry)) return;
       try {
         const { name, blob } = await smaller(file);
         if (blob.size > MAX_BYTES) throw new Error(`„${file.name}“ ist größer als 10 MB`);
-        entry.id = (await upload(name, blob)).id; paint();
-      } catch (e) { remove(entry.key); warn(e.message); }
+        entry.id = (await upload(name, blob, AbortSignal.any([entry.control.signal, AbortSignal.timeout(120_000)]))).id; paint();
+      } catch (e) { const gone = !list.includes(entry); remove(entry.key); if (!gone) warn(e.name === 'TimeoutError' ? `„${entry.name}“ hat zu lange gedauert` : e.message); }
     }
     return {
       add(chosen) {
         warn('');
         if (list.length + chosen.length > MAX_FILES) warn(`Höchstens ${MAX_FILES} Dateien auf einmal.`);
         for (const file of chosen.slice(0, Math.max(0, MAX_FILES - list.length))) {
-          const entry = { key: next, name: file.name || 'Foto', id: null }; next += 1; list.push(entry);
+          const entry = { key: next, name: file.name || 'Foto', id: null, control: new AbortController() }; next += 1; list.push(entry);
           chain = chain.then(() => read(entry, file));
         }
         paint();
