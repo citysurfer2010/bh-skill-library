@@ -21,7 +21,7 @@ const MAX_MATCHES = 8;
 const SCHEMA_LIMIT = 1500;
 
 // Measured 03.12.2026: mail search and reading were 36 of 50 calls, so these skip the search for tools.
-const COMMON = ['google_gmail_search', 'google_gmail_thread', 'google_gmail_attachmentText', 'google_gmail_get', 'google_calendar_listEvents', 'google_drive_search', 'icloud_events', 'icloud_mail_search', 'icloud_contacts_search', 'familycal_upcoming'];
+const COMMON = ['google_gmail_search', 'google_gmail_thread', 'google_gmail_attachmentText', 'google_gmail_get', 'google_calendar_listEvents', 'google_drive_search', 'icloud_events', 'icloud_mail_search', 'icloud_contacts_search', 'familycal_upcoming', 'web_search', 'web_fetch'];
 function commonTools(catalog) {
   const byName = new Map(catalog.map((t) => [t.name, t]));
   return COMMON.map((n) => byName.get(n)).filter((t) => t && isSafe(t.name)).map((t) => {

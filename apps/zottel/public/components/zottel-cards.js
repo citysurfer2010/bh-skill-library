@@ -2,7 +2,7 @@
 /** Confirmation cards and tool labels. A change only runs after the person has said yes. */
 window.ZottelCards = (() => {
   const esc = (s) => AppShell.esc(s);
-  const AREAS = { google: 'Google', icloud: 'iCloud', github: 'GitHub', nas: 'NAS', bvg: 'BVG', beamer: 'Beamer', webuntis: 'Stundenplan', birthdays: 'Geburtstage', netatmo: 'Heizung', familycal: 'Familienkalender', workcal: 'Arbeitskalender', photos: 'Fotos', faces: 'Fotos', finance: 'Finanzen', business: 'Regeln', actions: 'Aktionen' };
+  const AREAS = { google: 'Google', icloud: 'iCloud', github: 'GitHub', nas: 'NAS', bvg: 'BVG', beamer: 'Beamer', webuntis: 'Stundenplan', birthdays: 'Geburtstage', netatmo: 'Heizung', familycal: 'Familienkalender', workcal: 'Arbeitskalender', photos: 'Fotos', faces: 'Fotos', finance: 'Finanzen', business: 'Regeln', actions: 'Aktionen', web: 'Internet' };
   const PARTS = { calendar: 'Kalender', gmail: 'Gmail', drive: 'Drive', docs: 'Google Docs', sheets: 'Google Tabellen', slides: 'Google Präsentationen', chat: 'Google Chat', people: 'Kontakte' };
   const words = (tool) => String(tool).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const area = (tool) => { const [first, second] = words(tool).split('_'); return first === 'google' && PARTS[second] ? PARTS[second] : AREAS[first] || 'Werkzeug'; };

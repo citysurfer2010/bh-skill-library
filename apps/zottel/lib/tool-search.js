@@ -1,6 +1,7 @@
 'use strict';
 /** Finds tools by everyday words. Tool names are English, people and models often search in German. */
 const WORDS = {
+  internet: 'web search', google: 'web search google', recherch: 'web search', nachrichten: 'web search mail gmail', wetter: 'web search', aktuell: 'web search', webseite: 'web fetch', website: 'web fetch', öffnungszeit: 'web search', preis: 'web search',
   mail: 'mail gmail', 'e-mail': 'mail gmail', nachricht: 'mail gmail message', anhang: 'attachment', anhäng: 'attachment', beilage: 'attachment', entwurf: 'draft', entwürf: 'draft',
   schreib: 'send draft create', verfass: 'draft create', schick: 'send', send: 'send', versend: 'send', antwort: 'reply draft send', weiterleit: 'forward', postfach: 'mail gmail',
   termin: 'calendar event events', kalender: 'calendar events', verabredung: 'calendar event', familienkalender: 'familycal', arbeitskalender: 'workcal', kontakt: 'contacts people', adresse: 'contacts people', telefonnummer: 'contacts people',
@@ -9,7 +10,7 @@ const WORDS = {
   konto: 'finance accounts', kontostand: 'finance accounts balance', buchung: 'finance transactions', umsatz: 'finance transactions', ausgabe: 'finance transactions', miete: 'finance housing', wohnung: 'finance housing', nebenkosten: 'finance housing', speicher: 'nas drive', rechnung: 'invoice finance',
 };
 const STEMS = Object.keys(WORDS).sort((a, b) => b.length - a.length);
-const STOP = new Set(['der', 'die', 'das', 'ein', 'eine', 'einen', 'und', 'mit', 'für', 'von', 'mein', 'meine', 'the', 'and', 'for', 'with', 'internet']);
+const STOP = new Set(['der', 'die', 'das', 'ein', 'eine', 'einen', 'und', 'mit', 'für', 'von', 'mein', 'meine', 'the', 'and', 'for', 'with']);
 
 /** → [{ word, weight }]: what was typed counts more than what it may mean. */
 function termsOf(query) {
