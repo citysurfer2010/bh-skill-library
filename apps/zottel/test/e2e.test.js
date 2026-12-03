@@ -87,6 +87,10 @@ test('Gespräche gehören nur ihrem Besitzer', async () => {
   const chat = await (await post('/api/chats', user)).json();
   assert.equal((await get(`/api/chats/${chat.id}`, user)).status, 200);
   assert.equal((await get(`/api/chats/${chat.id}`, other)).status, 404);
+  const upload = (as, body, type = 'application/octet-stream') => fetch(`${BASE}/api/chats/${chat.id}/files?name=x.exe`, { method: 'POST', headers: { ...as, origin: BASE, 'content-type': type }, body });
+  assert.equal((await upload(other, 'x')).status, 404);
+  assert.equal((await upload({ ...user, origin: BASE }, 'x')).status, 422);
+  assert.equal((await upload(user, 'x'.repeat(10 * 1024 * 1024 + 1))).status, 413);
   assert.equal((await post(`/api/chats/${chat.id}/messages`, other, { text: 'x' })).status, 404);
   assert.equal((await post('/api/cards/gibtsnicht', user, { decision: 'once' })).status, 404);
 });

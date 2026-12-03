@@ -13,13 +13,13 @@ window.ZottelChat = (() => {
   function start(host, { chatId, me, onChange }) {
     let id = chatId; let events = null; let live = null; let open = 0; let busy = false; let mode = 'do'; let happyTimer; let againTimer; let stopping = false; let first = true; let loading = null; let queue = []; let lastSeq = 0;
     const SUGGEST = ['Was steht heute an?', 'Fasse meine neuen Mails zusammen', 'Wann fährt die nächste Bahn?'];
-    host.innerHTML = `<div class="zt-page"><header class="zt-head"><span class="zt-mini" data-figure></span><h1 class="zt-title">Zottel</h1><span class="zt-spacer"></span><div class="zt-seg" role="group" aria-label="Modus"><button type="button" data-mode="do" title="Zottel darf nach deiner Bestätigung etwas ändern">Machen</button><button type="button" data-mode="look" title="Zottel liest nur, nichts wird geändert">Nur schauen</button></div><button type="button" class="bh-btn" data-del hidden>Löschen</button></header><div class="zt-log" role="log" aria-live="off" aria-label="Gespräch" tabindex="0"></div><button type="button" class="bh-btn zt-latest" data-latest hidden>Zum Neuesten</button><div class="zt-sr" data-said aria-live="polite"></div><div class="zt-steps" hidden></div><p class="zt-look" hidden>Nur schauen: Zottel liest nur und ändert nichts.</p><div class="zt-status" role="status" aria-live="polite"></div><p class="zt-note" role="alert" hidden></p><form class="zt-composer"><textarea rows="1" aria-label="Nachricht an Zottel" placeholder="Was liegt an?"></textarea><button type="submit" class="bh-btn bh-btn-primary" data-send>Senden</button></form></div>`;
+    host.innerHTML = `<div class="zt-page"><header class="zt-head"><span class="zt-mini" data-figure></span><h1 class="zt-title">Zottel</h1><span class="zt-spacer"></span><div class="zt-seg" role="group" aria-label="Modus"><button type="button" data-mode="do" title="Zottel darf nach deiner Bestätigung etwas ändern">Machen</button><button type="button" data-mode="look" title="Zottel liest nur, nichts wird geändert">Nur schauen</button></div><button type="button" class="bh-btn" data-del hidden>Löschen</button></header><div class="zt-log" role="log" aria-live="off" aria-label="Gespräch" tabindex="0"></div><button type="button" class="bh-btn zt-latest" data-latest hidden>Zum Neuesten</button><div class="zt-sr" data-said aria-live="polite"></div><div class="zt-steps" hidden></div><p class="zt-look" hidden>Nur schauen: Zottel liest nur und ändert nichts.</p><div class="zt-status" role="status" aria-live="polite"></div><p class="zt-note" role="alert" hidden></p><div class="zt-files" hidden></div><form class="zt-composer"><input type="file" data-file multiple hidden accept="image/*,.pdf,.docx,.xlsx,.txt,.csv"><button type="button" class="bh-btn zt-attach" data-attach aria-label="Datei oder Foto hinzufügen" title="Datei oder Foto hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea rows="1" aria-label="Nachricht an Zottel" placeholder="Was liegt an?"></textarea><button type="submit" class="bh-btn bh-btn-primary" data-send>Senden</button></form></div>`;
     const $ = (s) => host.querySelector(s);
     const log = $('.zt-log'); const input = $('textarea'); const note = $('.zt-note'); const send = $('[data-send]');
     const figure = (mood) => { $('[data-figure]').innerHTML = ZottelFigure.html(mood); log.querySelectorAll('[data-big-figure]').forEach((b) => { b.innerHTML = ZottelFigure.html(mood); }); };
     let pinned = true; let lastTop = 0;
     const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    const showLatest = () => { $('[data-latest]').hidden = pinned; };
+    const showLatest = () => { $('[data-latest]').hidden = pinned || log.scrollHeight - log.scrollTop - log.clientHeight < 160; };
     const toBottom = (force) => { if (force) pinned = true; if (pinned) { log.scrollTop = log.scrollHeight; lastTop = log.scrollTop; } showLatest(); };
     log.addEventListener('scroll', () => { if (atEnd()) pinned = true; else if (log.scrollTop < lastTop - 2) pinned = false; lastTop = log.scrollTop; showLatest(); }, { passive: true });
     const thinking = ZottelThinking.create(log, { esc, figure: ZottelFigure.html, onFrame: toBottom });
@@ -29,7 +29,7 @@ window.ZottelChat = (() => {
     const warn = (m) => { note.textContent = m || ''; note.hidden = !m; };
     function refreshControls() {
       send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping;
-      input.disabled = open > 0;
+      input.disabled = open > 0; $('[data-attach]').disabled = open > 0 || busy;
       input.placeholder = open ? 'Erst die Karte beantworten' : 'Was liegt an?';
       $('.zt-look').hidden = mode !== 'look';
       host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
@@ -38,7 +38,8 @@ window.ZottelChat = (() => {
     function hello() {
       log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest">${SUGGEST.map((s) => `<button type="button" class="bh-btn" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
     }
-    const bubble = (role, content, trail = []) => `<div class="zt-msg zt-msg--${role}">${role === 'assistant' ? `<span class="zt-face">${ZottelFigure.html('idle')}</span><div class="zt-body">${ZottelThinking.trailHtml(trail, esc)}` : ''}<div class="zt-bubble">${role === 'user' ? `<p>${esc(content).replace(/\n/g, '<br>')}</p>` : ZottelText.render(content)}</div>${role === 'assistant' ? '</div>' : ''}</div>`;
+    const fileRow = (names) => (names?.length ? `<p class="zt-sent-files">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</p>` : '');
+    const bubble = (role, content, trail = [], files = []) => `<div class="zt-msg zt-msg--${role}">${role === 'assistant' ? `<span class="zt-face">${ZottelFigure.html('idle')}</span><div class="zt-body">${ZottelThinking.trailHtml(trail, esc)}` : ''}<div class="zt-bubble">${role === 'user' ? `${content ? `<p>${esc(content).replace(/\n/g, '<br>')}</p>` : ''}${fileRow(files)}` : ZottelText.render(content)}</div>${role === 'assistant' ? '</div>' : ''}</div>`;
     /** Where Zottel looked before each answer, read from the stored tool results. */
     function withTrails(messages) {
       let trail = []; const out = [];
@@ -48,7 +49,7 @@ window.ZottelChat = (() => {
           const parts = m.content.split(/^(?=## [a-z]+_\w+$)/m);
           const batch = parts.length > 1 || /^## [a-z]+_\w+$/m.test(parts[0]) ? parts.map((x) => [/^## ([a-z]+_\w+)/.exec(x)?.[1], /^.*\nFehler:/.test(x)]) : [[m.tool_name, m.content.startsWith('Fehler:')]];
           for (const [name, failed] of batch) if (name && ZottelCards.known(name)) trail = ZottelThinking.trailAdd(trail, ZottelCards.area(name), failed);
-        } else if (m.content) { out.push({ at: m.created_at, html: bubble(m.role, m.content, trail) }); if (m.role === 'assistant') trail = []; }
+        } else if (m.content || m.files) { out.push({ at: m.created_at, html: bubble(m.role, m.content, trail, m.files) }); if (m.role === 'assistant') trail = []; }
       }
       return out;
     }
@@ -126,16 +127,33 @@ window.ZottelChat = (() => {
       events.onmessage = (m) => onEvent(JSON.parse(m.data));
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && id && busy && events) load().catch(() => {}); });
+    async function ensureChat() {
+      if (id) return;
+      const chat = await api('POST', '/chats'); id = chat.id;
+      if (mode !== 'do') await api('PATCH', `/chats/${id}`, { mode });
+      history.replaceState(null, '', `${BASE}/c/${id}`); log.innerHTML = ''; first = false;
+    }
+    const files = ZottelFiles.create({ box: $('.zt-files'), esc, warn, onChange: () => { send.disabled = stopping || files.busy(); }, upload: async (name, blob) => {
+      await ensureChat();
+      const r = await fetch(`${BASE}/api/chats/${id}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob });
+      const data = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(data?.error || (r.status === 413 ? 'Die Datei ist größer als 10 MB' : 'Das Hochladen hat nicht geklappt'));
+      return data;
+    } });
+    $('[data-file]').addEventListener('change', (e) => { files.add([...e.target.files]); e.target.value = ''; });
+    host.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+    host.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); if (!busy && !open) files.add([...e.dataTransfer.files]); } });
+    input.addEventListener('paste', (e) => { if (e.clipboardData.files.length) { e.preventDefault(); files.add([...e.clipboardData.files]); } });
     async function submit(text) {
-      const value = text.trim(); if (!value || busy || open) return;
+      const value = text.trim(); const sent = files.ready(); if (files.busy() || (!value && !sent.length) || busy || open) return;
       warn(''); let connectLater = false;
       try {
-        if (!id) { const chat = await api('POST', '/chats'); id = chat.id; if (mode !== 'do') await api('PATCH', `/chats/${id}`, { mode }); history.replaceState(null, '', `${BASE}/c/${id}`); log.innerHTML = ''; first = false; }
+        await ensureChat();
         if (!events) connectLater = true;
-        input.value = ''; input.style.height = ''; log.insertAdjacentHTML('beforeend', bubble('user', value)); toBottom(true); busy = true; figure('think'); thinking.begin(); status('Zottel hat deine Nachricht bekommen'); refreshControls();
-        await api('POST', `/chats/${id}/messages`, { text: value });
+        input.value = ''; input.style.height = ''; log.insertAdjacentHTML('beforeend', bubble('user', value, [], sent.map((f) => f.name))); files.clear(); toBottom(true); busy = true; figure('think'); thinking.begin(); status('Zottel hat deine Nachricht bekommen'); refreshControls();
+        await api('POST', `/chats/${id}/messages`, { text: value, files: sent.map((f) => f.id) });
         if (connectLater) listen();
-      } catch (e) { busy = false; thinking.reset(); if (log.lastElementChild?.matches('.zt-msg--user')) { log.lastElementChild.remove(); input.value = value; } figure('idle'); status(''); warn(e.message); refreshControls(); }
+      } catch (e) { busy = false; thinking.reset(); if (log.lastElementChild?.matches('.zt-msg--user')) { log.lastElementChild.remove(); input.value = value; files.restore(sent); } figure('idle'); status(''); warn(e.message); refreshControls(); }
     }
     $('.zt-composer').addEventListener('submit', (e) => { e.preventDefault(); if (!busy) { submit(input.value); return; }
       stopping = true; refreshControls(); endLive(); thinking.say('Wird angehalten'); status('Wird angehalten …');
@@ -145,12 +163,16 @@ window.ZottelChat = (() => {
     host.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.suggest) submit(b.dataset.suggest);
+      if (b.dataset.attach !== undefined) $('[data-file]').click();
+      if (b.dataset.unfile) files.remove(b.dataset.unfile);
       if (b.dataset.latest !== undefined) toBottom(true);
+      if (b.dataset.editCard !== undefined) ZottelCards.toggle(b);
       if (b.dataset.card) {
+        const args = b.dataset.decision === 'once' ? ZottelCards.edits(b.closest('.zt-card')) : null;
         host.querySelectorAll(`[data-card="${CSS.escape(b.dataset.card)}"]`).forEach((x) => { x.disabled = true; });
         open = Math.max(0, open - 1); busy = true; refreshControls();
         if (!open) { figure('think'); thinking.begin(); }
-        api('POST', `/cards/${b.dataset.card}`, { decision: b.dataset.decision }).catch((x) => { busy = false; load().catch(() => {}); warn(x.message); });
+        api('POST', `/cards/${b.dataset.card}`, { decision: b.dataset.decision, ...(args ? { args } : {}) }).catch((x) => { busy = false; load().catch(() => {}); warn(x.message); });
       }
       if (b.dataset.mode) { const before = mode; mode = b.dataset.mode; refreshControls(); if (id) api('PATCH', `/chats/${id}`, { mode }).catch((x) => { mode = before; refreshControls(); warn(x.message); }); }
       if (b.dataset.del !== undefined) {

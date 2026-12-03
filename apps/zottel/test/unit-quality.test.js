@@ -92,3 +92,54 @@ test('stopping keeps the text that was already readable and does not wait for a 
   assert.match(store.visibleMessages(slow.id).at(-1).content, /^Angehalten/); release({ content: [] });
   assert.equal(store.activeMessages(slow.id).filter((m) => m.role === 'tool').length, 1);
 });
+
+test('a person can change the texts of a card, nothing else', async () => {
+  const chat = store.createChat(ME);
+  const sent = setup([{ calls: [call('1', 'google_gmail_send', MAIL)] }], () => '{"unsupported":[]}');
+  await agent.sendMessage(chat, ME, 'Schreib'); const [card] = store.cardsOf(chat.id);
+  await agent.decide(card, ME, 'once', { body: 'Mein Text', bcc: 'fremd@x.de', subject: 5 });
+  assert.deepEqual(sent[0].arguments, { ...MAIL, body: 'Mein Text' });
+  assert.equal(store.cardById(card.id).args.body, 'Mein Text');
+  assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /Vom User vor dem Ausführen geändert.*Mein Text/);
+});
+
+const uploads = require('../lib/uploads');
+test('uploads: text via the gateway, photos via the model, only the text is kept', async () => {
+  const chat = store.createChat(ME); const seen = [];
+  gateway.setRpc(async (e, m, p) => (m === 'tools/list' ? { tools: [] } : (seen.push(p.name), { content: [{ type: 'text', text: 'Inhalt der Abrechnung' }] })));
+  llm.setStream(async ({ messages }) => { seen.push(Array.isArray(messages[0].content) ? 'bild' : messages.at(-1).content); return { content: 'Text im Foto', toolCalls: [] }; });
+  const pdf = await uploads.add(chat, ME, 'Übersicht „Haus“ #1.pdf', Buffer.from('%PDF-1'));
+  const photo = await uploads.add(chat, ME, '../foto.jpg', Buffer.from('ffd8ffe0', 'hex'));
+  assert.deepEqual(seen, ['google_files_text', 'bild']); assert.equal(photo.name, '.._foto.jpg');
+  await agent.sendMessage(chat, ME, 'Was steht da?', store.openUploads(chat.id, [pdf.id, photo.id, 'fremd']));
+  assert.match(seen.at(-1), /Was steht da\?[\s\S]*Inhalt der Abrechnung[\s\S]*Text im Foto/);
+  const shown = store.visibleMessages(chat.id)[0];
+  assert.equal(shown.content, 'Was steht da?'); assert.deepEqual(shown.files, ['Übersicht „Haus“ #1.pdf', '.._foto.jpg']);
+  assert.deepEqual(store.openUploads(chat.id, [pdf.id]), []);
+});
+test('uploads: wrong types, empty files and reading errors are named without internals', async () => {
+  const chat = store.createChat(ME);
+  await assert.rejects(uploads.add(chat, ME, 'x.exe', Buffer.from('x')), /Dateityp/);
+  await assert.rejects(uploads.add(chat, ME, 'x.pdf', Buffer.alloc(0)), /leer/);
+  gateway.setRpc(async () => { throw new Error('intern geheim'); });
+  await assert.rejects(uploads.add(chat, ME, 'x.pdf', Buffer.from('x')), (e) => /konnte nicht gelesen werden/.test(e.message) && !/geheim/.test(e.message));
+});
+
+const watch = require('../lib/watch');
+test('watch: reports once a day to admins, numbers only, silence when all is well', () => {
+  const at = new Date('2026-06-10T08:00:00Z'); const { getDb } = require('../lib/db');
+  getDb().exec('DELETE FROM runs; DELETE FROM chats');
+  watch.seenAdmin('chef@beispiel.de');
+  assert.equal(watch.tick(at), null);
+  getDb().prepare('INSERT INTO runs (chat_id, ended_at, ms, rounds, outcome, tools, failed) VALUES (?, ?, ?, ?, ?, ?, ?)').run('x', new Date('2026-06-11T01:00:00Z').toISOString(), 10, 16, 'limit', 12, 6);
+  assert.equal(watch.tick(new Date('2026-06-11T04:00:00Z')), null, 'before 7 o\'clock');
+  assert.deepEqual(watch.tick(new Date('2026-06-11T06:00:00Z')), ['1 an der Grenze der Schritte', '6 von 12 Abfragen fehlgeschlagen']);
+  assert.equal(watch.tick(new Date('2026-06-11T09:00:00Z')), null, 'only once');
+  const [chat] = store.listChats('chef@beispiel.de'); assert.equal(chat.unread, 1);
+  assert.match(store.visibleMessages(chat.id)[0].content, /Qualitätswache/);
+});
+test('watch: a question without an answer counts as silent', () => {
+  const { getDb } = require('../lib/db'); const chat = store.createChat(ME);
+  store.addMessage(chat.id, { role: 'user', content: 'Hallo?' });
+  assert.equal(watch.stats(Date.now() + 3600_000).silent, 1); getDb().prepare('DELETE FROM chats WHERE id = ?').run(chat.id);
+});

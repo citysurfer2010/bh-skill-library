@@ -1,7 +1,7 @@
 /* Zottel: full-height conversation and the shaggy figure. */
 .zt-body .bhs-crumbs { display: none; }
 /* Continuous loops are allowed here only while Zottel is working. */
-.zt-page { position: relative; display: flex; flex-direction: column; height: calc(100dvh - 52px); min-height: 0; }
+.zt-page { position: relative; min-width: 0; max-width: 100%; display: flex; flex-direction: column; height: calc(100dvh - 52px); min-height: 0; }
 .zt-head { display: flex; align-items: center; gap: 10px; flex: none; min-height: 56px; padding: 6px 24px; border-bottom: 1px solid var(--bh-border); background: var(--bh-surface); }
 .zt-mini { flex: none; width: 40px; height: 40px; }
 .zt-title { margin: 0; min-width: 0; overflow: hidden; font-size: 16px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
@@ -123,7 +123,25 @@
 @keyframes zf-read { 0% { transform: translateX(-3px); } 80% { transform: translateX(3px); } 100% { transform: translateX(-3px); } }
 @keyframes zf-bounce { 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .zf-eye, .zf-gaze, .zf-fringe, .zf-back, .zt-think, .zt-face, .zt-swap, .zt-writing * , .zt-writing *::after { animation: none !important; } .zt-dots { display: none; } }
+.zt-arg dd { white-space: pre-wrap; }
+.zt-args[hidden], .zt-editor[hidden], .zt-files[hidden], .zt-always[hidden], .zt-card-hint[hidden] { display: none; }
+.zt-editor { display: grid; gap: 10px; }
+.zt-edit { display: grid; gap: 4px; color: var(--bh-muted); font-size: 13px; }
+.zt-edit input, .zt-edit textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg); color: var(--bh-text); font: inherit; font-size: 16px; line-height: 1.5; }
+.zt-edit textarea { resize: vertical; field-sizing: content; min-height: 160px; max-height: 50vh; }
+.zt-edit input:focus-visible, .zt-edit textarea:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 1px; }
+.zt-attach { flex: none; width: 44px; padding: 0; }
+.zt-attach svg { width: 20px; height: 20px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; }
+.zt-page:has(.zt-editor:not([hidden])) .zt-latest { display: none; }
+.zt-files { flex: none; display: flex; min-width: 0; flex-wrap: wrap; gap: 8px; padding: 8px max(24px, calc((100% - 760px) / 2)) 0; background: var(--bh-surface); }
+.zt-file { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(340px, calc(100vw - 24px)); box-sizing: border-box; padding-left: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); font-size: 13px; }
+.zt-file > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zt-file-state { flex: none; color: var(--bh-muted); }
+.zt-file button { flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--bh-muted); font: inherit; cursor: pointer; }
+.zt-file button:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.zt-sent-files { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--bh-muted); font-size: 13px; }
 @media (max-width: 760px) {
+  .zt-files { padding-left: 12px; padding-right: 12px; }
   .zt-head { flex-wrap: wrap; padding: 6px 12px; }
   .zt-title { flex: 1; }
   .zt-spacer { display: none; }
