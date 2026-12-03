@@ -15,18 +15,36 @@ window.ZottelCards = (() => {
 
   function value(v) {
     const text = typeof v === 'string' ? v : JSON.stringify(v);
-    return esc(text.length > 400 ? `${text.slice(0, 400)} …` : text);
+    return esc(text.length > 6000 ? `${text.slice(0, 6000)} …` : text);
   }
+
+  // Texts a person may want to change; technical fields stay as they are.
+  const EDIT = ['to', 'cc', 'bcc', 'subject', 'body', 'message', 'text', 'title', 'summary', 'name', 'description', 'location'];
+  const canEdit = (card, k) => EDIT.includes(k) && typeof card.args[k] === 'string';
+  const editor = (card) => Object.keys(card.args).filter((k) => canEdit(card, k)).map((k) => `<label class="zt-edit"><span>${esc(FIELDS[k] || k)}</span>${['body', 'message', 'text', 'description'].includes(k) ? `<textarea data-edit="${esc(k)}" rows="8" maxlength="20000">${esc(card.args[k])}</textarea>` : `<input data-edit="${esc(k)}" maxlength="1000" value="${esc(card.args[k])}">`}</label>`).join('');
 
   function html(card) {
     const rows = Object.entries(card.args || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<div class="zt-arg"><dt>${esc(FIELDS[k] || k)}</dt><dd>${k === 'replyToMessageId' ? 'Im bestehenden Mailverlauf, mit Zitat' : value(v)}</dd></div>`).join('');
     const open = card.status === 'pending';
     const [mark, label] = STATE[card.status] || ['', card.status];
     const foot = open
-      ? `<div class="zt-card-actions"><button type="button" class="bh-btn bh-btn-primary" data-card="${esc(card.id)}" data-decision="once">Ausführen</button><button type="button" class="bh-btn" data-card="${esc(card.id)}" data-decision="reject">Ablehnen</button><button type="button" class="bh-btn zt-always" data-card="${esc(card.id)}" data-decision="always">Immer erlauben</button></div><p class="zt-card-hint">„Immer erlauben“ gilt künftig ohne Rückfrage für genau diese Aktion.</p>`
+      ? `<div class="zt-card-actions"><button type="button" class="bh-btn bh-btn-primary" data-card="${esc(card.id)}" data-decision="once">Ausführen</button><button type="button" class="bh-btn" data-card="${esc(card.id)}" data-decision="reject">Ablehnen</button>${editor(card) ? '<button type="button" class="bh-btn" data-edit-card aria-expanded="false">Bearbeiten</button>' : ''}<button type="button" class="bh-btn zt-always" data-card="${esc(card.id)}" data-decision="always">Immer erlauben</button></div><p class="zt-card-hint">„Immer erlauben“ gilt künftig ohne Rückfrage für genau diese Aktion.</p>`
       : `<div class="zt-card-state zt-card-state--${esc(card.status)}" role="status"><span aria-hidden="true">${mark}</span> ${esc(label)}</div>`;
-    return `<section class="zt-card${open ? ' zt-card--open' : ''}" data-card-id="${esc(card.id)}" aria-label="Bestätigung"><div class="zt-card-title">${verb(card.tool) ? `Zottel möchte ${esc(verb(card.tool))}` : 'Zottel möchte eine Aktion ausführen'}</div><div class="zt-card-tool">${esc(area(card.tool))}: ${esc(technical(card.tool))}</div>${rows ? `<dl class="zt-args">${rows}</dl>` : ''}${card.hint ? `<p class="zt-card-warn">${esc(card.hint)}</p>` : ''}${foot}</section>`;
+    return `<section class="zt-card${open ? ' zt-card--open' : ''}" data-card-id="${esc(card.id)}" aria-label="Bestätigung"><div class="zt-card-title">${verb(card.tool) ? `Zottel möchte ${esc(verb(card.tool))}` : 'Zottel möchte eine Aktion ausführen'}</div><div class="zt-card-tool">${esc(area(card.tool))}${verb(card.tool) ? '' : `: ${esc(technical(card.tool))}`}</div>${rows ? `<dl class="zt-args">${rows}</dl>` : ''}${open && editor(card) ? `<div class="zt-editor" hidden>${editor(card)}</div>` : ''}${card.hint ? `<p class="zt-card-warn">${esc(card.hint)}</p>` : ''}${foot}</section>`;
   }
 
-  return { html, area, known };
+  /** The changed texts of an open editor, or null. */
+  function edits(section) {
+    const box = section?.querySelector('.zt-editor');
+    return !box || box.hidden ? null : Object.fromEntries([...box.querySelectorAll('[data-edit]')].map((f) => [f.dataset.edit, f.value]));
+  }
+  function toggle(button) {
+    const section = button.closest('.zt-card'); const box = section.querySelector('.zt-editor'); box.hidden = !box.hidden;
+    section.querySelector('.zt-args').hidden = !box.hidden; section.querySelector('.zt-always').hidden = !box.hidden; section.querySelector('.zt-card-hint').hidden = !box.hidden;
+    button.textContent = box.hidden ? 'Bearbeiten' : 'Änderungen verwerfen'; button.setAttribute('aria-expanded', String(!box.hidden));
+    if (box.hidden) box.querySelectorAll('[data-edit]').forEach((f) => { f.value = f.defaultValue; });
+    else box.querySelector('[data-edit="body"], [data-edit]')?.focus();
+  }
+
+  return { html, area, known, edits, toggle };
 })();

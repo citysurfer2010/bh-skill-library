@@ -8,6 +8,7 @@ const { LAST_STEP, CONTINUE, rescue } = require('./final-answer');
 const { runCalls, clip } = require('./tool-run');
 const { publish } = require('./events');
 const { systemPrompt } = require('./prompt');
+const watch = require('./watch');
 
 const MODEL = 'tier:balanced';
 const SUMMARY_MODEL = 'tier:fast';
@@ -58,23 +59,27 @@ async function oneRound(chatId, email, chat, last, signal, seen) {
   // Half a text may already be on the screen, the answer gets its own message.
   if (seen.text) { publish(chatId, { type: 'message_end' }); seen.text = ''; }
   const content = await rescue({ model: MODEL, system, messages: history, cards: store.cardsOf(chatId), signal, onText });
-  return { content, toolCalls };
+  return { content, toolCalls, rescued: true };
 }
 
 async function loop(chatId, email) {
   if (running.has(chatId)) return;
   const controller = new AbortController();
-  const seen = { text: '' };
+  const seen = { text: '' }; const started = Date.now(); let rounds = 0; let outcome = 'done';
+  const before = store.activeMessages(chatId).at(-1)?.id || 0;
   running.set(chatId, controller);
   publish(chatId, { type: 'state', state: 'thinking' });
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
+      rounds = round + 1;
       const chat = store.chatOf(email, chatId);
       if (!chat) return;
       // Summarising only saves space, a failure there must not cost the answer.
       await compact(chat).catch((e) => console.error(`[zottel] compact: ${e.message}`));
       const fresh = store.chatOf(email, chatId);
-      const { content, toolCalls } = await oneRound(chatId, email, fresh, round === MAX_ROUNDS - 1, controller.signal, seen);
+      if (round === MAX_ROUNDS - 1) outcome = 'limit';
+      const { content, toolCalls, rescued } = await oneRound(chatId, email, fresh, round === MAX_ROUNDS - 1, controller.signal, seen);
+      if (rescued) outcome = 'rescue';
       seen.text = '';
       store.addMessage(chatId, { role: 'assistant', content, toolCalls: toolCalls.length ? toolCalls : null });
       publish(chatId, { type: 'message_end' });
@@ -86,6 +91,7 @@ async function loop(chatId, email) {
     publish(chatId, { type: 'state', state: 'done' });
   } catch (e) {
     const aborted = controller.signal.aborted;
+    outcome = aborted ? 'stopped' : 'error';
     if (!aborted) console.error(`[zottel] ${e.message}`);
     if (store.chatOf(email, chatId)) {
       // What was already on the screen stays.
@@ -98,12 +104,17 @@ async function loop(chatId, email) {
     publish(chatId, { type: 'state', state: 'done' });
   } finally {
     running.delete(chatId);
+    try {
+      const own = store.activeMessages(chatId).filter((m) => m.id > before && m.role === 'tool');
+      watch.record({ chatId, ms: Date.now() - started, rounds, outcome, tools: own.length, failed: own.filter((m) => m.content.startsWith('Fehler:')).length });
+    } catch (e) { console.error(`[zottel] watch: ${e.message}`); }
   }
 }
 
-function sendMessage(chat, email, text) {
-  store.addMessage(chat.id, { role: 'user', content: text });
-  if (chat.title === 'Neues Gespräch') store.setTitle(chat.id, text.replace(/\s+/g, ' ').slice(0, 50));
+function sendMessage(chat, email, text, uploads = []) {
+  const id = store.addMessage(chat.id, { role: 'user', content: text });
+  store.attachUploads(id, uploads);
+  if (chat.title === 'Neues Gespräch') store.setTitle(chat.id, (text || uploads[0]?.name || '').replace(/\s+/g, ' ').slice(0, 50));
   return loop(chat.id, email);
 }
 
@@ -115,13 +126,22 @@ function startSetup(email) {
   return chat;
 }
 
+/** Only texts that were on the card can be changed, nothing can be added. */
+function editable(card, edits) {
+  const out = Object.entries(edits && typeof edits === 'object' ? edits : {}).filter(([k, v]) => Object.hasOwn(card.args, k) && typeof card.args[k] === 'string' && typeof v === 'string' && v !== card.args[k] && v.length <= 20_000);
+  return out.length ? Object.fromEntries(out) : null;
+}
+
 /** The user's answer to a card. Continues the conversation once no card is open any more. */
-async function decide(card, email, decision) {
+async function decide(shown, email, decision, edits) {
+  const changed = editable(shown, edits);
+  const card = changed ? { ...shown, args: { ...shown.args, ...changed } } : shown;
   if (decision === 'reject') {
     store.finishCard(card.id, 'rejected', null);
     store.addMessage(card.chat_id, { role: 'tool', content: 'Der User hat das abgelehnt. Führe es nicht aus und frage nach, was stattdessen passieren soll.', toolCallId: card.tool_call_id, toolName: card.tool });
   } else {
     if (decision === 'always') store.trust(email, card.tool);
+    if (changed) store.setCardArgs(card.id, card.args);
     store.finishCard(card.id, 'running', null);
     const chat = store.chatOf(email, card.chat_id);
     let status = 'done'; let result;
@@ -129,6 +149,7 @@ async function decide(card, email, decision) {
     publish(chat.id, { type: 'tool', state: 'start', name: card.tool, action: true });
     try { result = clip(await gateway.callTool(email, card.tool, card.args)); publish(chat.id, { type: 'tool', state: 'done', name: card.tool, action: true }); } catch (e) { status = 'failed'; result = `Fehler: ${e.message}`; publish(chat.id, { type: 'tool', state: 'failed', name: card.tool, action: true }); }
     store.finishCard(card.id, status, result.slice(0, 500));
+    if (changed) result = `${result}\n\nVom User vor dem Ausführen geändert, das gilt: ${JSON.stringify(changed).slice(0, 4000)}`;
     store.addMessage(card.chat_id, { role: 'tool', content: result, toolCallId: card.tool_call_id, toolName: card.tool });
   }
   publish(card.chat_id, { type: 'card', card: store.cardById(card.id) });

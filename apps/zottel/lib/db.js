@@ -57,6 +57,18 @@ function migrate(conn) {
       status TEXT NOT NULL, signals INTEGER NOT NULL DEFAULT 1, contradictions INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_lessons_user_status ON lessons(user_email, status, signals DESC);
+    CREATE TABLE IF NOT EXISTS uploads (
+      id TEXT PRIMARY KEY, chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE, name TEXT NOT NULL, text TEXT NOT NULL,
+      message_id INTEGER, created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_uploads_chat ON uploads(chat_id, message_id);
+    CREATE TABLE IF NOT EXISTS runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, ended_at TEXT NOT NULL, ms INTEGER NOT NULL, rounds INTEGER NOT NULL,
+      outcome TEXT NOT NULL, tools INTEGER NOT NULL, failed INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_runs_ended ON runs(ended_at);
+    CREATE TABLE IF NOT EXISTS watchers (user_email TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS profiles (user_email TEXT PRIMARY KEY, setup_chat_id TEXT, created_at TEXT NOT NULL);
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.

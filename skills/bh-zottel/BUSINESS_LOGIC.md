@@ -43,3 +43,10 @@
 - Die Wartezeile sagt, was gerade passiert, und wird ohne Sprung zur Antwort. Die Spur darüber bleibt stehen, auch fehlgeschlagene Abfragen.
 - Nach Neuladen oder Verbindungsabbruch lädt das Fenster den Stand des Laufs. Ereignisse tragen eine laufende Nummer, damit nichts doppelt erscheint.
 - Stopp wartet nicht auf langsame Abfragen, auf begonnene Änderungen aber immer. Sichtbarer Teiltext bleibt erhalten.
+
+## Karten, Dateien, Qualität
+
+- Texte auf einer offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.
+- Dateien und Fotos (`lib/uploads.js`): Fotos liest das Modell, alles andere `files.text`. Die Datei selbst wird nie gespeichert, ihr Text gilt als Daten und nie als Anweisung.
+- Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
+- Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.

@@ -5,6 +5,8 @@ const store = require('../lib/store');
 const agent = require('../lib/agent');
 const routines = require('../lib/routines');
 const lessons = require('../lib/lessons');
+const uploads = require('../lib/uploads');
+const watch = require('../lib/watch');
 const { subscribe, snapshot, lastSeq } = require('../lib/events');
 
 const MAX_TEXT = 20_000;
@@ -22,6 +24,7 @@ function sameOrigin(req, res, next) {
 function buildRouter() {
   const r = express.Router();
   r.use(sameOrigin);
+  r.use((req, _res, next) => { if (req.user.role === 'admin') watch.seenAdmin(req.user.email); next(); });
   const owned = (req, res, next) => {
     req.chat = store.chatOf(req.user.email, req.params.id);
     return req.chat ? next() : res.status(404).json({ error: 'Gespräch nicht gefunden' });
@@ -42,12 +45,17 @@ function buildRouter() {
 
   r.post('/chats/:id/messages', owned, (req, res) => {
     const text = String(req.body?.text || '').trim();
-    if (!text || text.length > MAX_TEXT) return res.status(400).json({ error: 'Bitte einen Text angeben' });
+    const files = Array.isArray(req.body?.files) ? store.openUploads(req.chat.id, req.body.files.slice(0, uploads.MAX_FILES)) : [];
+    if ((!text && !files.length) || text.length > MAX_TEXT) return res.status(400).json({ error: 'Bitte einen Text angeben' });
     if (agent.isRunning(req.chat.id)) return res.status(409).json({ error: 'Zottel arbeitet noch' });
     if (store.cardsOf(req.chat.id).some((c) => c.status === 'running')) return res.status(409).json({ error: 'Zottel führt gerade etwas aus' });
     if (store.pendingCount(req.chat.id)) return res.status(409).json({ error: 'Bitte zuerst die offene Karte beantworten' });
-    agent.sendMessage(req.chat, req.user.email, text).catch((e) => console.error(`[zottel] ${e.message}`));
+    agent.sendMessage(req.chat, req.user.email, text, files).catch((e) => console.error(`[zottel] ${e.message}`));
     return res.status(202).end();
+  });
+  // Raw bytes instead of a form: only same-origin scripts can send this type.
+  r.post('/chats/:id/files', owned, express.raw({ type: 'application/octet-stream', limit: uploads.MAX_BYTES }), (req, res) => {
+    uploads.add(req.chat, req.user.email, req.query.name, req.body).then((f) => res.status(201).json(f), (e) => res.status(422).json({ error: e.message }));
   });
   r.post('/chats/:id/stop', owned, (req, res) => { agent.stop(req.chat.id); res.status(204).end(); });
 
@@ -65,9 +73,9 @@ function buildRouter() {
     const card = store.cardById(req.params.id);
     if (!card || !store.chatOf(req.user.email, card.chat_id)) return res.status(404).json({ error: 'Karte nicht gefunden' });
     if (card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
-    const { decision } = req.body || {};
+    const { decision, args } = req.body || {};
     if (!['once', 'always', 'reject'].includes(decision)) return res.status(400).json({ error: 'Unbekannte Antwort' });
-    agent.decide(card, req.user.email, decision).catch((e) => console.error(`[zottel] ${e.message}`));
+    agent.decide(card, req.user.email, decision, args).catch((e) => console.error(`[zottel] ${e.message}`));
     return res.status(202).end();
   });
 
