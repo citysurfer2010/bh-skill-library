@@ -1,0 +1,33 @@
+/* Mail cards: composer and read-only view. */
+.zt-mail-fields { display: grid; }
+.zt-mail-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; min-height: 44px; border-bottom: 1px solid var(--bh-border-light); font-size: 14px; }
+.zt-mail-row[hidden], .zt-mail-link[hidden] { display: none; }
+.zt-mail-row > span { color: var(--bh-muted); font-size: 13px; }
+.zt-mail-row > div { padding: 10px 0; overflow-wrap: anywhere; }
+.zt-mail-row input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--bh-text); font: inherit; font-size: 16px; }
+.zt-mail-mores { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.zt-mail-more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--bh-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.zt-mail-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); }
+.zt-mail-bar button { flex: 0 1 auto; min-width: 36px; min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); font: inherit; font-size: 15px; cursor: pointer; }
+.zt-mail-bar button:hover { background: var(--bh-surface); }
+.zt-mail-link { display: flex; gap: 8px; }
+.zt-mail-link input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg); color: var(--bh-text); font: inherit; font-size: 16px; }
+.zt-mail-body { padding: 12px 4px; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
+.zt-mail-body[contenteditable] { min-height: 160px; padding: 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg); }
+.zt-mail-body :is(p, ul, ol, blockquote) { margin: 0 0 12px; }
+.zt-mail-body :is(ul, ol) { padding-left: 24px; }
+.zt-mail-body > :last-child { margin-bottom: 0; }
+.zt-mail-body a { color: var(--bh-primary); }
+.zt-mail-body table { border-collapse: collapse; }
+.zt-mail-body :is(td, th) { padding: 4px 8px; border: 1px solid var(--bh-border); text-align: left; }
+.zt-mail-quote { color: var(--bh-muted); font-size: 14px; overflow-wrap: anywhere; }
+.zt-mail-quote summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.zt-mail-quote blockquote { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--bh-border-mid); }
+.zt-mail-note { margin: 0; color: var(--bh-muted); font-size: 13px; }
+.zt-mail-note:empty { display: none; }
+.zt-mail-note--open { color: var(--bh-warn); }
+.zt-mail-body :is(strong, b) { font-weight: 700; }
+/* Only one button to send: the message line waits while a mail is open. */
+.zt-page:has(.zt-mail--edit) .zt-composer { display: none; }
+.zt-mail :is(input, button, summary, [contenteditable]):focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.zt-page:has(.zt-mail--edit:focus-within) .zt-latest { display: none; }

@@ -25,12 +25,14 @@ window.ZottelCards = (() => {
 
   function html(card) {
     const rows = Object.entries(card.args || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<div class="zt-arg"><dt>${esc(FIELDS[k] || k)}</dt><dd>${k === 'replyToMessageId' ? 'Im bestehenden Mailverlauf, mit Zitat' : value(v)}</dd></div>`).join('');
-    const open = card.status === 'pending';
+    const open = card.status === 'pending'; const mail = ZottelMail.is(card); const sends = /(_send|_sendDraft)$/.test(card.tool); const editing = open && !mail && editor(card);
     const [mark, label] = STATE[card.status] || ['', card.status];
     const foot = open
-      ? `<div class="zt-card-actions"><button type="button" class="bh-btn bh-btn-primary" data-card="${esc(card.id)}" data-decision="once">Ausführen</button><button type="button" class="bh-btn" data-card="${esc(card.id)}" data-decision="reject">Ablehnen</button>${editor(card) ? '<button type="button" class="bh-btn" data-edit-card aria-expanded="false">Bearbeiten</button>' : ''}<button type="button" class="bh-btn zt-always" data-card="${esc(card.id)}" data-decision="always">Immer erlauben</button></div><p class="zt-card-hint">„Immer erlauben“ gilt künftig ohne Rückfrage für genau diese Aktion.</p>`
+      ? `<div class="zt-card-actions"><button type="button" class="bh-btn bh-btn-primary" data-card="${esc(card.id)}" data-decision="once"${mail && sends ? ' data-sends="1"' : ''}>${mail ? (sends ? 'Senden' : 'Entwurf speichern') : 'Ausführen'}</button><button type="button" class="bh-btn" data-card="${esc(card.id)}" data-decision="reject">${mail ? 'Verwerfen' : 'Ablehnen'}</button>${editing ? '<button type="button" class="bh-btn" data-edit-card aria-expanded="false">Bearbeiten</button>' : ''}<button type="button" class="bh-btn zt-always" data-card="${esc(card.id)}" data-decision="always">Immer erlauben</button></div><p class="zt-card-hint">„Immer erlauben“ gilt künftig ohne Rückfrage für genau diese Aktion.</p>`
       : `<div class="zt-card-state zt-card-state--${esc(card.status)}" role="status"><span aria-hidden="true">${mark}</span> ${esc(label)}</div>`;
-    return `<section class="zt-card${open ? ' zt-card--open' : ''}" data-card-id="${esc(card.id)}" aria-label="Bestätigung" tabindex="-1"><div class="zt-card-title">${verb(card.tool) ? `Zottel möchte ${esc(verb(card.tool))}` : 'Zottel möchte eine Aktion ausführen'}</div><div class="zt-card-tool">${esc(area(card.tool))}${verb(card.tool) ? '' : `: ${esc(technical(card.tool))}`}</div>${rows ? `<dl class="zt-args">${rows}</dl>` : ''}${open && editor(card) ? `<div class="zt-editor" hidden>${editor(card)}</div>` : ''}${card.hint ? `<p class="zt-card-warn">${esc(card.hint)}</p>` : ''}${foot}</section>`;
+    const warn = card.hint ? `<p class="zt-card-warn">${esc(card.hint)}</p>` : '';
+    if (mail) return ZottelMail.html(card, { title: open ? `Zottel möchte ${esc(verb(card.tool))}` : sends ? 'E-Mail' : 'E-Mail-Entwurf', foot, warn });
+    return `<section class="zt-card${open ? ' zt-card--open' : ''}" data-card-id="${esc(card.id)}" aria-label="Bestätigung" tabindex="-1"><div class="zt-card-title">${verb(card.tool) ? `Zottel möchte ${esc(verb(card.tool))}` : 'Zottel möchte eine Aktion ausführen'}</div><div class="zt-card-tool">${esc(area(card.tool))}${verb(card.tool) ? '' : `: ${esc(technical(card.tool))}`}</div>${rows ? `<dl class="zt-args">${rows}</dl>` : ''}${editing ? `<div class="zt-editor" hidden>${editor(card)}</div>` : ''}${warn}${foot}</section>`;
   }
 
   /** The changed texts of an open editor, or null. */

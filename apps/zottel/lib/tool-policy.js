@@ -8,6 +8,7 @@ const words = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLo
 // Some reading tools can also store a file or read one from the server. With such a parameter they are no longer just reading.
 const FILES = /(^|_)(save|dest|destination|target|out|output|local|file|dir)_?(path|dir|file|folder)$|_dir$|^dir$/;
 const touchesFiles = (args) => Object.entries(args && typeof args === 'object' ? args : {}).some(([k, v]) => v && FILES.test(words(k)));
-const isSafe = (name, args) => !WRITE.test(words(name)) && READ.test(words(name)) && !/_to_(dir|file|folder)$/.test(words(name)) && !touchesFiles(args);
+// Reading a draft is reading, although "draft" alone means writing one.
+const isSafe = (name, args) => !WRITE.test(words(name).replace(/_get_draft$/, '_get')) && READ.test(words(name)) && !/_to_(dir|file|folder)$/.test(words(name)) && !touchesFiles(args);
 
 module.exports = { isSafe, words };
