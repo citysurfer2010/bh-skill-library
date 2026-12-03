@@ -16,6 +16,7 @@ function createChat(email) {
   getDb().prepare('INSERT INTO chats (id, user_email, created_at, updated_at) VALUES (?, ?, ?, ?)').run(id, email, at, at);
   return chatOf(email, id);
 }
+const recentChats = (since) => all('SELECT id FROM chats WHERE updated_at >= ?', since);
 const touchChat = (id) => getDb().prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now(), id);
 const setTitle = (id, title) => getDb().prepare('UPDATE chats SET title = ? WHERE id = ?').run(title, id);
 const setMode = (id, mode) => getDb().prepare('UPDATE chats SET mode = ? WHERE id = ?').run(mode, id);
@@ -78,4 +79,4 @@ function createRoutineChat(email, title) {
 const isTrusted = (email, tool) => !!getDb().prepare('SELECT 1 FROM trusted_tools WHERE user_email = ? AND tool = ?').get(email, tool);
 const trust = (email, tool) => getDb().prepare('INSERT OR IGNORE INTO trusted_tools (user_email, tool) VALUES (?, ?)').run(email, tool);
 
-module.exports = { setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };
+module.exports = { recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };

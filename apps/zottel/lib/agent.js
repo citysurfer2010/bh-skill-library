@@ -3,16 +3,15 @@
 const store = require('./store');
 const gateway = require('./gateway');
 const llm = require('./chat-llm');
-const { isSafe } = require('./tool-policy');
-const { LOCAL_TOOLS } = require('./agent-tools');
-const { runLocal } = require('./local-tools');
+const { LOCAL_TOOLS, commonTools } = require('./agent-tools');
+const { LAST_STEP, CONTINUE, rescue } = require('./final-answer');
+const { runCalls, clip } = require('./tool-run');
 const { publish } = require('./events');
 const { systemPrompt } = require('./prompt');
 
 const MODEL = 'tier:balanced';
 const SUMMARY_MODEL = 'tier:fast';
-const MAX_ROUNDS = 12;
-const RESULT_LIMIT = 16 * 1024;
+const MAX_ROUNDS = 16;
 const COMPACT_AFTER = 40;
 const KEEP_RECENT = 14;
 
@@ -20,12 +19,9 @@ const running = new Map();
 const isRunning = (chatId) => running.has(chatId);
 const stop = (chatId) => running.get(chatId)?.abort();
 
-const clip = (text) => (text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}\n[gekürzt]` : text);
 const toApi = (m) => (m.role === 'tool'
   ? { role: 'tool', tool_call_id: m.tool_call_id, content: m.content }
   : { role: m.role, content: m.content || null, ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}) });
-
-function parseArgs(call) { try { return JSON.parse(call.function.arguments || '{}'); } catch { return null; } }
 
 async function compact(chat) {
   const messages = store.activeMessages(chat.id);
@@ -43,33 +39,26 @@ async function compact(chat) {
 }
 
 
-async function runPlatformTool(chat, email, call, name, args) {
-  publish(chat.id, { type: 'tool', state: 'start', name });
-  try {
-    const result = clip(await gateway.callTool(email, name, args));
-    publish(chat.id, { type: 'tool', state: 'done', name });
-    return result;
-  } catch (e) {
-    publish(chat.id, { type: 'tool', state: 'failed', name });
-    return `Fehler: ${e.message}`;
+async function oneRound(chatId, email, chat, last, signal) {
+  const onText = (text) => publish(chatId, { type: 'text', text });
+  const catalog = await gateway.listTools(email).catch(() => []);
+  const areas = chat.kind === 'setup' ? [...new Set(catalog.map((t) => t.name.split('_')[0]))] : [];
+  const system = systemPrompt(email, chat, areas, commonTools(catalog));
+  const history = store.activeMessages(chatId);
+  const messages = [{ role: 'system', content: last ? `${system}\n\n${LAST_STEP}` : system }, ...history.map(toApi)];
+  let reply = { content: '', toolCalls: [] };
+  try { reply = await llm.complete({ model: MODEL, messages, tools: LOCAL_TOOLS, ...(last ? { toolChoice: 'none' } : {}), signal, onText }); } catch (e) {
+    if (signal.aborted) throw e;
+    console.error(`[zottel] ${e.message}`);
   }
-}
-
-async function handleCall(chat, email, call) {
-  const save = (content, toolName) => store.addMessage(chat.id, { role: 'tool', content, toolCallId: call.id, toolName });
-  const args = parseArgs(call);
-  if (!args) return save('Fehler: Die Parameter waren kein gültiges JSON.', call.function.name);
-  if (call.function.name !== 'use_tool') return save(await runLocal(chat, email, call.function.name, args), call.function.name);
-  const name = String(args.name || '');
-  const toolArgs = args.arguments || {};
-  if (isSafe(name) || store.isTrusted(email, name)) {
-    if (!isSafe(name) && chat.mode === 'look') return save('Du bist im Modus „Nur schauen“. Änderungen sind dort nicht möglich. Sag dem User, dass er auf „Machen“ wechseln kann.', name);
-    return save(await runPlatformTool(chat, email, call, name, toolArgs), name);
-  }
-  if (chat.mode === 'look') return save('Du bist im Modus „Nur schauen“. Änderungen sind dort nicht möglich. Sag dem User, dass er auf „Machen“ wechseln kann.', name);
-  const card = store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id });
-  publish(chat.id, { type: 'card', card });
-  return null;
+  const toolCalls = last ? [] : reply.toolCalls;
+  // Some models ask for tools although they are forbidden. Those calls are dropped, never run.
+  const usable = last && reply.toolCalls.length ? '' : reply.content;
+  if (toolCalls.length || usable.trim()) return { content: usable, toolCalls };
+  // Half a text may already be on the screen, the answer gets its own message.
+  if (reply.content) publish(chatId, { type: 'message_end' });
+  const content = await rescue({ model: MODEL, system, messages: history, cards: store.cardsOf(chatId), signal, onText });
+  return { content, toolCalls };
 }
 
 async function loop(chatId, email) {
@@ -81,22 +70,27 @@ async function loop(chatId, email) {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const chat = store.chatOf(email, chatId);
       if (!chat) return;
-      await compact(chat);
+      // Summarising only saves space, a failure there must not cost the answer.
+      await compact(chat).catch((e) => console.error(`[zottel] compact: ${e.message}`));
       const fresh = store.chatOf(email, chatId);
-      const areas = fresh.kind === 'setup' ? [...new Set((await gateway.listTools(email).catch(() => [])).map((t) => t.name.split('_')[0]))] : [];
-      const messages = [{ role: 'system', content: systemPrompt(email, fresh, areas) }, ...store.activeMessages(chatId).map(toApi)];
-      const { content, toolCalls } = await llm.complete({ model: MODEL, messages, tools: LOCAL_TOOLS, signal: controller.signal, onText: (text) => publish(chatId, { type: 'text', text }) });
+      const { content, toolCalls } = await oneRound(chatId, email, fresh, round === MAX_ROUNDS - 1, controller.signal);
       store.addMessage(chatId, { role: 'assistant', content, toolCalls: toolCalls.length ? toolCalls : null });
       publish(chatId, { type: 'message_end' });
       if (!toolCalls.length) break;
-      for (const call of toolCalls) await handleCall(fresh, email, call);
+      await runCalls(fresh, email, toolCalls);
       if (store.pendingCount(chatId)) { publish(chatId, { type: 'state', state: 'waiting' }); return; }
     }
     publish(chatId, { type: 'state', state: 'done' });
   } catch (e) {
     const aborted = controller.signal.aborted;
-    publish(chatId, aborted ? { type: 'state', state: 'done' } : { type: 'error', message: 'Das hat gerade nicht geklappt. Bitte versuche es noch einmal.' });
     if (!aborted) console.error(`[zottel] ${e.message}`);
+    if (store.chatOf(email, chatId)) {
+      const text = aborted ? `Angehalten. ${CONTINUE}` : `Das hat gerade nicht geklappt. ${CONTINUE}`;
+      store.addMessage(chatId, { role: 'assistant', content: text });
+      publish(chatId, { type: 'text', text });
+      publish(chatId, { type: 'message_end' });
+    }
+    publish(chatId, { type: 'state', state: 'done' });
   } finally {
     running.delete(chatId);
   }
@@ -148,4 +142,4 @@ async function runRoutines(at = new Date()) {
   }
 }
 
-module.exports = { sendMessage, decide, startSetup, runRoutines, isRunning, stop };
+module.exports = { MAX_ROUNDS, sendMessage, decide, startSetup, runRoutines, isRunning, stop };

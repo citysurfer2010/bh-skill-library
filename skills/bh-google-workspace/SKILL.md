@@ -53,6 +53,7 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 | `gmail.createDraft` | Erstellt einen E-Mail-Entwurf. |
 | `gmail.downloadAttachment` | Lädt einen E-Mail-Anhang herunter (binär-sicher: PDF/XLSX/Bilder). |
 | `gmail.get (listet seit 23.11.2026 auch die Anhänge mit attachmentId für gmail.downloadAttachment)` | Liest eine Gmail-Nachricht nach ID. |
+| `gmail.thread` | Liest einen ganzen Mailverlauf in einem Aufruf (neueste zuerst, ohne Zitate, mit Anhängen). Statt einzelner `gmail.get`. |
 | `gmail.listLabels` | Listet alle Gmail-Labels auf. |
 | `gmail.modify` | Ändert Labels einer Gmail-Nachricht (z.B. |
 | `gmail.search` | Durchsucht Google Mail nach Nachrichten. |

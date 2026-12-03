@@ -1,0 +1,73 @@
+'use strict';
+/** Runs the tool calls of one round. Reading runs in parallel, everything else one after the other. */
+const store = require('./store');
+const gateway = require('./gateway');
+const { isSafe } = require('./tool-policy');
+const { runLocal } = require('./local-tools');
+const { publish } = require('./events');
+
+const RESULT_LIMIT = 16 * 1024;
+const BATCH_LIMIT = 32 * 1024;
+const MAX_BATCH = 6;
+const LOOK_ONLY = 'Du bist im Modus „Nur schauen“. Änderungen sind dort nicht möglich. Sag dem User, dass er auf „Machen“ wechseln kann.';
+
+const clip = (text, limit = RESULT_LIMIT) => (text.length > limit ? `${text.slice(0, limit)}\n[gekürzt]` : text);
+function parseArgs(call) { try { return JSON.parse(call.function.arguments || '{}'); } catch { return null; } }
+
+async function runPlatformTool(chat, email, name, args) {
+  publish(chat.id, { type: 'tool', state: 'start', name });
+  try {
+    const result = clip(await gateway.callTool(email, name, args));
+    publish(chat.id, { type: 'tool', state: 'done', name });
+    return result;
+  } catch (e) {
+    publish(chat.id, { type: 'tool', state: 'failed', name });
+    return `Fehler: ${e.message}`;
+  }
+}
+
+/** Several independent lookups in one call. Nothing that changes data gets in here: changes need their own card. */
+async function runBatch(chat, email, calls) {
+  const entries = calls.slice(0, MAX_BATCH);
+  const limit = Math.min(RESULT_LIMIT, Math.floor(BATCH_LIMIT / entries.length));
+  const results = await Promise.all(entries.map(async (c) => {
+    const name = String(c?.name || '');
+    if (!isSafe(name)) return `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
+    return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
+  }));
+  if (calls.length > MAX_BATCH) results.push(`Nicht ausgeführt: ${calls.length - MAX_BATCH} weitere Aufrufe, höchstens ${MAX_BATCH} je Sammelaufruf.`);
+  return results.join('\n\n');
+}
+
+/** → { content, name }, or null when a card waits for the user. */
+async function runCall(chat, email, call) {
+  const fn = call.function.name;
+  const args = parseArgs(call);
+  if (!args) return { content: 'Fehler: Die Parameter waren kein gültiges JSON.', name: fn };
+  if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
+  if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
+  const name = String(args.name || '');
+  const toolArgs = args.arguments || {};
+  if (!isSafe(name) && chat.mode === 'look') return { content: LOOK_ONLY, name };
+  if (isSafe(name) || store.isTrusted(email, name)) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
+  publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id }) });
+  return null;
+}
+
+const isReading = (call) => {
+  const args = parseArgs(call);
+  if (call.function.name === 'find_tools') return true;
+  return call.function.name === 'use_tool' && !!args && (args.calls?.length ? true : isSafe(String(args.name || '')));
+};
+
+/** Every call gets a result, also when it breaks: a missing result would block the whole conversation. */
+async function runCalls(chat, email, calls) {
+  const guarded = (call) => runCall(chat, email, call).catch((e) => ({ content: `Fehler: ${e.message}`, name: call.function.name }));
+  const early = new Map(calls.filter(isReading).map((c) => [c, guarded(c)]));
+  for (const call of calls) {
+    const r = await (early.get(call) || guarded(call));
+    if (r) store.addMessage(chat.id, { role: 'tool', content: r.content, toolCallId: call.id, toolName: r.name });
+  }
+}
+
+module.exports = { runCalls, clip, MAX_BATCH };

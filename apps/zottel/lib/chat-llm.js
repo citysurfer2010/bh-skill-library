@@ -15,11 +15,11 @@ async function* sseLines(body) {
   }
 }
 
-async function realStream({ messages, tools, model, signal, onText }) {
+async function realStream({ messages, tools, toolChoice, model, signal, onText }) {
   const res = await fetch(`${GATEWAY_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${fs.readFileSync(TOKEN_FILE, 'utf8').trim()}` },
-    body: JSON.stringify({ model, stream: true, messages, ...(tools?.length ? { tools } : {}) }),
+    body: JSON.stringify({ model, stream: true, messages, ...(tools?.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}) }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Sprachmodell antwortet mit Status ${res.status}`);
