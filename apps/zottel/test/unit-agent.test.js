@@ -32,8 +32,8 @@ function tools(handler) {
 const settled = async (id) => { for (let i = 0; i < 200 && agent.isRunning(id); i++) await new Promise((r) => setTimeout(r, 5)); };
 
 test('policy: reading is safe, changes and unknown tools are not', () => {
-  for (const n of ['icloud_events', 'google_gmail_search', 'github_pr_status', 'nas_list']) assert.equal(isSafe(n), true, n);
-  for (const n of ['google_gmail_send', 'beamer_power', 'familycal_new_create', 'github_pr_merge', 'something_odd', 'google_drive_copy_file']) assert.equal(isSafe(n), false, n);
+  for (const n of ['icloud_events', 'google_gmail_search', 'google_gmail_thread', 'github_pr_status', 'nas_list']) assert.equal(isSafe(n), true, n);
+  for (const n of ['google_gmail_send', 'google_gmail_thread_delete', 'beamer_power', 'familycal_new_create', 'github_pr_merge', 'something_odd', 'google_drive_copy_file']) assert.equal(isSafe(n), false, n);
 });
 
 test('reading tool runs at once on behalf of the user', async () => {
