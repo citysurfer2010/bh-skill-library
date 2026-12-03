@@ -134,7 +134,7 @@ test('normal chats carry the coach mission but not the setup steps', async () =>
   const chat = store.createChat(ME); tools();
   const seen = script({ content: 'ok' });
   await agent.sendMessage(chat, ME, 'Hilf mir bei Mathe');
-  assert.match(seen[0][0].content, /make your person better/); assert.doesNotMatch(seen[0][0].content, /very first conversation/);
+  assert.match(seen[0][0].content, /make your person better/); assert.match(seen[0][0].content, /As soon as both are known, write it/); assert.doesNotMatch(seen[0][0].content, /very first conversation/);
 });
 
 const endless = (last, rescued) => {
