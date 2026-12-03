@@ -50,14 +50,15 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 
 | Tool | Zweck |
 |---|---|
-| `gmail.createDraft` | Erstellt einen E-Mail-Entwurf. |
+| `gmail.attachmentText` | Liest den Text in den Anhängen einer Mail: PDF (Scans mit Texterkennung), Bilder, Word, Excel, Text. |
+| `gmail.createDraft` | Erstellt einen E-Mail-Entwurf. Mit `replyToMessageId` als Antwort im Mailverlauf, mit Zitat. |
 | `gmail.downloadAttachment` | Lädt einen E-Mail-Anhang herunter (binär-sicher: PDF/XLSX/Bilder). |
 | `gmail.get (listet seit 23.11.2026 auch die Anhänge mit attachmentId für gmail.downloadAttachment)` | Liest eine Gmail-Nachricht nach ID. |
 | `gmail.thread` | Liest einen ganzen Mailverlauf in einem Aufruf (neueste zuerst, ohne Zitate, mit Anhängen). Statt einzelner `gmail.get`. |
 | `gmail.listLabels` | Listet alle Gmail-Labels auf. |
 | `gmail.modify` | Ändert Labels einer Gmail-Nachricht (z.B. |
 | `gmail.search` | Durchsucht Google Mail nach Nachrichten. |
-| `gmail.send` | Sendet eine E-Mail. |
+| `gmail.send` | Sendet eine E-Mail. Mit `replyToMessageId` als Antwort im Mailverlauf, mit Zitat. |
 | `gmail.sendDraft` | Sendet einen bestehenden E-Mail-Entwurf. |
 
 ### Google Drive

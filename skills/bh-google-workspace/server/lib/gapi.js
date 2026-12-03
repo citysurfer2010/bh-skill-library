@@ -23,7 +23,7 @@ async function gapi(method, url, body, extraHeaders) {
   return new Promise((resolve, reject) => {
     const req = https.request(
       { hostname: u.hostname, path: u.pathname + u.search, method, headers },
-      (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve({ status: res.statusCode, body: d })); }
+      (res) => { const d = []; res.on('data', (c) => d.push(c)); res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(d).toString('utf8') })); }
     );
     req.on('error', reject);
     if (bodyStr) req.write(bodyStr);

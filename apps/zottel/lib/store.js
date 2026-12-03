@@ -34,9 +34,9 @@ const activeMessages = (chatId) => all('SELECT * FROM messages WHERE chat_id = ?
 const visibleMessages = (chatId) => all("SELECT id, role, content, tool_name, tool_calls, created_at FROM messages WHERE chat_id = ? AND hidden = 0 AND role IN ('user', 'assistant', 'tool') ORDER BY id", chatId).map(parseMessage);
 const compactUpTo = (chatId, id) => getDb().prepare('UPDATE messages SET compacted = 1 WHERE chat_id = ? AND id <= ?').run(chatId, id);
 
-function addCard(chatId, { tool, args, toolCallId }) {
+function addCard(chatId, { tool, args, toolCallId, hint = null }) {
   const id = newId();
-  getDb().prepare("INSERT INTO cards (id, chat_id, tool, args, tool_call_id, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)").run(id, chatId, tool, JSON.stringify(args), toolCallId, now());
+  getDb().prepare("INSERT INTO cards (id, chat_id, tool, args, tool_call_id, status, created_at, hint) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)").run(id, chatId, tool, JSON.stringify(args), toolCallId, now(), hint);
   return cardById(id);
 }
 const parseCard = (c) => (c ? { ...c, args: JSON.parse(c.args) } : null);
