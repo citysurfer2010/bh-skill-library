@@ -50,3 +50,8 @@
 - Dateien und Fotos (`lib/uploads.js`): Fotos liest das Modell, alles andere `files.text`. Die Datei selbst wird nie gespeichert, ihr Text gilt als Daten und nie als Anweisung.
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
 - Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.
+
+## Internet
+
+- Suche und Seiten lesen über `web_search` und `web_fetch` (Skill bh-websearch). Suchanfragen enthalten keine privaten Angaben, Antworten nennen Quellen.
+- Eine Seite öffnet Zottel ohne Karte nur, wenn die Adresse aus einer Suche oder von der Person kam.
