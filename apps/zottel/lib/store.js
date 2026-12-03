@@ -61,6 +61,8 @@ const parseCard = (c) => (c ? { ...c, args: JSON.parse(c.args) } : null);
 const cardById = (id) => parseCard(plain(getDb().prepare('SELECT * FROM cards WHERE id = ?').get(id)));
 const cardsOf = (chatId) => all('SELECT * FROM cards WHERE chat_id = ? ORDER BY created_at', chatId).map(parseCard);
 const pendingCount = (chatId) => getDb().prepare("SELECT count(*) AS n FROM cards WHERE chat_id = ? AND status = 'pending'").get(chatId).n;
+/** Cards that still wait for an answer or whose action is under way. */
+const openCount = (chatId) => getDb().prepare("SELECT count(*) AS n FROM cards WHERE chat_id = ? AND status IN ('pending', 'running')").get(chatId).n;
 const setCardArgs = (id, args) => getDb().prepare('UPDATE cards SET args = ? WHERE id = ?').run(JSON.stringify(args), id);
 const finishCard = (id, status, result) => getDb().prepare('UPDATE cards SET status = ?, result = ? WHERE id = ?').run(status, result, id);
 
@@ -98,4 +100,4 @@ function createRoutineChat(email, title) {
 const isTrusted = (email, tool) => !!getDb().prepare('SELECT 1 FROM trusted_tools WHERE user_email = ? AND tool = ?').get(email, tool);
 const trust = (email, tool) => getDb().prepare('INSERT OR IGNORE INTO trusted_tools (user_email, tool) VALUES (?, ?)').run(email, tool);
 
-module.exports = { addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };
+module.exports = { openCount, addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };

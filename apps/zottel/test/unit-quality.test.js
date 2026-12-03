@@ -159,3 +159,25 @@ test('nested values sent as text are understood', async () => {
   await agent.sendMessage(chat, ME, 'x');
   assert.deepEqual(sent.map((p) => p.name).sort(), ['nas_list', 'nas_search']);
 });
+
+async function twoCards() {
+  const chat = store.createChat(ME); const release = {}; let rounds = 0;
+  gateway.setRpc(async (e, m, p) => (m === 'tools/list' ? { tools: [] } : new Promise((r) => { release[p.name] = () => r({ content: [{ type: 'text', text: 'ok' }] }); })));
+  llm.setStream(async () => { rounds += 1; return rounds === 1 ? { content: '', toolCalls: [call('1', 'beamer_power', {}), call('2', 'beamer_play', {})] } : { content: 'Fertig', toolCalls: [] }; });
+  await agent.sendMessage(chat, ME, 'x');
+  return { chat, release, rounds: () => rounds, cards: store.cardsOf(chat.id) };
+}
+const tickOn = () => new Promise((r) => setTimeout(r, 20));
+test('no new round while another card is still being carried out', async () => {
+  const t = await twoCards(); assert.equal(t.cards.length, 2);
+  const a = agent.decide(t.cards[0], ME, 'once'); await tickOn();
+  await agent.decide(t.cards[1], ME, 'reject'); assert.equal(t.rounds(), 1);
+  t.release.beamer_power(); await a; assert.equal(t.rounds(), 2);
+  assert.equal(store.activeMessages(t.chat.id).filter((m) => m.role === 'tool').length, 2);
+});
+test('stop during a card action: the action ends, no further round', async () => {
+  const t = await twoCards(); await agent.decide(t.cards[1], ME, 'reject');
+  const a = agent.decide(t.cards[0], ME, 'once'); await tickOn(); agent.stop(t.chat.id); t.release.beamer_power(); await a;
+  assert.equal(t.rounds(), 1); assert.equal(store.cardById(t.cards[0].id).status, 'done');
+  assert.match(store.visibleMessages(t.chat.id).at(-1).content, /^Angehalten/);
+});

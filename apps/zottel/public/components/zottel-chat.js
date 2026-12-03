@@ -11,7 +11,7 @@ window.ZottelChat = (() => {
   }
 
   function start(host, { chatId, me, onChange }) {
-    let id = chatId; let events = null; let live = null; let open = 0; let busy = false; let mode = 'do'; let happyTimer; let againTimer; let stopping = false; let first = true; let loading = null; let queue = []; let lastSeq = 0;
+    let id = chatId; let events = null; let live = null; let open = 0; let busy = false; let mode = 'do'; let happyTimer; let againTimer; let stopping = false; let first = true; let loading = null; let queue = []; let lastSeq = 0; let reconnect;
     const SUGGEST = ['Was steht heute an?', 'Fasse meine neuen Mails zusammen', 'Wann fährt die nächste Bahn?'];
     host.innerHTML = `<div class="zt-page"><header class="zt-head"><span class="zt-mini" data-figure></span><h1 class="zt-title">Zottel</h1><span class="zt-spacer"></span><div class="zt-seg" role="group" aria-label="Modus"><button type="button" data-mode="do" title="Zottel darf nach deiner Bestätigung etwas ändern">Machen</button><button type="button" data-mode="look" title="Zottel liest nur, nichts wird geändert">Nur schauen</button></div><button type="button" class="bh-btn" data-del hidden>Löschen</button></header><div class="zt-log" role="log" aria-live="off" aria-label="Gespräch" tabindex="0"></div><button type="button" class="bh-btn zt-latest" data-latest hidden>Zum Neuesten</button><div class="zt-sr" data-said aria-live="polite"></div><div class="zt-steps" hidden></div><p class="zt-look" hidden>Nur schauen: Zottel liest nur und ändert nichts.</p><div class="zt-status" role="status" aria-live="polite"></div><p class="zt-note" role="alert" hidden></p><div class="zt-files" hidden></div><form class="zt-composer"><input type="file" data-file multiple hidden accept="image/*,.pdf,.docx,.xlsx,.txt,.csv"><button type="button" class="bh-btn zt-attach" data-attach aria-label="Datei oder Foto hinzufügen" title="Datei oder Foto hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea rows="1" aria-label="Nachricht an Zottel" placeholder="Was liegt an?"></textarea><button type="submit" class="bh-btn bh-btn-primary" data-send>Senden</button></form></div>`;
     const $ = (s) => host.querySelector(s);
@@ -27,8 +27,9 @@ window.ZottelChat = (() => {
     let statusTimer;
     const status = (text, fade) => { clearTimeout(statusTimer); const box = $('.zt-status'); box.textContent = text || ''; if (fade) statusTimer = setTimeout(() => { box.textContent = ''; }, 2500); };
     const warn = (m) => { note.textContent = m || ''; note.hidden = !m; };
+    let files = null; const filesBusy = () => !!files?.busy();
     function refreshControls() {
-      send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping;
+      send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping || (!busy && filesBusy());
       input.disabled = open > 0; $('[data-attach]').disabled = open > 0 || busy;
       input.placeholder = open ? 'Erst die Karte beantworten' : 'Was liegt an?';
       $('.zt-look').hidden = mode !== 'look';
@@ -38,34 +39,28 @@ window.ZottelChat = (() => {
     function hello() {
       log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest">${SUGGEST.map((s) => `<button type="button" class="bh-btn" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
     }
-    const fileRow = (names) => (names?.length ? `<p class="zt-sent-files">${names.map((n) => `<span>${esc(n)}</span>`).join('')}</p>` : '');
-    const bubble = (role, content, trail = [], files = []) => `<div class="zt-msg zt-msg--${role}">${role === 'assistant' ? `<span class="zt-face">${ZottelFigure.html('idle')}</span><div class="zt-body">${ZottelThinking.trailHtml(trail, esc)}` : ''}<div class="zt-bubble">${role === 'user' ? `${content ? `<p>${esc(content).replace(/\n/g, '<br>')}</p>` : ''}${fileRow(files)}` : ZottelText.render(content)}</div>${role === 'assistant' ? '</div>' : ''}</div>`;
-    /** Where Zottel looked before each answer, read from the stored tool results. */
-    function withTrails(messages) {
-      let trail = []; const out = [];
-      for (const m of messages) {
-        if (m.role === 'user') trail = [];
-        if (m.role === 'tool') {
-          const parts = m.content.split(/^(?=## [a-z]+_\w+$)/m);
-          const batch = parts.length > 1 || /^## [a-z]+_\w+$/m.test(parts[0]) ? parts.map((x) => [/^## ([a-z]+_\w+)/.exec(x)?.[1], /^.*\nFehler:/.test(x)]) : [[m.tool_name, m.content.startsWith('Fehler:')]];
-          for (const [name, failed] of batch) if (name && ZottelCards.known(name)) trail = ZottelThinking.trailAdd(trail, ZottelCards.area(name), failed);
-        } else if (m.content || m.files) { out.push({ at: m.created_at, html: bubble(m.role, m.content, trail, m.files) }); if (m.role === 'assistant') trail = []; }
-      }
-      return out;
-    }
+    const { bubble, withTrails } = ZottelLog;
     function steps(list) {
       const box = $('.zt-steps'); box.hidden = !list.length || list.every((s) => s.done);
       box.innerHTML = list.map((s) => `<div class="zt-step${s.done ? ' zt-step--done' : ''}"><span aria-hidden="true">${s.done ? '✓' : '○'}</span><span class="zt-sr">${s.done ? 'erledigt: ' : 'offen: '}</span>${esc(s.text)}</div>`).join('');
     }
+    /** The card itself gets the focus, never its button: the next key must not trigger an action. */
+    function focusCard(cardId) {
+      if (!cardId || document.activeElement?.dataset?.edit) return;
+      log.querySelector(`.zt-card[data-card-id="${CSS.escape(cardId)}"]`)?.focus({ preventScroll: true });
+    }
     function draw(data) {
       const items = [...withTrails(data.messages), ...data.cards.map((c) => ({ at: c.created_at, html: ZottelCards.html(c) }))].sort((a, b) => a.at.localeCompare(b.at));
       const top = log.scrollTop; const focus = document.activeElement?.dataset?.card ? { card: document.activeElement.dataset.card, decision: document.activeElement.dataset.decision } : null;
+      const onCard = document.activeElement?.matches?.('.zt-card') && document.activeElement.dataset.cardId;
+      const editors = ZottelLog.openEditors(log);
       endLive(); thinking.reset(); log.innerHTML = items.map((i) => i.html).join('');
       mode = data.chat.mode; open = data.cards.filter((c) => c.status === 'pending').length; busy = data.busy; lastSeq = data.seq || 0;
       if (!busy) stopping = false;
       $('.zt-title').textContent = data.chat.title; steps(data.steps); refreshControls();
       if (first || pinned) toBottom(true); else { log.scrollTop = top; lastTop = top; showLatest(); }
-      if (first && open) log.querySelector('[data-card]')?.focus({ preventScroll: true });
+      ZottelLog.restoreEditors(log, editors);
+      if (onCard || (first && open)) focusCard(onCard || log.querySelector('.zt-card--open')?.dataset.cardId);
       first = false;
       if (focus) log.querySelector(`[data-card="${CSS.escape(focus.card)}"][data-decision="${CSS.escape(focus.decision)}"]`)?.focus({ preventScroll: true });
       if (busy && !open) {
@@ -81,7 +76,7 @@ window.ZottelChat = (() => {
       return loading;
     }
     function activity({ name, state, action }) {
-      if (!ZottelCards.known(name)) return;
+      if (!busy || !ZottelCards.known(name)) return;
       thinking.tool(ZottelCards.area(name), state, action); if (live) endLive(); if (!open) thinking.show();
       status(state === 'failed' ? `${ZottelCards.area(name)} hat nicht geklappt` : `${thinking.label()} …`);
     }
@@ -106,9 +101,11 @@ window.ZottelChat = (() => {
       } else if (e.type === 'card') {
         endLive(); thinking.hide();
         const old = log.querySelector(`[data-card-id="${CSS.escape(e.card.id)}"]`);
+        const editing = old?.querySelector('.zt-editor:not([hidden])') && e.card.status === 'pending';
+        if (editing) return;
         if (old) old.outerHTML = ZottelCards.html(e.card); else log.insertAdjacentHTML('beforeend', ZottelCards.html(e.card));
         toBottom();
-        if (e.card.status === 'pending') { open += 1; refreshControls(); log.querySelector(`[data-card="${CSS.escape(e.card.id)}"]`)?.focus(); }
+        if (e.card.status === 'pending') { open += 1; refreshControls(); focusCard(e.card.id); }
       } else if (e.type === 'error') { busy = false; endLive(); thinking.reset(); stopping = false; status(''); warn(e.message); figure('error'); refreshControls();
       } else if (e.type === 'state') {
         const started = e.state === 'thinking' && !busy; busy = e.state === 'thinking';
@@ -123,7 +120,11 @@ window.ZottelChat = (() => {
       events?.close(); events = new EventSource(`${BASE}/api/chats/${id}/events`);
       // Every (re)connect loads the state: events sent while the line was down are gone.
       events.onopen = () => { if ($('.zt-note').dataset.offline) { warn(''); delete $('.zt-note').dataset.offline; } load().catch((e) => warn(e.message)); };
-      events.onerror = () => { if (busy) { warn('Verbindung unterbrochen. Ich versuche es erneut.'); $('.zt-note').dataset.offline = '1'; } };
+      const source = events;
+      events.onerror = () => {
+        // After an HTTP error the browser gives up for good.
+        if (source.readyState === EventSource.CLOSED && source === events) { clearTimeout(reconnect); reconnect = setTimeout(listen, 3000); }
+        if (busy) { warn('Verbindung unterbrochen. Ich versuche es erneut.'); $('.zt-note').dataset.offline = '1'; } };
       events.onmessage = (m) => onEvent(JSON.parse(m.data));
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden && id && busy && events) load().catch(() => {}); });
@@ -133,9 +134,9 @@ window.ZottelChat = (() => {
       if (mode !== 'do') await api('PATCH', `/chats/${id}`, { mode });
       history.replaceState(null, '', `${BASE}/c/${id}`); log.innerHTML = ''; first = false;
     }
-    const files = ZottelFiles.create({ box: $('.zt-files'), esc, warn, onChange: () => { send.disabled = stopping || files.busy(); }, upload: async (name, blob) => {
+    files = ZottelFiles.create({ box: $('.zt-files'), esc, warn, onChange: () => refreshControls(), upload: async (name, blob, signal) => {
       await ensureChat();
-      const r = await fetch(`${BASE}/api/chats/${id}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob });
+      const r = await fetch(`${BASE}/api/chats/${id}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob, signal });
       const data = await r.json().catch(() => null);
       if (!r.ok) throw new Error(data?.error || (r.status === 413 ? 'Die Datei ist größer als 10 MB' : 'Das Hochladen hat nicht geklappt'));
       return data;
@@ -143,7 +144,7 @@ window.ZottelChat = (() => {
     $('[data-file]').addEventListener('change', (e) => { files.add([...e.target.files]); e.target.value = ''; });
     host.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
     host.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); if (!busy && !open) files.add([...e.dataTransfer.files]); } });
-    input.addEventListener('paste', (e) => { if (e.clipboardData.files.length) { e.preventDefault(); files.add([...e.clipboardData.files]); } });
+    input.addEventListener('paste', (e) => { if (e.clipboardData.files.length) { e.preventDefault(); if (!busy && !open) files.add([...e.clipboardData.files]); } });
     async function submit(text) {
       const value = text.trim(); const sent = files.ready(); if (files.busy() || (!value && !sent.length) || busy || open) return;
       warn(''); let connectLater = false;
