@@ -143,3 +143,19 @@ test('watch: a question without an answer counts as silent', () => {
   store.addMessage(chat.id, { role: 'user', content: 'Hallo?' });
   assert.equal(watch.stats(Date.now() + 3600_000).silent, 1); getDb().prepare('DELETE FROM chats WHERE id = ?').run(chat.id);
 });
+
+test('a call without a real tool never becomes a card', async () => {
+  const chat = store.createChat(ME);
+  setup([{ calls: [call('1', '', {})] }, { calls: [call('2', 'erfunden_send', {})] }, { calls: [call('3', 'google_gmail_send', {})] }, { calls: [call('4', 'google_gmail_send', 'kein Objekt')] }], found);
+  gateway.setRpc(async () => ({ tools: [{ name: 'google_gmail_send', description: '', inputSchema: { required: ['to', 'body'] } }] }));
+  await agent.sendMessage(chat, ME, 'x');
+  assert.equal(store.cardsOf(chat.id).length, 0);
+  const said = store.activeMessages(chat.id).filter((m) => m.role === 'tool').map((m) => m.content);
+  assert.match(said[0], /Name des Werkzeugs fehlt/); assert.match(said[1], /gibt es nicht/); assert.match(said[2], /fehlen Angaben: to, body/); assert.match(said[3], /Objekt/);
+});
+test('nested values sent as text are understood', async () => {
+  const chat = store.createChat(ME);
+  const sent = setup([{ calls: [{ id: '1', type: 'function', function: { name: 'use_tool', arguments: JSON.stringify({ calls: JSON.stringify([{ name: 'nas_search', arguments: { q: 'a' } }, { name: 'nas_list' }]) }) } }] }], found);
+  await agent.sendMessage(chat, ME, 'x');
+  assert.deepEqual(sent.map((p) => p.name).sort(), ['nas_list', 'nas_search']);
+});

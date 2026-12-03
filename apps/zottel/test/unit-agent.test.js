@@ -23,7 +23,7 @@ function script(...replies) {
 function tools(handler) {
   const calls = [];
   gateway.setRpc(async (email, method, params) => {
-    if (method === 'tools/list') return { tools: [{ name: 'google_gmail_send', description: 'send a mail', inputSchema: {} }, { name: 'icloud_events', description: 'list calendar events', inputSchema: {} }] };
+    if (method === 'tools/list') return { tools: [{ name: 'google_gmail_send', description: 'send a mail', inputSchema: {} }, { name: 'icloud_events', description: 'list calendar events', inputSchema: {} }, { name: 'beamer_power', description: 'projector', inputSchema: {} }] };
     calls.push([email, params.name, params.arguments]);
     return handler ? handler(params) : { content: [{ type: 'text', text: 'ok' }] };
   });

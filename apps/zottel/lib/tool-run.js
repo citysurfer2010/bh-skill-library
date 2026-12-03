@@ -13,7 +13,25 @@ const MAX_BATCH = 6;
 const LOOK_ONLY = 'Du bist im Modus „Nur schauen“. Änderungen sind dort nicht möglich. Sag dem User, dass er auf „Machen“ wechseln kann.';
 
 const clip = (text, limit = RESULT_LIMIT) => (text.length > limit ? `${text.slice(0, limit)}\n[gekürzt]` : text);
-function parseArgs(call) { try { return JSON.parse(call.function.arguments || '{}'); } catch { return null; } }
+const fromText = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
+/** Models sometimes send nested values as text, or the name of a tool instead of use_tool. */
+function parseArgs(call) {
+  const args = fromText(call.function.arguments || '{}');
+  if (!args || typeof args !== 'object') return null;
+  return call.function.name === 'use_tool' ? { ...args, calls: fromText(args.calls), arguments: fromText(args.arguments) } : args;
+}
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A call without a real tool must never become a card. An unreachable catalog does not block known names. */
+async function problemWith(email, name, args) {
+  if (!name) return 'Fehler: Der Name des Werkzeugs fehlt. Rufe use_tool mit name und arguments auf.';
+  if (args !== undefined && args !== null && !isObject(args)) return 'Fehler: arguments muss ein Objekt sein.';
+  const catalog = await gateway.listTools(email).catch(() => []);
+  const tool = catalog.find((t) => t.name === name);
+  if (catalog.length && !tool) return `Fehler: Das Werkzeug „${name}“ gibt es nicht. Suche mit find_tools.`;
+  const missing = (tool?.inputSchema?.required || []).filter((k) => args?.[k] === undefined || args[k] === '');
+  return missing.length ? `Fehler: Es fehlen Angaben: ${missing.join(', ')}.` : null;
+}
 
 async function runPlatformTool(chat, email, name, args, action = false) {
   publish(chat.id, { type: 'tool', state: 'start', name, action });
@@ -49,6 +67,8 @@ async function runCall(chat, email, call) {
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
   const name = String(args.name || '');
   const toolArgs = args.arguments || {};
+  const problem = await problemWith(email, name, args.arguments);
+  if (problem) return { content: problem, name: name || fn };
   const safe = isSafe(name, toolArgs);
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
