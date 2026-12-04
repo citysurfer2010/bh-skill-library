@@ -4,6 +4,7 @@
 
 - Solltemperaturen lassen sich ändern, von 7 bis 30 Grad in halben Schritten und immer befristet. Quelle: Matti, 09.11.2026.
 - Der aktive Heizplan wird angezeigt, aber nicht umgeschaltet.
+- Freigegeben für alle Nutzer der Plattform, auch die Kinder (Matti 04.12.2026). Umstellen nur nach Bestätigung auf der Zottel-Karte und immer befristet.
 - Zugang über den Web-Login des Familienkontos (`home.netatmo.com`), wie von Matti am 09.11.2026 vorgegeben. Zugangsdaten nur in der `.env`.
 - Ein Raum liefert Isttemperatur, Sollwert, Modus, Heizbetrieb, offenes Fenster, Erreichbarkeit und schwache Batterie.
 - Schwach heißt: Ein Ventil des Raums meldet `low` oder `very_low`.
