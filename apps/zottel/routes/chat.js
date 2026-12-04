@@ -2,6 +2,7 @@
 /** Zottel API. Every chat and card belongs to the signed-in user; foreign ids answer 404. */
 const express = require('express');
 const mailCard = require('../lib/mail-card');
+const eventCard = require('../lib/event-card');
 const gateway = require('../lib/gateway');
 const store = require('../lib/store');
 const agent = require('../lib/agent');
@@ -88,10 +89,11 @@ function buildRouter() {
   });
   // Changes in the composer are kept, so a reload loses nothing. Nothing is sent here.
   r.patch('/cards/:id', card, (req, res) => {
-    if (!req.card.mail || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
+    if (!(req.card.mail || req.card.event) || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
     const edits = req.body?.args;
     if (!edits || typeof edits !== 'object' || Object.values(edits).some((v) => typeof v !== 'string' || v.length > 60_000)) return res.status(400).json({ error: 'Ungültige Angaben' });
-    store.setCardArgs(req.card.id, mailCard.compose(req.card.args, edits));
+    if (req.card.event) { const wrong = eventCard.problem(req.card.tool, req.card.args, edits); if (wrong) return res.status(400).json({ error: wrong }); }
+    store.setCardArgs(req.card.id, req.card.event ? eventCard.compose(req.card.tool, req.card.args, edits) : mailCard.compose(req.card.args, edits));
     return res.status(204).end();
   });
   r.post('/cards/:id', card, (req, res) => {
@@ -100,7 +102,8 @@ function buildRouter() {
     const { decision, args } = req.body || {};
     if (!['once', 'always', 'reject'].includes(decision)) return res.status(400).json({ error: 'Unbekannte Antwort' });
     const wrong = card.mail && decision !== 'reject' ? mailCard.problem({ to: card.args.to, cc: card.args.cc || '', bcc: card.args.bcc || '', ...args }) : null;
-    if (wrong) return res.status(400).json({ error: wrong });
+    const wrongEvent = card.event && decision !== 'reject' ? eventCard.problem(card.tool, card.args, args) : null;
+    if (wrong || wrongEvent) return res.status(400).json({ error: wrong || wrongEvent });
     agent.decide(card, req.user.email, decision, args).catch((e) => console.error(`[zottel] ${e.message}`));
     return res.status(202).end();
   });

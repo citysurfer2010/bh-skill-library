@@ -30,3 +30,11 @@ test('a missing draft is an error, not an empty mail', async () => {
   assert.equal(r.isError, true);
   assert.match(asked.at(-1), /drafts\/x%2F..%2Fy/);
 });
+
+const find = require('../tools/gmail/find-address.js');
+test('addresses from mail headers: names with commas, plain addresses, best match first', () => {
+  assert.deepEqual(find.addresses('"Lindner, Eva" <Eva@A.de>, b@c.de'), [{ name: 'Lindner, Eva', email: 'eva@a.de' }, { name: '', email: 'b@c.de' }]);
+  const h = [{ value: 'Eva Lindner <eva@a.de>', date: '2026-11-01' }, { value: 'Eva Lindner <eva@a.de>, Max <max@a.de>', date: '2026-12-01' }, { value: 'Eva Meier <meier@x.de>', date: '2026-12-02' }];
+  assert.deepEqual(find.rank(h, 'eva lindner'), [{ name: 'Eva Lindner', email: 'eva@a.de', count: 2, last: '2026-12-01' }]);
+  assert.deepEqual(find.rank(h, 'eva').map((x) => x.email), ['eva@a.de', 'meier@x.de']);
+});

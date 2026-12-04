@@ -101,7 +101,7 @@ window.ZottelChat = (() => {
       } else if (e.type === 'card') {
         endLive(); thinking.hide();
         const old = log.querySelector(`[data-card-id="${CSS.escape(e.card.id)}"]`);
-        const editing = old?.matches('.zt-mail--edit, :has(.zt-editor:not([hidden]))') && e.card.status === 'pending';
+        const editing = old?.matches('.zt-mail--edit, .zt-event--edit, :has(.zt-editor:not([hidden]))') && e.card.status === 'pending';
         if (editing) return;
         if (old) old.outerHTML = ZottelCards.html(e.card); else log.insertAdjacentHTML('beforeend', ZottelCards.html(e.card));
         ZottelMail.hydrate(log); toBottom();
@@ -171,7 +171,7 @@ window.ZottelChat = (() => {
       if (b.dataset.card) {
         if (!ZottelMail.ready(b)) return;
         const section = b.closest('.zt-card'); section.dataset.sent = '1';
-        const args = b.dataset.decision === 'reject' ? null : ZottelMail.values(section) || (b.dataset.decision === 'once' ? ZottelCards.edits(section) : null);
+        const args = b.dataset.decision === 'reject' ? null : ZottelEvent.values(section) || ZottelMail.values(section) || (b.dataset.decision === 'once' ? ZottelCards.edits(section) : null);
         host.querySelectorAll(`[data-card="${CSS.escape(b.dataset.card)}"]`).forEach((x) => { x.disabled = true; });
         open = Math.max(0, open - 1); busy = true; refreshControls();
         if (!open) { figure('think'); thinking.begin(); }

@@ -48,4 +48,4 @@ async function createEvent(args, api = require('../../../bh-google-workspace/ser
   if (r.status !== 200 && r.status !== 201) throw new Error(`Google antwortet ${r.status}`);
   return { id: r.data.id, link: r.data.htmlLink, summary: r.data.summary, invited };
 }
-module.exports = { buildEvent, createEvent };
+module.exports = { buildEvent, createEvent, when, guests };

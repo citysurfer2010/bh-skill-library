@@ -238,3 +238,42 @@ test('web: pages from a search or the person open directly, other addresses neve
   assert.deepEqual(sent.map((p) => p.arguments.url || p.name), ['web_search', 'https://a.example/treffer', 'https://b.example/person']);
   assert.equal(store.cardsOf(chat.id).length, 0); assert.match(store.activeMessages(chat.id).filter((m) => m.role === 'tool').at(-1).content, /weder aus einer Suche/);
 });
+
+test('event cards: one shape for all calendar tools, written back under their own names', () => {
+  const ev = require('../lib/event-card');
+  const g = { summary: 'Essen', startDateTime: '2026-12-10T18:00:00+01:00', endDateTime: '2026-12-10T20:00:00+01:00', attendees: ['a@b.de'] };
+  assert.deepEqual(ev.view({ tool: 'google_calendar_createEvent', args: g }), { kind: 'create', calendar: 'Dein Google-Kalender', allDay: false, summary: 'Essen', start: '2026-12-10T18:00', end: '2026-12-10T20:00', location: '', description: '', guests: 'a@b.de', guestsKnown: true, informs: true });
+  assert.deepEqual(ev.compose('google_calendar_createEvent', g, { summary: 'Essen', start: '2026-12-10T19:00', end: '2026-12-10T20:00', guests: 'a@b.de, C@d.de c@d.de', location: '', description: '' }),
+    { ...g, startDateTime: '2026-12-10T19:00:00', endDateTime: '2026-12-10T20:00:00', timeZone: 'Europe/Berlin', attendees: ['a@b.de', 'c@d.de'] });
+  const day = { summary: 'Urlaub', startDate: '2026-12-20', endDate: '2026-12-24' };
+  assert.equal(ev.view({ tool: 'google_calendar_createEvent', args: day }).end, '2026-12-23');
+  assert.equal(ev.compose('google_calendar_createEvent', day, { end: '2026-12-27' }).endDate, '2026-12-28');
+  const fam = { summary: 'Kino', date: '2026-12-12' };
+  assert.equal(ev.view({ tool: 'familycal_new_event', args: fam }).calendar, 'Familienkalender');
+  assert.deepEqual(ev.compose('familycal_new_event', fam, { end: '2026-12-13' }), { ...fam, endDate: '2026-12-13' });
+  assert.deepEqual(ev.compose('familycal_new_update_event', { eventId: 'e1', location: 'Kino' }, { summary: '', start: '', end: '', location: 'Zoo', guests: '', description: '' }), { eventId: 'e1', location: 'Zoo' });
+  assert.equal(ev.view({ tool: 'familycal_new_update_event', args: { eventId: 'e1' } }).informs, true);
+  assert.equal(ev.view({ tool: 'google_calendar_updateEvent', args: { eventId: 'e1' } }).informs, false);
+});
+
+test('event cards: wrong input is named before anything happens', () => {
+  const { problem } = require('../lib/event-card');
+  const g = { summary: 'Essen', startDateTime: '2026-12-10T18:00:00', endDateTime: '2026-12-10T20:00:00' };
+  assert.equal(problem('google_calendar_createEvent', g, { guests: '"x" <a@b.de>' }), 'Diese Adresse stimmt nicht: "x"');
+  assert.match(problem('google_calendar_createEvent', g, { end: '2026-12-10T17:00' }), /vor dem Beginn/);
+  assert.match(problem('google_calendar_createEvent', g, { summary: ' ' }), /Titel/);
+  assert.match(problem('familycal_new_event', { summary: 'X', date: '2026-12-12' }, { start: '12.12.2026' }), /TT.MM/);
+  assert.equal(problem('google_calendar_createEvent', g, { guests: 'a@b.de; c@d.de' }), null);
+  assert.equal(problem('google_gmail_send', {}, { x: 1 }), null);
+});
+
+test('an event card: the person changes the time, the model learns the final version', async () => {
+  const chat = store.createChat(ME);
+  const ARGS = { summary: 'Essen', start: '2026-12-10T18:00', attendees: ['a@b.de'] };
+  const sent = setup([{ calls: [call('1', 'familycal_new_event', ARGS)] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'Trag ein'); const [card] = store.cardsOf(chat.id);
+  assert.equal(card.event.guests, 'a@b.de');
+  await agent.decide(card, ME, 'once', { start: '2026-12-10T19:00', end: '2026-12-10T21:00' });
+  assert.deepEqual(sent[0].arguments, { ...ARGS, start: '2026-12-10T19:00', end: '2026-12-10T21:00' });
+  assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /So hat der User den Termin bestätigt[\s\S]*Beginn: 2026-12-10T19:00/);
+});

@@ -2,6 +2,7 @@
 /** Everything Zottel remembers, per user. Every read is scoped to the owner of the chat. */
 const crypto = require('crypto');
 const mailCard = require('./mail-card');
+const eventCard = require('./event-card');
 const { getDb } = require('./db');
 
 const now = () => new Date().toISOString();
@@ -62,7 +63,9 @@ function parseCard(c) {
   if (!c) return null;
   const card = { ...c, args: JSON.parse(c.args) };
   const mail = mailCard.view(card);
-  return mail ? { ...card, mail } : card;
+  if (mail) return { ...card, mail };
+  const event = eventCard.view(card);
+  return event ? { ...card, event } : card;
 }
 const cardById = (id) => parseCard(plain(getDb().prepare('SELECT * FROM cards WHERE id = ?').get(id)));
 const cardsOf = (chatId) => all('SELECT * FROM cards WHERE chat_id = ? ORDER BY created_at', chatId).map(parseCard);
