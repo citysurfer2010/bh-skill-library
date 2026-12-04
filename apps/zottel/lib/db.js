@@ -69,6 +69,8 @@ function migrate(conn) {
     CREATE INDEX IF NOT EXISTS idx_runs_ended ON runs(ended_at);
     CREATE TABLE IF NOT EXISTS watchers (user_email TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS card_files (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_card_files_card ON card_files(card_id);
     CREATE TABLE IF NOT EXISTS profiles (user_email TEXT PRIMARY KEY, setup_chat_id TEXT, created_at TEXT NOT NULL);
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.

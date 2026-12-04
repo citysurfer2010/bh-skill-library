@@ -51,7 +51,8 @@
 - Termin-Karten sind ein Formular: Titel, Beginn, Ende, Ort, Gäste und Beschreibung direkt änderbar, Kalender sichtbar. Die Karte sagt, ob Einladungen oder Änderungsmails an Gäste gehen. Gilt für Google-Kalender und Familienkalender (anlegen und ändern). Löschen im Familienkalender braucht den genauen Titel, die Karte zeigt ihn.
 - Gäste-Adressen kommen aus `google_gmail_findAddress` (bisherige Mails) oder den iCloud-Kontakten, nie geraten.
 - Eine Antwort ohne `replyToMessageId` geht einmal an das Modell zurück.
-- Beim Senden eines gespeicherten Entwurfs zeigt die Karte ihn vollständig (HTML-Teil), aber nur lesend. „Senden“ wird erst klickbar, wenn der Entwurf geladen ist.
+- Anhänge auf der Mail-Karte lassen sich entfernen und hinzufügen (neue zusammen höchstens 10 MB). Neue Dateien liegen nur bis zur Antwort auf die Karte in `card_files` und werden danach gelöscht. „Senden“ wartet, bis alle hochgeladen sind.
+- Ein gespeicherter Gmail-Entwurf wird auf der Karte zum Composer. Unverändert wird er so gesendet, wie er in Gmail steht. Geändert schreibt Zottel ihn erst mit `gmail.updateDraft` zurück (bleibt im Verlauf, behaltene Anhänge werden übernommen), dann wird er gesendet. „Senden“ wird erst klickbar, wenn der Entwurf geladen ist.
 - Texte auf einer anderen offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.
 - Dateien und Fotos (`lib/uploads.js`): Fotos liest das Modell, alles andere `files.text`. Die Datei selbst wird nie gespeichert, ihr Text gilt als Daten und nie als Anweisung.
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.

@@ -24,6 +24,10 @@ function sameOrigin(req, res, next) {
   return res.status(403).json({ error: 'Falsche Herkunft' });
 }
 
+const FILE_MAX = 10 * 1024 * 1024;
+const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', zip: 'application/zip', ics: 'text/calendar' };
+const mimeOf = (name) => MIME[String(name).split('.').pop().toLowerCase()] || 'application/octet-stream';
+
 function buildRouter() {
   const r = express.Router();
   r.use(sameOrigin);
@@ -84,16 +88,32 @@ function buildRouter() {
       if (replyToMessageId && req.card.mail) return res.json(JSON.parse(await gateway.callTool(req.user.email, 'google_gmail_getQuote', { messageId: replyToMessageId })));
       if (!draftId || !/_sendDraft$/.test(req.card.tool)) return res.status(404).json({ error: 'Keine E-Mail' });
       const d = JSON.parse(await gateway.callTool(req.user.email, 'google_gmail_getDraft', { draftId }));
-      return res.json({ ...d, body: undefined, html: mailCard.view({ tool: 'google_gmail_send', args: d }).html });
+      const old = d.attachments.map((a) => ({ key: `d${a.index}`, name: a.filename, source: '' }));
+      const c = req.card.args.compose;
+      if (!c) return res.json({ ...d, body: undefined, html: mailCard.view({ tool: 'google_gmail_send', args: d }).html, files: old });
+      // Changes made on the card win until it is sent.
+      return res.json({ to: c.to || '', cc: c.cc || '', bcc: c.bcc || '', subject: c.subject || '', html: c.body, files: [...old.filter((a) => c.keep.includes(Number(a.key.slice(1)))), ...c.attachments.map((a) => ({ key: a.key, name: a.filename, source: 'neu' }))] });
     } catch (e) { console.error(`[zottel] mail preview: ${e.message}`); return res.status(502).json({ error: 'Die E-Mail ließ sich nicht laden' }); }
+  });
+  const takesFiles = (c) => c.status === 'pending' && (c.mail || mailCard.isDraft(c.tool));
+  // A file for a mail card. Stored only until the card is answered; nothing is sent here.
+  r.post('/cards/:id/files', card, express.raw({ type: 'application/octet-stream', limit: FILE_MAX }), (req, res) => {
+    if (!takesFiles(req.card)) return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Die Datei ist leer' });
+    if (store.cardFiles(req.card.id).reduce((n, f) => n + f.size, req.body.length) > FILE_MAX) return res.status(413).json({ error: 'Zusammen höchstens 10 MB an neuen Anhängen' });
+    const name = uploads.cleanName(req.query.name);
+    return res.status(201).json(store.addCardFile(req.card.id, name, mimeOf(name), req.body));
   });
   // Changes in the composer are kept, so a reload loses nothing. Nothing is sent here.
   r.patch('/cards/:id', card, (req, res) => {
-    if (!(req.card.mail || req.card.event) || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
+    if (!(req.card.mail || req.card.event || takesFiles(req.card)) || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
     const edits = req.body?.args;
     if (!edits || typeof edits !== 'object' || Object.values(edits).some((v) => typeof v !== 'string' || v.length > 60_000)) return res.status(400).json({ error: 'Ungültige Angaben' });
     if (req.card.event) { const wrong = eventCard.problem(req.card.tool, req.card.args, edits); if (wrong) return res.status(400).json({ error: wrong }); }
-    store.setCardArgs(req.card.id, req.card.event ? eventCard.compose(req.card.tool, req.card.args, edits) : mailCard.compose(req.card.args, edits));
+    if (!req.card.event) { const wrong = mailCard.problem(edits); if (wrong) return res.status(400).json({ error: wrong }); }
+    const files = store.cardFiles(req.card.id);
+    const next = req.card.event ? eventCard.compose(req.card.tool, req.card.args, edits) : req.card.mail ? mailCard.compose(req.card.args, edits, files) : { ...req.card.args, compose: mailCard.composeDraft(edits, files) };
+    store.setCardArgs(req.card.id, next);
     return res.status(204).end();
   });
   r.post('/cards/:id', card, (req, res) => {
@@ -101,7 +121,7 @@ function buildRouter() {
     if (card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });
     const { decision, args } = req.body || {};
     if (!['once', 'always', 'reject'].includes(decision)) return res.status(400).json({ error: 'Unbekannte Antwort' });
-    const wrong = card.mail && decision !== 'reject' ? mailCard.problem({ to: card.args.to, cc: card.args.cc || '', bcc: card.args.bcc || '', ...args }) : null;
+    const wrong = (card.mail || (mailCard.isDraft(card.tool) && args)) && decision !== 'reject' ? mailCard.problem({ to: card.args.to || card.args.compose?.to || '', cc: card.args.cc || '', bcc: card.args.bcc || '', ...args }) : null;
     const wrongEvent = card.event && decision !== 'reject' ? eventCard.problem(card.tool, card.args, args) : null;
     if (wrong || wrongEvent) return res.status(400).json({ error: wrong || wrongEvent });
     agent.decide(card, req.user.email, decision, args).catch((e) => console.error(`[zottel] ${e.message}`));

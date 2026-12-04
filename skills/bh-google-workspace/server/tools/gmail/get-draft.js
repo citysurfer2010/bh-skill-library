@@ -11,5 +11,5 @@ module.exports = { name: 'gmail.getDraft', description: 'Reads a stored email dr
   // The HTML part is what the recipient sees; the plain part only if there is none.
   const html = (p) => (p?.mimeType === 'text/html' && p.body?.data ? decodeBase64Url(p.body.data) : (p?.parts || []).map(html).find(Boolean));
   const body = html(payload) || extractBody(payload);
-  return ok(JSON.stringify({ to: h.to || '', cc: h.cc || '', bcc: h.bcc || '', subject: h.subject || '', body, html: /<(p|div|br|table|span|html)\b/i.test(body), attachments: listAttachments(payload).map(({ filename }) => ({ filename })) }));},
+  return ok(JSON.stringify({ to: h.to || '', cc: h.cc || '', bcc: h.bcc || '', subject: h.subject || '', body, html: /<(p|div|br|table|span|html)\b/i.test(body), attachments: listAttachments(payload).map(({ filename, mimeType, size }, index) => ({ index, filename, mimeType, size })) }));},
 };
