@@ -33,6 +33,7 @@ test('Löschen nur mit dem richtigen Titel', async () => {
 
 test('Liste: mit Id, Berliner Zeit, letzter Tag, Suche und Serien markiert', () => {
   const items = [OLD, { id: 'e2', summary: 'Urlaub', start: { date: '2026-12-20' }, end: { date: '2026-12-24' }, location: 'Ostsee' }, { id: 'e3_x', recurringEventId: 'e3', summary: 'Training', start: { dateTime: '2026-12-11T17:00:00Z' }, end: { dateTime: '2026-12-11T18:00:00Z' } }, { id: 'e4', status: 'cancelled' }];
-  assert.deepEqual(list(items).map((e) => [e.id, e.start, e.end, !!e.series]), [['e1', '2026-12-10T18:00', '2026-12-10T20:00', false], ['e2', '2026-12-20', '2026-12-23', false], ['e3_x', '2026-12-11T18:00', '2026-12-11T19:00', true]]);
+  assert.deepEqual(list(items).map((e) => e.id), ['e1', 'e2']);
+  assert.deepEqual(list(items, '', true).map((e) => [e.id, e.start, e.end, !!e.series]), [['e1', '2026-12-10T18:00', '2026-12-10T20:00', false], ['e2', '2026-12-20', '2026-12-23', false], ['e3_x', '2026-12-11T18:00', '2026-12-11T19:00', true]]);
   assert.deepEqual(list(items, 'ostsee').map((e) => e.id), ['e2']);
 });

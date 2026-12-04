@@ -17,7 +17,7 @@
 - Ohne neues Ende behält ein verschobener Termin seine Dauer.
 - Serientermine (Geburtstage, Training) werden hier nie geändert oder gelöscht, nur im Kalender selbst.
 - Löschen verlangt den genauen Titel, damit niemand einen anderen Termin löscht als den gezeigten.
-- `events` liest bis 120 Tage voraus, mit Id und Serien-Markierung; `upcoming` bleibt fürs Startbild unverändert.
+- `events` liest bis 120 Tage voraus, mit Id; Serien nur mit `withSeries`, sonst verdrängen Geburtstage die einmaligen Termine; `upcoming` bleibt fürs Startbild unverändert.
 
 ## A1-Termine (Matti, 09.11.2026)
 
