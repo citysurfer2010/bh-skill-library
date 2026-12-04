@@ -75,6 +75,16 @@ const openCount = (chatId) => getDb().prepare("SELECT count(*) AS n FROM cards W
 const setCardArgs = (id, args) => getDb().prepare('UPDATE cards SET args = ? WHERE id = ?').run(JSON.stringify(args), id);
 const finishCard = (id, status, result) => getDb().prepare('UPDATE cards SET status = ?, result = ? WHERE id = ?').run(status, result, id);
 
+/** Files added to a mail card. They live only until the card is answered. */
+function addCardFile(cardId, name, mime, data) {
+  const id = newId();
+  getDb().prepare('INSERT INTO card_files (id, card_id, name, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, cardId, name, mime, data.length, data, now());
+  return { id, name, size: data.length };
+}
+const cardFiles = (cardId) => all('SELECT id, name, mime, size FROM card_files WHERE card_id = ? ORDER BY created_at', cardId);
+const cardFileData = (cardId, id) => { const row = getDb().prepare('SELECT data FROM card_files WHERE card_id = ? AND id = ?').get(cardId, id); return row ? Buffer.from(row.data) : null; };
+const dropCardFiles = (cardId) => getDb().prepare('DELETE FROM card_files WHERE card_id = ?').run(cardId);
+
 function setSteps(chatId, steps) {
   const db = getDb();
   db.exec('BEGIN IMMEDIATE');
@@ -109,4 +119,4 @@ function createRoutineChat(email, title) {
 const isTrusted = (email, tool) => !!getDb().prepare('SELECT 1 FROM trusted_tools WHERE user_email = ? AND tool = ?').get(email, tool);
 const trust = (email, tool) => getDb().prepare('INSERT OR IGNORE INTO trusted_tools (user_email, tool) VALUES (?, ?)').run(email, tool);
 
-module.exports = { openCount, addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };
+module.exports = { addCardFile, cardFiles, cardFileData, dropCardFiles, openCount, addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };

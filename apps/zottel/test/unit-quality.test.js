@@ -282,3 +282,36 @@ test('school questions find the timetable tools', () => {
   assert.match(require('../lib/tool-search').termsOf('Fällt morgen Schule aus?').map((t) => t.word).join(' '), /webuntis/);
   assert.match(require('../lib/prompt').BASE || require('fs').readFileSync(require.resolve('../lib/prompt'), 'utf8'), /webuntis tools first/);
 });
+
+test('mail attachments: kept, removed and added on the card, sent with their content', () => {
+  const mc = require('../lib/mail-card');
+  const args = { to: 'a@b.de', subject: 'S', body: 'x', attachments: [{ filename: 'alt.pdf', localPath: '/srv/a.pdf' }, { filename: 'zwei.pdf', content: 'QQ==' }] };
+  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'alt.pdf', source: 'Datei: /srv/a.pdf' }, { key: 'a1', name: 'zwei.pdf', source: '' }]);
+  const files = [{ id: 'F1', name: 'neu.pdf', mime: 'application/pdf', size: 3 }];
+  const out = mc.compose(args, { attachments: JSON.stringify(['a1', 'f:F1', 'f:fremd']) }, files);
+  assert.deepEqual(out.attachments, [{ filename: 'zwei.pdf', content: 'QQ==', key: 'a1' }, { key: 'f:F1', filename: 'neu.pdf', mimeType: 'application/pdf', fileRef: 'F1' }]);
+  assert.deepEqual(mc.compose(out, { attachments: '[]' }, files).attachments, undefined);
+  assert.deepEqual(mc.materialize(out, () => Buffer.from('abc')).attachments, [{ filename: 'zwei.pdf', content: 'QQ==' }, { filename: 'neu.pdf', mimeType: 'application/pdf', content: 'YWJj' }]);
+  assert.match(mc.problem({ attachments: '{x' }), /Anhänge/);
+  assert.deepEqual(mc.composeDraft({ to: 'a@b.de', subject: 'S', body: '<p>x</p>', attachments: JSON.stringify(['d1', 'f:F1']) }, files).keep, [1]);
+});
+
+test('a changed draft is written into Gmail first, then sent; files are gone afterwards', async () => {
+  const chat = store.createChat(ME);
+  const sent = setup([{ calls: [call('1', 'google_gmail_sendDraft', { draftId: 'D1' })] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'Schick den Entwurf'); const [card] = store.cardsOf(chat.id);
+  const f = store.addCardFile(card.id, 'neu.txt', 'text/plain', Buffer.from('hallo'));
+  await agent.decide(card, ME, 'once', { to: 'a@b.de', cc: '', bcc: '', subject: 'Neu', body: '<p>Neu</p>', attachments: JSON.stringify(['d0', `f:${f.id}`]) });
+  assert.deepEqual(sent.map((p) => p.name), ['google_gmail_updateDraft', 'google_gmail_sendDraft']);
+  assert.deepEqual(sent[0].arguments, { draftId: 'D1', to: 'a@b.de', subject: 'Neu', body: '<p>Neu</p>', html: true, keepAttachments: [0], attachments: [{ filename: 'neu.txt', mimeType: 'text/plain', content: Buffer.from('hallo').toString('base64') }] });
+  assert.deepEqual(sent[1].arguments, { draftId: 'D1' });
+  assert.equal(store.cardFiles(card.id).length, 0);
+  assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /Entwurf vor dem Senden geändert[\s\S]*Anhänge: neu\.txt/);
+});
+
+test('an untouched draft is sent as it is', async () => {
+  const chat = store.createChat(ME);
+  const sent = setup([{ calls: [call('1', 'google_gmail_sendDraft', { draftId: 'D2' })] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'Schick'); await agent.decide(store.cardsOf(chat.id)[0], ME, 'once');
+  assert.deepEqual(sent.map((p) => p.name), ['google_gmail_sendDraft']);
+});

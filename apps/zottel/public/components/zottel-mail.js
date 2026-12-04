@@ -14,21 +14,23 @@ window.ZottelMail = (() => {
     return `<label class="zt-mail-row"${!v && (k === 'cc' || k === 'bcc') ? ' hidden' : ''}><span>${label}</span><input data-mail="${k}" value="${esc(v)}" maxlength="2000" autocomplete="off"${k === 'subject' ? '' : ' inputmode="email" spellcheck="false"'}></label>`;
   };
   const more = (card) => [['cc', 'Kopie'], ['bcc', 'Blindkopie']].filter(([k]) => !card.args[k]).map(([k, l]) => `<button type="button" class="zt-mail-more" data-more="${k}">${l} hinzufügen</button>`).join('');
-  const source = (a) => (a.localPath ? ` (Datei: ${a.localPath})` : '');
-  const files = (card) => (Array.isArray(card.args.attachments) && card.args.attachments.length ? `<p class="zt-sent-files">Anhang: ${card.args.attachments.map((a) => `<span>${esc((a.filename || 'Datei') + source(a))}</span>`).join('')}</p>` : '');
   const bar = () => `<div class="zt-mail-bar" role="toolbar" aria-label="Formatierung">${TOOLS.map(([c, l, t]) => `<button type="button" data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`).join('')}</div><div class="zt-mail-link" hidden><input type="url" aria-label="Adresse des Links" placeholder="https://"><button type="button" class="bh-btn" data-link-ok>Einfügen</button></div>`;
+
+  /** Fields, toolbar, text, attachments and the quoted mail; editable or read-only. */
+  function inner(card, html, files, edit) {
+    return `<div class="zt-mail-fields">${FIELDS.map(row(card, edit)).join('')}${edit ? `<div class="zt-mail-mores">${more(card)}</div>` : ''}</div>${edit ? bar() : ''}<div class="zt-mail-body"${edit ? ' contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text der E-Mail" data-mail="body"' : ''}>${html}</div>${ZottelMailFiles.html(files, edit)}${card.args.replyToMessageId ? `<details class="zt-mail-quote" data-quote="${esc(card.id)}"><summary>Bisherige E-Mail (steht unter deiner Antwort)</summary><div>Wird geladen …</div></details>` : ''}`;
+  }
 
   /** foot: the buttons or the state line, built by the card component. */
   function html(card, { title, foot, warn }) {
     const open = card.status === 'pending';
     const draft = !card.mail;
     const edit = open && !draft;
-    const body = draft ? (open ? `<div data-draft="${esc(card.id)}"><p class="zt-card-hint">Entwurf wird geladen …</p></div>` : '<p class="zt-card-hint">Gespeicherter Gmail-Entwurf</p>')
-      : `<div class="zt-mail-fields">${FIELDS.map(row(card, edit)).join('')}${edit ? `<div class="zt-mail-mores">${more(card)}</div>` : ''}</div>${edit ? bar() : ''}<div class="zt-mail-body"${edit ? ' contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text der E-Mail" data-mail="body"' : ''}>${card.mail.html}</div>${files(card)}${card.args.replyToMessageId ? `<details class="zt-mail-quote" data-quote="${esc(card.id)}"><summary>Bisherige E-Mail (steht unter deiner Antwort)</summary><div>Wird geladen …</div></details>` : ''}`;
-    return `<section class="zt-card zt-mail${open ? ' zt-card--open' : ''}${edit ? ' zt-mail--edit' : ''}" data-card-id="${esc(card.id)}" aria-label="E-Mail" tabindex="-1"><div class="zt-card-title">${title}</div>${body}${warn}${edit ? '<button type="button" class="zt-mail-note" data-hole role="status"></button>' : ''}${foot}</section>`;
+    const body = draft ? (open ? `<div data-draft="${esc(card.id)}"><p class="zt-card-hint">Entwurf wird geladen …</p></div>` : '<p class="zt-card-hint">Gespeicherter Gmail-Entwurf</p>') : inner(card, card.mail.html, card.mail.files, edit);
+    return `<section class="zt-card zt-mail${open ? ' zt-card--open' : ''}${edit ? ' zt-mail--edit' : ''}" data-card-id="${esc(card.id)}" aria-label="E-Mail" tabindex="-1"><div class="zt-card-title">${title}</div>${body}${warn}${open ? '<button type="button" class="zt-mail-note" data-hole role="status"></button>' : ''}${foot}</section>`;
   }
 
-  /** Loads the quoted mail or the stored draft once the card is in the page. */
+  /** Loads the quoted mail or the stored draft once the card is in the page. A draft becomes a composer. */
   async function hydrate(log) {
     for (const box of log.querySelectorAll('[data-quote], [data-draft]')) {
       if (box.dataset.loaded) continue;
@@ -38,14 +40,18 @@ window.ZottelMail = (() => {
       const target = box.dataset.quote ? box.lastElementChild : box;
       if (q.error) target.textContent = box.dataset.quote ? 'Die bisherige E-Mail ließ sich nicht laden.' : 'Der Entwurf ließ sich nicht laden. Sieh ihn vor dem Senden in Gmail an.';
       else if (box.dataset.quote) target.innerHTML = `<p>${esc(q.intro)}</p><blockquote>${esc(q.quoted).replace(/\n/g, '<br>')}</blockquote>`;
-      else { box.closest('.zt-card').querySelector('[data-wait]')?.removeAttribute('disabled'); box.innerHTML = `<div class="zt-mail-fields">${FIELDS.map(row({ args: q }, false)).join('')}</div><div class="zt-mail-body">${q.html}</div>${files({ args: q })}`; }
+      else {
+        const s = box.closest('.zt-card'); s.querySelector('[data-wait]')?.removeAttribute('disabled');
+        s.classList.add('zt-mail--edit'); s.dataset.draft = '1';
+        box.innerHTML = inner({ id, args: q }, q.html, q.files, true);
+      }
     }
-    log.querySelectorAll('.zt-mail--edit').forEach(note);
+    log.querySelectorAll('.zt-mail--edit').forEach((s) => note(s));
   }
 
   const section = (el) => el?.closest?.('.zt-mail--edit');
   const field = (s, k) => s.querySelector(`[data-mail="${k}"]`);
-  const holes = (s) => (field(s, 'body').innerText.match(/\[[^\]\n]{2,}\]/g) || []).length;
+  const holes = (s) => (field(s, 'body')?.innerText.match(/\[[^\]\n]{2,}\]/g) || []).length;
   function note(s, text) {
     const n = holes(s); const box = s.querySelector('.zt-mail-note');
     box.textContent = text || (n ? `Noch ${n} Platzhalter in eckigen Klammern ausfüllen. Zum ersten springen` : '');
@@ -54,15 +60,18 @@ window.ZottelMail = (() => {
 
   /** What the person sees, or null for any other card. */
   function values(s) {
-    if (!s?.matches('.zt-mail--edit')) return null;
+    if (!s?.matches('.zt-mail--edit') || !field(s, 'body')) return null;
     clearTimeout(timers.get(s.dataset.cardId));
+    // An untouched draft is sent as it is in Gmail.
+    if (s.dataset.draft && !s.dataset.dirty) return null;
     const out = Object.fromEntries(['to', 'cc', 'bcc', 'subject'].map((k) => [k, field(s, k).value]));
-    return { ...out, body: clean(field(s, 'body')).innerHTML };
+    return { ...out, body: clean(field(s, 'body')).innerHTML, attachments: ZottelMailFiles.keys(s) };
   }
   /** Asks a second time when placeholders are still open and the mail would really go out. */
   function ready(button) {
     const s = section(button);
-    if (!s || button.dataset.decision === 'reject') return true;
+    if (!s || button.dataset.decision === 'reject' || !field(s, 'body')) return true;
+    if (ZottelMailFiles.busy(s)) { note(s, 'Ein Anhang wird noch hochgeladen.'); return false; }
     if (!field(s, 'to').value.trim()) { note(s, 'Es fehlt eine Adresse im Feld „An“.'); field(s, 'to').focus(); return false; }
     if (!holes(s) || !button.dataset.sends || button.dataset.sure) return true;
     button.dataset.sure = '1'; button.textContent = 'Trotzdem senden';
@@ -91,6 +100,7 @@ window.ZottelMail = (() => {
     }
   }
   function save(s) {
+    s.dataset.dirty = '1';
     const id = s.dataset.cardId; clearTimeout(timers.get(id));
     // One save after the other: an older text must never land after a newer one.
     timers.set(id, setTimeout(() => {
@@ -135,6 +145,8 @@ window.ZottelMail = (() => {
     s.querySelectorAll('[data-cmd=bold], [data-cmd=italic], [data-cmd=underline]').forEach((b) => b.setAttribute('aria-pressed', String(document.queryCommandState(b.dataset.cmd))));
   });
   document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-mail="body"]')) document.execCommand('defaultParagraphSeparator', false, 'p'); });
+
+  ZottelMailFiles.onChange = (s, problem) => { if (problem) note(s, problem); else { note(s); save(s); } };
 
   /** A redraw of the conversation keeps composers as they are, with the cursor. */
   function keep(log) {
