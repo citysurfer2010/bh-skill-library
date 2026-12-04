@@ -35,3 +35,11 @@
 .zt-page:has(.zt-mail--edit) .zt-composer { display: none; }
 .zt-mail :is(input, button, summary, [contenteditable]):focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
 .zt-page:has(.zt-mail--edit:focus-within) .zt-latest { display: none; }
+/* Event cards share the rows of the mail card. */
+.zt-event-text { align-items: start; padding: 8px 0; }
+.zt-event-text > span { padding-top: 10px; }
+.zt-event-text textarea { box-sizing: border-box; width: 100%; min-height: 72px; padding: 8px 4px; border: 0; background: none; color: var(--bh-text); font: inherit; font-size: 16px; resize: vertical; field-sizing: content; }
+.zt-event .zt-mail-row input[type="date"], .zt-event .zt-mail-row input[type="datetime-local"] { color-scheme: light dark; }
+.zt-event--edit .zt-mail-row { border-bottom-color: var(--bh-border); }
+.zt-event--edit .zt-mail-row:hover, .zt-event--edit .zt-mail-row:focus-within { border-bottom-color: var(--bh-primary); }
+.zt-event :is(input, textarea):focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }

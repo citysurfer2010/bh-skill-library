@@ -138,12 +138,13 @@ window.ZottelMail = (() => {
 
   /** A redraw of the conversation keeps composers as they are, with the cursor. */
   function keep(log) {
-    const sel = getSelection(); const at = sel.rangeCount && section(sel.anchorNode?.parentElement) ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
-    const focus = section(document.activeElement) ? document.activeElement : null; const pos = focus?.selectionStart; const end = focus?.selectionEnd;
-    const list = [...log.querySelectorAll('.zt-mail--edit')];
+    const inCard = (el) => el?.closest?.('.zt-mail--edit, .zt-event--edit');
+    const sel = getSelection(); const at = sel.rangeCount && inCard(sel.anchorNode?.parentElement) ? [sel.anchorNode, sel.anchorOffset, sel.focusNode, sel.focusOffset] : null;
+    const focus = inCard(document.activeElement) ? document.activeElement : null; const pos = focus?.selectionStart; const end = focus?.selectionEnd;
+    const list = [...log.querySelectorAll('.zt-mail--edit, .zt-event--edit')];
     return () => {
       for (const s of list) {
-        const now = log.querySelector(`.zt-mail--edit[data-card-id="${CSS.escape(s.dataset.cardId)}"]`); if (!now) continue;
+        const now = log.querySelector(`:is(.zt-mail--edit, .zt-event--edit)[data-card-id="${CSS.escape(s.dataset.cardId)}"]`); if (!now) continue;
         s.querySelectorAll('button:disabled').forEach((b) => { b.disabled = false; }); delete s.dataset.sent; now.replaceWith(s);
       }
       if (!focus?.isConnected) return;

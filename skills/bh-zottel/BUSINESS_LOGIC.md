@@ -48,6 +48,8 @@
 
 - Eine Mail-Karte ist ein Composer: vollständig, formatiert, An, Kopie, Blindkopie, Betreff und Text direkt änderbar, darunter die zitierte E-Mail. Gesendet wird genau das Gezeigte als bereinigtes HTML (`lib/mail-html.js`, Positivliste). Änderungen werden laufend gespeichert. Beim Senden mit offenen Platzhaltern fragt die Karte nach.
 - Mails zeigen immer eine Karte: „Immer erlauben“ gibt es dort nicht, frühere Freigaben für Mail-Werkzeuge wirken nicht mehr (Matti 04.12.2026, Prüfbefund). Gesendet werden nur Felder, die auf der Karte stehen; eine andere Antwortadresse fällt weg, Anhänge zeigen ihre Quelle.
+- Termin-Karten sind ein Formular: Titel, Beginn, Ende, Ort, Gäste und Beschreibung direkt änderbar, Kalender sichtbar. Die Karte sagt, ob Einladungen oder Änderungsmails an Gäste gehen. Gilt für Google-Kalender und Familienkalender (anlegen und ändern). Löschen im Familienkalender braucht den genauen Titel, die Karte zeigt ihn.
+- Gäste-Adressen kommen aus `google_gmail_findAddress` (bisherige Mails) oder den iCloud-Kontakten, nie geraten.
 - Eine Antwort ohne `replyToMessageId` geht einmal an das Modell zurück.
 - Beim Senden eines gespeicherten Entwurfs zeigt die Karte ihn vollständig (HTML-Teil), aber nur lesend. „Senden“ wird erst klickbar, wenn der Entwurf geladen ist.
 - Texte auf einer anderen offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.

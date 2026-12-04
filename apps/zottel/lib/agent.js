@@ -1,6 +1,7 @@
 'use strict';
 /** The conversation loop: stream the answer, run tools, pause for confirmation cards, resume. */
 const mailCard = require('./mail-card');
+const eventCard = require('./event-card');
 const store = require('./store');
 const gateway = require('./gateway');
 const llm = require('./chat-llm');
@@ -135,6 +136,8 @@ function startSetup(email) {
 /** Only texts that were on the card can be changed, nothing can be added. */
 function editable(card, edits) {
   if (mailCard.isComposer(card.tool)) return mailCard.compose(card.args, edits && typeof edits === 'object' ? edits : {});
+  // Mail and event cards may have been saved while typing: the model always learns the final version.
+  if (eventCard.isEvent(card.tool)) return eventCard.compose(card.tool, card.args, edits && typeof edits === 'object' ? edits : {});
   const out = Object.entries(edits && typeof edits === 'object' ? edits : {}).filter(([k, v]) => Object.hasOwn(card.args, k) && typeof card.args[k] === 'string' && typeof v === 'string' && v !== card.args[k] && v.length <= 20_000);
   return out.length ? Object.fromEntries(out) : null;
 }
@@ -142,7 +145,7 @@ function editable(card, edits) {
 /** The user's answer to a card. Continues the conversation once no card is open any more. */
 async function decide(shown, email, decision, edits) {
   const changed = decision === 'reject' ? null : editable(shown, edits);
-  const card = changed ? { ...shown, args: mailCard.isComposer(shown.tool) ? changed : { ...shown.args, ...changed } } : shown;
+  const card = changed ? { ...shown, args: mailCard.isComposer(shown.tool) || eventCard.isEvent(shown.tool) ? changed : { ...shown.args, ...changed } } : shown;
   if (decision === 'reject') {
     store.finishCard(card.id, 'rejected', null);
     store.addMessage(card.chat_id, { role: 'tool', content: 'Der User hat das abgelehnt. Führe es nicht aus und frage nach, was stattdessen passieren soll.', toolCallId: card.tool_call_id, toolName: card.tool });
@@ -158,6 +161,7 @@ async function decide(shown, email, decision, edits) {
     try { result = clip(await gateway.callTool(email, card.tool, card.args)); publish(chat.id, { type: 'tool', state: 'done', name: card.tool, action: true }); } catch (e) { status = 'failed'; result = `Fehler: ${e.message}`; publish(chat.id, { type: 'tool', state: 'failed', name: card.tool, action: true }); }
     store.finishCard(card.id, status, result.slice(0, 500));
     if (changed && mailCard.isComposer(card.tool)) result = `${result}\n\nSo hat der User die E-Mail bestätigt, das gilt:\n${mailCard.summary(card.args)}`;
+    else if (changed && eventCard.isEvent(card.tool)) result = `${result}\n\nSo hat der User den Termin bestätigt, das gilt:\n${eventCard.summary(card.tool, card.args)}`;
     else if (changed) result = `${result}\n\nVom User vor dem Ausführen geändert, das gilt: ${JSON.stringify(changed).slice(0, 4000)}`;
     store.addMessage(card.chat_id, { role: 'tool', content: result, toolCallId: card.tool_call_id, toolName: card.tool });
   }
