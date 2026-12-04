@@ -49,5 +49,14 @@ window.ZottelCards = (() => {
     else box.querySelector('[data-edit="body"], [data-edit]')?.focus();
   }
 
-  return { html, area, known, edits, toggle };
+  /** Sends a typed or dictated answer with what the open cards show right now. Returns yes, no or message. */
+  async function answer(log, chatId, text) {
+    const sections = [...log.querySelectorAll('.zt-card--open')];
+    const cards = Object.fromEntries(sections.map((s) => [s.dataset.cardId, ZottelEvent.values(s) || ZottelMail.values(s)]).filter(([, v]) => v));
+    const r = await ZottelChat.api('POST', `/chats/${chatId}/messages`, { text, cards });
+    sections.forEach((s) => { s.dataset.sent = '1'; s.querySelectorAll('[data-card]').forEach((x) => { x.disabled = true; }); });
+    return r?.answer;
+  }
+
+  return { answer, html, area, known, edits, toggle };
 })();

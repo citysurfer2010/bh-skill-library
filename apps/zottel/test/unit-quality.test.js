@@ -315,3 +315,36 @@ test('an untouched draft is sent as it is', async () => {
   await agent.sendMessage(chat, ME, 'Schick'); await agent.decide(store.cardsOf(chat.id)[0], ME, 'once');
   assert.deepEqual(sent.map((p) => p.name), ['google_gmail_sendDraft']);
 });
+
+test('cards answered in words: clear yes, clear no, everything else is a change wish', () => {
+  const { kind } = require('../lib/word-answer');
+  for (const t of ['ja', 'Ja.', 'Passt!', 'ja mach', 'ok', 'Ja, bitte.', 'mach das so', 'passt so', 'Einverstanden', 'jawohl', 'gerne']) assert.equal(kind(t), 'yes', t);
+  for (const t of ['nein', 'Nein danke.', 'abbrechen', 'lass es', 'doch nicht', 'nö']) assert.equal(kind(t), 'no', t);
+  for (const t of ['ja aber 21 Grad', 'lieber morgen', 'ja nein', '', 'passt nicht ganz, mach 21 Grad']) assert.equal(kind(t), null, t);
+});
+
+test('a yes in the chat runs the open card, a mail still needs the click', async () => {
+  const wa = require('../lib/word-answer');
+  let chat = store.createChat(ME);
+  let sent = setup([{ calls: [call('1', 'netatmo_set_room', { room: 'Bad', temp: 21, minutes: 60 })] }, { content: 'Erledigt.' }], () => '{"ok":true}');
+  await agent.sendMessage(chat, ME, 'Bad auf 21'); assert.equal(store.pendingCount(chat.id), 1);
+  assert.deepEqual(await wa.answer(chat, ME, 'Ja, mach.', {}, agent), { answer: 'yes' });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(sent.map((p) => p.name), ['netatmo_set_room']);
+  chat = store.createChat(ME);
+  sent = setup([{ calls: [call('1', 'google_gmail_send', { to: 'a@b.de', subject: 'S', body: 'x' })] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'Mail'); const out = await wa.answer(chat, ME, 'ja', {}, agent);
+  assert.equal(out.status, 409); assert.match(out.error, /Senden/); assert.equal(store.pendingCount(chat.id), 1); assert.equal(sent.length, 0);
+  assert.deepEqual(await wa.answer(chat, ME, 'nein', {}, agent), { answer: 'no' });
+  await new Promise((r) => setTimeout(r, 50)); assert.equal(store.cardsOf(chat.id)[0].status, 'rejected'); assert.equal(sent.length, 0);
+});
+
+test('a change wish drops the card and goes to Zottel as a message', async () => {
+  const wa = require('../lib/word-answer');
+  const chat = store.createChat(ME);
+  const sent = setup([{ calls: [call('1', 'netatmo_set_room', { room: 'Bad', temp: 22, minutes: 60 })] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'Bad warm');
+  assert.deepEqual(await wa.answer(chat, ME, 'lieber 21 Grad', {}, agent), { answer: 'change' });
+  assert.equal(store.cardsOf(chat.id)[0].status, 'rejected'); assert.equal(sent.length, 0);
+  assert.match(store.activeMessages(chat.id).at(-1).content, /anders/);
+});

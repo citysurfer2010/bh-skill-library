@@ -1,6 +1,6 @@
 {
   "name": "zottel",
-  "version": "26.12.13",
+  "version": "26.12.14",
   "private": true,
   "description": "Zottel",
   "main": "server.js",
