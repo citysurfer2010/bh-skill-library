@@ -47,8 +47,9 @@
 ## Karten, Dateien, Qualität
 
 - Eine Mail-Karte ist ein Composer: vollständig, formatiert, An, Kopie, Blindkopie, Betreff und Text direkt änderbar, darunter die zitierte E-Mail. Gesendet wird genau das Gezeigte als bereinigtes HTML (`lib/mail-html.js`, Positivliste). Änderungen werden laufend gespeichert. Beim Senden mit offenen Platzhaltern fragt die Karte nach.
+- Mails zeigen immer eine Karte: „Immer erlauben“ gibt es dort nicht, frühere Freigaben für Mail-Werkzeuge wirken nicht mehr (Matti 04.12.2026, Prüfbefund). Gesendet werden nur Felder, die auf der Karte stehen; eine andere Antwortadresse fällt weg, Anhänge zeigen ihre Quelle.
 - Eine Antwort ohne `replyToMessageId` geht einmal an das Modell zurück.
-- Beim Senden eines gespeicherten Entwurfs zeigt die Karte ihn vollständig, aber nur lesend.
+- Beim Senden eines gespeicherten Entwurfs zeigt die Karte ihn vollständig (HTML-Teil), aber nur lesend. „Senden“ wird erst klickbar, wenn der Entwurf geladen ist.
 - Texte auf einer anderen offenen Karte kann die Person vor dem Ausführen ändern. Geändert werden nur Textfelder, die schon auf der Karte standen; das Modell erfährt die geltende Fassung.
 - Dateien und Fotos (`lib/uploads.js`): Fotos liest das Modell, alles andere `files.text`. Die Datei selbst wird nie gespeichert, ihr Text gilt als Daten und nie als Anweisung.
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
