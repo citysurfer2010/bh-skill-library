@@ -9,6 +9,7 @@ const agent = require('../lib/agent');
 const routines = require('../lib/routines');
 const lessons = require('../lib/lessons');
 const uploads = require('../lib/uploads');
+const wordAnswer = require('../lib/word-answer');
 const watch = require('../lib/watch');
 const { subscribe, snapshot, lastSeq } = require('../lib/events');
 
@@ -50,15 +51,21 @@ function buildRouter() {
   });
   r.delete('/chats/:id', owned, (req, res) => { store.deleteChat(req.chat.id); res.status(204).end(); });
 
-  r.post('/chats/:id/messages', owned, (req, res) => {
+  r.post('/chats/:id/messages', owned, async (req, res) => {
     const text = String(req.body?.text || '').trim();
     const files = Array.isArray(req.body?.files) ? store.openUploads(req.chat.id, req.body.files.slice(0, uploads.MAX_FILES)) : [];
     if ((!text && !files.length) || text.length > MAX_TEXT) return res.status(400).json({ error: 'Bitte einen Text angeben' });
     if (agent.isRunning(req.chat.id)) return res.status(409).json({ error: 'Zottel arbeitet noch' });
     if (store.cardsOf(req.chat.id).some((c) => c.status === 'running')) return res.status(409).json({ error: 'Zottel führt gerade etwas aus' });
-    if (store.pendingCount(req.chat.id)) return res.status(409).json({ error: 'Bitte zuerst die offene Karte beantworten' });
+    // An open card is answered in words: yes, no, or what should be different.
+    if (store.pendingCount(req.chat.id)) {
+      if (files.length) return res.status(409).json({ error: 'Bitte zuerst die offene Karte beantworten' });
+      const out = await wordAnswer.answer(req.chat, req.user.email, text, req.body?.cards, agent);
+      if (out.error) return res.status(out.status).json({ error: out.error });
+      if (out.answer !== 'change') return res.status(202).json({ answer: out.answer });
+    }
     agent.sendMessage(req.chat, req.user.email, text, files).catch((e) => console.error(`[zottel] ${e.message}`));
-    return res.status(202).end();
+    return res.status(202).json({ answer: 'message' });
   });
   // Raw bytes instead of a form: only same-origin scripts can send this type.
   r.post('/chats/:id/files', owned, express.raw({ type: 'application/octet-stream', limit: uploads.MAX_BYTES }), (req, res) => {

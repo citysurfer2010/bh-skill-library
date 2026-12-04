@@ -30,11 +30,9 @@ window.ZottelChat = (() => {
     let files = null; const filesBusy = () => !!files?.busy();
     function refreshControls() {
       send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping || (!busy && filesBusy());
-      input.disabled = open > 0; $('[data-attach]').disabled = open > 0 || busy;
-      input.placeholder = open ? 'Erst die Karte beantworten' : 'Was liegt an?';
-      $('.zt-look').hidden = mode !== 'look';
+      $('[data-attach]').disabled = open > 0 || busy; input.placeholder = open ? '„ja“, „nein“ oder was anders sein soll' : 'Was liegt an?';
       host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-      $('[data-del]').hidden = !id;
+      $('[data-del]').hidden = !id; $('.zt-look').hidden = mode !== 'look';
     }
     function hello() {
       log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest">${SUGGEST.map((s) => `<button type="button" class="bh-btn" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
@@ -146,7 +144,8 @@ window.ZottelChat = (() => {
     host.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); if (!busy && !open) files.add([...e.dataTransfer.files]); } });
     input.addEventListener('paste', (e) => { if (e.clipboardData.files.length) { e.preventDefault(); if (!busy && !open) files.add([...e.clipboardData.files]); } });
     async function submit(text) {
-      const value = text.trim(); const sent = files.ready(); if (files.busy() || (!value && !sent.length) || busy || open) return;
+      const value = text.trim(); const sent = files.ready(); if (files.busy() || (!value && !sent.length) || busy) return;
+      if (open) { if (value) answerCard(value); return; }
       warn(''); let connectLater = false;
       try {
         await ensureChat();
@@ -155,6 +154,14 @@ window.ZottelChat = (() => {
         await api('POST', `/chats/${id}/messages`, { text: value, files: sent.map((f) => f.id) });
         if (connectLater) listen();
       } catch (e) { busy = false; thinking.reset(); if (log.lastElementChild?.matches('.zt-msg--user')) { log.lastElementChild.remove(); input.value = value; files.restore(sent); } figure('idle'); status(''); warn(e.message); refreshControls(); }
+    }
+    /** Answers the open card in words; the server decides whether it was yes, no or a change. */
+    async function answerCard(value) {
+      warn(''); busy = true; refreshControls();
+      const said = await ZottelCards.answer(log, id, value).catch((e) => { busy = false; warn(e.message); refreshControls(); });
+      if (!said) return;
+      input.value = ''; input.style.height = ''; if (said === 'message') log.insertAdjacentHTML('beforeend', bubble('user', value, [], []));
+      open = 0; figure('think'); thinking.begin(); status({ no: 'Abgelehnt', yes: 'Wird ausgeführt' }[said] || 'Zottel hat deine Nachricht bekommen'); toBottom(true); refreshControls();
     }
     $('.zt-composer').addEventListener('submit', (e) => { e.preventDefault(); if (!busy) { submit(input.value); return; }
       stopping = true; refreshControls(); endLive(); thinking.say('Wird angehalten'); status('Wird angehalten …');
