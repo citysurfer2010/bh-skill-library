@@ -277,3 +277,8 @@ test('an event card: the person changes the time, the model learns the final ver
   assert.deepEqual(sent[0].arguments, { ...ARGS, start: '2026-12-10T19:00', end: '2026-12-10T21:00' });
   assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /So hat der User den Termin bestätigt[\s\S]*Beginn: 2026-12-10T19:00/);
 });
+
+test('school questions find the timetable tools', () => {
+  assert.match(require('../lib/tool-search').termsOf('Fällt morgen Schule aus?').map((t) => t.word).join(' '), /webuntis/);
+  assert.match(require('../lib/prompt').BASE || require('fs').readFileSync(require.resolve('../lib/prompt'), 'utf8'), /webuntis tools first/);
+});
