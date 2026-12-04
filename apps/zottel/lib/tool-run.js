@@ -90,7 +90,7 @@ async function runCall(chat, email, call) {
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look.
-  if (store.isTrusted(email, name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, mailCard.isComposer(name) ? mailCard.compose(toolArgs) : toolArgs, true), name };
+  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }

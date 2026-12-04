@@ -123,18 +123,31 @@ test('mail text: lists, bold, links, dates stay dates; HTML only from the allowl
   assert.equal(toText('<p>a<br>b</p><ul><li>c</li></ul>'), 'a\nb\n- c');
 });
 
+test('mail cards: stored HTML is never escaped twice, hidden arguments are dropped, always counts as once', async () => {
+  const { view, compose } = require('../lib/mail-card');
+  const show = (body) => view({ tool: 'google_gmail_send', args: { body, html: true } }).html;
+  assert.equal(show('A &amp; B &lt;3'), 'A &amp; B &lt;3'); assert.equal(show('Hallo <u>Welt</u>'), 'Hallo <u>Welt</u>');
+  assert.equal(show('a\nb\n\nc').replace(/\n/g, ''), '<p>a<br>b</p><p>c</p>');
+  assert.deepEqual(Object.keys(compose({ to: 'a@b.de', body: 'x', replyTo: 'fremd@x.de', from: 'y' })).sort(), ['body', 'html', 'to']);
+  const chat = store.createChat('immer@beispiel.de');
+  setup([{ calls: [call('1', 'google_gmail_send', MAIL)] }, { calls: [call('2', 'google_gmail_send', MAIL)] }], () => '{"unsupported":[]}');
+  await agent.sendMessage(chat, 'immer@beispiel.de', 'Schreib'); await agent.decide(store.cardsOf(chat.id)[0], 'immer@beispiel.de', 'always');
+  assert.equal(store.isTrusted('immer@beispiel.de', 'google_gmail_send'), false);
+});
+
 test('mail addresses are checked, names with commas are fine', () => {
   const { problem } = require('../lib/mail-card');
   assert.equal(problem({ to: '"Lindner, Eva" <eva@a.de>, b@c.de', cc: '' }), null);
   assert.match(problem({ to: '' }), /An/); assert.match(problem({ to: 'a@b.de', cc: 'quatsch' }), /quatsch/);
 });
 
-test('a reply without its mail goes back once, a trusted mail is sent formatted', async () => {
+test('a reply without its mail goes back once, a mail never skips its card', async () => {
   const me = 'reply@beispiel.de'; store.trust(me, 'google_gmail_send'); const chat = store.createChat(me);
   const re = { ...MAIL, subject: 'Re: Frage', body: 'Guten Tag,\n\n**wichtig** ist das' };
   const sent = setup([{ calls: [call('1', 'google_gmail_send', re)] }, { calls: [call('2', 'google_gmail_send', { ...re, replyToMessageId: 'm1' })] }], () => '{"unsupported":[]}');
   await agent.sendMessage(chat, me, 'Antworte');
-  assert.equal(sent.length, 1); assert.equal(sent[0].arguments.replyToMessageId, 'm1'); assert.match(sent[0].arguments.body, /<strong>wichtig/);
+  assert.equal(sent.length, 0); const [card] = store.cardsOf(chat.id);
+  assert.equal(card.args.replyToMessageId, 'm1'); assert.match(card.mail.html, /<strong>wichtig/);
 });
 
 const uploads = require('../lib/uploads');

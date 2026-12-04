@@ -7,9 +7,13 @@
 .zt-mail-row input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--bh-text); font: inherit; font-size: 16px; }
 .zt-mail-mores { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .zt-mail-more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--bh-primary); font: inherit; font-size: 13px; cursor: pointer; }
-.zt-mail-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); }
+.zt-mail-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 2px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); }
 .zt-mail-bar button { flex: 0 1 auto; min-width: 36px; min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); font: inherit; font-size: 15px; cursor: pointer; }
 .zt-mail-bar button:hover { background: var(--bh-surface); }
+.zt-mail-bar button[aria-pressed="true"] { background: var(--bh-primary-soft); color: var(--bh-primary); }
+.zt-mail-bar button { flex: none; }
+.zt-mail--edit .zt-mail-row { border-bottom-color: var(--bh-border); }
+.zt-mail--edit .zt-mail-row:hover, .zt-mail--edit .zt-mail-row:focus-within { border-bottom-color: var(--bh-primary); }
 .zt-mail-link { display: flex; gap: 8px; }
 .zt-mail-link input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg); color: var(--bh-text); font: inherit; font-size: 16px; }
 .zt-mail-body { padding: 12px 4px; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -23,7 +27,7 @@
 .zt-mail-quote { color: var(--bh-muted); font-size: 14px; overflow-wrap: anywhere; }
 .zt-mail-quote summary { min-height: 44px; line-height: 44px; cursor: pointer; }
 .zt-mail-quote blockquote { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--bh-border-mid); }
-.zt-mail-note { margin: 0; color: var(--bh-muted); font-size: 13px; }
+.zt-mail-note { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; margin: 0; color: var(--bh-muted); font-size: 13px; }
 .zt-mail-note:empty { display: none; }
 .zt-mail-note--open { color: var(--bh-warn); }
 .zt-mail-body :is(strong, b) { font-weight: 700; }
