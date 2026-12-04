@@ -34,15 +34,15 @@ const DAYS_MAX = 120; const LIST_MAX = 60;
 const local = (x) => (x?.dateTime ? require('./change.js').berlinLocal(x.dateTime) : x?.date || null);
 
 /** Pure: events with id, so they can be changed. Series show up as single dates and are marked. */
-function list(items, query = '') {
+function list(items, query = '', withSeries = false) {
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
-  return (items || []).filter((e) => e.status !== 'cancelled')
+  return (items || []).filter((e) => e.status !== 'cancelled' && (withSeries || !e.recurringEventId))
     .filter((e) => words.every((w) => `${e.summary || ''} ${e.location || ''}`.toLowerCase().includes(w)))
     .slice(0, LIST_MAX)
     .map((e) => ({ id: e.id, title: String(e.summary || 'Termin').slice(0, 120), start: local(e.start), end: e.end?.date ? require('./change.js').lastDay(e.end.date) : local(e.end), allDay: !!e.start?.date, ...(e.location ? { location: e.location } : {}), ...(e.attendees?.length ? { guests: e.attendees.map((a) => a.email) } : {}), ...(e.recurringEventId ? { series: true } : {}) }));
 }
 
-async function range({ days = 30, query = '', from } = {}, now = new Date(), api = require('../../../bh-google-workspace/server/lib/gapi.js').gapiJSON) {
+async function range({ days = 30, query = '', from, withSeries = false } = {}, now = new Date(), api = require('../../../bh-google-workspace/server/lib/gapi.js').gapiJSON) {
   const id = process.env.BH_FAMILY_CALENDAR_ID;
   if (!id) throw new Error('Family-Kalender ist nicht eingerichtet');
   const start = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? new Date(`${from}T00:00:00Z`) : now;
@@ -50,6 +50,6 @@ async function range({ days = 30, query = '', from } = {}, now = new Date(), api
   const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeMin: start.toISOString(), timeMax: new Date(start.getTime() + span * 864e5).toISOString() });
   const r = await api('GET', `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events?${q}`);
   if (r.status !== 200) throw new Error(`Google antwortet ${r.status}`);
-  return list(r.data.items, query);
+  return list(r.data.items, query, withSeries === true);
 }
 module.exports = { select, upcoming, list, range };
