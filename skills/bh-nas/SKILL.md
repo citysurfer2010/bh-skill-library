@@ -33,7 +33,7 @@ Pfade sind absolut und beginnen mit dem Hauptordner, zum Beispiel `/Backup/2026`
 
 ## Slideshow
 
-Der Server `photos` (`photos_albums`, `photos_push_next`) ist nur für die Beamer-App freigegeben und nutzt das Konto aus `HOME`. Regeln in `BUSINESS_LOGIC.md`.
+Der Server `photos` (`photos_albums`, `photos_push_next`) ist nur für die Beamer-App freigegeben und nutzt das Konto aus `HOME`. Er zeigt die Alben aus `/Bilder` und der iCloud-Mediathek, JPEG und HEIC (umgewandelt im Container `bh-faces`). Regeln in `BUSINESS_LOGIC.md`.
 
 ## Regeln
 

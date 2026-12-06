@@ -31,10 +31,10 @@ class AnalyzerError extends Error {
   constructor(message, countsAsAttempt) { super(message); this.countsAsAttempt = countsAsAttempt; }
 }
 
-async function realAnalyze(body, contentType) {
+async function realAnalyze(body, contentType, { faces = true } = {}) {
   let res;
   try {
-    res = await fetch(`${process.env.BH_FACES_URL}/analyze`, { method: 'POST', headers: { 'content-type': contentType }, body, signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS) });
+    res = await fetch(`${process.env.BH_FACES_URL}/analyze${faces ? '' : '?faces=0'}`, { method: 'POST', headers: { 'content-type': contentType }, body, signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS) });
   } catch (e) {
     // Not reachable at all (container restarting): no fault of the picture. Dropped mid-request or too slow: may well be the picture.
     const code = e.cause?.code || e.code;
@@ -102,26 +102,35 @@ function localCopy(photo) {
   try { return fs.statSync(file).size === photo.size ? fs.readFileSync(file) : null; } catch { return null; }
 }
 
-async function analyzePhoto(photo) {
+/**
+ * Loads one picture once and lets the worker do everything in one go: faces, perceptual hash, capture time.
+ * withFaces = false is the later hash for pictures analysed before hashes existed; their faces stay as they are.
+ */
+async function analyzePhoto(photo, withFaces = true) {
+  // A picture that only lacks its hash is never written off: its faces are fine, it just stays without lookalike check.
+  const giveUp = () => { if (withFaces) store.markPhoto(photo.path, 'error'); else store.markHashless(photo.path); return withFaces ? { error: true } : { hashed: false }; };
   let body = localCopy(photo); let local = true;
   if (!body) {
     local = false;
     let res;
     // Only the Synology's verdict on this file is final; an unreachable Synology must not write off the picture.
-    try { res = await download(photo.path, MAX_FILE_BYTES + 1); } catch (e) { if (typeof e.code !== 'number') throw e; store.markPhoto(photo.path, 'error'); return { error: true }; }
-    if (res.truncated) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+    try { res = await download(photo.path, MAX_FILE_BYTES + 1); } catch (e) { if (typeof e.code !== 'number') throw e; return giveUp(); }
+    if (res.truncated) return giveUp();
     body = res.body;
   }
   const kind = sniff(body);
-  if (!kind) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+  if (!kind) return giveUp();
   let result;
-  try { result = await analyze(body, CONTENT_TYPE[kind]); } catch (e) {
-    if (e.countsAsAttempt && store.addAttempt(photo.path) >= MAX_ATTEMPTS) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+  try { result = await analyze(body, CONTENT_TYPE[kind], { faces: withFaces }); } catch (e) {
+    if (e.countsAsAttempt && store.addAttempt(photo.path) >= MAX_ATTEMPTS) return giveUp();
     throw e;
   }
-  if (!result) { store.markPhoto(photo.path, 'error'); return { error: true }; }
-  store.saveFaces(photo.path, result.faces);
-  return local ? { faces: result.faces.length, local: true } : { faces: result.faces.length };
+  if (!result) return giveUp();
+  const { twin } = store.saveResult(photo.path, result, withFaces);
+  const out = withFaces ? { faces: twin ? 0 : (result.faces || []).length } : { hashed: true };
+  if (twin) out.twin = true;
+  if (local) out.local = true;
+  return out;
 }
 
 /** One step: read a new album, or analyse the next picture. New albums come first, so the queue reflects everything known. */
@@ -131,8 +140,10 @@ async function step() {
   const album = store.nextAlbum();
   if (album) return scan(album);
   const photo = store.nextPending();
-  if (!photo) return { done: true };
-  return analyzePhoto(photo);
+  if (photo) return analyzePhoto(photo);
+  const older = store.nextBackfill();
+  if (older) return analyzePhoto(older, false);
+  return { done: true };
 }
 
 module.exports = { step, setAnalyzer, AnalyzerError };

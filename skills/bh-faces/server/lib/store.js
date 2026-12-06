@@ -16,9 +16,16 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);`;
 // Added later; older databases get them on open. Every photo and album knows its source, so owner and visibility can follow it.
 const COLUMNS = {
   album: { source: "TEXT NOT NULL DEFAULT 'bilder'", skipped_live: 'INTEGER NOT NULL DEFAULT 0', skipped_video: 'INTEGER NOT NULL DEFAULT 0', skipped_other: 'INTEGER NOT NULL DEFAULT 0' },
-  photo: { source: "TEXT NOT NULL DEFAULT 'bilder'", kind: 'TEXT', attempts: 'INTEGER NOT NULL DEFAULT 0' },
+  photo: {
+    source: "TEXT NOT NULL DEFAULT 'bilder'", kind: 'TEXT', attempts: 'INTEGER NOT NULL DEFAULT 0',
+    // Perceptual hash (16 hex, '' = none possible), EXIF capture time, original pixel count, and the kept copy for a lookalike.
+    phash: 'TEXT', taken: 'TEXT', pixels: 'INTEGER', twin_of: 'TEXT', pb0: 'INTEGER', pb1: 'INTEGER', pb2: 'INTEGER', pb3: 'INTEGER',
+  },
 };
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
+// Same capture second: up to 10 of 64 bits may differ (recompressed, HEIC vs. JPEG). Without a date on both sides only 3.
+const SAME_TIME_MAX = 10;
+const NO_TIME_MAX = 3;
 
 let db = null;
 
@@ -28,15 +35,21 @@ function migrate(d) {
     for (const [name, type] of Object.entries(cols)) if (!have.has(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   d.exec('CREATE INDEX IF NOT EXISTS photo_source ON photo(source, status)');
+  d.exec('CREATE INDEX IF NOT EXISTS photo_taken ON photo(taken)');
+  for (let i = 0; i < 4; i++) d.exec(`CREATE INDEX IF NOT EXISTS photo_pb${i} ON photo(pb${i})`);
+  d.exec('CREATE INDEX IF NOT EXISTS photo_twin ON photo(twin_of)');
   const version = Number(d.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value || 1);
   if (version >= SCHEMA_VERSION) return;
   d.exec('BEGIN');
   try {
-    // Version 1 only knew JPEG. Every album is read again so PNG and HEIC join, and pictures given up on get another try.
-    d.exec("UPDATE photo SET kind = 'jpeg' WHERE kind IS NULL");
-    d.exec("UPDATE photo SET status = 'pending', attempts = 0 WHERE status = 'error'");
-    d.exec('UPDATE album SET scanned_mtime = NULL');
-    d.exec("DELETE FROM meta WHERE key = 'albumsAt'");
+    if (version < 2) {
+      // Version 1 only knew JPEG. Every album is read again so PNG and HEIC join, and pictures given up on get another try.
+      d.exec("UPDATE photo SET kind = 'jpeg' WHERE kind IS NULL");
+      d.exec("UPDATE photo SET status = 'pending', attempts = 0 WHERE status = 'error'");
+      d.exec('UPDATE album SET scanned_mtime = NULL');
+      d.exec("DELETE FROM meta WHERE key = 'albumsAt'");
+    }
+    // Version 3: pictures analysed before get their hash later (phash IS NULL), one per step after the queue.
     d.prepare("INSERT INTO meta(key, value) VALUES('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(SCHEMA_VERSION));
     d.exec('COMMIT');
   } catch (e) { d.exec('ROLLBACK'); throw e; }
@@ -83,6 +96,67 @@ function addAttempt(p) {
   return open().prepare('SELECT attempts FROM photo WHERE path = ?').get(p)?.attempts || 0;
 }
 
+const bandsOf = (h) => [0, 1, 2, 3].map((i) => parseInt(h.slice(i * 4, i * 4 + 4), 16));
+function distance(a, b) {
+  let x = BigInt(`0x${a}`) ^ BigInt(`0x${b}`); let n = 0;
+  while (x) { x &= x - 1n; n++; }
+  return n;
+}
+
+/** The closest already analysed lookalike, or null. Four 16-bit bands find every hash with up to 3 differing bits. */
+function findTwin(d, photoPath, hash, taken) {
+  if (!hash) return null;
+  const rows = d.prepare("SELECT path, phash, taken, pixels FROM photo WHERE status = 'done' AND phash <> '' AND path <> ? AND (taken = ? OR pb0 = ? OR pb1 = ? OR pb2 = ? OR pb3 = ?)")
+    .all(photoPath, taken, ...bandsOf(hash));
+  let best = null;
+  for (const r of rows) {
+    if (r.taken && taken && r.taken !== taken) continue;
+    const dist = distance(hash, r.phash);
+    if (dist <= (r.taken && taken ? SAME_TIME_MAX : NO_TIME_MAX) && (!best || dist < best.dist)) best = { ...r, dist };
+  }
+  return best;
+}
+
+/** Marks a lookalike as copy of the kept picture; its faces go, the picture itself stays recorded. */
+function demote(d, copy, kept) {
+  d.prepare('DELETE FROM face WHERE photo = ?').run(copy);
+  d.prepare("UPDATE photo SET status = 'duplicate', face_count = NULL, twin_of = ? WHERE path = ?").run(kept, copy);
+  d.prepare('UPDATE photo SET twin_of = ? WHERE twin_of = ?').run(kept, copy);
+}
+
+/**
+ * Stores one analysis: hash, date and size always, faces only for the kept copy.
+ * Of two lookalikes the one with more pixels stays (on a tie the one that was there first). Returns { twin } if this one became the copy.
+ */
+function saveResult(photoPath, result, withFaces = true) {
+  const d = open();
+  const hash = /^[0-9a-f]{16}$/.test(result.phash || '') ? result.phash : '';
+  const taken = result.taken || null; const pixels = result.pixels || null;
+  d.exec('BEGIN');
+  try {
+    const bands = hash ? bandsOf(hash) : [null, null, null, null];
+    d.prepare('UPDATE photo SET phash = ?, taken = ?, pixels = ?, pb0 = ?, pb1 = ?, pb2 = ?, pb3 = ? WHERE path = ?').run(hash, taken, pixels, ...bands, photoPath);
+    const twin = findTwin(d, photoPath, hash, taken);
+    let copy = false;
+    if (twin && !((pixels || 0) > (twin.pixels || 0))) { demote(d, photoPath, twin.path); copy = true; }
+    else {
+      if (twin) demote(d, twin.path, photoPath);
+      if (withFaces) {
+        const insert = d.prepare('INSERT INTO face(photo, box, score, sharpness, fingerprint, crop) VALUES(?, ?, ?, ?, ?, ?)');
+        d.prepare('DELETE FROM face WHERE photo = ?').run(photoPath); // analysing a picture twice must not count its faces twice
+        for (const f of result.faces || []) insert.run(photoPath, JSON.stringify(f.box), f.score, f.sharpness, Buffer.from(f.fingerprint, 'base64'), f.crop ? Buffer.from(f.crop, 'base64') : null);
+        d.prepare("UPDATE photo SET status = 'done', face_count = ? WHERE path = ?").run((result.faces || []).length, photoPath);
+      }
+    }
+    d.exec('COMMIT');
+    return copy ? { twin: true } : {};
+  } catch (e) { d.exec('ROLLBACK'); throw e; }
+}
+
+/** Pictures analysed before hashes existed; they come after the queue, so new photos are never held up. */
+const nextBackfill = () => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND p.phash IS NULL ORDER BY a.sort DESC, p.path LIMIT 1").get() || null;
+const markHashless = (p) => open().prepare("UPDATE photo SET phash = '' WHERE path = ?").run(p);
+
 function saveFaces(photoPath, faces) {
   const d = open();
   const insert = d.prepare('INSERT INTO face(photo, box, score, sharpness, fingerprint, crop) VALUES(?, ?, ?, ?, ?, ?)');
@@ -108,7 +182,9 @@ function counts() {
     src(r.source).skipped = { live: r.live || 0, video: r.video || 0, other: r.other || 0 };
     for (const k of Object.keys(skipped)) skipped[k] += r[k] || 0;
   }
-  return { photos: out, faces: d.prepare('SELECT COUNT(*) n FROM face').get().n, albumsOpen: d.prepare('SELECT COUNT(*) n FROM album WHERE scanned_mtime IS NULL OR scanned_mtime <> mtime').get().n, albums: d.prepare('SELECT COUNT(*) n FROM album').get().n, skipped, sources };
+  const lookalikes = d.prepare("SELECT COUNT(*) n FROM photo WHERE status = 'duplicate' AND twin_of IS NOT NULL").get().n;
+  const hashOpen = d.prepare("SELECT COUNT(*) n FROM photo WHERE status = 'done' AND phash IS NULL").get().n;
+  return { photos: out, lookalikes, hashOpen, faces: d.prepare('SELECT COUNT(*) n FROM face').get().n, albumsOpen: d.prepare('SELECT COUNT(*) n FROM album WHERE scanned_mtime IS NULL OR scanned_mtime <> mtime').get().n, albums: d.prepare('SELECT COUNT(*) n FROM album').get().n, skipped, sources };
 }
 
-module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, markPhoto, addAttempt, saveFaces, counts };
+module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, nextBackfill, markHashless, markPhoto, addAttempt, saveFaces, saveResult, counts, distance };

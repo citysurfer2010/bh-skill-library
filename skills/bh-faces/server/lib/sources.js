@@ -1,32 +1,10 @@
 'use strict';
-/** Where the photos come from and which files count as pictures. Pure rules, no Synology access. */
+/** Which files count as pictures for the face index. Pure rules, no Synology access. The sources live in bh-nas, the slideshow reads the same. */
 const { isHidden } = require('../../../bh-nas/server/lib/photo-pick.js');
 
 const MIN_BYTES = 150 * 1024;
 const MAX_BYTES = 14 * 1024 * 1024;
-const LAYOUTS = new Set(['albums', 'year-month']);
-
-/**
- * Sources come from BH_FACES_SOURCES, comma separated, each `id:layout:root` or `id:layout:root:local`.
- * Layout "albums": folders in root that start with a year. "year-month": root/YYYY/YYYY-MM.
- * "local": a folder on this server that holds copies of the newest files under the same relative path.
- * The real list lives in the server's .env (no private folder names in this public repo).
- * Without the variable only the classic album folder is read.
- */
-function sources() {
-  const raw = (process.env.BH_FACES_SOURCES || '').trim();
-  if (!raw) return [{ id: 'bilder', root: process.env.BH_NAS_PHOTO_ROOT || '/Bilder', layout: 'albums' }];
-  const seen = new Set();
-  const abs = (p) => typeof p === 'string' && p.startsWith('/') && !p.split('/').includes('..');
-  return raw.split(',').map((entry) => {
-    const [id, layout, root, local, extra] = entry.trim().split(':');
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id || '') || seen.has(id) || !LAYOUTS.has(layout) || !abs(root) || (local !== undefined && !abs(local)) || extra !== undefined) {
-      throw new Error('BH_FACES_SOURCES: jede Quelle als id:layout:root[:local], id eindeutig, layout albums oder year-month, Pfade absolut');
-    }
-    seen.add(id);
-    return { id, root: root.replace(/\/+$/, ''), layout, ...(local ? { local } : {}) };
-  });
-}
+const { sources } = require('../../../bh-nas/server/lib/photo-sources.js');
 
 const KIND_BY_EXT = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', heic: 'heif', heif: 'heif' };
 const ext = (name) => (/\.([^./]+)$/.exec(name)?.[1] || '').toLowerCase();

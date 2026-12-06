@@ -2,7 +2,7 @@
   {"id": "google", "command": ["node", "/opt/skills/bh-google-workspace/server/server.js"], "env": {"GOOGLE_CLIENT_SECRET_FILE": "/etc/mcp-gateway/google/client_secret.json"}},
   {"id": "github", "command": ["node", "/opt/skills/bh-github/server/server.js"]},
   {"id": "nas", "command": ["node", "/opt/skills/bh-nas/server/server.js"], "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP"]},
-  {"id": "photos", "command": ["node", "/opt/skills/bh-nas/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_TOOLS": "photos", "BH_NAS_PHOTO_ROOT": "/Bilder", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_AUTH_INTERNAL", "BH_SCREEN_WRITE"]},
+  {"id": "photos", "command": ["node", "/opt/skills/bh-nas/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_TOOLS": "photos", "BH_NAS_PHOTO_ROOT": "/Bilder", "BH_FACES_URL": "http://bh-faces:8000", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_AUTH_INTERNAL", "BH_SCREEN_WRITE", "BH_FAMILY_DIR", "BH_FACES_SOURCES"]},
   {"id": "icloud", "command": ["node", "/opt/skills/bh-icloud/server/server.js"]},
   {"id": "faces", "command": ["node", "/opt/skills/bh-faces/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_PHOTO_ROOT": "/Bilder", "BH_FACES_URL": "http://bh-faces:8000", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_FAMILY_DIR", "BH_FACES_SOURCES"]},
   {"id": "business_logic", "command": ["node", "/opt/skills/bh-business-logic/server/server.js"], "services": ["bh-apps"]},

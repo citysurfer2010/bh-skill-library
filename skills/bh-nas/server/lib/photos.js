@@ -1,7 +1,9 @@
 'use strict';
 /** The picture stream: one session at a time, fetched one picture at a time so the Synology stays relaxed. */
 const { call, download } = require('./dsm.js');
-const { parseAlbum, isHidden, withoutDuplicates, spread, shuffled } = require('./photo-pick.js');
+const { parseAlbum, albumId, isHidden, withoutDuplicates, spread, shuffled } = require('./photo-pick.js');
+const { sources } = require('./photo-sources.js');
+const lookalikes = require('./photo-twins.js');
 
 const ALBUM_MAX = 60;
 const PER_RANDOM_ALBUM = 12;
@@ -10,8 +12,19 @@ const MAX_DEPTH = 2;
 const MAX_TRIES = 8;
 const MAX_FILE_BYTES = 14 * 1024 * 1024;
 
-const root = () => process.env.BH_NAS_PHOTO_ROOT || '/Bilder';
+const SCREEN_TIMEOUT_MS = 60_000;
 const list = async (dir) => (await call('SYNO.FileStation.List', 2, 'list', { folder_path: dir, limit: '2000', additional: JSON.stringify(['size', 'time']) })).files;
+
+/** Tizen cannot show HEIC: the isolated face worker turns it into an upright JPEG sized for the beamer. */
+async function realConvert(body) {
+  if (!process.env.BH_FACES_URL) return null;
+  const res = await fetch(`${process.env.BH_FACES_URL}/jpeg`, { method: 'POST', headers: { 'content-type': 'image/heic' }, body, signal: AbortSignal.timeout(SCREEN_TIMEOUT_MS) });
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+let convert = realConvert;
+const setConverter = (fn) => { convert = fn || realConvert; };
+const isJpeg = (b) => b[0] === 0xFF && b[1] === 0xD8;
+const isHeif = (b) => b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp' && /^(hei[cmsx]|hev[cx]|mif1|msf1)$/.test(b.toString('latin1', 8, 12));
 
 async function realSink(photo) {
   const res = await fetch(`${process.env.BH_AUTH_INTERNAL}/screen-photo`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.BH_SCREEN_WRITE}` }, body: JSON.stringify(photo), signal: AbortSignal.timeout(30_000) });
@@ -20,11 +33,30 @@ async function realSink(photo) {
 let sink = realSink;
 let albumsCache = null; let albumsAt = 0;
 let session = null;
-const reset = (s) => { sink = s || realSink; albumsCache = null; albumsAt = 0; session = null; };
+const reset = (s) => { sink = s || realSink; albumsCache = null; albumsAt = 0; session = null; lookalikes.reset(); };
+
+/** Albums of one source. The classic album folder keeps its ids; other sources get their own, so names never collide. */
+async function albumsOf(src) {
+  const tag = (a) => (src.id === 'bilder' ? a : { ...a, id: albumId(`${src.id}/${a.name}`) });
+  if (src.layout === 'year-month') {
+    const out = [];
+    for (const year of (await list(src.root)).filter((f) => f.isdir && /^(?:19|20)\d{2}$/.test(f.name))) {
+      for (const m of (await list(year.path)).filter((f) => f.isdir && new RegExp(`^${year.name}-(0[1-9]|1[0-2])$`).test(f.name))) {
+        out.push(tag({ ...parseAlbum(m.name), path: m.path }));
+      }
+    }
+    return out;
+  }
+  return (await list(src.root)).filter((f) => f.isdir).map((f) => { const a = parseAlbum(f.name); return a && tag({ ...a, path: f.path }); }).filter(Boolean);
+}
 
 async function albums() {
   if (albumsCache && Date.now() - albumsAt < ALBUMS_TTL_MS) return albumsCache;
-  const parsed = (await list(root())).filter((f) => f.isdir).map((f) => { const a = parseAlbum(f.name); return a && { ...a, path: f.path }; }).filter(Boolean);
+  const parsed = [];
+  for (const src of sources()) {
+    // One unreachable source must not take the others down.
+    try { parsed.push(...await albumsOf(src)); } catch (e) { if (typeof e.code !== 'number') throw e; }
+  }
   albumsCache = parsed.sort((a, b) => b.sort.localeCompare(a.sort) || a.label.localeCompare(b.label, 'de'));
   albumsAt = Date.now();
   return albumsCache;
@@ -38,7 +70,8 @@ async function picturesIn(dir, depth = 0) {
 }
 
 async function fill(s, album, count) {
-  const chosen = spread(withoutDuplicates(await picturesIn(album.path), s.seen), count);
+  const copies = lookalikes.paths();
+  const chosen = spread(withoutDuplicates((await picturesIn(album.path)).filter((f) => !copies.has(f.path)), s.seen), count);
   chosen.forEach((f) => s.seen.add(f.additional.size));
   s.queue.push(...chosen.map((f) => ({ path: f.path, caption: album.when ? `${album.label} · ${album.when}` : album.label })));
 }
@@ -71,13 +104,19 @@ async function pushNext(start) {
     if (!entry) { await sink({ done: true, empty: !s.shown }); return { done: true, shown: s.shown }; }
     let res;
     try { res = await download(entry.path, MAX_FILE_BYTES + 1); } catch { continue; }
-    if (res.truncated || res.body[0] !== 0xFF || res.body[1] !== 0xD8) continue;
+    if (res.truncated) continue;
+    let body = res.body;
+    if (!isJpeg(body)) {
+      if (!isHeif(body)) continue;
+      try { body = await convert(body); } catch { body = null; }
+      if (!body || !isJpeg(body)) continue;
+    }
     if (session !== s) return { stale: true };
-    await sink({ data: res.body.toString('base64'), caption: entry.caption });
+    await sink({ data: body.toString('base64'), caption: entry.caption });
     s.shown++;
     return { caption: entry.caption };
   }
   throw new Error('Die Synology liefert gerade keine Bilder');
 }
 
-module.exports = { albums, pushNext, reset };
+module.exports = { albums, pushNext, reset, setConverter };

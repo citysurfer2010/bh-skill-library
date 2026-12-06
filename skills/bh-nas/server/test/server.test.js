@@ -179,3 +179,47 @@ test('Slideshow: Jahr spielt nur Alben dieses Jahres', async () => {
   assert.deepEqual(await photos.pushNext('y2007'), { caption: 'B · 2007' });
   await assert.rejects(photos.pushNext('y1999'), /nicht gefunden/);
 });
+
+// 06.12.2026: HEIC from both sources on the beamer, converted on the server; lookalikes from the face index only once.
+test('Slideshow: HEIC wird auf dem Server zu JPEG, iCloud-Monate sind Alben, Kopien aus dem Gesichtsindex fallen weg', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twins-'));
+  process.env.BH_FACES_DB = path.join(dir, 'faces.db');
+  process.env.BH_FACES_SOURCES = 'bilder:albums:/Bilder,icloud-test:year-month:/photo/Mediathek';
+  const db = new DatabaseSync(process.env.BH_FACES_DB);
+  db.exec("CREATE TABLE photo (path TEXT PRIMARY KEY, status TEXT, twin_of TEXT); INSERT INTO photo VALUES ('/photo/Mediathek/2024/2024-07/IMG_2.HEIC', 'duplicate', '/Bilder/2024_07 Urlaub/x.jpg'), ('/photo/Mediathek/2024/2024-07/IMG_3.HEIC', 'duplicate', NULL);");
+  db.close();
+  const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(16)]);
+  const tree = { '/Bilder': [{ name: '2024_07 Urlaub', isdir: true }], '/Bilder/2024_07 Urlaub': [],
+    '/photo/Mediathek': [{ name: '2024', isdir: true }, { name: 'Sonstiges', isdir: true }], '/photo/Mediathek/2024': [{ name: '2024-07', isdir: true }, { name: '2023-01', isdir: true }],
+    '/photo/Mediathek/2024/2024-07': [photo('IMG_1.HEIC', 2000 * KB), photo('IMG_2.HEIC', 2100 * KB), photo('IMG_3.HEIC', 2200 * KB), photo('IMG_1_HEVC.MOV', 3000 * KB), photo('IMG_4.PNG', 900 * KB)] };
+  connect();
+  dsm.setTransport(async (p) => {
+    if (p.method === 'login') return json({ success: true, data: { sid: 'S' } });
+    if (p.api === 'SYNO.FileStation.Download') return { type: 'application/octet-stream', body: HEIC, truncated: false };
+    return json({ success: true, data: { files: (tree[p.folder_path] || []).map((f) => ({ ...f, path: `${p.folder_path}/${f.name}` })) } });
+  });
+  try {
+    const photos = require('../lib/photos.js'); const got = []; const converted = [];
+    photos.reset(async (p) => { got.push(p); });
+    photos.setConverter(async (body) => { converted.push(body.length); return Buffer.from([0xFF, 0xD8, 2]); });
+    const all = await photos.albums();
+    const month = all.find((a) => a.name === '2024-07');
+    assert.equal(all.length, 2, 'month with the wrong year and folders without a year stay out');
+    assert.equal(month.label, 'Juli 2024'); assert.match(month.id, /^a[0-9a-f]{12}$/);
+    assert.notEqual(month.id, require('../lib/photo-pick.js').albumId('2024-07'), 'own ids per source');
+    await photos.pushNext(month.id); await photos.pushNext('next');
+    assert.deepEqual(await photos.pushNext('next'), { done: true, shown: 2 }, 'IMG_1 and IMG_3: the lookalike copy IMG_2, video and PNG stay out');
+    assert.equal(got[0].data, Buffer.from([0xFF, 0xD8, 2]).toString('base64'));
+    assert.equal(converted.length, 2);
+    photos.setConverter(async () => null);
+    photos.reset(async (p) => { got.push(p); });
+    await photos.pushNext(month.id);
+    assert.equal(got.at(-1).done, true, 'a picture the worker cannot convert is skipped, never sent as HEIC');
+  } finally {
+    delete process.env.BH_FACES_DB; delete process.env.BH_FACES_SOURCES;
+    require('../lib/photos.js').setConverter(); require('../lib/photos.js').reset();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

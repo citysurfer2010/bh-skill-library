@@ -7,10 +7,12 @@
 
 ## Slideshow
 
-- Quelle ist `/Bilder`. Quelle: Matti, 09.11.2026.
+- Quellen sind dieselben wie beim Gesichtsindex (`BH_FACES_SOURCES` in der `.env`, Skill `bh-faces`): die Alben in `/Bilder` (Matti, 09.11.2026) und die iCloud-Mediathek mit Monaten als Alben (Matti, 06.12.2026). Ohne Eintrag gilt nur `/Bilder`. Alben aus weiteren Quellen bekommen eigene Kennungen, damit sich Namen nicht überschneiden.
+- HEIC-Fotos (iPhone) zeigt die Slideshow auch (Matti, 06.12.2026). Tizen 5.5 kann kein HEIC, deshalb wandelt der abgeschottete Analyse-Container von `bh-faces` sie auf dem Server in ein aufrecht gedrehtes JPEG um, höchstens 3840 × 2160 Pixel (Auflösung des Beamers). JPEG-Dateien gehen wie bisher unverändert durch. PNG bleiben draußen, das sind meist Bildschirmfotos.
+- Lässt sich ein Bild nicht umwandeln, wird es übersprungen, nie als HEIC geschickt.
 - Album heißt: Ordner, dessen Name mit einer Jahreszahl beginnt. Ungeordnete Sammlungen (`Kind1_Unsortiert`, `Partnerfotos`, `entwickeln_…`) und Systemordner (`#recycle`, `#Backup_Handyupload`, `.TemporaryItems`) bleiben draußen.
 - Man wählt ein einzelnes Album, ein Jahr oder „Alle Alben“. Quelle: Matti, 09.11.2026.
-- Keine doppelten Bilder: Dieselbe Dateigröße zählt innerhalb eines Laufs als dasselbe Bild, auch über Alben hinweg. Serienbilder (höchstens 5 Sekunden und 3 % Größe auseinander) werden auf eines reduziert. Quelle: Matti, 09.11.2026.
+- Keine doppelten Bilder: Dieselbe Dateigröße zählt innerhalb eines Laufs als dasselbe Bild, auch über Alben hinweg. Serienbilder (höchstens 5 Sekunden und 3 % Größe auseinander) werden auf eines reduziert. Quelle: Matti, 09.11.2026. Dazu fallen die Kopien weg, die der Gesichtsindex als Doppelte erkannt hat (gleiches Bild in anderer Quelle oder Auflösung); gezeigt wird die behaltene Kopie mit den meisten Pixeln.
 - Passende Auswahl: Ein einzelnes Album zeigt höchstens 60 Bilder, gleichmäßig über das Album verteilt. „Alle Alben“ nimmt 12 Bilder je Album und geht alle Alben in zufälliger Folge durch, bevor eines wieder drankommt.
 - Dateien unter 150 KB sind meist Vorschauen und bleiben draußen.
 - Ein Bild steht standardmäßig 8 Sekunden, einstellbar von 4 bis 20 Sekunden. Quelle: Matti, 09.11.2026. Geholt wird immer nur das nächste, die Synology wird also geschont. Ohne laufende Slideshow gibt es keine Bildabrufe.

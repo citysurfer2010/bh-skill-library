@@ -21,6 +21,14 @@
 - HEIC wandelt der Analyse-Container selbst um (pillow-heif mit libheif). So bleibt die Umwandlung im abgeschotteten Container mit fester CPU- und Speichergrenze, es entstehen keine Zwischendateien und das Gateway braucht keine zusätzliche Bibliothek.
 - Livefotos werden als Foto analysiert; ihr Videoteil (`_HEVC.MOV` oder gleichnamiges Video neben dem Foto) wird übersprungen und als `live` gezählt. Andere Videos zählen als `video`, alles andere (zu klein, zu groß, unbekanntes Format) als `other`. Die Zahlen gibt `faces_status` aus.
 - Kopien (gleiche Dateigröße und gleiches Format) werden nur einmal analysiert.
+- Doppelte über Quellen hinweg (Matti, 06.12.2026): Dasselbe Foto als JPG in den Alben und als HEIC in der iCloud zählt nur einmal. Erkannt wird es am Wahrnehmungs-Hash (64 Bit, DCT einer 32×32-Graustufen-Vorschau) zusammen mit dem Aufnahmezeitpunkt aus EXIF:
+  - Beide haben denselben Aufnahmezeitpunkt (auf die Sekunde): höchstens 10 von 64 Bit Abstand.
+  - Mindestens einem fehlt das Datum: höchstens 3 Bit.
+  - Verschiedene Aufnahmezeitpunkte: nie doppelt.
+  - Fast einfarbige Bilder (dunkel, verwackelt) bekommen keinen Hash, sie sähen alle gleich aus.
+- Behalten wird die Kopie mit den meisten Pixeln im Original, bei Gleichstand die zuerst erfasste. Die andere wird `duplicate` mit Verweis `twin_of`, ihre Gesichter werden aus dem Index genommen, die Datei bleibt unberührt. Die Slideshow zeigt nur die behaltene Kopie.
+- Hash, Datum und Größe entstehen im selben Schritt wie die Gesichter: Jedes Bild wird einmal geladen und einmal dekodiert.
+- Bilder, die schon vor dem Hash analysiert waren, bekommen ihn nachträglich: ein Bild je Schritt, erst wenn die Warteschlange leer ist, im selben Takt und Fenster, ohne die Gesichter neu zu rechnen.
 - Die Beamer-App treibt den Index von 23 bis 7 Uhr an, ein Schritt nach dem anderen. Läuft gerade die Slideshow, pausiert der Index, damit die kleine Synology nicht doppelt belastet wird.
 - Der Container ist auf 0,7 CPU-Kerne und 900 MB begrenzt. Bilder über 60 Megapixel werden abgelehnt statt den Speicher zu sprengen.
 - Die DS215j hat nur 512 MB Arbeitsspeicher. Zwischen zwei Bildern liegen deshalb 5 Sekunden. Die Datei `nas-pause` im Familienordner stoppt alle Hintergrundarbeit auf der Synology, etwa während sie sich von einem Update erholt.

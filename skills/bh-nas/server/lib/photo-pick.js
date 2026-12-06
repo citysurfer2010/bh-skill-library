@@ -27,7 +27,8 @@ function parseAlbum(name) {
   return { id: albumId(name), name, year: m[1], label: title || when, when: title ? when : '', sort: `${m[1]}${String(month || 0).padStart(2, '0')}` };
 }
 
-const usable = (f) => !f.isdir && !isHidden(f.name) && /\.jpe?g$/i.test(f.name) && f.additional?.size >= MIN_BYTES && f.additional.size <= MAX_BYTES;
+// HEIC from the iPhone library is converted on the server (photos.js); PNG are mostly screenshots and stay out.
+const usable = (f) => !f.isdir && !isHidden(f.name) && /\.(jpe?g|hei[cf])$/i.test(f.name) && f.additional?.size >= MIN_BYTES && f.additional.size <= MAX_BYTES;
 const mtime = (f) => f.additional?.time?.mtime || 0;
 
 /** Drops copies (same byte size, even when renamed) and burst shots (seconds apart with nearly the same size). */

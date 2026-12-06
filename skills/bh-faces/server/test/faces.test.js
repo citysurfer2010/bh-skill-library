@@ -192,3 +192,88 @@ test('Formate werden am Inhalt erkannt, nicht am Namen', () => {
   assert.equal(sniff(Buffer.from('nicht wirklich ein Bild')), null);
   assert.equal(kindOfName('x.HEIF'), 'heif'); assert.equal(kindOfName('x.mov'), null);
 });
+
+// 06.12.2026: the same photo as JPG in the albums and as HEIC in iCloud is analysed into the index only once.
+const H = (n) => n.toString(16).padStart(16, '0');
+const result = (phash, taken, pixels, faces = 1) => ({ phash, taken, pixels, faces: Array.from({ length: faces }, () => ({ box: [0, 0, 1, 1], score: 0.9, sharpness: 50, fingerprint: fp, crop: null })) });
+
+test('Doppelte ueber Quellen: hoehere Aufloesung bleibt, die Kopie verweist darauf und verliert ihre Gesichter', async () => {
+  reset(); process.env.BH_FACES_SOURCES = ICLOUD;
+  try {
+    nasFiles({ '/Bilder': [dir2('2024_07 Urlaub')], '/Bilder/2024_07 Urlaub': [img('klein.jpg', 400 * KB), img('anders.jpg', 600 * KB)],
+      '/photo/Mediathek': [dir2('2024')], '/photo/Mediathek/2024': [dir2('2024-07')], '/photo/Mediathek/2024/2024-07': [img('IMG_1.HEIC', 2000 * KB), img('IMG_2.HEIC', 2100 * KB)] },
+    { '/photo/Mediathek/2024/2024-07/IMG_1.HEIC': HEIC, '/photo/Mediathek/2024/2024-07/IMG_2.HEIC': HEIC });
+    const byFile = {
+      // Same capture second, 6 bits apart: a lookalike. 12 MP against 3 MP.
+      'IMG_1.HEIC': result(H(0xF0F0F0F0F0F0F0F0n), '2024:07:14 18:03:22', 12e6, 2),
+      'klein.jpg': result(H(0xF0F0F0F0F0F0F0F0n ^ 0x3Fn), '2024:07:14 18:03:22', 3e6, 2),
+      // Different picture taken in the same second with a far hash, and a picture without date close in hash: no lookalike.
+      'IMG_2.HEIC': result(H(0x0F0F0F0F0F0F0F0Fn), '2024:07:14 18:03:22', 12e6, 1),
+      'anders.jpg': result(H(0xF0F0F0F0F0F0F0F0n ^ 0xF00000n), null, 3e6, 1),
+    };
+    let current = null;
+    const orig = store.nextPending;
+    indexer.setAnalyzer(async () => byFile[current]);
+    store.nextPending = () => { const p = orig(); current = p && p.path.split('/').pop(); return p; };
+    try { for (let i = 0; i < 8; i++) if ((await indexer.step()).done) break; } finally { store.nextPending = orig; }
+    const rows = Object.fromEntries(store.open().prepare('SELECT path, status, twin_of, face_count FROM photo').all().map((r) => [r.path.split('/').pop(), r]));
+    assert.equal(rows['klein.jpg'].status, 'duplicate');
+    assert.equal(rows['klein.jpg'].twin_of, '/photo/Mediathek/2024/2024-07/IMG_1.HEIC');
+    assert.equal(rows['IMG_1.HEIC'].status, 'done');
+    assert.equal(rows['IMG_2.HEIC'].status, 'done');
+    assert.equal(rows['anders.jpg'].status, 'done', 'without a date on both sides 4 bits are already too far');
+    const c = store.counts();
+    assert.equal(c.lookalikes, 1);
+    assert.equal(c.faces, 4, 'faces of the copy are not kept');
+  } finally { delete process.env.BH_FACES_SOURCES; }
+});
+
+test('Doppelte: kommt die bessere Kopie spaeter, wird die fruehere zur Kopie', async () => {
+  reset();
+  nas({ '/Bilder': [dir2('2020 A')], '/Bilder/2020 A': [img('a.jpg', 500 * KB), img('b.jpg', 900 * KB)] });
+  await indexer.step();
+  const order = [result(H(1n << 40n), null, 2e6, 1), result(H((1n << 40n) | 1n), null, 8e6, 3)];
+  indexer.setAnalyzer(async () => order.shift());
+  assert.deepEqual(await indexer.step(), { faces: 1 });
+  assert.deepEqual(await indexer.step(), { faces: 3 });
+  const a = store.open().prepare("SELECT status, twin_of FROM photo WHERE path LIKE '%a.jpg'").get();
+  assert.deepEqual({ ...a }, { status: 'duplicate', twin_of: '/Bilder/2020 A/b.jpg' });
+  assert.equal(store.counts().faces, 3);
+});
+
+test('Nachtragen: frueher analysierte Bilder bekommen ihren Hash nach der Warteschlange, ohne Gesichter neu zu rechnen', async () => {
+  reset();
+  nas({ '/Bilder': [dir2('2019 A')], '/Bilder/2019 A': [img('a.jpg', 500 * KB), img('b.jpg', 700 * KB)] });
+  await indexer.step();
+  indexer.setAnalyzer(async () => result('', null, 1e6, 1));
+  await indexer.step(); await indexer.step();
+  store.open().exec('UPDATE photo SET phash = NULL'); // as after the update: analysed, but without hash
+  assert.equal(store.counts().hashOpen, 2);
+  const calls = [];
+  indexer.setAnalyzer(async (body, type, opts) => { calls.push(opts.faces); return { phash: H(0xABCDn << 20n), taken: '2019:01:01 10:00:00', pixels: 1e6 }; });
+  assert.deepEqual(await indexer.step(), { hashed: true });
+  assert.deepEqual(await indexer.step(), { hashed: true, twin: true });
+  assert.deepEqual(await indexer.step(), { done: true });
+  assert.deepEqual(calls, [false, false]);
+  const c = store.counts();
+  assert.equal(c.hashOpen, 0); assert.equal(c.lookalikes, 1); assert.equal(c.faces, 1, 'the copy loses its faces, the kept one keeps them');
+});
+
+test('Nachtragen: nicht lesbares altes Bild bleibt im Index, nur ohne Hash', async () => {
+  reset();
+  nas({ '/Bilder': [dir2('2018 A')], '/Bilder/2018 A': [img('a.jpg', 500 * KB)] });
+  await indexer.step();
+  indexer.setAnalyzer(async () => result('', null, 1e6, 1));
+  await indexer.step();
+  store.open().exec('UPDATE photo SET phash = NULL');
+  indexer.setAnalyzer(async () => null);
+  assert.deepEqual(await indexer.step(), { hashed: false });
+  assert.deepEqual(store.counts().photos, { pending: 0, done: 1, duplicate: 0, error: 0 });
+  assert.deepEqual(await indexer.step(), { done: true });
+});
+
+test('Hash-Abstand zaehlt Bits', () => {
+  assert.equal(store.distance(H(0n), H(0n)), 0);
+  assert.equal(store.distance(H(0n), 'ffffffffffffffff'), 64);
+  assert.equal(store.distance(H(0b1011n), H(0n)), 3);
+});
