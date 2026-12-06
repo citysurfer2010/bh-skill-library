@@ -4,7 +4,7 @@
   {"id": "nas", "command": ["node", "/opt/skills/bh-nas/server/server.js"], "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP"]},
   {"id": "photos", "command": ["node", "/opt/skills/bh-nas/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_TOOLS": "photos", "BH_NAS_PHOTO_ROOT": "/Bilder", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_AUTH_INTERNAL", "BH_SCREEN_WRITE"]},
   {"id": "icloud", "command": ["node", "/opt/skills/bh-icloud/server/server.js"]},
-  {"id": "faces", "command": ["node", "/opt/skills/bh-faces/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_PHOTO_ROOT": "/Bilder", "BH_FACES_URL": "http://bh-faces:8000", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_FAMILY_DIR"]},
+  {"id": "faces", "command": ["node", "/opt/skills/bh-faces/server/server.js"], "users": ["bh-apps"], "env": {"BH_NAS_PHOTO_ROOT": "/Bilder", "BH_FACES_URL": "http://bh-faces:8000", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_FAMILY_DIR", "BH_FACES_SOURCES"]},
   {"id": "business_logic", "command": ["node", "/opt/skills/bh-business-logic/server/server.js"], "services": ["bh-apps"]},
   {"id": "actions", "command": ["node", "/opt/skills/bh-agent-actions/server/server.js"], "services": ["bh-apps"]},
   {"id": "icloudphotos", "command": ["node", "/opt/skills/bh-icloud/server/server.js"], "users": ["bh-apps"], "env": {"BH_ICLOUD_TOOLS": "photo-sync", "BH_ICLOUD_INBOX": "/var/lib/mcp-gateway/icloud-inbox", "HOME": "/var/lib/mcp-gateway/users/matti"}, "envFrom": ["BH_NAS_URL", "BH_NAS_CA_B64", "BH_NAS_FP", "BH_FAMILY_DIR"]},

@@ -1,16 +1,25 @@
 """Finds faces in one picture and returns their fingerprints. Keeps nothing and has no network route to the outside."""
 import base64
+import io
 import json
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-import cv2
-import numpy as np
+# Before cv2 is imported: a huge PNG must be refused, not fill the 900 MB of the container.
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(60_000_000))
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+import pillow_heif  # noqa: E402
+from PIL import Image  # noqa: E402
 
 MAX_SIDE = 1280
 MIN_FACE_PX = 48
 SCORE_THRESHOLD = 0.8
 MAX_BODY = 16 * 1024 * 1024
 CROP_QUALITY = 80
+MAX_PIXELS = 60_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 detector = cv2.FaceDetectorYN.create("/models/yunet.onnx", "", (320, 320), SCORE_THRESHOLD, 0.3, 50)
 recognizer = cv2.FaceRecognizerSF.create("/models/sface.onnx", "")
@@ -20,8 +29,32 @@ def b64(data):
     return base64.b64encode(data).decode("ascii")
 
 
+def is_heif(body):
+    return body[4:8] == b"ftyp"
+
+
+def decode_heif(body):
+    """HEIC/HEIF from the iPhone. libheif already applies the stored rotation (pillow-heif resets the EXIF tag), so no second turn."""
+    heif = pillow_heif.open_heif(io.BytesIO(body), convert_hdr_to_8bit=True)
+    if heif.size[0] * heif.size[1] > MAX_PIXELS:
+        return None
+    picture = heif.to_pillow().convert("RGB")
+    picture.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    return cv2.cvtColor(np.asarray(picture), cv2.COLOR_RGB2BGR)
+
+
+def decode(body):
+    """JPEG and PNG via OpenCV (honours the EXIF rotation), HEIC/HEIF via libheif. None if it is no readable picture."""
+    try:
+        if is_heif(body):
+            return decode_heif(body)
+        return cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+    except Exception:  # noqa: BLE001 - any broken file is just "not an image"
+        return None
+
+
 def analyze(body):
-    image = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+    image = decode(body)
     if image is None:
         return None
     height, width = image.shape[:2]

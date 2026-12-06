@@ -1,61 +1,127 @@
 'use strict';
 /** Works through the albums one small step at a time, so whoever drives it decides the pace. */
+const fs = require('fs');
+const path = require('path');
 const { call, download } = require('../../../bh-nas/server/lib/dsm.js');
-const { parseAlbum, isHidden, usable } = require('../../../bh-nas/server/lib/photo-pick.js');
+const { parseAlbum, isHidden } = require('../../../bh-nas/server/lib/photo-pick.js');
 const store = require('./store.js');
+const { sources, kindOfName, sniff, CONTENT_TYPE, classify } = require('./sources.js');
 
 // Touching this file stops all background work on the Synology, e.g. while it recovers from an update.
-const nasPaused = () => require('fs').existsSync(require('path').join(process.env.BH_FAMILY_DIR || '/nonexistent', 'nas-pause'));
+const nasPaused = () => fs.existsSync(path.join(process.env.BH_FAMILY_DIR || '/nonexistent', 'nas-pause'));
 
 const ALBUM_LIST_TTL_MS = 24 * 3600_000;
 const MAX_DEPTH = 2;
 const MAX_FILE_BYTES = 14 * 1024 * 1024;
-const ANALYZE_TIMEOUT_MS = 60_000;
+const ANALYZE_TIMEOUT_MS = 90_000; // HEIC takes longer to decode than JPEG on the small server
+const MAX_ATTEMPTS = 3;
+const PAGE = 3000;
 
-const root = () => process.env.BH_NAS_PHOTO_ROOT || '/Bilder';
-const list = async (dir) => (await call('SYNO.FileStation.List', 2, 'list', { folder_path: dir, limit: '3000', additional: JSON.stringify(['size', 'time']) })).files;
+/** All entries of a folder, page by page, so a busy month is never cut off. */
+async function list(dir) {
+  const files = [];
+  for (;;) {
+    const data = await call('SYNO.FileStation.List', 2, 'list', { folder_path: dir, offset: String(files.length), limit: String(PAGE), additional: JSON.stringify(['size', 'time']) });
+    files.push(...(data.files || []));
+    if (!data.files?.length || !(files.length < Number(data.total))) return files;
+  }
+}
 
-async function realAnalyze(body) {
-  const res = await fetch(`${process.env.BH_FACES_URL}/analyze`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body, signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS) });
+class AnalyzerError extends Error {
+  constructor(message, countsAsAttempt) { super(message); this.countsAsAttempt = countsAsAttempt; }
+}
+
+async function realAnalyze(body, contentType) {
+  let res;
+  try {
+    res = await fetch(`${process.env.BH_FACES_URL}/analyze`, { method: 'POST', headers: { 'content-type': contentType }, body, signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS) });
+  } catch (e) {
+    // Not reachable at all (container restarting): no fault of the picture. Dropped mid-request or too slow: may well be the picture.
+    const code = e.cause?.code || e.code;
+    throw new AnalyzerError('Gesichtsanalyse nicht erreichbar', !['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH'].includes(code));
+  }
   if (res.status === 422) return null;
-  if (!res.ok) throw new Error(`Gesichtsanalyse antwortet mit ${res.status}`);
+  if (!res.ok) throw new AnalyzerError(`Gesichtsanalyse antwortet mit ${res.status}`, true);
   return res.json();
 }
 let analyze = realAnalyze;
 const setAnalyzer = (fn) => { analyze = fn || realAnalyze; };
 
-async function refreshAlbums() {
-  if (Date.now() - Number(store.getMeta('albumsAt') || 0) < ALBUM_LIST_TTL_MS) return;
-  for (const f of (await list(root())).filter((x) => x.isdir)) {
-    const a = parseAlbum(f.name);
-    if (a) store.upsertAlbum({ path: f.path, name: f.name, sort: a.sort, mtime: f.additional?.time?.mtime || 0 });
+const yearMonth = (name) => /^((?:19|20)\d{2})-(0[1-9]|1[0-2])$/.exec(name);
+
+/** A missing or unreadable source must not hold up the others. */
+async function albumsOf(src) {
+  if (src.layout === 'year-month') {
+    const out = [];
+    for (const year of (await list(src.root)).filter((f) => f.isdir && /^(?:19|20)\d{2}$/.test(f.name))) {
+      for (const m of (await list(year.path)).filter((f) => f.isdir && yearMonth(f.name)?.[1] === year.name)) {
+        out.push({ path: m.path, name: m.name, sort: m.name.replace('-', ''), mtime: m.additional?.time?.mtime || 0 });
+      }
+    }
+    return out;
   }
+  return (await list(src.root)).filter((f) => f.isdir).map((f) => ({ f, a: parseAlbum(f.name) })).filter((x) => x.a)
+    .map(({ f, a }) => ({ path: f.path, name: f.name, sort: a.sort, mtime: f.additional?.time?.mtime || 0 }));
+}
+
+async function refreshAlbums() {
+  const srcs = sources();
+  const key = JSON.stringify(srcs.map((s) => [s.id, s.root, s.layout]));
+  if (store.getMeta('sourcesKey') === key && Date.now() - Number(store.getMeta('albumsAt') || 0) < ALBUM_LIST_TTL_MS) return;
+  for (const src of srcs) {
+    let albums;
+    try { albums = await albumsOf(src); } catch (e) { if (typeof e.code !== 'number') throw e; continue; }
+    for (const a of albums) store.upsertAlbum({ ...a, source: src.id });
+  }
+  store.setMeta('sourcesKey', key);
   store.setMeta('albumsAt', Date.now());
 }
 
-async function picturesIn(dir, depth = 0) {
-  const files = await list(dir); const found = files.filter(usable);
+async function entriesIn(dir, depth = 0) {
+  const files = await list(dir); const found = files.filter((f) => !f.isdir);
   if (depth >= MAX_DEPTH) return found;
-  for (const sub of files.filter((f) => f.isdir && !isHidden(f.name))) found.push(...await picturesIn(sub.path, depth + 1));
+  for (const sub of files.filter((f) => f.isdir && !isHidden(f.name))) found.push(...await entriesIn(sub.path, depth + 1));
   return found;
 }
 
 async function scan(album) {
+  const { pictures, skipped } = classify(await entriesIn(album.path));
   let added = 0;
-  for (const f of await picturesIn(album.path)) if (store.addPhoto(album.path, f)) added++;
-  store.markScanned(album);
-  return { scanned: album.name, added };
+  for (const f of pictures) if (store.addPhoto(album, f, kindOfName(f.name))) added++;
+  store.markScanned(album, skipped);
+  return { scanned: album.name, added, skipped };
+}
+
+/** The server keeps the newest downloads of some sources itself; reading those spares the Synology. */
+function localCopy(photo) {
+  const src = sources().find((s) => s.id === photo.source);
+  if (!src?.local || !photo.path.startsWith(`${src.root}/`)) return null;
+  const rel = photo.path.slice(src.root.length + 1);
+  if (rel.split('/').includes('..')) return null;
+  const file = path.join(src.local, ...rel.split('/'));
+  try { return fs.statSync(file).size === photo.size ? fs.readFileSync(file) : null; } catch { return null; }
 }
 
 async function analyzePhoto(photo) {
-  let res;
-  // Only the Synology's verdict on this file is final; an unreachable Synology must not write off the picture.
-  try { res = await download(photo.path, MAX_FILE_BYTES + 1); } catch (e) { if (typeof e.code !== 'number') throw e; store.markPhoto(photo.path, 'error'); return { error: true }; }
-  if (res.truncated || res.body[0] !== 0xFF || res.body[1] !== 0xD8) { store.markPhoto(photo.path, 'error'); return { error: true }; }
-  const result = await analyze(res.body);
+  let body = localCopy(photo); let local = true;
+  if (!body) {
+    local = false;
+    let res;
+    // Only the Synology's verdict on this file is final; an unreachable Synology must not write off the picture.
+    try { res = await download(photo.path, MAX_FILE_BYTES + 1); } catch (e) { if (typeof e.code !== 'number') throw e; store.markPhoto(photo.path, 'error'); return { error: true }; }
+    if (res.truncated) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+    body = res.body;
+  }
+  const kind = sniff(body);
+  if (!kind) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+  let result;
+  try { result = await analyze(body, CONTENT_TYPE[kind]); } catch (e) {
+    if (e.countsAsAttempt && store.addAttempt(photo.path) >= MAX_ATTEMPTS) { store.markPhoto(photo.path, 'error'); return { error: true }; }
+    throw e;
+  }
   if (!result) { store.markPhoto(photo.path, 'error'); return { error: true }; }
   store.saveFaces(photo.path, result.faces);
-  return { faces: result.faces.length };
+  return local ? { faces: result.faces.length, local: true } : { faces: result.faces.length };
 }
 
 /** One step: read a new album, or analyse the next picture. New albums come first, so the queue reflects everything known. */
@@ -69,4 +135,4 @@ async function step() {
   return analyzePhoto(photo);
 }
 
-module.exports = { step, setAnalyzer };
+module.exports = { step, setAnalyzer, AnalyzerError };

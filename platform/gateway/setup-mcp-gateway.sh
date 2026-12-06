@@ -14,6 +14,8 @@ ENV=/srv/bh-platform/.env; val() { sed -n "s/^$1=//p" "$ENV" | tail -1; }
   printf 'BH_BEAMER_IP=%s\nBH_BEAMER_MAC=%s\nBH_BEAMER_CA_B64=%s\nBH_BEAMER_FP=%s\n' "$(val BH_BEAMER_IP)" "$(val BH_BEAMER_MAC)" "$(val BH_BEAMER_CA_B64)" "$(val BH_BEAMER_FP)" >>"$D/nas.env"
   printf 'BH_WEBUNTIS_SERVER=%s\nBH_WEBUNTIS_SCHOOL=%s\nBH_WEBUNTIS_USER=%s\nBH_WEBUNTIS_PASSWORD=%s\n' "$(val BH_WEBUNTIS_SERVER)" "$(val BH_WEBUNTIS_SCHOOL)" "$(val BH_WEBUNTIS_USER)" "$(val BH_WEBUNTIS_PASSWORD)" >>"$D/nas.env"
   printf 'BH_FAMILY_CALENDAR_ID=%s\n' "$(val BH_FAMILY_CALENDAR_ID)" >>"$D/nas.env"
+  # Photo sources of the face index (skills/bh-faces/LIMITATIONS.md), real folder names only in .env.
+  printf 'BH_FACES_SOURCES=%s\n' "$(val BH_FACES_SOURCES)" >>"$D/nas.env"
   printf 'BH_WORK_CALENDAR_ID=%s\nBH_WORK_CALENDAR_OWNER=%s\n' "$(val BH_WORK_CALENDAR_ID)" "$(val BH_WORK_CALENDAR_OWNER)" >>"$D/nas.env"
   printf 'BH_CONNECT_SECRET=%s\n' "$(val BH_CONNECT_SECRET)" >>"$D/nas.env"
   printf 'BH_ACT_AS_SECRET=%s\n' "$(val BH_ACT_AS_SECRET)" >>"$D/nas.env"

@@ -27,4 +27,4 @@
 - Mehr als 300 neue Einträge zwischen zwei Läufen erfasst der VPS nicht vollständig; der Mac holt sie nach.
 - Ältere Einträge im 300er-Fenster, die schon aus dem Zwischenordner geräumt sind, lädt der VPS erneut herunter. Hochgeladen werden sie nicht doppelt.
 - Das Hochladen würde mit Mattis Synology-Konto schreiben. Auf einen Ordner begrenzt ist es durch den Code, nicht durch die Rechte des Kontos.
-- `bh-faces` und die Slideshow nehmen die iCloud-Fotos noch nicht auf (HEIC).
+- `bh-faces` nimmt die iCloud-Fotos seit 06.12.2026 auf (eigene Quelle, auch HEIC und PNG). Die Slideshow zeigt sie noch nicht, sie kann nur JPEG.
