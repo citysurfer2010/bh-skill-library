@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * bh-agent-actions MCP Server v26.11.1
+ * bh-agent-actions MCP Server v26.12.1
  *
  *
  * Architecture:
@@ -33,7 +33,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-agent-actions', version: '26.11.1' },
+        serverInfo:      { name: 'bh-agent-actions', version: '26.12.1' },
       },
     });
     return;
@@ -69,4 +69,4 @@ rl.on('line', async (line) => {
 rl.on('close', () => process.exit(0));
 process.stdin.on('error', () => {});
 
-process.stderr.write(`[bh-agent-actions] v26.11.1 started — ${TOOL_NAMES.length} Tools registriert.\n`);
+process.stderr.write(`[bh-agent-actions] v26.12.1 started — ${TOOL_NAMES.length} Tools registriert.\n`);
