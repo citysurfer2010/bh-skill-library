@@ -49,3 +49,10 @@ test('the tools are registered under their names', () => {
   const { TOOLS } = require('../tools/index.js');
   assert.ok(TOOLS['sheets.createTable']); assert.ok(TOOLS['docs.createLetter']);
 });
+
+test('a letter with a contact person: name, phone and e-mail next to the address, date below', () => {
+  const { html } = letterHtml({ sender: 'A B\nWeg 1\n10115 Berlin', recipient: ['Firma', 'Weg 2', '10117 Berlin'], place: 'Berlin', date: '08.12.2026', subject: 'S', body: 'x', contact: { name: 'Erika Beispiel', phone: '0170 1234567', email: 'erika@beispiel.de' } });
+  assert.match(html, /<table[^>]*border:none/); assert.match(html, /Ansprechpartner: Erika Beispiel/); assert.match(html, /Telefon: 0170 1234567/); assert.match(html, /E-Mail: erika@beispiel\.de/);
+  assert.ok(html.indexOf('E-Mail') < html.indexOf('Berlin, 08.12.2026'));
+  assert.doesNotMatch(letterHtml({ sender: 'A', recipient: ['B', 'C'], subject: 'S', body: 'x' }).html, /<table/);
+});

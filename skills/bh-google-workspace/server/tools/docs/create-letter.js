@@ -25,6 +25,7 @@ module.exports = {
     parentId: { type: 'string', description: 'Drive folder ID' },
     sender: { ...LINES, description: 'Name and address of the sender, one line each' },
     recipient: { ...LINES, description: 'Company or person and address, one line each' },
+    contact: { type: 'object', description: 'Contact person shown right of the address with phone and e-mail (DIN 5008 info block)', properties: { name: { type: 'string' }, phone: { type: 'string' }, email: { type: 'string' } } },
     place: { type: 'string', description: 'City for the date line, e.g. Berlin' },
     date: { type: 'string', description: 'TT.MM.JJJJ, default today' },
     subject: { type: 'string' },

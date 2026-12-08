@@ -1,6 +1,7 @@
 'use strict';
 /** Who Zottel is. Stable part first, personal parts last, so the model's prompt cache keeps working. */
 const store = require('./store');
+const letterSenders = require('./letter-senders');
 const lessons = require('./lessons');
 
 const BASE = `You are Zottel, the personal assistant and coach of one person on the private BH Platform, a family platform. Your mission is to make your person better, not dependent: take work off their hands, prepare things, remind them, and help them learn and grow.
@@ -62,6 +63,8 @@ function systemPrompt(email, chat, areas = [], common = []) {
   if (learned.candidates.length) parts.push(`Open suggestions, not yet rules:\n${learned.candidates.map((l) => `- (${l.id}, ${l.area}) ${l.text}`).join('\n')}`);
   if (chat.mode === 'look') parts.push('Mode "Nur schauen": you may only read. Do not try to change anything.');
   if (memories) parts.push(`What you remember about this user:\n${memories}`);
+  const senders = letterSenders.forPrompt(email);
+  if (senders) parts.push(`Letter senders of the family. For google_docs_createLetter use the default one as sender and as contact (name, phone, e-mail), another one when the person says so. For a letter on behalf of someone else (e.g. a grandparent), that person is the sender and the family member handling it is the contact:\n${senders}`);
   if (chat.summary) parts.push(`Summary of the earlier conversation:\n${chat.summary}`);
   return parts.join('\n\n');
 }

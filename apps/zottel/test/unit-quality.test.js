@@ -389,3 +389,12 @@ test('tables and letters go through their own tools, never CSV', () => {
   const policy = require('../lib/tool-policy');
   assert.equal(policy.isSafe('google_sheets_createTable', {}), false); assert.equal(policy.isSafe('google_docs_createLetter', {}), false);
 });
+
+test('letter senders of the family come from the data folder, the own one first', () => {
+  const ls = require('../lib/letter-senders');
+  fs.writeFileSync(ls.FILE(), JSON.stringify([{ name: 'Erika Beispiel', address: ['Weg 1', '10115 Berlin'], email: 'erika@beispiel.de', phone: '0170 1', users: ['erika@beispiel.de'] }, { name: 'Max Beispiel', address: ['Weg 1', '10115 Berlin'], email: 'max@beispiel.de', phone: '0170 2', users: [ME] }]));
+  const text = ls.forPrompt(ME);
+  assert.match(text, /^- Max Beispiel \(default for this user\)/); assert.match(text, /Erika Beispiel: Weg 1, 10115 Berlin; phone 0170 1/);
+  assert.match(require('../lib/prompt').systemPrompt(ME, { kind: 'chat', mode: 'do' }), /Letter senders of the family/);
+  fs.rmSync(ls.FILE()); assert.equal(ls.forPrompt(ME), '');
+});

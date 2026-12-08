@@ -19,9 +19,10 @@ window.ZottelOffice = (() => {
     return `<p class="zt-office-name">${esc(args.title || 'Tabelle')}</p>${parts.join('')}<p class="zt-card-hint">Google Tabelle mit deutschen Zahlen- und Datumsformaten, Kopfzeile mit Filter.</p>`;
   }
 
+  const contact = (c) => (c && typeof c === 'object' ? [c.name && `Ansprechpartner: ${c.name}`, c.phone && `Telefon: ${c.phone}`, c.email && `E-Mail: ${c.email}`].filter(Boolean).map((x) => `<small>${esc(x)}</small><br>`).join('') : '');
   function letter(args) {
     const para = String(args.body || '').trim().split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-    return `<div class="zt-letter"><p class="zt-letter-from">${lines(args.sender).map(esc).join(' · ')}</p><p>${lines(args.recipient).map(esc).join('<br>')}</p><p class="zt-letter-date">${esc([args.place, args.date || 'heute'].filter(Boolean).join(', '))}</p><p><strong>${esc(args.subject)}</strong>${args.reference ? `<br>${lines(args.reference).map(esc).join('<br>')}` : ''}</p><p>${esc(args.salutation || 'Sehr geehrte Damen und Herren,')}</p>${para}<p>${esc(args.closing || 'Mit freundlichen Grüßen')}</p><p>${lines(args.signature || lines(args.sender)[0]).map(esc).join('<br>')}</p>${lines(args.enclosures).length ? `<p>Anlagen: ${lines(args.enclosures).map(esc).join(', ')}</p>` : ''}</div><p class="zt-card-hint">Google Doc im Briefaufbau nach DIN 5008${args.pdf ? ', dazu ein PDF' : ''}.</p>`;
+    return `<div class="zt-letter"><p class="zt-letter-from">${lines(args.sender).map(esc).join(' · ')}</p><p>${lines(args.recipient).map(esc).join('<br>')}</p><p class="zt-letter-date">${contact(args.contact)}${esc([args.place, args.date || 'heute'].filter(Boolean).join(', '))}</p><p><strong>${esc(args.subject)}</strong>${args.reference ? `<br>${lines(args.reference).map(esc).join('<br>')}` : ''}</p><p>${esc(args.salutation || 'Sehr geehrte Damen und Herren,')}</p>${para}<p>${esc(args.closing || 'Mit freundlichen Grüßen')}</p><p>${lines(args.signature || lines(args.sender)[0]).map(esc).join('<br>')}</p>${lines(args.enclosures).length ? `<p>Anlagen: ${lines(args.enclosures).map(esc).join(', ')}</p>` : ''}</div><p class="zt-card-hint">Google Doc im Briefaufbau nach DIN 5008${args.pdf ? ', dazu ein PDF' : ''}.</p>`;
   }
 
   /** HTML for the card body, or null for other tools. */

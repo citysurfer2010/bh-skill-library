@@ -23,6 +23,18 @@ function bodyHtml(text) {
   }).join('');
 }
 
+const SMALL = 'margin:0;font-family:Arial,sans-serif;font-size:9pt;line-height:1.3';
+const CELL = 'border:none;padding:0;vertical-align:top';
+/** Address left, and on the right the contact person with phone and e-mail and the date (DIN 5008 info block). */
+function contactBlock(to, l, place) {
+  const date = `${place}${esc(l.date || today())}`;
+  const c = l.contact && typeof l.contact === 'object' && !Array.isArray(l.contact) ? l.contact : null;
+  const info = c ? [c.name && ['Ansprechpartner', c.name], c.phone && ['Telefon', c.phone], c.email && ['E-Mail', c.email]].filter(Boolean) : lines(l.contact).map((x) => [null, x]);
+  if (!info.length) return `${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}\n<p style="${P};margin-top:36pt;text-align:right">${date}</p>`;
+  const right = `${info.map(([k, v]) => `<p style="${SMALL}">${k ? `${k}: ` : ''}${esc(v)}</p>`).join('')}<p style="${SMALL};margin-top:6pt">${date}</p>`;
+  return `<table style="border-collapse:collapse;border:none;width:100%"><tr><td style="${CELL};width:62%">${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}</td><td style="${CELL}">${right}</td></tr></table>`;
+}
+
 /** → { html, problem } */
 function letterHtml(l) {
   const sender = lines(l.sender); const to = lines(l.recipient);
@@ -32,8 +44,7 @@ function letterHtml(l) {
   const place = l.place ? `${esc(l.place)}, ` : '';
   const html = `<html><body>
 <p style="margin:0 0 4pt 0;font-family:Arial,sans-serif;font-size:8pt;color:#555"><u>${sender.map(esc).join(' · ')}</u></p>
-${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}
-<p style="${P};margin-top:36pt;text-align:right">${place}${esc(l.date || today())}</p>
+${contactBlock(to, l, place)}
 <p style="${P};margin-top:24pt;margin-bottom:22pt"><b>${esc(l.subject)}</b>${lines(l.reference).map((r) => `<br>${esc(r)}`).join('')}</p>
 <p style="${P};margin-bottom:11pt">${esc(l.salutation || 'Sehr geehrte Damen und Herren,')}</p>
 ${bodyHtml(l.body)}
