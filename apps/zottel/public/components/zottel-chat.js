@@ -39,8 +39,8 @@ window.ZottelChat = (() => {
     }
     const { bubble, withTrails } = ZottelLog;
     function steps(list) {
-      const box = $('.zt-steps'); box.hidden = !list.length || list.every((s) => s.done);
-      box.innerHTML = list.map((s) => `<div class="zt-step${s.done ? ' zt-step--done' : ''}"><span aria-hidden="true">${s.done ? '✓' : '○'}</span><span class="zt-sr">${s.done ? 'erledigt: ' : 'offen: '}</span>${esc(s.text)}</div>`).join('');
+      const box = $('.zt-steps'); box.hidden = !list.length || list.every((s) => s.done); const now = list.findIndex((s) => !s.done); const n = list.filter((s) => s.done).length;
+      box.innerHTML = `<div class="zt-steps-head">Plan <span>${n} von ${list.length} erledigt</span></div>${list.map((s, i) => `<div class="zt-step${s.done ? ' zt-step--done' : i === now ? ' zt-step--now' : ''}"><span class="zt-step-mark" aria-hidden="true">${s.done ? '✓' : i === now ? '●' : '○'}</span><span class="zt-sr">${s.done ? 'erledigt: ' : i === now ? 'gerade dran: ' : 'offen: '}</span><span>${esc(s.text)}</span></div>`).join('')}`;
     }
     /** The card itself gets the focus, never its button: the next key must not trigger an action. */
     function focusCard(cardId) {

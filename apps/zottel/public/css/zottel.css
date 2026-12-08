@@ -87,12 +87,18 @@
 .zt-card-state { color: var(--bh-muted); font-size: 13px; font-weight: 600; }
 .zt-card-state--done { color: var(--bh-ok); }
 .zt-card-state--failed { color: var(--bh-danger); }
-.zt-steps { flex: none; display: grid; gap: 2px; padding: 8px max(24px, calc((100% - 760px) / 2)); border-top: 1px solid var(--bh-border); font-size: 13px; }
+.zt-steps { flex: none; display: grid; gap: 4px; width: min(760px, calc(100% - 48px)); margin: 0 auto 8px; padding: 10px 14px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-sm); font-size: 13px; }
 .zt-steps[hidden] { display: none; }
 /* The plan shows only while Zottel works: open circles after the answer look like it still runs. */
 :not(.zt-working) > .zt-page > .zt-steps { display: none; }
-.zt-step { display: flex; gap: 8px; }
+.zt-steps-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; font-weight: 500; }
+.zt-steps-head span { color: var(--bh-muted); font-weight: 400; }
+.zt-step { display: flex; gap: 8px; line-height: 1.45; }
+.zt-step-mark { flex: none; width: 1em; text-align: center; color: var(--bh-muted); }
 .zt-step--done { color: var(--bh-muted); }
+.zt-step--done > span:last-child { text-decoration: line-through; }
+.zt-step--now { color: var(--bh-primary); }
+.zt-step--now .zt-step-mark { color: var(--bh-primary); }
 .zt-note { flex: none; margin: 0; padding: 8px max(24px, calc((100% - 760px) / 2)); background: var(--bh-danger-bg); color: var(--bh-danger); font-size: 14px; }
 .zt-note[hidden] { display: none; }
 .zt-composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 10px max(24px, calc((100% - 760px) / 2)) max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--bh-border); background: var(--bh-surface); }
@@ -152,7 +158,8 @@
   .zt-seg { order: 3; flex: 1 0 100%; }
   .zt-seg button { flex: 1; }
   .zt-title { font-size: 15px; }
-  .zt-log, .zt-steps, .zt-note, .zt-composer, .zt-status, .zt-look { padding-left: 12px; padding-right: 12px; }
+  .zt-steps { width: calc(100% - 24px); }
+  .zt-log, .zt-note, .zt-composer, .zt-status, .zt-look { padding-left: 12px; padding-right: 12px; }
   .zt-suggest { flex-direction: column; align-items: stretch; width: 100%; }
   .zt-arg { grid-template-columns: minmax(48px, 76px) minmax(0, 1fr); }
   .zt-card-actions .bh-btn { flex: 1 1 auto; }
