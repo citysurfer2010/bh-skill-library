@@ -39,7 +39,7 @@ window.ZottelEvent = (() => {
     clearTimeout(timers.get(id));
     timers.set(id, setTimeout(() => {
       if (!s.isConnected || s.dataset.sent) return;
-      const run = (saving.get(id) || Promise.resolve()).then(() => (s.dataset.sent ? null : ZottelChat.api('PATCH', `/cards/${id}`, { args: fields(s) }))).then(() => note(s, 'Änderungen gespeichert'), (e) => note(s, e.message));
+      const run = (saving.get(id) || Promise.resolve()).then(() => (s.dataset.sent ? null : ZottelChat.api('PATCH', `/cards/${id}`, { args: fields(s) }))).then(() => note(s, 'Änderung vorgemerkt. Sie gilt erst nach deiner Bestätigung.'), (e) => note(s, e.message));
       saving.set(id, run);
     }, 900));
   });

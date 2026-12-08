@@ -105,7 +105,7 @@ window.ZottelMail = (() => {
     // One save after the other: an older text must never land after a newer one.
     timers.set(id, setTimeout(() => {
       if (!s.isConnected || s.dataset.sent) return;
-      const run = (saving.get(id) || Promise.resolve()).then(() => (s.dataset.sent ? null : ZottelChat.api('PATCH', `/cards/${id}`, { args: values(s) }))).then(() => note(s, holes(s) ? '' : 'Änderungen gespeichert'), (e) => note(s, e.message));
+      const run = (saving.get(id) || Promise.resolve()).then(() => (s.dataset.sent ? null : ZottelChat.api('PATCH', `/cards/${id}`, { args: values(s) }))).then(() => note(s, holes(s) ? '' : 'Änderung vorgemerkt. Gesendet wird erst mit dem Knopf unten.'), (e) => note(s, e.message));
       saving.set(id, run);
     }, 900));
   }

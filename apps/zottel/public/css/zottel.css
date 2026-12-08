@@ -72,7 +72,7 @@
 .zt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .zt-card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
 .zt-card:focus { outline: none; }
-.zt-card:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 2px; }
+.zt-card:focus-visible { outline: none; }
 .zt-card--open { border-color: var(--bh-primary); }
 .zt-page .zt-card-title { font-size: 16px; font-weight: 700; }
 .zt-card-hint { margin: 0; color: var(--bh-muted); font-size: 12px; }
@@ -185,3 +185,6 @@
   .zt-fact-actions .bh-btn { min-height: 44px; padding: 0 12px; }
   .zt-memory { padding-top: 16px; }
 }
+/* "Immer erlauben" is a quiet link: it should not compete with the main action. */
+.zt-always { min-height: 44px; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--bh-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.zt-always[data-sure] { color: var(--bh-danger); }

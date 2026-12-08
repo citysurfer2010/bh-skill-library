@@ -18,3 +18,5 @@
 .zt-md-table td { min-width: 90px; max-width: 320px; padding: 7px 10px; border-top: 1px solid var(--bh-border-light); vertical-align: top; }
 .zt-md-table tbody tr:nth-child(even) td { background: var(--bh-bg-subtle); }
 .zt-md-table .zt-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A shadow on the side that can still be swiped. */
+.zt-table-wrap, .zt-office-scroll { background: linear-gradient(to right, var(--bh-surface) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(to left, var(--bh-surface) 30%, transparent) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(15, 31, 61, .18), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(15, 31, 61, .18), transparent) right / 10px 100% no-repeat scroll; }
