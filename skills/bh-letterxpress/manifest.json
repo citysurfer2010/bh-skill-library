@@ -1,0 +1,8 @@
+{
+  "skill_id": "bh-letterxpress",
+  "name": "bh-letterxpress",
+  "version": "26.12.1",
+  "description": "Briefe per Post über LetterXpress: prüfen, Preis, senden, stornieren, Sendungsverfolgung",
+  "author": "bh-platform",
+  "schema_version": "2.0"
+}

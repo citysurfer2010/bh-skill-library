@@ -4,6 +4,7 @@ const gateway = require('./gateway');
 const { isSafe } = require('./tool-policy');
 const { search } = require('./tool-search');
 const photoTool = require('./photo-tool');
+const letterPost = require('./letter-post');
 
 const LOCAL_TOOLS = [
   { name: 'find_tools', description: 'Search the available tools by keywords, German or English. Returns names, descriptions and parameters. Needed only for tools that are not listed in your instructions.', parameters: { type: 'object', required: ['query'], properties: { query: { type: 'string', description: 'Keywords, e.g. "calendar events" or "gmail send"' }, also: { type: 'array', items: { type: 'string' }, description: 'More searches in the same call' } } } },
@@ -19,7 +20,7 @@ const LOCAL_TOOLS = [
   { name: 'query_save', description: 'Save a standard query: a question the user asks again and again, one tap on the start page. Only after the user agreed. Same title replaces the old one.', parameters: { type: 'object', required: ['title', 'prompt'], properties: { title: { type: 'string', description: 'Button text, at most 40 characters, e.g. "Stundenplan morgen"' }, prompt: { type: 'string', description: 'What to ask, written as the user would, e.g. "Was haben die Kinder morgen in der Schule, fällt etwas aus?"' } } } },
   { name: 'query_delete', description: 'Delete a standard query by id.', parameters: { type: 'object', required: ['id'], properties: { id: { type: 'number' } } } },
   { name: 'show_steps', description: 'Show the user your plan for a larger task with several steps. Send the complete list each time.', parameters: { type: 'object', required: ['steps'], properties: { steps: { type: 'array', items: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, done: { type: 'boolean' } } } } } } },
-].map((f) => ({ type: 'function', function: f })).concat(photoTool.DEFINITION);
+].map((f) => ({ type: 'function', function: f })).concat(photoTool.DEFINITION, letterPost.DEFINITION);
 
 const MAX_MATCHES = 8;
 const SCHEMA_LIMIT = 1500;

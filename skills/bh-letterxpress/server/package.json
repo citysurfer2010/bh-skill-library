@@ -1,0 +1,1 @@
+{ "name": "bh-letterxpress", "version": "26.12.1", "private": true, "main": "server.js", "scripts": { "test": "node --test test/*.test.js" } }

@@ -67,7 +67,7 @@ function addCard(chatId, { tool, args, toolCallId, hint = null }) {
 function parseCard(c) {
   if (!c) return null;
   const card = { ...c, args: JSON.parse(c.args) };
-  if (c.tool === 'zottel_photos_pdf') return { ...card, files: c.status === 'pending' ? cardFiles(c.id) : [] };
+  if (c.tool === 'zottel_photos_pdf' || c.tool === 'zottel_post_letter') return { ...card, files: c.status === 'pending' ? cardFiles(c.id) : [] };
   const mail = mailCard.view(card);
   if (mail) return { ...card, mail };
   const event = eventCard.view(card);

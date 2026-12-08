@@ -43,6 +43,7 @@ async function answer(chat, email, text, values, agent) {
     if (open.length > 1) return { status: 409, error: 'Es sind mehrere Karten offen. Bitte auf der Karte antworten, welche gelten soll.' };
     const [card] = open;
     if (sends(card)) return { status: 409, error: 'Eine E-Mail geht nur mit „Senden“ auf der Karte raus.' };
+    if (card.tool === 'zottel_post_letter') return { status: 409, error: 'Ein Brief geht nur mit „Per Post senden“ auf der Karte raus.' };
     const args = values?.[card.id] && typeof values[card.id] === 'object' ? values[card.id] : undefined;
     const wrong = args && problem(card, args);
     if (wrong) return { status: 400, error: wrong };

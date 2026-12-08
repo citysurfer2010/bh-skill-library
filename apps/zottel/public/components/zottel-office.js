@@ -34,8 +34,16 @@ window.ZottelOffice = (() => {
     return `<p class="zt-office-name">${esc(a.name || 'Fotos.pdf')}</p>${thumbs ? `<div class="zt-photo-thumbs">${thumbs}</div>` : ''}<p class="zt-card-hint">${esc([`${a.pages} ${a.pages === 1 ? 'Seite' : 'Seiten'}`, KIND[a.kind], a.size ? size(a.size) : ''].filter(Boolean).join(' · '))}${pdf ? ` · <a href="${esc(url(pdf))}" target="_blank" rel="noopener">PDF ansehen</a>` : ''}</p>`;
   }
 
+  const money = (n) => (typeof n === 'number' ? `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '–');
+  function post(card) {
+    const a = card.args || {}; const pdf = (card.files || []).find((f) => f.mime === 'application/pdf');
+    const rows = [['Empfänger', a.address], ['Datei', a.file], ['Versand', `${a.shipping}${a.dispatchDate ? `, ab ${a.dispatchDate.split('-').reverse().join('.')}` : ''}`], ['Druck', `${a.pages} ${a.pages === 1 ? 'Seite' : 'Seiten'}, ${a.color ? 'Farbe' : 'Schwarz-Weiß'}, ${a.duplex ? 'beidseitig' : 'einseitig'}`], ['Preis', `${money(a.price)} inkl. Porto und MwSt.`], ['Guthaben', money(a.balance)]];
+    return `<dl class="zt-args">${rows.map(([k, v]) => `<div class="zt-arg"><dt>${esc(k)}</dt><dd>${esc(v ?? '–')}</dd></div>`).join('')}</dl><p class="zt-card-hint">Die Anschrift hat LetterXpress im Adressfeld gelesen. Gedruckt, kuvertiert und eingeliefert wird erst nach „Per Post senden“; danach 15 Minuten stornierbar.${pdf ? ` <a href="${esc(`${window.APP_BASE}/api/cards/${encodeURIComponent(card.id)}/files/${encodeURIComponent(pdf.id)}`)}" target="_blank" rel="noopener">Brief ansehen</a>` : ''}</p>`;
+  }
+
   /** HTML for the card body, or null for other tools. */
   function preview(card) {
+    if (card.tool === 'zottel_post_letter') return post(card);
     if (card.tool === 'zottel_photos_pdf') return photos(card);
     if (/_sheets_createTable$/.test(card.tool)) return table(card.args || {});
     if (/_docs_createLetter$/.test(card.tool)) return letter(card.args || {});
