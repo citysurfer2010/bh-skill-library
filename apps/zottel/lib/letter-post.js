@@ -24,6 +24,7 @@ const DEFINITION = { type: 'function', function: { name: 'post_letter', descript
 const isPostLetter = (tool) => tool === TOOL;
 const isInternal = (name) => INTERNAL.has(name);
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const plausible = (address, abroad) => !!address && (abroad || /\b\d{5}\b/.test(address)) && !/sehr geehrte|liebe |betreff|hallo /i.test(address);
 const euro = (n) => `${Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 /** → { content } when nothing waits, or null after the card is shown. */
@@ -40,9 +41,10 @@ async function propose(chat, email, call, args, lookOnly) {
     const pdf = Buffer.from(file.base64, 'base64');
     const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true })).getPageCount();
     const check = parse(await gateway.callTool(email, 'letterxpress_check_letter', { pdfBase64: file.base64, ...options }));
-    if (!check?.address) {
+    // A real address has a postcode and no salutation; anything else was read from the wrong place (08.12.2026).
+    if (!plausible(check?.address, args.international)) {
       publish(chat.id, { type: 'tool', state: 'failed', name: TOOL, action: false });
-      return { content: 'Fehler: LetterXpress findet im Brief keine Anschrift im Adressfeld (Fenster oben links, DIN 5008). Lege den Brief mit google_docs_createLetter neu an und prüfe die Empfängeranschrift.' };
+      return { content: `Fehler: LetterXpress findet im Brief keine Anschrift im Adressfeld (Fenster oben links, DIN 5008)${check?.address ? `, gelesen wurde dort „${String(check.address).slice(0, 120)}“` : ''}. Nicht gesendet. Lege den Brief mit google_docs_createLetter neu an und prüfe die Empfängeranschrift.` };
     }
     const [price, balance] = await Promise.all([
       gateway.callTool(email, 'letterxpress_price', { pages, ...options, registered: reg }).then(parse),

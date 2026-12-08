@@ -2,6 +2,8 @@
 /**
  * A letter in the German layout (DIN 5008, form B, simplified for Google Docs):
  * sender line, address block, place and date on the right, subject, text, closing, name, enclosures.
+ * The address sits in the window field (45 to 90 mm from the top), so print services such as LetterXpress read it:
+ * the space above the sender line is set in tools/docs/create-letter.js (Matti 08.12.2026).
  */
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const lines = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((l) => String(l).trim()).filter(Boolean);
@@ -28,13 +30,16 @@ const GAP = `<p style="${P}">&nbsp;</p>`;
 const SMALL = 'margin:0;font-family:Arial,sans-serif;font-size:9pt;line-height:1.3';
 const CELL = 'border:none;padding:0;vertical-align:top';
 /** Address left, and on the right the contact person with phone and e-mail and the date (DIN 5008 info block). */
+// Address lines up to six, padded: the subject then always starts below the window field, whatever the address length.
+const ADDRESS_LINES = 6;
+const addressHtml = (to) => [...to, ...Array(Math.max(0, ADDRESS_LINES - to.length)).fill('')].map((t) => `<p style="${P}">${t ? esc(t) : '&nbsp;'}</p>`).join('');
 function contactBlock(to, l, place) {
   const date = `${place}${esc(l.date || today())}`;
   const c = l.contact && typeof l.contact === 'object' && !Array.isArray(l.contact) ? l.contact : null;
   const info = c ? [c.name && ['Ansprechpartner', c.name], c.phone && ['Telefon', c.phone], c.email && ['E-Mail', c.email]].filter(Boolean) : lines(l.contact).map((x) => [null, x]);
-  if (!info.length) return `${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}\n<p style="${P};margin-top:36pt;text-align:right">${date}</p>`;
+  if (!info.length) return `${addressHtml(to)}\n<p style="${P};text-align:right">${date}</p>`;
   const right = `${info.map(([k, v]) => `<p style="${SMALL}">${k ? `${k}: ` : ''}${esc(v)}</p>`).join('')}<p style="${SMALL};margin-top:6pt">${date}</p>`;
-  return `<table style="border-collapse:collapse;border:none;width:100%"><tr><td style="${CELL};width:62%">${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}</td><td style="${CELL}">${right}</td></tr></table>`;
+  return `<table style="border-collapse:collapse;border:none;width:100%"><tr><td style="${CELL};width:62%">${addressHtml(to)}</td><td style="${CELL}">${right}</td></tr></table>`;
 }
 
 /** → { html, problem } */
@@ -47,7 +52,7 @@ function letterHtml(l) {
   const html = `<html><body>
 <p style="margin:0 0 4pt 0;font-family:Arial,sans-serif;font-size:8pt;color:#555"><u>${sender.map(esc).join(' · ')}</u></p>
 ${contactBlock(to, l, place)}
-${GAP}${GAP}<p style="${P}"><b>${esc(l.subject)}</b></p>${lines(l.reference).map((r) => `<p style="${P}">${esc(r)}</p>`).join('')}${GAP}
+${GAP}${GAP}${GAP}<p style="${P}"><b>${esc(l.subject)}</b></p>${lines(l.reference).map((r) => `<p style="${P}">${esc(r)}</p>`).join('')}${GAP}
 <p style="${P};margin-bottom:11pt">${esc(l.salutation || 'Sehr geehrte Damen und Herren,')}</p>
 ${bodyHtml(l.body)}
 <p style="${P};margin-top:11pt">${esc(l.closing || 'Mit freundlichen Grüßen')}</p>

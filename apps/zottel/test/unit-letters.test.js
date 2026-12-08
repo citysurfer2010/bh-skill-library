@@ -52,6 +52,12 @@ test('post_letter: no address found, too little credit, wrong options and direct
   await agent.sendMessage(chat, ME, 'per Post bitte', []); await settled(chat.id);
   assert.match(seen.at(-1).content, /keine Anschrift im Adressfeld/);
   assert.equal(store.cardsOf(chat.id).length, 0);
+  // Read from the wrong place: subject and salutation instead of an address (live 08.12.2026).
+  gatewayWith({ address: 'Test Adressfeld, Sehr geehrte Damen und Herren,' });
+  const wrong = store.createChat(ME); seen.length = 0;
+  await agent.sendMessage(wrong, ME, 'per Post bitte', []); await settled(wrong.id);
+  assert.match(seen.at(-1).content, /gelesen wurde dort „Test Adressfeld/);
+  assert.equal(store.cardsOf(wrong.id).length, 0);
 
   gatewayWith({ balance: 0 });
   const poor = store.createChat(ME);

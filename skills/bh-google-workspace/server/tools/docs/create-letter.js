@@ -15,6 +15,7 @@ async function pdfOf(id) {
   });
 }
 const MM = (mm) => ({ magnitude: Math.round(mm * 72 / 25.4 * 10) / 10, unit: 'PT' });
+const SENDER_TOP_MM = 47;
 const LINES = { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] };
 
 module.exports = {
@@ -44,7 +45,9 @@ module.exports = {
     const made = await upload.handler({ content: html, fileName: name, parentId: args.parentId || 'root', mimeType: 'text/html', convertTo: 'document', format: 'json' });
     if (made.isError) return made;
     const doc = JSON.parse(made.content[0].text);
-    await gapi.gapiJSON('POST', `https://docs.googleapis.com/v1/documents/${doc.id}:batchUpdate`, { requests: [{ updateDocumentStyle: { documentStyle: { marginTop: MM(20), marginBottom: MM(20), marginLeft: MM(25), marginRight: MM(20), pageSize: { width: MM(210), height: MM(297) } }, fields: 'marginTop,marginBottom,marginLeft,marginRight,pageSize' } }] });
+    await gapi.gapiJSON('POST', `https://docs.googleapis.com/v1/documents/${doc.id}:batchUpdate`, { requests: [{ updateDocumentStyle: { documentStyle: { marginTop: MM(20), marginBottom: MM(20), marginLeft: MM(25), marginRight: MM(20), pageSize: { width: MM(210), height: MM(297) } }, fields: 'marginTop,marginBottom,marginLeft,marginRight,pageSize' } },
+      // Sender line at about 47 mm from the top, address below it in the window field (DIN 5008 form B).
+      { updateParagraphStyle: { range: { startIndex: 1, endIndex: 2 }, paragraphStyle: { spaceAbove: MM(SENDER_TOP_MM - 20) }, fields: 'spaceAbove' } }] });
     let pdf = null;
     if (args.pdf) {
       const bytes = await pdfOf(doc.id).catch(() => null);
