@@ -1,0 +1,13 @@
+/* Previews of a new table or letter on the card. */
+.zt-office-name { margin: 0; font-weight: 500; }
+.zt-office-sheet { margin: 4px 0 0; color: var(--bh-muted); font-size: 13px; }
+.zt-office-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); }
+.zt-office-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.zt-office-table th { position: sticky; top: 0; padding: 6px 10px; background: var(--bh-primary-soft); text-align: left; font-weight: 500; white-space: nowrap; }
+.zt-office-table td { padding: 6px 10px; border-top: 1px solid var(--bh-border-light); vertical-align: top; }
+.zt-office-table tbody tr:nth-child(even) td { background: var(--bh-bg-subtle); }
+.zt-office-table .zt-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zt-letter { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; padding: 16px 20px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-surface); font-size: 14px; line-height: 1.5; }
+.zt-letter p { margin: 0; }
+.zt-letter-from { color: var(--bh-muted); font-size: 11px; text-decoration: underline; }
+.zt-letter-date { text-align: right; }

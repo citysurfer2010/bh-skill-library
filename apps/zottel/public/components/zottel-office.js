@@ -1,0 +1,34 @@
+'use strict';
+/** Card previews for a new table or letter: what the file will look like, not its raw data. */
+window.ZottelOffice = (() => {
+  const esc = (s) => AppShell.esc(s);
+  const MAX_ROWS = 8;
+  const lines = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).filter(Boolean);
+  const euro = (v) => { const n = typeof v === 'number' ? v : null; return n === null ? String(v ?? '') : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`; };
+  const shown = (col, v) => (col.type === 'euro' ? euro(v) : col.type === 'check' ? (v === true || /^(ja|x|true|1)$/i.test(String(v)) ? 'Ja' : 'Nein') : String(v ?? ''));
+
+  function table(args) {
+    const sheets = Array.isArray(args.sheets) ? args.sheets : [];
+    const parts = sheets.slice(0, 3).map((s) => {
+      const cols = Array.isArray(s.columns) ? s.columns : []; const rows = Array.isArray(s.rows) ? s.rows : [];
+      const head = cols.map((c) => `<th${['euro', 'number', 'percent'].includes(c.type) ? ' class="zt-num"' : ''}>${esc(c.title)}</th>`).join('');
+      const body = rows.slice(0, MAX_ROWS).map((r) => `<tr>${cols.map((c, i) => `<td${['euro', 'number', 'percent'].includes(c.type) ? ' class="zt-num"' : ''}>${esc(shown(c, r[i]))}</td>`).join('')}</tr>`).join('');
+      const more = rows.length > MAX_ROWS ? `<p class="zt-card-hint">und ${rows.length - MAX_ROWS} weitere Zeilen</p>` : '';
+      return `${sheets.length > 1 ? `<p class="zt-office-sheet">${esc(s.name || 'Blatt')}</p>` : ''}<div class="zt-office-scroll"><table class="zt-office-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${more}${s.totals ? '<p class="zt-card-hint">Mit Summenzeile</p>' : ''}`; // table-exempt: Vorschau der neuen Google Tabelle auf der Karte (Dokumentinhalt, keine App-Liste)
+    });
+    return `<p class="zt-office-name">${esc(args.title || 'Tabelle')}</p>${parts.join('')}<p class="zt-card-hint">Google Tabelle mit deutschen Zahlen- und Datumsformaten, Kopfzeile mit Filter.</p>`;
+  }
+
+  function letter(args) {
+    const para = String(args.body || '').trim().split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    return `<div class="zt-letter"><p class="zt-letter-from">${lines(args.sender).map(esc).join(' · ')}</p><p>${lines(args.recipient).map(esc).join('<br>')}</p><p class="zt-letter-date">${esc([args.place, args.date || 'heute'].filter(Boolean).join(', '))}</p><p><strong>${esc(args.subject)}</strong>${args.reference ? `<br>${lines(args.reference).map(esc).join('<br>')}` : ''}</p><p>${esc(args.salutation || 'Sehr geehrte Damen und Herren,')}</p>${para}<p>${esc(args.closing || 'Mit freundlichen Grüßen')}</p><p>${lines(args.signature || lines(args.sender)[0]).map(esc).join('<br>')}</p>${lines(args.enclosures).length ? `<p>Anlagen: ${lines(args.enclosures).map(esc).join(', ')}</p>` : ''}</div><p class="zt-card-hint">Google Doc im Briefaufbau nach DIN 5008${args.pdf ? ', dazu ein PDF' : ''}.</p>`;
+  }
+
+  /** HTML for the card body, or null for other tools. */
+  function preview(card) {
+    if (/_sheets_createTable$/.test(card.tool)) return table(card.args || {});
+    if (/_docs_createLetter$/.test(card.tool)) return letter(card.args || {});
+    return null;
+  }
+  return { preview };
+})();

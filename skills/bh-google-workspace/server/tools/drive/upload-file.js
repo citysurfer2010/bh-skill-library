@@ -1,6 +1,6 @@
 'use strict';
 const { getAccessToken } = require('../../lib/auth.js');
-const { err, ok, okJson } = require('../../lib/gapi.js');
+const { err, ok, okJson, gapiJSON } = require('../../lib/gapi.js');
 const fs = require('fs');
 const path = require('path');
 const { readGuarded, checkReadablePath } = require('../../lib/local-file-guard.cjs');
@@ -96,6 +96,8 @@ module.exports = {
     });
     if (result.status !== 200) return err(`Upload-Fehler ${result.status}: ${result.body.substring(0, 200)}`);
     const rb = JSON.parse(result.body);
+    // Spreadsheets always in the German locale: decimal comma, dd.mm.yyyy, euro.
+    if (convertTo === 'spreadsheet') await gapiJSON('POST', `https://sheets.googleapis.com/v4/spreadsheets/${rb.id}:batchUpdate`, { requests: [{ updateSpreadsheetProperties: { properties: { locale: 'de_DE', timeZone: 'Europe/Berlin' }, fields: 'locale,timeZone' } }] }).catch(() => null);
     if (format === 'json') return okJson(rb);
     return ok(`Hochgeladen: ${rb.name}\nID: ${rb.id}${rb.webViewLink ? `\nLink: ${rb.webViewLink}` : ''}`);
   },

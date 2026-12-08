@@ -30,7 +30,7 @@ window.ZottelChat = (() => {
     let files = null; const filesBusy = () => !!files?.busy();
     function refreshControls() {
       send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping || (!busy && filesBusy());
-      $('[data-attach]').disabled = open > 0 || busy; input.placeholder = open ? '„ja“, „nein“ oder was anders sein soll' : 'Was liegt an?';
+      $('[data-attach]').disabled = open > 0 || busy; input.placeholder = open ? 'ja, nein oder Änderung' : 'Was liegt an?';
       host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
       $('[data-del]').hidden = !id; $('.zt-look').hidden = mode !== 'look'; host.classList.toggle('zt-working', busy);
     }

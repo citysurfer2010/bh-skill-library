@@ -382,3 +382,10 @@ test('a slow source does not hold up the answer', async () => {
   delete process.env.ZOTTEL_READ_WAIT_MS;
   assert.ok(Date.now() - t0 < 350); assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /noch nicht geantwortet/);
 });
+
+test('tables and letters go through their own tools, never CSV', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8');
+  assert.match(text, /google_sheets_createTable/); assert.match(text, /google_docs_createLetter/); assert.match(text, /never a CSV upload/);
+  const policy = require('../lib/tool-policy');
+  assert.equal(policy.isSafe('google_sheets_createTable', {}), false); assert.equal(policy.isSafe('google_docs_createLetter', {}), false);
+});
