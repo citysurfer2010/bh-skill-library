@@ -10,7 +10,7 @@ const { getDb } = require('./db');
 
 const MAX_RESULTS = 20;
 const URL = /https:\/\/[^\s)<>"']+/g;
-const FILE_HOSTS = /^https:\/\/(docs|drive|mail|calendar)\.google\.com\//;
+const FILE_HOSTS = /^https:\/\/(docs|drive|mail|calendar|tasks)\.google\.com\//;
 
 // Card tool → what came out of it. Other actions (heating, beamer …) are no results.
 const KINDS = [
@@ -21,6 +21,7 @@ const KINDS = [
   [/_(send|sendDraft)$/, 'E-Mail', (a) => a.subject || a.compose?.subject],
   [/_createDraft$/, 'Entwurf', (a) => a.subject],
   [/(calendar|familycal).*(create|new)|_new_create/, 'Termin', (a) => a.summary || a.title],
+  [/_tasks_create$/, 'Aufgabe', (a) => a.title],
   [/_drive_upload_file$|_drive_copy/, 'Datei', (a) => a.fileName || a.name],
   [/_(docs|sheets|slides)_create$/, 'Dokument', (a) => a.title],
 ];

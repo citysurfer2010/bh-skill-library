@@ -32,6 +32,13 @@ function calendarName(tool, args) {
 }
 
 /** → the shape the card shows, or null for other tools. */
+// Own reminders (remindMinutes) in words: "zum Beginn", "15 Minuten vorher", "1 Tag vorher".
+function remindText(m) {
+  const list = (Array.isArray(m) ? m : m === undefined || m === null || m === '' ? [] : [m]).map(Number).filter((n) => Number.isInteger(n) && n >= 0);
+  const one = (n) => (n === 0 ? 'zum Beginn' : n % 1440 === 0 ? `${n / 1440} ${n === 1440 ? 'Tag' : 'Tage'} vorher` : n % 60 === 0 ? `${n / 60} ${n === 60 ? 'Stunde' : 'Stunden'} vorher` : `${n} Minuten vorher`);
+  return list.map(one).join(', ');
+}
+
 function view(card) {
   const s = spec(card.tool); if (!s) return null;
   const a = card.args || {};
@@ -41,7 +48,7 @@ function view(card) {
   const end = allDay ? (a[k1] ? (s.endExclusive ? shift(a[k1], -1) : a[k1]) : start) : local(a[k1]);
   const guests = Array.isArray(a.attendees) ? a.attendees.join(', ') : '';
   const informs = s.kind === 'create' ? !!guests : s.family || a.sendUpdates === 'all';
-  return { kind: s.kind, calendar: calendarName(card.tool, a), allDay, summary: a.summary || '', start, end, location: a.location || '', description: a.description || '', guests, guestsKnown: s.kind === 'create' || Array.isArray(a.attendees), informs };
+  return { kind: s.kind, calendar: calendarName(card.tool, a), allDay, summary: a.summary || '', start, end, location: a.location || '', description: a.description || '', guests, guestsKnown: s.kind === 'create' || Array.isArray(a.attendees), informs, remind: remindText(a.remindMinutes) };
 }
 
 /** → a message for the person, or null. */
@@ -76,6 +83,6 @@ function compose(tool, args, edits = {}) {
   return out;
 }
 
-const summary = (tool, args) => { const v = view({ tool, args }); return [['Titel', v.summary], ['Kalender', v.calendar], ['Beginn', v.start], ['Ende', v.end], ['Ort', v.location], ['Gäste', v.guests], ['Beschreibung', v.description]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('\n').slice(0, 4000); };
+const summary = (tool, args) => { const v = view({ tool, args }); return [['Titel', v.summary], ['Kalender', v.calendar], ['Beginn', v.start], ['Ende', v.end], ['Ort', v.location], ['Gäste', v.guests], ['Erinnerung', v.remind], ['Beschreibung', v.description]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('\n').slice(0, 4000); };
 
-module.exports = { isEvent, view, problem, compose, summary };
+module.exports = { remindText, isEvent, view, problem, compose, summary };

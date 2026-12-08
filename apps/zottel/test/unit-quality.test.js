@@ -242,7 +242,7 @@ test('web: pages from a search or the person open directly, other addresses neve
 test('event cards: one shape for all calendar tools, written back under their own names', () => {
   const ev = require('../lib/event-card');
   const g = { summary: 'Essen', startDateTime: '2026-12-10T18:00:00+01:00', endDateTime: '2026-12-10T20:00:00+01:00', attendees: ['a@b.de'] };
-  assert.deepEqual(ev.view({ tool: 'google_calendar_createEvent', args: g }), { kind: 'create', calendar: 'Dein Google-Kalender', allDay: false, summary: 'Essen', start: '2026-12-10T18:00', end: '2026-12-10T20:00', location: '', description: '', guests: 'a@b.de', guestsKnown: true, informs: true });
+  assert.deepEqual(ev.view({ tool: 'google_calendar_createEvent', args: g }), { kind: 'create', calendar: 'Dein Google-Kalender', allDay: false, summary: 'Essen', start: '2026-12-10T18:00', end: '2026-12-10T20:00', location: '', description: '', guests: 'a@b.de', guestsKnown: true, informs: true, remind: '' });
   assert.deepEqual(ev.compose('google_calendar_createEvent', g, { summary: 'Essen', start: '2026-12-10T19:00', end: '2026-12-10T20:00', guests: 'a@b.de, C@d.de c@d.de', location: '', description: '' }),
     { ...g, startDateTime: '2026-12-10T19:00:00', endDateTime: '2026-12-10T20:00:00', timeZone: 'Europe/Berlin', attendees: ['a@b.de', 'c@d.de'] });
   const day = { summary: 'Urlaub', startDate: '2026-12-20', endDate: '2026-12-24' };
