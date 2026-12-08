@@ -411,3 +411,11 @@ test('answer text: tables, and lists directly under an intro line, are rendered'
   assert.match(r('| <b> | x |\n|---|---|\n| y | z |'), /&lt;b&gt;/);
   assert.equal(r('a | b'), '<p>a | b</p>');
 });
+
+test('a Drive file on the mail card is named as such and passed on unchanged', () => {
+  const mc = require('../lib/mail-card');
+  const args = { to: 'a@b.de', subject: 'S', body: 'x', attachments: [{ driveFileId: '1abcdefghijkl', filename: 'Kündigung.pdf' }] };
+  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'Kündigung.pdf', source: 'aus Google Drive' }]);
+  assert.deepEqual(mc.materialize(mc.compose(args, { attachments: '["a0"]' }), () => null).attachments, [{ driveFileId: '1abcdefghijkl', filename: 'Kündigung.pdf' }]);
+  assert.match(fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8'), /driveFileId/);
+});

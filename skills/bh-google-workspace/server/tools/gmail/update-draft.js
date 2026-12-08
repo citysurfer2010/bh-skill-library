@@ -1,7 +1,7 @@
 'use strict';
 const { apiErr, err, gapiJSON, ok } = require('../../lib/gapi.js');
 const { encodeEmail, encodeEmailWithAttachments, listAttachments } = require('../../lib/gmail-helpers.js');
-const { filesOf } = require('../../lib/gmail-files.js');
+const { filesOf, ATTACHMENT } = require('../../lib/gmail-files.js');
 
 const USERS = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
@@ -11,7 +11,7 @@ module.exports = { name: 'gmail.updateDraft', description: 'Changes a stored ema
     draftId: { type: 'string' }, to: { type: 'string' }, cc: { type: 'string' }, bcc: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' },
     html: { type: 'boolean', description: 'Body is HTML' },
     keepAttachments: { type: 'array', items: { type: 'number' }, description: 'Indexes of the existing attachments to keep (default: all)' },
-    attachments: { type: 'array', description: 'New files: [{ filename, mimeType, content (base64) | localPath }]', items: { type: 'object', properties: { filename: { type: 'string' }, mimeType: { type: 'string' }, content: { type: 'string' }, localPath: { type: 'string' } } } },
+    attachments: { type: 'array', description: 'New files: [{ filename, mimeType, content (base64) | localPath | driveFileId }]', items: ATTACHMENT },
   } },
   handler: async ({ draftId, to, cc, bcc, subject, body, html, keepAttachments, attachments }) => {
   const d = await gapiJSON('GET', `${USERS}/drafts/${encodeURIComponent(draftId)}?format=full`);
@@ -19,7 +19,7 @@ module.exports = { name: 'gmail.updateDraft', description: 'Changes a stored ema
   const msg = d.data.message; const h = {};
   for (const x of msg.payload?.headers || []) h[x.name.toLowerCase()] = x.value;
   let files;
-  try { files = filesOf(attachments); } catch (e) { return err(e.message); }
+  try { files = await filesOf(attachments); } catch (e) { return err(e.message); }
   const old = listAttachments(msg.payload).filter((a, i) => !Array.isArray(keepAttachments) || keepAttachments.includes(i));
   for (const a of old) {
     const r = await gapiJSON('GET', `${USERS}/messages/${msg.id}/attachments/${a.attachmentId}`);

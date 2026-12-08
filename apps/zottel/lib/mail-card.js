@@ -29,7 +29,7 @@ function bodyHtml(args) {
 }
 // Everything a mail card sends is visible on it. Other arguments (for example another reply address) are dropped.
 const KEPT = ['to', 'cc', 'bcc', 'subject', 'body', 'html', 'replyToMessageId', 'threadId', 'attachments'];
-const source = (a) => (a.fileRef ? 'neu' : a.localPath ? `Datei: ${a.localPath}` : '');
+const source = (a) => (a.fileRef ? 'neu' : a.driveFileId ? 'aus Google Drive' : a.localPath ? `Datei: ${a.localPath}` : '');
 const fileList = (args) => (Array.isArray(args.attachments) ? args.attachments.map((a, i) => ({ key: keyOf(a, i), name: a.filename || 'Datei', source: source(a) })) : []);
 const view = (card) => (isComposer(card.tool) ? { html: bodyHtml(card.args || {}), files: fileList(card.args || {}) } : null);
 
