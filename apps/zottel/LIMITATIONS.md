@@ -17,7 +17,7 @@
 - `scripts/eval.js` läuft von Hand im App-Container, weil es ein echtes Sprachmodell braucht.
 - Die Einstufung von Werkzeugen in Lesen und Ändern läuft über Wortlisten. Im Zweifel gilt Ändern, also eine Karte.
 - Gespräche lassen sich noch nicht verzweigen oder zurücknehmen.
-- Fotos als PDF richten nur Drehung und Schräglage gerade, keine Perspektive: ein stark schräg von oben fotografiertes Blatt bleibt leicht trapezförmig. Die Ecken schätzt das Sprachmodell, bei unruhigem Hintergrund kann der Schnitt ein paar Millimeter danebenliegen (Rand von 0,6 bis 1,5 % gleicht das aus).
+- Fotos als PDF richten nur Drehung und Schräglage gerade, keine Perspektive: ein stark schräg von oben fotografiertes Blatt bleibt leicht trapezförmig. Die Ecken schätzt das Sprachmodell, bei unruhigem Hintergrund liegen sie bis zu 2 % daneben (gemessen 08.12.2026); ein Rand von 2,5 % gleicht das aus, deshalb bleibt ein schmaler Streifen Hintergrund stehen.
 - Fotos bleiben 7 Tage im Gespräch, ältere müssen für ein PDF neu geschickt werden.
 
 ## Prozess

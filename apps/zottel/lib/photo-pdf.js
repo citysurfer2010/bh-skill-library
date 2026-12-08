@@ -43,7 +43,8 @@ async function locate(jpeg) {
  * Where to cut, after straightening by `skew` degrees (positive = clockwise). Corners are 0..1 of width and height.
  * Returns null when the box is implausible: then the whole photo is used.
  */
-function cutBox(corners, width, height, pad = 0.015) {
+// Measured 08.12.2026: the model's corners are off by up to 2 % of the photo, so 2.5 % are added on each side.
+function cutBox(corners, width, height, pad = 0.025) {
   const pts = corners.map(([x, y]) => [x * width, y * height]);
   const [a, b] = pts;
   let skew = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -63,7 +64,7 @@ function cutBox(corners, width, height, pad = 0.015) {
 async function prepare(jpeg, kind, found) {
   let img = jpeg;
   const { width, height } = await sharp(img).metadata();
-  const cut = kind !== 'photo' && found?.found ? cutBox(found.corners, width, height, kind === 'id-card' ? 0.006 : 0.015) : null;
+  const cut = kind !== 'photo' && found?.found ? cutBox(found.corners, width, height) : null;
   if (cut?.skew) img = await sharp(img).rotate(-cut.skew, { background: '#ffffff' }).toBuffer();
   if (cut) img = await sharp(img).extract(cut.box).toBuffer();
   const turn = kind === 'photo' ? 0 : found?.turn || 0;

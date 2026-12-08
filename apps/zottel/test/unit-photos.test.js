@@ -35,7 +35,7 @@ test('location: JSON from the model is checked, anything odd means the whole pho
 
 test('a turned card comes out straight, cut to its edge, in card format', async () => {
   const out = await photoPdf.prepare(await cardPhoto(), 'id-card', photoPdf.parseLocation(found()));
-  assert.ok(Math.abs(out.width / out.height - 85.6 / 54) < 0.06, `aspect ${out.width / out.height}`);
+  assert.ok(Math.abs(out.width / out.height - 85.6 / 54) < 0.12, `aspect ${out.width / out.height}`);
   const [r, g, b] = (await sharp(out.jpeg).stats()).channels.map((c) => c.mean);
   assert.ok(b > 140 && r < 70 && g < 100, `mostly card blue, got ${[r, g, b]}`);
   const upright = await photoPdf.prepare(await cardPhoto(), 'id-card', photoPdf.parseLocation(found(90)));
