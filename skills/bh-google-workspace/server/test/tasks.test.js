@@ -40,6 +40,8 @@ test('update: done, reopen, remove date; delete; missing permission is explained
   assert.equal(text(await tool('delete').handler({ taskId: 't1' })), 'Aufgabe gelöscht.');
   reply = () => ({ status: 403, data: { error: { message: 'Request had insufficient authentication scopes.' } } });
   assert.match(text(await tool('get-lists').handler()), /Google neu verbinden/);
+  reply = () => ({ status: 403, data: { error: { message: 'Google Tasks API has not been used in project 1 before or it is disabled.' } } });
+  assert.match(text(await tool('list').handler()), /noch nicht eingeschaltet[\s\S]*Termin mit Erinnerung/);
 });
 
 test('calendar.createEvent: remindMinutes become own popup reminders', async () => {

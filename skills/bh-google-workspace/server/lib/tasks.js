@@ -18,6 +18,7 @@ async function call(name, method, path, body) {
   const r = await gapi.gapiJSON(method, `${BASE}${path}`, body);
   if (r.status >= 200 && r.status < 300) return { data: r.data };
   if (r.status === 403 && /insufficient|scope/i.test(JSON.stringify(r.data))) return { error: gapi.err(`${name}: Google-Aufgaben sind für dieses Konto nicht freigegeben. Bitte unter „Mein Profil“ Google neu verbinden.`) };
+  if (r.status === 403 && /has not been used|is disabled|SERVICE_DISABLED/i.test(JSON.stringify(r.data))) return { error: gapi.err(`${name}: Google-Aufgaben sind im Google-Projekt der Plattform noch nicht eingeschaltet (Tasks API). Das macht der Admin in der Google Cloud Console; bis dahin Erinnerungen als Termin mit Erinnerung anlegen.`) };
   return { error: gapi.apiErr(name, r.status, r.data) };
 }
 
