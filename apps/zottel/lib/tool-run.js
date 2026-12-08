@@ -33,6 +33,15 @@ function knownPage(chat, name, args) {
   return /^https?:\/\//.test(url) && store.activeMessages(chat.id).some((m) => (m.role === 'user' || (m.role === 'tool' && m.tool_name === 'web_search')) && m.content.split(/[\s<>"')\]]+/).some((w) => w === url || w.replace(/[.,;:!?]+$/, '') === url));
 }
 
+// Text others wrote: after reading it in this task, a trusted action still shows its card (as in Buddy, 06.12.2026).
+const FOREIGN = /^(google_gmail|google_drive|google_docs|google_sheets|web|icloud_mail|nas|files)_/;
+function readForeign(chat) {
+  const list = store.activeMessages(chat.id); const since = list.findLastIndex((m) => m.role === 'user');
+  return list.slice(since + 1).some((m) => m.role === 'tool' && (FOREIGN.test(m.tool_name || '') || /^## (google_gmail|google_drive|google_docs|google_sheets|web|icloud_mail|nas|files)_/m.test(m.content)));
+}
+// A slow source does not hold up the answer; the call still runs to its end.
+const readWait = () => Number(process.env.ZOTTEL_READ_WAIT_MS || 25_000);
+
 const UNKNOWN_PAGE = 'Fehler: Diese Adresse kommt weder aus einer Suche noch vom User. Suche zuerst mit web_search und öffne eine Adresse aus den Treffern.';
 
 /** A call without a real tool must never become a card. An unreachable catalog does not block known names. */
@@ -49,9 +58,12 @@ async function problemWith(email, name, args) {
 async function runPlatformTool(chat, email, name, args, action = false) {
   publish(chat.id, { type: 'tool', state: 'start', name, action });
   try {
-    const result = clip(await gateway.callTool(email, name, args));
+    const call = gateway.callTool(email, name, args);
+    let timer; const late = action ? null : new Promise((resolve) => { timer = setTimeout(resolve, readWait(), null); });
+    const raw = await (late ? Promise.race([call, late]) : call); clearTimeout(timer);
+    if (raw === null) { call.catch(() => {}); publish(chat.id, { type: 'tool', state: 'failed', name, action }); return `Fehler: ${name} hat nach ${Math.round(readWait() / 1000)} Sekunden noch nicht geantwortet. Antworte mit dem, was du hast, und sag, dass diese Quelle fehlt.`; }
     publish(chat.id, { type: 'tool', state: 'done', name, action });
-    return result;
+    return clip(raw);
   } catch (e) {
     publish(chat.id, { type: 'tool', state: 'failed', name, action });
     return `Fehler: ${e.message}`;
@@ -77,6 +89,7 @@ async function runCall(chat, email, call) {
   const args = parseArgs(call);
   if (!args) return { content: 'Fehler: Die Parameter waren kein gültiges JSON.', name: fn };
   if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
+  if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
   const name = String(args.name || '');
   const toolArgs = args.arguments || {};
@@ -89,8 +102,8 @@ async function runCall(chat, email, call) {
   if (mailCard.lacksReply(name, toolArgs) && !store.activeMessages(chat.id).some((m) => m.content === mailCard.REPLY_MISSING)) return { content: mailCard.REPLY_MISSING, name };
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
-  // Trusted actions run without a card, unless the text needs a look.
-  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  // Trusted actions run without a card, unless the text needs a look or others' text was read in this task.
+  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }
@@ -121,4 +134,4 @@ async function runCalls(chat, email, calls, signal) {
   }
 }
 
-module.exports = { runCalls, clip, MAX_BATCH };
+module.exports = { runCalls, clip, MAX_BATCH, readForeign };

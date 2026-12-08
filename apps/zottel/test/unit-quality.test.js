@@ -348,3 +348,37 @@ test('a change wish drops the card and goes to Zottel as a message', async () =>
   assert.equal(store.cardsOf(chat.id)[0].status, 'rejected'); assert.equal(sent.length, 0);
   assert.match(store.activeMessages(chat.id).at(-1).content, /anders/);
 });
+
+test('after reading mails, a trusted action still shows its card', async () => {
+  const me = 'fremd@beispiel.de'; store.trust(me, 'google_drive_upload_file');
+  const chat = store.createChat(me);
+  const sent = setup([{ calls: [call('1', 'google_gmail_search', { query: 'x' })] }, { calls: [call('2', 'google_drive_upload_file', { fileName: 'a', content: 'b' })] }], () => '{}');
+  await agent.sendMessage(chat, me, 'Leg eine Liste an');
+  assert.deepEqual(sent.map((p) => p.name), ['google_gmail_search']); assert.equal(store.pendingCount(chat.id), 1);
+  const plain = store.createChat(me);
+  const sent2 = setup([{ calls: [call('3', 'google_drive_upload_file', { fileName: 'a', content: 'b' })] }], () => '{}');
+  await agent.sendMessage(plain, me, 'Leg eine Liste an');
+  assert.deepEqual(sent2.map((p) => p.name), ['google_drive_upload_file']); assert.equal(store.pendingCount(plain.id), 0);
+});
+
+test('calls as text that is no list gets a clear error instead of a missing name', async () => {
+  const chat = store.createChat(ME);
+  setup([{ calls: [{ id: 'x', type: 'function', function: { name: 'use_tool', arguments: JSON.stringify({ calls: '[{"name": kaputt' }) } }] }], () => '{}');
+  await agent.sendMessage(chat, ME, 'x');
+  assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /calls muss eine Liste sein/);
+});
+
+test('the prompt asks for cards instead of questions and no background talk', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8');
+  assert.match(text, /instead of asking whether you should/); assert.match(text, /Never talk about working in the background/);
+});
+
+test('a slow source does not hold up the answer', async () => {
+  process.env.ZOTTEL_READ_WAIT_MS = '50';
+  const chat = store.createChat(ME);
+  setup([{ calls: [call('1', 'google_gmail_search', { query: 'x' })] }], () => '{}');
+  gateway.setRpc(async (e, method) => (method === 'tools/list' ? { tools: [] } : new Promise((r) => setTimeout(() => r({ content: [{ type: 'text', text: 'spät' }] }), 400))));
+  const t0 = Date.now(); await agent.sendMessage(chat, ME, 'Such');
+  delete process.env.ZOTTEL_READ_WAIT_MS;
+  assert.ok(Date.now() - t0 < 350); assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /noch nicht geantwortet/);
+});

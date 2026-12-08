@@ -32,7 +32,7 @@ window.ZottelChat = (() => {
       send.textContent = stopping ? 'Hält an …' : busy ? 'Stopp' : 'Senden'; send.disabled = stopping || (!busy && filesBusy());
       $('[data-attach]').disabled = open > 0 || busy; input.placeholder = open ? '„ja“, „nein“ oder was anders sein soll' : 'Was liegt an?';
       host.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-      $('[data-del]').hidden = !id; $('.zt-look').hidden = mode !== 'look';
+      $('[data-del]').hidden = !id; $('.zt-look').hidden = mode !== 'look'; host.classList.toggle('zt-working', busy);
     }
     function hello() {
       log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest">${SUGGEST.map((s) => `<button type="button" class="bh-btn" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
