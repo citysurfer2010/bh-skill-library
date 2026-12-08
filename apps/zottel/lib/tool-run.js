@@ -93,7 +93,7 @@ async function runCall(chat, email, call) {
   if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
   if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
-  const name = String(args.name || '');
+  const name = mailCard.preferSend(String(args.name || ''), store.activeMessages(chat.id).findLast((m) => m.role === 'user')?.content);
   const toolArgs = args.arguments || {};
   const problem = await problemWith(email, name, args.arguments);
   if (problem) return { content: problem, name: name || fn };

@@ -8,6 +8,9 @@ const ADDRESS = /^(?:[^<>@,;]*<[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+>|[^\s<>@,;]+
 const isComposer = (tool) => COMPOSER.has(tool);
 const isDraft = (tool) => /_sendDraft$/.test(tool);
 const isMail = (tool) => isComposer(tool) || isDraft(tool);
+// "Schreib eine Mail" means a mail with a Senden button, not a draft to finish in Gmail (Matti 08.12.2026).
+const DRAFT_WISH = /entwurf|entwürfe|draft|vorbereit|nicht (ab)?senden|noch nicht schicken/i;
+const preferSend = (tool, userText) => (tool === 'google_gmail_createDraft' && !DRAFT_WISH.test(String(userText || '')) ? 'google_gmail_send' : tool);
 const MAX_KEYS = 20;
 const keyOf = (a, i) => a.key || `a${i}`;
 /** Attachment keys from the card: existing ones, d<index> for a stored draft, f:<id> for added files. */
@@ -78,4 +81,4 @@ const summary = (args) => [['An', args.to], ['Kopie', args.cc], ['Blindkopie', a
 const lacksReply = (tool, args) => isComposer(tool) && /^\s*(re|aw|antw)\s*:/i.test(args.subject || '') && !args.replyToMessageId;
 const REPLY_MISSING = 'Fehler: Für eine Antwort fehlt replyToMessageId (ID der Mail, auf die geantwortet wird, aus thread oder search). Rufe das Werkzeug damit noch einmal auf.';
 
-module.exports = { isDraft, composeDraft, materialize, keys, isMail, isComposer, view, problem, compose, summary, lacksReply, REPLY_MISSING };
+module.exports = { preferSend, isDraft, composeDraft, materialize, keys, isMail, isComposer, view, problem, compose, summary, lacksReply, REPLY_MISSING };

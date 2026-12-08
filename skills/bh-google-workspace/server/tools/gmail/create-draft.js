@@ -1,11 +1,13 @@
 'use strict';
 const { apiErr, err, gapiJSON, ok } = require('../../lib/gapi.js');
+const { sign, SIGNATURE_PARAM } = require('../../lib/gmail-signature.js');
 const { encodeEmail, encodeEmailWithAttachments } = require('../../lib/gmail-helpers.js');
 const { filesOf, ATTACHMENT } = require('../../lib/gmail-files.js');
 const { replyTo: replyContext } = require('../../lib/gmail-reply.js');
 
-module.exports = { name: 'gmail.createDraft', description: 'Creates an email draft, also as a reply inside a conversation (replyToMessageId). Set html:true to render the body as text/html (otherwise plain text).', inputSchema: { type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, cc: { type: 'string' }, bcc: { type: 'string' }, replyToMessageId: { type: 'string', description: 'Message id of the mail this answers: puts the mail into that conversation and quotes it. Always set it for replies; take to and subject (with Re:) from that mail.' }, attachments: { type: 'array', description: 'Files to attach: [{ filename, mimeType, content (base64) | localPath | driveFileId }]', items: ATTACHMENT }, html: { type: 'boolean', description: 'If true, Content-Type is set to text/html; otherwise text/plain.' } }, required: ['to', 'subject', 'body'] },
-  handler: async ({ to, subject, body, cc, bcc, html, replyToMessageId, attachments }) => {
+module.exports = { name: 'gmail.createDraft', description: 'Creates an email draft, also as a reply inside a conversation (replyToMessageId). Set html:true to render the body as text/html (otherwise plain text).', inputSchema: { type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, cc: { type: 'string' }, bcc: { type: 'string' }, replyToMessageId: { type: 'string', description: 'Message id of the mail this answers: puts the mail into that conversation and quotes it. Always set it for replies; take to and subject (with Re:) from that mail.' }, attachments: { type: 'array', description: 'Files to attach: [{ filename, mimeType, content (base64) | localPath | driveFileId }]', items: ATTACHMENT }, html: { type: 'boolean', description: 'If true, Content-Type is set to text/html; otherwise text/plain.' }, signature: SIGNATURE_PARAM }, required: ['to', 'subject', 'body'] },
+  handler: async ({ to, subject, body: unsigned, cc, bcc, html, replyToMessageId, attachments, signature }) => {
+  const body = await sign(unsigned, html, signature);
   let files;
   try { files = await filesOf(attachments); } catch (e) { return err(e.message); }
   const contentType = html ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8';

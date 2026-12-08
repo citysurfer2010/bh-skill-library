@@ -1,5 +1,6 @@
 'use strict';
 const { apiErr, err, gapiJSON, ok } = require('../../lib/gapi.js');
+const { sign, SIGNATURE_PARAM } = require('../../lib/gmail-signature.js');
 const { encodeEmail, encodeEmailWithAttachments, listAttachments } = require('../../lib/gmail-helpers.js');
 const { filesOf, ATTACHMENT } = require('../../lib/gmail-files.js');
 
@@ -9,11 +10,12 @@ const USERS = 'https://gmail.googleapis.com/gmail/v1/users/me';
 module.exports = { name: 'gmail.updateDraft', description: 'Changes a stored email draft: addresses, subject, text and attachments. keepAttachments = indexes from gmail.getDraft that stay; attachments = new files. The draft stays in its conversation.',
   inputSchema: { type: 'object', required: ['draftId', 'to', 'subject', 'body'], properties: {
     draftId: { type: 'string' }, to: { type: 'string' }, cc: { type: 'string' }, bcc: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' },
-    html: { type: 'boolean', description: 'Body is HTML' },
+    html: { type: 'boolean', description: 'Body is HTML' }, signature: SIGNATURE_PARAM,
     keepAttachments: { type: 'array', items: { type: 'number' }, description: 'Indexes of the existing attachments to keep (default: all)' },
     attachments: { type: 'array', description: 'New files: [{ filename, mimeType, content (base64) | localPath | driveFileId }]', items: ATTACHMENT },
   } },
-  handler: async ({ draftId, to, cc, bcc, subject, body, html, keepAttachments, attachments }) => {
+  handler: async ({ draftId, to, cc, bcc, subject, body: unsigned, html, keepAttachments, attachments, signature }) => {
+  const body = await sign(unsigned, html, signature);
   const d = await gapiJSON('GET', `${USERS}/drafts/${encodeURIComponent(draftId)}?format=full`);
   if (d.status !== 200) return apiErr('gmail.updateDraft', d.status, d.data);
   const msg = d.data.message; const h = {};

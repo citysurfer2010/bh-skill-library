@@ -46,6 +46,7 @@
 
 ## Karten, Dateien, Qualität
 
+- „Schreib eine Mail“ heißt Senden-Karte, kein Entwurf (Matti 08.12.2026, Vermieterin-Mail landete als Gmail-Entwurf): ruft das Modell `google_gmail_createDraft`, wird daraus `google_gmail_send` (`mailCard.preferSend`), außer die Person wollte ausdrücklich einen Entwurf („Entwurf“, „vorbereiten“, „noch nicht senden“). Raus geht trotzdem erst nach dem Klick auf „Senden“. Signatur, Anschrift und Telefon schreibt Zottel nie selbst; die Gmail-Signatur hängt der Google-Dienst an, die Karte sagt es unter dem Text.
 - Eine Mail-Karte ist ein Composer: vollständig, formatiert, An, Kopie, Blindkopie, Betreff und Text direkt änderbar, darunter die zitierte E-Mail. Gesendet wird genau das Gezeigte als bereinigtes HTML (`lib/mail-html.js`, Positivliste). Änderungen werden laufend gespeichert. Beim Senden mit offenen Platzhaltern fragt die Karte nach.
 - Mails zeigen immer eine Karte: „Immer erlauben“ gibt es dort nicht, frühere Freigaben für Mail-Werkzeuge wirken nicht mehr (Matti 04.12.2026, Prüfbefund). Gesendet werden nur Felder, die auf der Karte stehen; eine andere Antwortadresse fällt weg, Anhänge zeigen ihre Quelle.
 - Termin-Karten sind ein Formular: Titel, Beginn, Ende, Ort, Gäste und Beschreibung direkt änderbar, Kalender sichtbar. Die Karte sagt, ob Einladungen oder Änderungsmails an Gäste gehen. Gilt für Google-Kalender und Familienkalender (anlegen und ändern). Löschen im Familienkalender braucht den genauen Titel, die Karte zeigt ihn.

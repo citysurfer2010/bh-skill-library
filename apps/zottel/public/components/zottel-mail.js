@@ -18,7 +18,7 @@ window.ZottelMail = (() => {
 
   /** Fields, toolbar, text, attachments and the quoted mail; editable or read-only. */
   function inner(card, html, files, edit) {
-    return `<div class="zt-mail-fields">${FIELDS.map(row(card, edit)).join('')}${edit ? `<div class="zt-mail-mores">${more(card)}</div>` : ''}</div>${edit ? bar() : ''}<div class="zt-mail-body"${edit ? ' contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text der E-Mail" data-mail="body"' : ''}>${html}</div>${ZottelMailFiles.html(files, edit)}${card.args.replyToMessageId ? `<details class="zt-mail-quote" data-quote="${esc(card.id)}"><summary>Bisherige E-Mail (steht unter deiner Antwort)</summary><div>Wird geladen …</div></details>` : ''}`;
+    return `<div class="zt-mail-fields">${FIELDS.map(row(card, edit)).join('')}${edit ? `<div class="zt-mail-mores">${more(card)}</div>` : ''}</div>${edit ? bar() : ''}<div class="zt-mail-body"${edit ? ' contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text der E-Mail" data-mail="body"' : ''}>${html}</div>${edit ? '<p class="zt-card-hint zt-mail-sig">Darunter kommt deine Gmail-Signatur.</p>' : ''}${ZottelMailFiles.html(files, edit)}${card.args.replyToMessageId ? `<details class="zt-mail-quote" data-quote="${esc(card.id)}"><summary>Bisherige E-Mail (steht unter deiner Antwort)</summary><div>Wird geladen …</div></details>` : ''}`;
   }
 
   /** foot: the buttons or the state line, built by the card component. */

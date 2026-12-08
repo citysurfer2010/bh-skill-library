@@ -419,3 +419,13 @@ test('a Drive file on the mail card is named as such and passed on unchanged', (
   assert.deepEqual(mc.materialize(mc.compose(args, { attachments: '["a0"]' }), () => null).attachments, [{ driveFileId: '1abcdefghijkl', filename: 'Kündigung.pdf' }]);
   assert.match(fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8'), /driveFileId/);
 });
+
+test('a mail to write gets a Senden card; a draft only when the person asks for one (08.12.2026)', () => {
+  const mc = require('../lib/mail-card');
+  assert.equal(mc.preferSend('google_gmail_createDraft', 'Bitte unserer Vermieterin eine E-Mail schreiben'), 'google_gmail_send');
+  assert.equal(mc.preferSend('google_gmail_createDraft', 'Leg mir einen Entwurf an'), 'google_gmail_createDraft');
+  assert.equal(mc.preferSend('google_gmail_createDraft', 'schreib die Mail, aber noch nicht senden'), 'google_gmail_createDraft');
+  assert.equal(mc.preferSend('google_calendar_createEvent', 'schreib'), 'google_calendar_createEvent');
+  const prompt = fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8');
+  assert.match(prompt, /Never write a signature, address, phone or contact block into a mail/);
+});
