@@ -24,3 +24,4 @@
 
 Neue Einschränkung erkannt: sofort hier eintragen, nicht merken. Bei Umsetzung mit Datum nach „Erledigt“ verschieben.
 Details zu einem Modul: `docs/limitations/<modul>.md`.
+- Überblick-Spalte: Ergebnisse nur aus bestätigten Karten und Google-Links in Antworten; Dateien, die ein Werkzeug ohne Karte anlegt und Zottel nicht verlinkt, fehlen. Hintergrund zeigt nur die letzten 2 Tage.

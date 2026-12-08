@@ -9,6 +9,7 @@ const agent = require('../lib/agent');
 const routines = require('../lib/routines');
 const lessons = require('../lib/lessons');
 const queries = require('../lib/queries');
+const sideInfo = require('../lib/side');
 const uploads = require('../lib/uploads');
 const wordAnswer = require('../lib/word-answer');
 const watch = require('../lib/watch');
@@ -165,6 +166,8 @@ function buildRouter() {
   r.patch('/lessons/:id', (req, res) => (lessons.setStatus(req.user.email, req.params.id, req.body?.status) ? res.status(204).end() : res.status(400).json({ error: 'Es wirken schon 5 Regeln. Pausiere zuerst eine.' })));
   r.delete('/lessons/:id', (req, res) => (lessons.remove(req.user.email, req.params.id) ? res.status(204).end() : res.status(404).json({ error: 'Nicht gefunden' })));
 
+  // The right column; ?chat= only for an own chat, else just activity and routines.
+  r.get('/side', (req, res) => res.json(sideInfo.side(req.user.email, req.query.chat ? store.chatOf(req.user.email, String(req.query.chat)) : null, agent.isRunning)));
   r.get('/queries', (req, res) => res.json({ queries: queries.list(req.user.email) }));
   r.post('/queries/:id/use', (req, res) => { const q = queries.use(req.user.email, req.params.id); return q ? res.json(q) : res.status(404).json({ error: 'Nicht gefunden' }); });
   r.delete('/queries/:id', (req, res) => (queries.remove(req.user.email, req.params.id) ? res.status(204).end() : res.status(404).json({ error: 'Nicht gefunden' })));

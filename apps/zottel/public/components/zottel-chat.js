@@ -95,7 +95,7 @@ window.ZottelChat = (() => {
       if (e.type === 'text') { write(e.text);
       } else if (e.type === 'message_end') { endLive(); clearTimeout(againTimer); againTimer = setTimeout(() => { if (busy && !open && !live) { figure('think'); thinking.show(); } }, 300);
       } else if (e.type === 'tool') { activity(e);
-      } else if (e.type === 'steps') { steps(e.steps);
+      } else if (e.type === 'steps') { steps(e.steps); window.ZottelSide?.refresh();
       } else if (e.type === 'card') {
         endLive(); thinking.hide();
         const old = log.querySelector(`[data-card-id="${CSS.escape(e.card.id)}"]`);
@@ -110,7 +110,7 @@ window.ZottelChat = (() => {
         if (busy) { warn(''); figure('think'); if (started) thinking.begin(); else if (!live) thinking.show(); status('Zottel denkt nach …'); } else { stopping = false; endLive(); thinking.reset(); }
         if (e.state === 'waiting') { figure('look'); status('Wartet auf deine Antwort'); }
         if (e.state === 'done') status('');
-        if (!busy) { load().then(() => { if (e.state === 'done' && !busy) happy(); }).catch(() => {}); onChange?.(id); }
+        if (!busy) { load().then(() => { if (e.state === 'done' && !busy) happy(); }).catch(() => {}); onChange?.(id); window.ZottelSide?.refresh(); }
         refreshControls();
       }
     }

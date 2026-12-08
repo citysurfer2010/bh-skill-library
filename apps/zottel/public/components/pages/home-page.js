@@ -25,7 +25,7 @@
       if (!setup.done) { const { chatId: id } = await ZottelChat.api('POST', '/setup', {}); location.replace(`${BASE}/c/${id}`); return; }
     }
     if (onMemory) await ZottelMine.start(host);
-    else ZottelChat.start(host, { chatId, me, onChange: (id) => sidebar(id).catch(() => {}) });
+    else { ZottelChat.start(host, { chatId, me, onChange: (id) => sidebar(id).catch(() => {}) }); ZottelSide.start(host); }
   } catch (e) {
     host.innerHTML = `<p class="zt-note" role="alert">${esc(e.message)}</p>`;
   }
