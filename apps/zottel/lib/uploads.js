@@ -1,8 +1,9 @@
 'use strict';
-/** Files and photos in a conversation. Only the text is kept, the file itself is never stored. */
+/** Files and photos in a conversation. Of files only the text is kept; photos also keep their image for a week (PDF). */
 const gateway = require('./gateway');
 const llm = require('./chat-llm');
 const store = require('./store');
+const photoPdf = require('./photo-pdf');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 4;
@@ -29,14 +30,15 @@ async function add(chat, email, rawName, buf) {
   if (!Buffer.isBuffer(buf) || !buf.length) throw new Error('Die Datei ist leer');
   if (!KINDS.test(name)) throw new Error('Dieser Dateityp geht nicht. Möglich sind Fotos, PDF, Word, Excel und Text.');
   const mime = imageType(buf);
-  let text;
+  let text; let photo = null;
   try {
-    text = mime ? await readPhoto(buf, mime) : await gateway.callTool(email, TEXT_TOOL, { name, base64: buf.toString('base64') });
+    if (mime) photo = await photoPdf.normalize(buf).catch(() => null);
+    text = mime ? await readPhoto(photo || buf, photo ? 'image/jpeg' : mime) : await gateway.callTool(email, TEXT_TOOL, { name, base64: buf.toString('base64') });
   } catch (e) {
     console.error(`[zottel] upload: ${e.message}`);
     throw new Error(`„${name}“ konnte nicht gelesen werden`);
   }
-  return store.addUpload(chat.id, name, text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n[gekürzt]` : text);
+  return store.addUpload(chat.id, name, text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n[gekürzt]` : text, photo);
 }
 
 module.exports = { add, cleanName, MAX_BYTES, MAX_FILES };

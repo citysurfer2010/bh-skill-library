@@ -111,6 +111,14 @@ function buildRouter() {
     const name = uploads.cleanName(req.query.name);
     return res.status(201).json(store.addCardFile(req.card.id, name, mimeOf(name), req.body));
   });
+  // Preview and PDF of an open photo card; gone once the card is answered.
+  r.get('/cards/:id/files/:fileId', card, (req, res) => {
+    const f = store.cardFiles(req.card.id).find((x) => x.id === req.params.fileId);
+    const data = f && store.cardFileData(req.card.id, f.id);
+    if (!data) return res.status(404).json({ error: 'Nicht mehr vorhanden' });
+    res.set({ 'content-type': f.mime, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}` });
+    return res.end(data);
+  });
   // Changes in the composer are kept, so a reload loses nothing. Nothing is sent here.
   r.patch('/cards/:id', card, (req, res) => {
     if (!(req.card.mail || req.card.event || takesFiles(req.card)) || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });

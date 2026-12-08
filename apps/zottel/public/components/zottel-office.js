@@ -1,5 +1,5 @@
 'use strict';
-/** Card previews for a new table or letter: what the file will look like, not its raw data. */
+/** Card previews for a new table, letter or photo PDF: what the file will look like, not its raw data. */
 window.ZottelOffice = (() => {
   const esc = (s) => AppShell.esc(s);
   const MAX_ROWS = 8;
@@ -25,8 +25,18 @@ window.ZottelOffice = (() => {
     return `<div class="zt-letter"><p class="zt-letter-from">${lines(args.sender).map(esc).join(' · ')}</p><p>${lines(args.recipient).map(esc).join('<br>')}</p><p class="zt-letter-date">${contact(args.contact)}${esc([args.place, args.date || new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' })].filter(Boolean).join(', '))}</p><p><strong>${esc(args.subject)}</strong>${args.reference ? `<br>${lines(args.reference).map(esc).join('<br>')}` : ''}</p><p>${esc(args.salutation || 'Sehr geehrte Damen und Herren,')}</p>${para}<p>${esc(args.closing || 'Mit freundlichen Grüßen')}</p><p>${lines(args.signature || lines(args.sender)[0]).map(esc).join('<br>')}</p>${lines(args.enclosures).length ? `<p>Anlagen: ${lines(args.enclosures).map(esc).join(', ')}</p>` : ''}</div><p class="zt-card-hint">Google Doc im Briefaufbau nach DIN 5008${args.pdf ? ', dazu ein PDF' : ''}.</p>`;
   }
 
+  const KIND = { 'id-card': 'Karten in Originalgröße auf A4', document: 'je Blatt eine A4-Seite', photo: 'ganze Fotos auf A4' };
+  const size = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  function photos(card) {
+    const a = card.args || {}; const url = (f) => `${window.APP_BASE}/api/cards/${encodeURIComponent(card.id)}/files/${encodeURIComponent(f.id)}`;
+    const files = card.files || []; const pdf = files.find((f) => f.mime === 'application/pdf');
+    const thumbs = files.filter((f) => f.mime === 'image/jpeg').map((f) => `<img class="zt-photo-thumb" src="${esc(url(f))}" alt="${esc(f.name)}" loading="lazy">`).join('');
+    return `<p class="zt-office-name">${esc(a.name || 'Fotos.pdf')}</p>${thumbs ? `<div class="zt-photo-thumbs">${thumbs}</div>` : ''}<p class="zt-card-hint">${esc([`${a.pages} ${a.pages === 1 ? 'Seite' : 'Seiten'}`, KIND[a.kind], a.size ? size(a.size) : ''].filter(Boolean).join(' · '))}${pdf ? ` · <a href="${esc(url(pdf))}" target="_blank" rel="noopener">PDF ansehen</a>` : ''}</p>`;
+  }
+
   /** HTML for the card body, or null for other tools. */
   function preview(card) {
+    if (card.tool === 'zottel_photos_pdf') return photos(card);
     if (/_sheets_createTable$/.test(card.tool)) return table(card.args || {});
     if (/_docs_createLetter$/.test(card.tool)) return letter(card.args || {});
     return null;

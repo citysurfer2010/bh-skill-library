@@ -10,3 +10,4 @@
 - Lesen und Ändern werden über Wortlisten unterschieden. Im Zweifel erscheint eine Karte.
 - `BH_ACT_AS_SECRET` steht allen Apps im Container `bh-apps` offen. Das ist vertretbar, weil dort nur Admins ausrollen, und wäre mit einem eigenen Container sauberer.
 - Der Gateway-Name eines Users kommt aus dem Teil vor dem @ der E-Mail. Bei einem Namen wie `anna-2` passt das nicht.
+- Fotos als PDF: keine Perspektivkorrektur, die Ecken schätzt das Sprachmodell; Fotos bleiben 7 Tage im Gespräch.

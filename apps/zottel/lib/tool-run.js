@@ -7,6 +7,7 @@ const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
 const draftCheck = require('./draft-check');
 const mailCard = require('./mail-card');
+const photoTool = require('./photo-tool');
 
 const RESULT_LIMIT = 16 * 1024;
 const BATCH_LIMIT = 32 * 1024;
@@ -88,6 +89,7 @@ async function runCall(chat, email, call) {
   const fn = call.function.name;
   const args = parseArgs(call);
   if (!args) return { content: 'Fehler: Die Parameter waren kein gültiges JSON.', name: fn };
+  if (fn === 'photos_pdf') { const r = await photoTool.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
   if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
   if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };

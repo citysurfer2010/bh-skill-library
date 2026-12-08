@@ -1,4 +1,4 @@
-/* Previews of a new table or letter on the card. */
+/* Previews of a new table, letter or photo PDF on the card. */
 .zt-office-name { margin: 0; font-weight: 500; }
 .zt-office-sheet { margin: 4px 0 0; color: var(--bh-muted); font-size: 13px; }
 .zt-office-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); }
@@ -20,3 +20,5 @@
 .zt-md-table .zt-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* A shadow on the side that can still be swiped. */
 .zt-table-wrap, .zt-office-scroll { background: linear-gradient(to right, var(--bh-surface) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(to left, var(--bh-surface) 30%, transparent) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(15, 31, 61, .18), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(15, 31, 61, .18), transparent) right / 10px 100% no-repeat scroll; }
+.zt-photo-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.zt-photo-thumb { max-width: min(160px, 45%); max-height: 200px; object-fit: contain; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); box-shadow: var(--bh-shadow-sm); }

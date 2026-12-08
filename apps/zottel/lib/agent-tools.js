@@ -3,6 +3,7 @@
 const gateway = require('./gateway');
 const { isSafe } = require('./tool-policy');
 const { search } = require('./tool-search');
+const photoTool = require('./photo-tool');
 
 const LOCAL_TOOLS = [
   { name: 'find_tools', description: 'Search the available tools by keywords, German or English. Returns names, descriptions and parameters. Needed only for tools that are not listed in your instructions.', parameters: { type: 'object', required: ['query'], properties: { query: { type: 'string', description: 'Keywords, e.g. "calendar events" or "gmail send"' }, also: { type: 'array', items: { type: 'string' }, description: 'More searches in the same call' } } } },
@@ -15,7 +16,7 @@ const LOCAL_TOOLS = [
   { name: 'learn', description: 'Record a correction as a rule for the future. Pass id to reinforce an open suggestion instead of creating a new one.', parameters: { type: 'object', properties: { text: { type: 'string', description: 'Short rule: what to do differently, and when' }, area: { type: 'string', description: 'Tool area like google, icloud, bvg, or general' }, id: { type: 'number' } } } },
   { name: 'unlearn', description: 'Report that a learned rule was wrong in this case. Two reports pause it.', parameters: { type: 'object', required: ['id'], properties: { id: { type: 'number' } } } },
   { name: 'show_steps', description: 'Show the user your plan for a larger task with several steps. Send the complete list each time.', parameters: { type: 'object', required: ['steps'], properties: { steps: { type: 'array', items: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, done: { type: 'boolean' } } } } } } },
-].map((f) => ({ type: 'function', function: f }));
+].map((f) => ({ type: 'function', function: f })).concat(photoTool.DEFINITION);
 
 const MAX_MATCHES = 8;
 const SCHEMA_LIMIT = 1500;
