@@ -34,8 +34,7 @@ function letterHtml(l) {
 <p style="margin:0 0 4pt 0;font-family:Arial,sans-serif;font-size:8pt;color:#555"><u>${sender.map(esc).join(' · ')}</u></p>
 ${to.map((t) => `<p style="${P}">${esc(t)}</p>`).join('')}
 <p style="${P};margin-top:36pt;text-align:right">${place}${esc(l.date || today())}</p>
-<p style="${P};margin-top:24pt;margin-bottom:22pt"><b>${esc(l.subject)}</b></p>
-${l.reference ? `<p style="${P};margin-top:-16pt;margin-bottom:22pt">${lines(l.reference).map(esc).join('<br>')}</p>` : ''}
+<p style="${P};margin-top:24pt;margin-bottom:22pt"><b>${esc(l.subject)}</b>${lines(l.reference).map((r) => `<br>${esc(r)}`).join('')}</p>
 <p style="${P};margin-bottom:11pt">${esc(l.salutation || 'Sehr geehrte Damen und Herren,')}</p>
 ${bodyHtml(l.body)}
 <p style="${P};margin-top:11pt">${esc(l.closing || 'Mit freundlichen Grüßen')}</p>

@@ -1,1 +1,1 @@
-{ "name": "bh-google-workspace", "version": "26.12.8", "private": true, "main": "server.js", "scripts": { "test": "node --test test/*.test.js" } }
+{ "name": "bh-google-workspace", "version": "26.12.9", "private": true, "main": "server.js", "scripts": { "test": "node --test test/*.test.js" } }
