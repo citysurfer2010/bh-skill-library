@@ -1,5 +1,5 @@
 'use strict';
-/** "Mein Zottel": routines, what he learned, and what he remembers. Everything can be paused or deleted. */
+/** "Mein Zottel": routines, standard queries, what he learned, and what he remembers. Everything can be paused or deleted. */
 window.ZottelMine = (() => {
   const BASE = window.APP_BASE; const esc = (s) => AppShell.esc(s);
   const DAYS = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -25,6 +25,11 @@ window.ZottelMine = (() => {
     }).join('')}</ul>`;
   }
 
+  function queriesHtml(list) {
+    if (!list.length) return empty('Noch keine. Fragst du Zottel etwas öfter, bietet er an, es hier zu speichern. Oder sag: „Speicher das als Standardabfrage“.');
+    return `<ul class="zt-facts">${list.map((q) => { const name = esc(q.title); return `<li><div class="zt-fact"><span>${name}</span><span class="zt-muted">${esc(q.prompt)}${q.uses ? ` · ${q.uses}-mal genutzt` : ''}</span></div><div class="zt-fact-actions">${btn(`data-del-query="${q.id}" data-name="${name}" aria-label="${name} löschen"`, 'Löschen', 'zt-del')}</div></li>`; }).join('')}</ul>`;
+  }
+
   function memoriesHtml(list) {
     if (!list.length) return empty('Noch nichts. Sag einfach: „Merk dir, dass …“');
     return `<ul class="zt-facts">${list.map((m) => `<li><div class="zt-fact"><span>${esc(m.text)}</span></div><div class="zt-fact-actions">${btn(`data-forget="${m.id}" data-name="Dieser Eintrag" aria-label="Vergessen: ${esc(m.text)}"`, 'Vergessen', 'zt-del')}</div></li>`).join('')}</ul>`;
@@ -37,10 +42,11 @@ window.ZottelMine = (() => {
     const fail = (m) => { note.textContent = m ? `Das hat nicht geklappt: ${m}` : ''; note.hidden = !m; };
     async function draw() {
       try {
-        const [{ routines }, { lessons }, { memories }] = await Promise.all([api('GET', '/routines'), api('GET', '/lessons'), api('GET', '/memories')]);
+        const [{ routines }, { lessons }, { memories }, { queries }] = await Promise.all([api('GET', '/routines'), api('GET', '/lessons'), api('GET', '/memories'), api('GET', '/queries')]);
         const active = lessons.filter((l) => l.status === 'active').length;
-        body.innerHTML = `<div class="zt-mine-head"><div class="zt-big" data-big-figure>${ZottelFigure.html('look')}</div><div><h1>Mein Zottel</h1><p class="zt-muted">Was er regelmäßig für dich tut, was er gelernt hat und was er sich merkt.</p></div></div>
+        body.innerHTML = `<div class="zt-mine-head"><div class="zt-big" data-big-figure>${ZottelFigure.html('look')}</div><div><h1>Mein Zottel</h1><p class="zt-muted">Was er regelmäßig für dich tut, deine Standardabfragen, was er gelernt hat und was er sich merkt.</p></div></div>
           <section class="zt-mine"><h2>Routinen</h2>${routinesHtml(routines)}</section>
+          <section class="zt-mine"><h2>Standardabfragen</h2><p class="zt-muted">Stehen als Knöpfe auf der Startseite, mit einem Tipp gefragt.</p>${queriesHtml(queries)}</section>
           <section class="zt-mine"><h2>Gelernt</h2><p class="zt-muted">${active} von 5 Regeln aktiv. Ein Vorschlag gilt, wenn du ihn übernimmst oder er ein zweites Mal vorkommt.</p>${lessonsHtml(lessons, active >= 5)}</section>
           <section class="zt-mine"><h2>Gedächtnis</h2><p class="zt-muted">Was du vergessen lässt, ist danach ganz weg.</p>${memoriesHtml(memories)}</section>
           <section class="zt-mine zt-restart"><p class="zt-muted">Zottel stellt sich noch einmal vor und fragt dich neu ab. Dein Gedächtnis bleibt.</p><div>${btn('data-setup', 'Einrichtung neu starten')}</div></section>`;
@@ -75,7 +81,7 @@ window.ZottelMine = (() => {
         }
         if (d.active) await api('PATCH', `/routines/${d.active}`, { active: d.on === '1' });
         if (d.lesson) await api('PATCH', `/lessons/${d.lesson}`, { status: d.status });
-        const del = d.delRoutine ? `/routines/${d.delRoutine}` : d.delLesson ? `/lessons/${d.delLesson}` : d.forget ? `/memories/${d.forget}` : null;
+        const del = d.delQuery ? `/queries/${d.delQuery}` : d.delRoutine ? `/routines/${d.delRoutine}` : d.delLesson ? `/lessons/${d.delLesson}` : d.forget ? `/memories/${d.forget}` : null;
         if (del) {
           if (!d.sure) { d.sure = '1'; b.textContent = 'Ja, löschen'; status.textContent = `${d.name || 'Eintrag'}: Nochmal klicken löscht endgültig.`; setTimeout(() => { delete d.sure; reset(); }, 5000); return; }
           await api('DELETE', del); status.textContent = 'Gelöscht.';

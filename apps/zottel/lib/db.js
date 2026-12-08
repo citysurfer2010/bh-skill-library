@@ -71,6 +71,8 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS card_files (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_card_files_card ON card_files(card_id);
+    CREATE TABLE IF NOT EXISTS queries (id INTEGER PRIMARY KEY AUTOINCREMENT, user_email TEXT NOT NULL, title TEXT NOT NULL, prompt TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, last_used TEXT, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_queries_user ON queries(user_email);
     CREATE TABLE IF NOT EXISTS profiles (user_email TEXT PRIMARY KEY, setup_chat_id TEXT, created_at TEXT NOT NULL);
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.

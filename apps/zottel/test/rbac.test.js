@@ -14,6 +14,7 @@ const PROTECTED = [
   ['GET', '/memory', 'user'],
   ['GET', '/api/chats', 'user'],
   ['GET', '/api/memories', 'user'],
+  ['GET', '/api/queries', 'user'],
   ['GET', '/api/setup', 'user'],
   ['GET', '/api/routines', 'user'],
   ['GET', '/api/lessons', 'user'],

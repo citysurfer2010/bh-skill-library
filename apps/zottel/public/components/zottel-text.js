@@ -1,5 +1,5 @@
 'use strict';
-/** Renders the assistant's text: paragraphs, lists, code, bold and safe links. Everything is escaped first. */
+/** Renders the assistant's text: paragraphs, lists, tables, code, bold, safe links and navigation cards. Everything is escaped first. */
 window.ZottelText = (() => {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -24,6 +24,15 @@ window.ZottelText = (() => {
     return `<div class="zt-table-wrap"><table class="zt-md-table"><thead><tr>${head.map((h, i) => td('th', h, i)).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${head.map((_, i) => td('td', r[i], i)).join('')}</tr>`).join('')}</tbody></table></div>`; // table-exempt: Tabelle in Zottels Antworttext, keine App-Liste
   }
 
+  // A line of only route links (lib/navigation.js) becomes a card with one tap to start.
+  const MAP = '\\[([^\\]\\n]+)\\]\\((https:\\/\\/(?:www\\.google\\.com\\/maps\\/dir\\/|maps\\.apple\\.com\\/)[^\\s)]+)\\)';
+  const NAV = new RegExp(`^\\s*${MAP}(?:\\s*[·|,–-]?\\s*${MAP})*\\s*$`);
+  function nav(line) {
+    const links = [...line.matchAll(new RegExp(MAP, 'g'))].map((m) => ({ label: m[1], url: m[2] }));
+    let to = ''; try { const q = new URL(links[0].url).searchParams; to = q.get('destination') || q.get('daddr') || ''; } catch { /* label only */ }
+    return `<div class="zt-nav" role="group" aria-label="Navigation"><div class="zt-nav-to"><span class="zt-muted">Navigation starten</span>${to ? `<strong>${esc(to)}</strong>` : ''}</div><div class="zt-nav-actions">${links.map((l, i) => `<a class="bh-btn${i ? '' : ' bh-btn-primary'}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div></div>`;
+  }
+
   /** One text part (no code), read line by line: headings, lists, tables and paragraphs may follow each other directly. */
   function blocks(text) {
     const lines = text.split('\n'); const out = []; let para = [];
@@ -36,6 +45,7 @@ window.ZottelText = (() => {
         while (i < lines.length && ROW.test(lines[i])) rows.push(lines[i++]);
         out.push(table(rows)); continue;
       }
+      if (NAV.test(l)) { flush(); out.push(nav(l)); i += 1; continue; }
       const head = /^#{1,4}\s+(.*)$/.exec(l);
       if (head) { flush(); out.push(`<h3>${inline(head[1])}</h3>`); i += 1; continue; }
       const kind = UL.test(l) ? 'ul' : OL.test(l) ? 'ol' : null;

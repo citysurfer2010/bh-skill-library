@@ -1,4 +1,4 @@
-/* Previews of a new table, letter or photo PDF on the card. */
+/* Previews of a new table, letter or photo PDF on the card, and the navigation card in answers. */
 .zt-office-name { margin: 0; font-weight: 500; }
 .zt-office-sheet { margin: 4px 0 0; color: var(--bh-muted); font-size: 13px; }
 .zt-office-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); }
@@ -22,3 +22,12 @@
 .zt-table-wrap, .zt-office-scroll { background: linear-gradient(to right, var(--bh-surface) 30%, transparent) left / 24px 100% no-repeat local, linear-gradient(to left, var(--bh-surface) 30%, transparent) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(15, 31, 61, .18), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(15, 31, 61, .18), transparent) right / 10px 100% no-repeat scroll; }
 .zt-photo-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .zt-photo-thumb { max-width: min(160px, 45%); max-height: 200px; object-fit: contain; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); box-shadow: var(--bh-shadow-sm); }
+.zt-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-sm); }
+.zt-nav-to { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.zt-nav-to strong { font-weight: 500; overflow-wrap: anywhere; }
+.zt-nav-to .zt-muted { font-size: 13px; }
+.zt-nav-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.zt-nav-actions .bh-btn { min-height: 44px; text-decoration: none; }
+.zt-suggest .bh-btn.zt-quick { border-color: var(--bh-primary-border); }
+.zt-nav .zt-nav-actions a.bh-btn { color: var(--bh-text); }
+.zt-nav .zt-nav-actions a.bh-btn-primary { color: var(--bh-on-primary); }

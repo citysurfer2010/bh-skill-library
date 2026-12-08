@@ -35,7 +35,7 @@ window.ZottelChat = (() => {
       $('[data-del]').hidden = !id; $('.zt-look').hidden = mode !== 'look'; host.classList.toggle('zt-working', busy);
     }
     function hello() {
-      log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest">${SUGGEST.map((s) => `<button type="button" class="bh-btn" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
+      log.innerHTML = `<div class="zt-hello"><div class="zt-big" data-big-figure>${ZottelFigure.html('idle')}</div><h2>Hallo ${esc((me.name || '').split(' ')[0])}, was liegt an?</h2><div class="zt-suggest" data-quick></div></div>`; ZottelQuick.fill(log.querySelector('[data-quick]'), SUGGEST);
     }
     const { bubble, withTrails } = ZottelLog;
     function steps(list) {
@@ -170,7 +170,7 @@ window.ZottelChat = (() => {
     input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 180)}px`; });
     host.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.suggest) submit(b.dataset.suggest);
+      if (b.dataset.suggest) { if (b.dataset.query) api('POST', `/queries/${b.dataset.query}/use`).catch(() => {}); submit(b.dataset.suggest); }
       if (b.dataset.attach !== undefined) $('[data-file]').click();
       if (b.dataset.unfile) files.remove(b.dataset.unfile);
       if (b.dataset.latest !== undefined) toBottom(true);
