@@ -23,6 +23,8 @@ function bodyHtml(text) {
   }).join('');
 }
 
+// Google ignores margins after a table and splits <br> into paragraphs: empty paragraphs make the gaps.
+const GAP = `<p style="${P}">&nbsp;</p>`;
 const SMALL = 'margin:0;font-family:Arial,sans-serif;font-size:9pt;line-height:1.3';
 const CELL = 'border:none;padding:0;vertical-align:top';
 /** Address left, and on the right the contact person with phone and e-mail and the date (DIN 5008 info block). */
@@ -45,7 +47,7 @@ function letterHtml(l) {
   const html = `<html><body>
 <p style="margin:0 0 4pt 0;font-family:Arial,sans-serif;font-size:8pt;color:#555"><u>${sender.map(esc).join(' · ')}</u></p>
 ${contactBlock(to, l, place)}
-<p style="${P};margin-top:24pt;margin-bottom:22pt"><b>${esc(l.subject)}</b>${lines(l.reference).map((r) => `<br>${esc(r)}`).join('')}</p>
+${GAP}${GAP}<p style="${P}"><b>${esc(l.subject)}</b></p>${lines(l.reference).map((r) => `<p style="${P}">${esc(r)}</p>`).join('')}${GAP}
 <p style="${P};margin-bottom:11pt">${esc(l.salutation || 'Sehr geehrte Damen und Herren,')}</p>
 ${bodyHtml(l.body)}
 <p style="${P};margin-top:11pt">${esc(l.closing || 'Mit freundlichen Grüßen')}</p>
