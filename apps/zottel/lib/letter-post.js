@@ -24,6 +24,8 @@ const DEFINITION = { type: 'function', function: { name: 'post_letter', descript
 const isPostLetter = (tool) => tool === TOOL;
 const isInternal = (name) => INTERNAL.has(name);
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
+// LetterXpress reads the whole window: the small sender line ("Name · Straße · Ort") comes first, then the recipient.
+const recipientOf = (address) => { const parts = String(address || '').split(/,\s*/).map((p) => p.trim()).filter(Boolean); return (parts[0]?.includes(' · ') ? parts.slice(1) : parts).join(', '); };
 const plausible = (address, abroad) => !!address && (abroad || /\b\d{5}\b/.test(address)) && !/sehr geehrte|liebe |betreff|hallo /i.test(address);
 const euro = (n) => `${Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
@@ -42,7 +44,8 @@ async function propose(chat, email, call, args, lookOnly) {
     const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true })).getPageCount();
     const check = parse(await gateway.callTool(email, 'letterxpress_check_letter', { pdfBase64: file.base64, ...options }));
     // A real address has a postcode and no salutation; anything else was read from the wrong place (08.12.2026).
-    if (!plausible(check?.address, args.international)) {
+    const recipient = recipientOf(check?.address);
+    if (!plausible(recipient, args.international)) {
       publish(chat.id, { type: 'tool', state: 'failed', name: TOOL, action: false });
       return { content: `Fehler: LetterXpress findet im Brief keine Anschrift im Adressfeld (Fenster oben links, DIN 5008)${check?.address ? `, gelesen wurde dort „${String(check.address).slice(0, 120)}“` : ''}. Nicht gesendet. Lege den Brief mit google_docs_createLetter neu an und prüfe die Empfängeranschrift.` };
     }
@@ -51,7 +54,7 @@ async function propose(chat, email, call, args, lookOnly) {
       gateway.callTool(email, 'letterxpress_balance', {}).then(parse).catch(() => null),
     ]);
     publish(chat.id, { type: 'tool', state: 'done', name: TOOL, action: false });
-    const shown = { file: file.filename, address: check.address, pages, shipping: REGISTERED[reg], registered: reg, ...options, price: price?.price ?? check.price, balance: balance?.balance ?? null, ...(args.dispatchDate ? { dispatchDate: args.dispatchDate } : {}) };
+    const shown = { file: file.filename, address: recipient, pages, shipping: REGISTERED[reg], registered: reg, ...options, price: price?.price ?? check.price, balance: balance?.balance ?? null, ...(args.dispatchDate ? { dispatchDate: args.dispatchDate } : {}) };
     const short = shown.balance !== null && shown.price !== null && shown.balance < shown.price;
     const card = store.addCard(chat.id, { tool: TOOL, args: shown, toolCallId: call.id, hint: short ? `Das Guthaben reicht nicht (${euro(shown.balance)}). Bitte zuerst im LetterXpress-Kundenbereich aufladen.` : null });
     store.addCardFile(card.id, file.filename, 'application/pdf', pdf);
@@ -73,4 +76,4 @@ async function send(email, card, data) {
   return `${out}\n\nDer Brief ist an LetterXpress übergeben. Innerhalb von 15 Minuten lässt er sich noch mit letterxpress_cancel_job stornieren.`;
 }
 
-module.exports = { DEFINITION, TOOL, REGISTERED, propose, send, isPostLetter, isInternal };
+module.exports = { recipientOf, DEFINITION, TOOL, REGISTERED, propose, send, isPostLetter, isInternal };

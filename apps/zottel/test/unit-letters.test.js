@@ -73,6 +73,13 @@ test('post_letter: no address found, too little credit, wrong options and direct
   assert.equal(store.cardsOf(other.id).length, 0);
 });
 
+test('the sender line read from the window is not part of the recipient', () => {
+  const { recipientOf } = require('../lib/letter-post');
+  assert.equal(recipientOf('Max Muster · Musterweg 1 · 10115 Berlin, , Kersten Klein, Teststraße 5, 10827 Berlin'), 'Kersten Klein, Teststraße 5, 10827 Berlin');
+  assert.equal(recipientOf('Kersten Klein, Teststraße 5, 10827 Berlin'), 'Kersten Klein, Teststraße 5, 10827 Berlin');
+  assert.equal(recipientOf('Max Muster · Musterweg 1 · 10115 Berlin'), '', 'only the sender: no recipient');
+});
+
 test('policy: balance, price and jobs are reading; cancelling a letter needs a card', () => {
   const { isSafe } = require('../lib/tool-policy');
   for (const n of ['letterxpress_balance', 'letterxpress_price', 'letterxpress_jobs', 'letterxpress_job']) assert.equal(isSafe(n), true, n);
