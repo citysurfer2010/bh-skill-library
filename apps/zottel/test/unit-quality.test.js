@@ -398,3 +398,16 @@ test('letter senders of the family come from the data folder, the own one first'
   assert.match(require('../lib/prompt').systemPrompt(ME, { kind: 'chat', mode: 'do' }), /Letter senders of the family/);
   fs.rmSync(ls.FILE()); assert.equal(ls.forPrompt(ME), '');
 });
+
+test('answer text: tables, and lists directly under an intro line, are rendered', () => {
+  const vm = require('node:vm'); const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/components/zottel-text.js'), 'utf8'), ctx);
+  const r = ctx.window.ZottelText.render;
+  const html = r('Inhalt:\n\n| Anbieter | Betrag | Nr. |\n|---|---|---|\n| Verlag **A** | 49 €/Monat | 517035 |\n| Strom | ca. 71 €/Monat | x |\n\nZum Kündigen:\n- eins\n- zwei\nDanach Text.');
+  assert.match(html, /<table class="zt-md-table"><thead><tr><th>Anbieter<\/th><th class="zt-num">Betrag<\/th>/);
+  assert.match(html, /<td>Verlag <strong>A<\/strong><\/td><td class="zt-num">49 €\/Monat<\/td>/);
+  assert.match(html, /<p>Zum Kündigen:<\/p><ul><li>eins<\/li><li>zwei<\/li><\/ul><p>Danach Text.<\/p>/);
+  assert.match(r('1. a\n2. b'), /<ol><li>a<\/li><li>b<\/li><\/ol>/);
+  assert.match(r('| <b> | x |\n|---|---|\n| y | z |'), /&lt;b&gt;/);
+  assert.equal(r('a | b'), '<p>a | b</p>');
+});

@@ -11,3 +11,10 @@
 .zt-letter p { margin: 0; }
 .zt-letter-from { color: var(--bh-muted); font-size: 11px; text-decoration: underline; }
 .zt-letter-date { text-align: right; }
+/* Tables in Zottel's answers. */
+.zt-table-wrap { max-width: 100%; margin: 0 0 10px; overflow-x: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); }
+.zt-md-table { min-width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; overflow-wrap: normal; }
+.zt-md-table th { padding: 7px 10px; background: var(--bh-primary-soft); text-align: left; font-weight: 500; white-space: nowrap; }
+.zt-md-table td { min-width: 90px; max-width: 320px; padding: 7px 10px; border-top: 1px solid var(--bh-border-light); vertical-align: top; }
+.zt-md-table tbody tr:nth-child(even) td { background: var(--bh-bg-subtle); }
+.zt-md-table .zt-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
