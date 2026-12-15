@@ -76,7 +76,7 @@
 - Maßgeblich ist das Objekt im Dokument (Leistungsort, WE), nicht die Postanschrift.
 - `file_attachment` prüft den Anhang und zeigt eine Karte mit Mail, Ordnerpfad und Dateinamen. Nur der Name lässt sich ändern; abgelegt wird nach „Ablegen“. Gibt es den Namen im Ordner schon, steht ein Hinweis auf der Karte.
 - Schreibt das Modell einen Werkzeugaufruf als Text statt als Aufruf (DeepSeek, 15.12.2026), wird er in einer normalen Runde ausgeführt und nie angezeigt; in der letzten Runde fällt er weg und Zottel antwortet mit dem Stand.
-- `find_tools` und `property_folder` laufen auch im Sammelaufruf (`use_tool.calls`).
+- `find_tools` und `property_folder` laufen auch im Sammelaufruf (`use_tool.calls`). Eigene Werkzeuge, die das Modell über `use_tool` schickt (auch als einziger Eintrag in `calls`), laufen als direkter Aufruf; `find_tools` findet auch die eigenen Werkzeuge.
 
 ## Internet
 

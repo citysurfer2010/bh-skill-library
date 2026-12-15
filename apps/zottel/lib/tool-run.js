@@ -10,6 +10,7 @@ const mailCard = require('./mail-card');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
 const attachmentFile = require('./attachment-file');
+const { LOCAL_TOOLS } = require('./agent-tools');
 
 const RESULT_LIMIT = 16 * 1024;
 const BATCH_LIMIT = 32 * 1024;
@@ -83,11 +84,22 @@ async function runBatch(chat, email, calls) {
     const name = String(c?.name || '');
     // 15.12.2026: the model put find_tools into calls four times in a row and lost a round each time.
     if (LOCAL_READ.has(name)) return `## ${name}\n${clip(await runLocal(chat, email, name, isObject(c.arguments) ? c.arguments : {}), limit)}`;
+    if (OWN.has(name)) return `## ${name}\nFehler: Nicht ausgeführt. ${name} ist ein eigenes Werkzeug: direkt als ${name} aufrufen, nicht über use_tool.`;
     if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return isSafe(name, c.arguments) ? `## ${name}\n${UNKNOWN_PAGE}` : `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
     return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
   }));
   if (calls.length > MAX_BATCH) results.push(`Nicht ausgeführt: ${calls.length - MAX_BATCH} weitere Aufrufe, höchstens ${MAX_BATCH} je Sammelaufruf.`);
   return results.join('\n\n');
+}
+
+// 15.12.2026: the model sent file_attachment through use_tool and inside calls; such calls run as the direct call.
+const OWN = new Set(LOCAL_TOOLS.map((f) => f.function.name).filter((n) => n !== 'use_tool'));
+function direct(call) {
+  if (call.function.name !== 'use_tool') return call;
+  const args = parseArgs(call); if (!args) return call;
+  const one = Array.isArray(args.calls) && args.calls.length === 1 ? args.calls[0] : (!args.calls?.length ? { name: args.name, arguments: args.arguments } : null);
+  if (!one || !OWN.has(String(one.name || '')) || LOCAL_READ.has(String(one.name))) return call;
+  return { ...call, function: { name: String(one.name), arguments: JSON.stringify(isObject(one.arguments) ? one.arguments : {}) } };
 }
 
 /** → { content, name }, or null when a card waits for the user. */
@@ -135,7 +147,8 @@ function orStopped(work, signal) {
 }
 
 /** Every call gets a result, also when it breaks: a missing result would block the whole conversation. */
-async function runCalls(chat, email, calls, signal) {
+async function runCalls(chat, email, given, signal) {
+  const calls = given.map(direct);
   const guarded = (call) => runCall(chat, email, call).catch((e) => ({ content: `Fehler: ${e.message}`, name: call.function.name }));
   const early = new Map(calls.filter(isReading).map((c) => [c, guarded(c)]));
   for (const call of calls) {

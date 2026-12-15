@@ -41,7 +41,9 @@ function commonTools(catalog) {
 async function findTools(email, query, also = []) {
   const queries = [query, ...(Array.isArray(also) ? also : [])].slice(0, 4);
   const each = queries.length > 1 ? 5 : MAX_MATCHES;
-  const tools = await gateway.listTools(email);
+  // 15.12.2026: own tools (file_attachment, property_folder …) were searched for five times and never found.
+  const own = LOCAL_TOOLS.map((f) => f.function).filter((f) => f.name !== 'use_tool' && f.name !== 'find_tools').map((f) => ({ name: f.name, description: `${f.description} (Call directly as ${f.name}, not through use_tool.)`, inputSchema: f.parameters }));
+  const tools = [...own, ...await gateway.listTools(email)];
   const hits = queries.flatMap((q) => search(tools, q, each));
   const ranked = [...new Map(hits.map((h) => [h.t.name, h])).values()];
   if (!ranked.length) return 'Kein passendes Werkzeug gefunden.';

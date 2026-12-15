@@ -121,6 +121,23 @@ test('file_attachment: card shows mail, folder and name, ids stay hidden, only t
   assert.equal(store.cardById(card.id).status, 'done');
 });
 
+test('regression: own tools sent through use_tool or alone in calls still become the card; find_tools finds them', async () => {
+  const check = { attachment: 'R-4711.pdf', subject: 'S', from: 'F', folderId: 'P3-R', folder: 'W / 01_Rechnungen', fileName: 'x.pdf', exists: false };
+  drive({ google_gmail_saveToDrive: () => JSON.stringify(check) });
+  const args = { messageId: 'm1', folderId: 'P3-R', fileName: 'x' };
+  for (const c of [call('u1', 'use_tool', { name: 'file_attachment', arguments: args }), call('u2', 'use_tool', { calls: [{ name: 'file_attachment', arguments: args }] })]) {
+    const chat = store.createChat(ME); script({ calls: [c] }, { content: 'ok' });
+    await agent.sendMessage(chat, ME, 'ablegen');
+    assert.equal(store.cardsOf(chat.id)[0]?.tool, 'zottel_file_attachment', c.id);
+  }
+  const chat = store.createChat(ME); script({ calls: [call('u3', 'use_tool', { calls: [{ name: 'file_attachment', arguments: args }, { name: 'google_drive_search', arguments: { query: 'x' } }] })] }, { content: 'ok' });
+  await agent.sendMessage(chat, ME, 'ablegen');
+  assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /eigenes Werkzeug: direkt als file_attachment/);
+  const { findTools } = require('../lib/agent-tools');
+  assert.match(await findTools(ME, 'Anhang ablegen Ordner'), /"name":"file_attachment"/);
+  assert.match(await findTools(ME, 'Immobilie Ordner'), /"name":"property_folder"/);
+});
+
 test('file_attachment: problems come back as text, the service is not callable directly, look mode only looks', async () => {
   drive({ google_gmail_saveToDrive: () => 'Fehler: Kein Anhang mit diesem Namen. Vorhanden: a.pdf' });
   const chat = store.createChat(ME);
