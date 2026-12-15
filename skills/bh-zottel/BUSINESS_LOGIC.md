@@ -69,6 +69,15 @@
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
 - Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.
 
+## Ablage in Drive (15.12.2026)
+
+- Dokumente einer Immobilie (Rechnungen, Kontoauszüge, Schreiben von WEG oder Finanzamt) legt Zottel nach dem festen Ordneraufbau ab, beschrieben in `skills/bh-google-workspace/BUSINESS_LOGIC.md`, Abschnitt „Immobilienordner in Drive“.
+- `property_folder` sucht den Immobilienordner nach Straße und WE und darin den Unterordner für die Art des Dokuments, mit Jahresordner, wenn es ihn gibt. Die Wurzelordner je Person stehen nur auf dem Server (`DATA_DIR/drive-places.json`: `[{ id, label, users }]`). Ohne Eintrag sagt Zottel, dass nichts hinterlegt ist.
+- Maßgeblich ist das Objekt im Dokument (Leistungsort, WE), nicht die Postanschrift.
+- `file_attachment` prüft den Anhang und zeigt eine Karte mit Mail, Ordnerpfad und Dateinamen. Nur der Name lässt sich ändern; abgelegt wird nach „Ablegen“. Gibt es den Namen im Ordner schon, steht ein Hinweis auf der Karte.
+- Schreibt das Modell einen Werkzeugaufruf als Text statt als Aufruf (DeepSeek, 15.12.2026), wird er in einer normalen Runde ausgeführt und nie angezeigt; in der letzten Runde fällt er weg und Zottel antwortet mit dem Stand.
+- `find_tools` und `property_folder` laufen auch im Sammelaufruf (`use_tool.calls`).
+
 ## Internet
 
 - Suche und Seiten lesen über `web_search` und `web_fetch` (Skill bh-websearch). Suchanfragen enthalten keine privaten Angaben, Antworten nennen Quellen.

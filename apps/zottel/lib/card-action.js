@@ -6,6 +6,7 @@ const store = require('./store');
 const gateway = require('./gateway');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
+const attachmentFile = require('./attachment-file');
 
 /** Only texts that were on the card can be changed, nothing can be added. */
 function editable(card, edits) {
@@ -13,6 +14,7 @@ function editable(card, edits) {
   if (mailCard.isDraft(card.tool)) return edits && typeof edits === 'object' ? { ...card.args, compose: mailCard.composeDraft(edits, store.cardFiles(card.id)) } : null;
   // Mail and event cards may have been saved while typing: the model always learns the final version.
   if (letterPost.isPostLetter(card.tool)) return null;
+  if (attachmentFile.isFileAttachment(card.tool)) return attachmentFile.editable(card, edits);
   if (photoTool.isPhotoPdf(card.tool)) return typeof edits?.name === 'string' && edits.name.trim() && photoTool.pdfName(edits.name) !== card.args.name ? { name: photoTool.pdfName(edits.name) } : null;
   if (eventCard.isEvent(card.tool)) return eventCard.compose(card.tool, card.args, edits && typeof edits === 'object' ? edits : {});
   const out = Object.entries(edits && typeof edits === 'object' ? edits : {}).filter(([k, v]) => Object.hasOwn(card.args, k) && typeof card.args[k] === 'string' && typeof v === 'string' && v !== card.args[k] && v.length <= 20_000);
@@ -23,6 +25,7 @@ function editable(card, edits) {
 async function run(email, card, data) {
   if (photoTool.isPhotoPdf(card.tool)) return photoTool.save(email, card, data);
   if (letterPost.isPostLetter(card.tool)) return letterPost.send(email, card, data);
+  if (attachmentFile.isFileAttachment(card.tool)) return attachmentFile.save(email, card);
   const { compose, ...args } = card.args;
   if (mailCard.isDraft(card.tool) && compose) {
     const { keep, ...mail } = mailCard.materialize(compose, data);

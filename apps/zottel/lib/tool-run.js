@@ -9,10 +9,13 @@ const draftCheck = require('./draft-check');
 const mailCard = require('./mail-card');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
+const attachmentFile = require('./attachment-file');
 
 const RESULT_LIMIT = 16 * 1024;
 const BATCH_LIMIT = 32 * 1024;
 const MAX_BATCH = 6;
+// Zottel's own reading tools may also sit in a batch.
+const LOCAL_READ = new Set(['find_tools', 'property_folder']);
 const LOOK_ONLY = 'Du bist im Modus „Nur schauen“. Änderungen sind dort nicht möglich. Sag dem User, dass er auf „Machen“ wechseln kann.';
 
 const clip = (text, limit = RESULT_LIMIT) => (text.length > limit ? `${text.slice(0, limit)}\n[gekürzt]` : text);
@@ -78,6 +81,8 @@ async function runBatch(chat, email, calls) {
   const limit = Math.min(RESULT_LIMIT, Math.floor(BATCH_LIMIT / entries.length));
   const results = await Promise.all(entries.map(async (c) => {
     const name = String(c?.name || '');
+    // 15.12.2026: the model put find_tools into calls four times in a row and lost a round each time.
+    if (LOCAL_READ.has(name)) return `## ${name}\n${clip(await runLocal(chat, email, name, isObject(c.arguments) ? c.arguments : {}), limit)}`;
     if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return isSafe(name, c.arguments) ? `## ${name}\n${UNKNOWN_PAGE}` : `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
     return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
   }));
@@ -92,11 +97,13 @@ async function runCall(chat, email, call) {
   if (!args) return { content: 'Fehler: Die Parameter waren kein gültiges JSON.', name: fn };
   if (fn === 'photos_pdf') { const r = await photoTool.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
   if (fn === 'post_letter') { const r = await letterPost.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
+  if (fn === 'file_attachment') { const r = await attachmentFile.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
   if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
   if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
   const name = mailCard.preferSend(String(args.name || ''), store.activeMessages(chat.id).findLast((m) => m.role === 'user')?.content);
   const toolArgs = args.arguments || {};
+  if (attachmentFile.isInternal(name)) return { content: 'Fehler: Mail-Anhänge in Drive ablegen geht mit file_attachment.', name };
   if (letterPost.isInternal(name)) return { content: 'Fehler: Briefe per Post gehen nur mit post_letter (driveFileId des Briefs).', name };
   const problem = await problemWith(email, name, args.arguments);
   if (problem) return { content: problem, name: name || fn };
@@ -115,7 +122,7 @@ async function runCall(chat, email, call) {
 
 const isReading = (call) => {
   const args = parseArgs(call);
-  if (call.function.name === 'find_tools') return true;
+  if (LOCAL_READ.has(call.function.name)) return true;
   return call.function.name === 'use_tool' && !!args && (args.calls?.length ? true : isSafe(String(args.name || ''), args.arguments));
 };
 

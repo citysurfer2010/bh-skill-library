@@ -10,4 +10,5 @@
 - Lesen und Ändern werden über Wortlisten unterschieden. Im Zweifel erscheint eine Karte.
 - `BH_ACT_AS_SECRET` steht allen Apps im Container `bh-apps` offen. Das ist vertretbar, weil dort nur Admins ausrollen, und wäre mit einem eigenen Container sauberer.
 - Der Gateway-Name eines Users kommt aus dem Teil vor dem @ der E-Mail. Bei einem Namen wie `anna-2` passt das nicht.
+- Ablage in Drive (15.12.2026): `property_folder` kennt nur den festen Ordneraufbau der Immobilien; abweichende Unterordner in älteren Immobilien findet es über Stichworte, sonst meldet es, was fehlt. Jahresordner legt Zottel nicht von selbst an. `file_attachment` legt nur Mail-Anhänge ab (bis 25 MB), keine Uploads aus dem Chat; Dateien in Drive verschiebt Zottel weiter mit einer eigenen Karte.
 - Fotos als PDF: keine Perspektivkorrektur, die Ecken schätzt das Sprachmodell; Fotos bleiben 7 Tage im Gespräch.

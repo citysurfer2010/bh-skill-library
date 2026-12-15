@@ -11,6 +11,7 @@ const { runCalls, clip } = require('./tool-run');
 const { publish } = require('./events');
 const { systemPrompt } = require('./prompt');
 const watch = require('./watch');
+const markup = require('./tool-markup');
 
 const MODEL = 'tier:balanced';
 const SUMMARY_MODEL = 'tier:fast';
@@ -48,7 +49,8 @@ async function compact(chat) {
 
 
 async function oneRound(chatId, email, chat, last, signal, seen) {
-  const onText = (text) => { seen.text += text; publish(chatId, { type: 'text', text }); };
+  const guard = markup.streamGuard((text) => { seen.text += text; publish(chatId, { type: 'text', text }); });
+  const onText = (text) => guard.push(text);
   const catalog = await gateway.listTools(email).catch(() => []);
   const areas = chat.kind === 'setup' ? [...new Set(catalog.map((t) => t.name.split('_')[0]))] : [];
   const system = systemPrompt(email, chat, areas, commonTools(catalog));
@@ -59,9 +61,16 @@ async function oneRound(chatId, email, chat, last, signal, seen) {
     if (signal.aborted) throw e;
     console.error(`[zottel] ${e.message}`);
   }
-  const toolCalls = last ? [] : reply.toolCalls;
+  guard.finish();
+  let toolCalls = last ? [] : reply.toolCalls;
+  let text = reply.content || '';
+  // A tool call written as text (15.12.2026): recovered in a normal round, never shown, never run in the last one.
+  if (markup.has(text)) {
+    if (!last && !toolCalls.length) toolCalls = markup.calls(text);
+    text = last ? '' : markup.before(text);
+  }
   // Some models ask for tools although they are forbidden. Those calls are dropped, never run.
-  const usable = last && reply.toolCalls.length ? '' : reply.content;
+  const usable = last && reply.toolCalls.length ? '' : text;
   if (toolCalls.length || usable.trim()) return { content: usable, toolCalls };
   // Half a text may already be on the screen, the answer gets its own message.
   if (seen.text) { publish(chatId, { type: 'message_end' }); seen.text = ''; }

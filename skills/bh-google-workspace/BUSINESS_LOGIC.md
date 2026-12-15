@@ -19,3 +19,31 @@
 - `drive.pdfBytes` (08.12.2026) gibt eine Drive-Datei als PDF in base64 zurück (Google Docs exportiert, höchstens 20 MB), nur für Apps wie Zottels Briefkarte, nicht für Chat-Antworten.
 - Signatur (`lib/gmail-signature.js`, Matti 08.12.2026): Gmail hängt seine Signatur nur in der eigenen Oberfläche an, nicht bei Mails über die API. Deshalb hängen `gmail.send`, `gmail.createDraft` und `gmail.updateDraft` die Signatur des Standard-Absenders (`settings/sendAs`, Freigabe `gmail.modify` reicht) selbst unter den Text, bei Antworten vor das Zitat. Eine vom Modell getippte Signatur (Zeile `-- ` und alles darunter) fällt vorher weg; steht die Signatur schon im Text (geänderter Entwurf), kommt keine zweite. `signature: false` schaltet das ab. Ohne Signatur in Gmail oder bei Lesefehler geht die Mail unverändert raus.
 - Mail-Anhänge (`gmail.send`, `gmail.createDraft`, `gmail.updateDraft`) dürfen eine Drive-Datei sein (`driveFileId`): Google Docs, Tabellen und Präsentationen gehen als PDF raus, andere Dateien unverändert; je Datei höchstens 20 MB, zusammen 24 MB (Matti 08.12.2026).
+
+## Immobilienordner in Drive (15.12.2026)
+
+Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integration.“ Jede Immobilie hat einen eigenen Ordner mit demselben nummerierten Aufbau. Wo die Wurzelordner liegen, steht nur auf dem Server (`/apps/zottel/data/drive-places.json`, je Login), weil das Repo öffentlich ist.
+
+**Wurzel:** Portfolio-Ordner mit `01_Multi-Family-Houses` (Häuser) und `02_Apartments` (Wohnungen). Darin je Immobilie ein Ordner `PLZ, Ort, Straße Nr, Lage, WE nn` (mehrere WE in einem Ordner möglich). Ordner mit `#` vorn sind keine Immobilien: `#_Vorlage` (Muster für neue Immobilien), `#_Leads` (Objekte in Prüfung), Sammelordner für Scans.
+
+**Aufbau je Immobilie** (aus `#_Vorlage`; ältere Ordner weichen in Namen und Unterordnern leicht ab, deshalb wird nach Stichworten gesucht, nicht nach genauen Namen):
+
+| Ordner | Unterordner | Was hinein gehört |
+|---|---|---|
+| `01_Objektunterlagen` | `01_Teilungserklärung`, `02_Eigentümerversammlungsprotokolle`, `03_Hausgeldabrechnungen, Wirtschaftspläne`, `04_Energieausweis`, `05_Grundbuchauszug`, `06_Grundriss`, `07_Grundsteuer`, `08_Bilder`, `09_Immobilienbewertung`, `10_Sonstiges` | Unterlagen zum Objekt selbst |
+| `02_Finanzierung` | `01_Persönliche Dokumente`, `02_Finanzierungsvertrag`, `03_Kontoauszüge` (je Jahr) | Darlehen, Bankunterlagen, Selbstauskünfte |
+| `03_Notar` | `01_Kaufvertrag` | Kaufvertrag, Notarschreiben, Kaufpreisfälligkeit |
+| `04_Finanzamt_Steuer` | | Schreiben des Finanzamts, Grunderwerbsteuer |
+| `05_WEG-Verwaltung` | | Schreiben der Hausverwaltung: Einladungen, Hausgeld-Lastschrift, Rundschreiben |
+| `06_Vermietung` | je Mietverhältnis `JJMMTT[_JJMMTT]_Nachname, Vorname` mit `01_Mieterakte`, `02_Mietvertrag`, `03_Übergabeprotokolle`, `04_Nebenkostenabrechnung`, `05_Sonstiges`; bei WG-Zimmern erst `0n_Zimmer n` | Alles zu einem Mieter; Vorlage `YYMMTT_Mieter` |
+| `07_Buchhaltung` | `01_Rechnungen` (teils mit Jahresordnern), `02_Kontoauszüge` (je Jahr), teils `03_Verträge` | Rechnungen aller Art (auch zu Sanierungen), Mietkonto, laufende Verträge (Internet, Strom, Rundfunkbeitrag) |
+| `08_Sanierung` (teils `08_Sanierung, Instandhaltung`) | | Angebote, Planung, Fotos von Arbeiten |
+| `09_Sonstiges` | | Was sonst nirgends passt |
+
+**Welche Immobilie:** die, um die es im Dokument geht (Leistungsort, Objekt, WE), nicht die Postanschrift des Empfängers. Rechnungen gehen oft an die Wohnadresse, die Leistung war aber in einer anderen Wohnung (Fall 15.12.2026).
+
+**Jahre:** Gibt es im Zielordner einen Jahresordner (`2026`), kommt das Dokument dort hinein. Sonst direkt in den Ordner; das Datum vorn im Dateinamen trägt das Jahr. Neue Jahresordner nur, wenn die Person es will.
+
+**Dateinamen:** `JJMMTT_Absender_Art Nummer_Objekt.pdf`, Datum = Datum des Dokuments (Rechnungsdatum, nicht Eingang), z. B. `261106_Beispiel GmbH_Rechnung 4711_WE 05, Musterstraße 1, Berlin.pdf`. Bezahlte Rechnungen bekommen `_Paid`, unterschriebene Verträge `_Signed`.
+
+**Ablegen aus Gmail:** `gmail.saveToDrive` legt einen Anhang direkt in einen Ordner, ohne dass die Datei durch den Chat geht. Mit `check: true` prüft es nur (Anhang, Ordnerpfad, gleicher Name schon vorhanden). In Zottel: `property_folder` findet den Ordner, `file_attachment` zeigt die Karte.
