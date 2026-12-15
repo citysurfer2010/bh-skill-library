@@ -98,7 +98,7 @@ function direct(call) {
   if (call.function.name !== 'use_tool') return call;
   const args = parseArgs(call); if (!args) return call;
   const one = Array.isArray(args.calls) && args.calls.length === 1 ? args.calls[0] : (!args.calls?.length ? { name: args.name, arguments: args.arguments } : null);
-  if (!one || !OWN.has(String(one.name || '')) || LOCAL_READ.has(String(one.name))) return call;
+  if (!one || !OWN.has(String(one.name || ''))) return call;
   return { ...call, function: { name: String(one.name), arguments: JSON.stringify(isObject(one.arguments) ? one.arguments : {}) } };
 }
 

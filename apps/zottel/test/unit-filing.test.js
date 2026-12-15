@@ -133,6 +133,9 @@ test('regression: own tools sent through use_tool or alone in calls still become
   const chat = store.createChat(ME); script({ calls: [call('u3', 'use_tool', { calls: [{ name: 'file_attachment', arguments: args }, { name: 'google_drive_search', arguments: { query: 'x' } }] })] }, { content: 'ok' });
   await agent.sendMessage(chat, ME, 'ablegen');
   assert.match(store.activeMessages(chat.id).find((m) => m.role === 'tool').content, /eigenes Werkzeug: direkt als file_attachment/);
+  const viaName = store.createChat(ME); script({ calls: [call('u4', 'use_tool', { name: 'property_folder', arguments: { property: 'Beispielweg 3A WE 99', kind: 'rechnung' } })] }, { content: 'ok' });
+  await agent.sendMessage(viaName, ME, 'wohin?');
+  assert.match(store.activeMessages(viaName.id).find((m) => m.role === 'tool').content, /folderId: P3-R\b/);
   const { findTools } = require('../lib/agent-tools');
   assert.match(await findTools(ME, 'Anhang ablegen Ordner'), /"name":"file_attachment"/);
   assert.match(await findTools(ME, 'Immobilie Ordner'), /"name":"property_folder"/);
