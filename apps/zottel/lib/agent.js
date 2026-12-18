@@ -7,7 +7,7 @@ const gateway = require('./gateway');
 const llm = require('./chat-llm');
 const { LOCAL_TOOLS, commonTools } = require('./agent-tools');
 const { LAST_STEP, CONTINUE, rescue } = require('./final-answer');
-const { runCalls, clip } = require('./tool-run');
+const { runCalls, splitMails, clip } = require('./tool-run');
 const { publish } = require('./events');
 const { systemPrompt } = require('./prompt');
 const watch = require('./watch');
@@ -71,7 +71,7 @@ async function oneRound(chatId, email, chat, last, signal, seen) {
   }
   // Some models ask for tools although they are forbidden. Those calls are dropped, never run.
   const usable = last && reply.toolCalls.length ? '' : text;
-  if (toolCalls.length || usable.trim()) return { content: usable, toolCalls };
+  if (toolCalls.length || usable.trim()) return { content: usable, toolCalls: splitMails(toolCalls) };
   // Half a text may already be on the screen, the answer gets its own message.
   if (seen.text) { publish(chatId, { type: 'message_end' }); seen.text = ''; }
   const content = await rescue({ model: MODEL, system, messages: history, cards: store.cardsOf(chatId), signal, onText });

@@ -102,6 +102,22 @@ function direct(call) {
   return { ...call, function: { name: String(one.name), arguments: JSON.stringify(isObject(one.arguments) ? one.arguments : {}) } };
 }
 
+/**
+ * Several mails in one batch become one call each, so each gets its own card (18.12.2026: the second mail was lost).
+ * Done before the message is stored, because every call needs its own result. Reads stay together in the batch.
+ */
+function splitMails(calls) {
+  return calls.flatMap((call) => {
+    const args = call.function.name === 'use_tool' ? parseArgs(call) : null;
+    if (!Array.isArray(args?.calls)) return [call];
+    const ready = (c) => mailCard.isComposer(String(c?.name || '')) && isObject(c.arguments) && c.arguments.to && c.arguments.body;
+    const mails = args.calls.filter(ready); const rest = args.calls.filter((c) => !ready(c));
+    if (!mails.length) return [call];
+    const make = (id, a) => ({ ...call, id, function: { name: 'use_tool', arguments: JSON.stringify(a) } });
+    return [...(rest.length ? [make(call.id, { calls: rest })] : []), ...mails.slice(0, MAX_BATCH).map((m, i) => make(`${call.id}_m${i + 1}`, { name: m.name, arguments: m.arguments }))];
+  });
+}
+
 /** → { content, name }, or null when a card waits for the user. */
 async function runCall(chat, email, call) {
   const fn = call.function.name;
@@ -159,4 +175,4 @@ async function runCalls(chat, email, given, signal) {
   }
 }
 
-module.exports = { runCalls, clip, MAX_BATCH, readForeign };
+module.exports = { splitMails, runCalls, clip, MAX_BATCH, readForeign };

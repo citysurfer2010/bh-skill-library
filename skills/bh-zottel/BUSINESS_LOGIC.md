@@ -69,6 +69,13 @@
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
 - Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.
 
+## Mehrere Anliegen in einer Nachricht (18.12.2026)
+
+- Eine eingefügte Nachricht mit mehreren Anliegen wird vollständig bearbeitet: je nötiger Mail eine Karte, auch an Dritte. Schickt das Modell mehrere Mails in einem Sammelaufruf, macht `splitMails` daraus einzelne Aufrufe mit eigener Karte; gesendet wird weiter nur per Klick.
+- Die Faktenprüfung vor der Mail kennt die Anhänge. „Anbei die Bescheinigung“ ist belegt, wenn die Datei dranhängt. Dateinamen und Ablageorte gehören nicht in den Mailtext.
+- Ein Klick auf den Anhang einer Mailkarte öffnet die Datei in einem neuen Tab (`lib/mail-attachment.js`): PDFs und Google-Dokumente direkt, andere Drive-Dateien in Drive, neu Hochgeladenes aus der Karte. Nur für die eigene Karte, nur lesend.
+- Hinweise auf Karten sind bernsteinfarben (Warnung), Rot bleibt Fehlern vorbehalten.
+
 ## Ablage in Drive (15.12.2026)
 
 - Dokumente einer Immobilie (Rechnungen, Kontoauszüge, Schreiben von WEG oder Finanzamt) legt Zottel nach dem festen Ordneraufbau ab, beschrieben in `skills/bh-google-workspace/BUSINESS_LOGIC.md`, Abschnitt „Immobilienordner in Drive“.

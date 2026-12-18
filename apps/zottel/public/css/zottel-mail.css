@@ -1,5 +1,5 @@
 /* Mail cards: composer and read-only view. */
-.zt-mail-fields { display: grid; }
+.zt-mail-fields { display: grid; grid-template-columns: minmax(0, 1fr); }
 .zt-mail-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; min-height: 44px; border-bottom: 1px solid var(--bh-border-light); font-size: 14px; }
 .zt-mail-row[hidden], .zt-mail-link[hidden] { display: none; }
 .zt-mail-row > span { color: var(--bh-muted); font-size: 13px; }
@@ -33,7 +33,7 @@
 .zt-mail-body :is(strong, b) { font-weight: 700; }
 /* Only one button to send: the message line waits while a mail is open. */
 .zt-page:has(.zt-mail--edit) .zt-composer { display: none; }
-.zt-mail :is(input, button, summary, [contenteditable]):focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.zt-mail :is(input, button, summary, a, [contenteditable]):focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
 .zt-page:has(.zt-mail--edit:focus-within) .zt-latest { display: none; }
 /* Event cards share the rows of the mail card. */
 .zt-event-text { align-items: start; padding: 8px 0; }
@@ -49,6 +49,8 @@
 .zt-mail-chips { display: contents; }
 .zt-mail-file { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: min(340px, 100%); min-height: 36px; padding-left: 10px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); font-size: 13px; }
 .zt-mail-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zt-mail-file a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--bh-primary); line-height: 44px; text-decoration: none; }
+.zt-mail .zt-sent-files a { display: inline-block; padding: 12px 0; color: var(--bh-primary); text-decoration: none; overflow-wrap: anywhere; }
 .zt-mail-file small { color: var(--bh-muted); }
 .zt-mail-file button { flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--bh-muted); font: inherit; font-size: 18px; cursor: pointer; }
 .zt-mail-file button:hover { color: var(--bh-danger); }

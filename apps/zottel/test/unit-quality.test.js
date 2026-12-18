@@ -286,7 +286,7 @@ test('school questions find the timetable tools', () => {
 test('mail attachments: kept, removed and added on the card, sent with their content', () => {
   const mc = require('../lib/mail-card');
   const args = { to: 'a@b.de', subject: 'S', body: 'x', attachments: [{ filename: 'alt.pdf', localPath: '/srv/a.pdf' }, { filename: 'zwei.pdf', content: 'QQ==' }] };
-  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'alt.pdf', source: 'Datei: /srv/a.pdf' }, { key: 'a1', name: 'zwei.pdf', source: '' }]);
+  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'alt.pdf', source: 'Datei: /srv/a.pdf', open: false }, { key: 'a1', name: 'zwei.pdf', source: '', open: false }]);
   const files = [{ id: 'F1', name: 'neu.pdf', mime: 'application/pdf', size: 3 }];
   const out = mc.compose(args, { attachments: JSON.stringify(['a1', 'f:F1', 'f:fremd']) }, files);
   assert.deepEqual(out.attachments, [{ filename: 'zwei.pdf', content: 'QQ==', key: 'a1' }, { key: 'f:F1', filename: 'neu.pdf', mimeType: 'application/pdf', fileRef: 'F1' }]);
@@ -415,7 +415,7 @@ test('answer text: tables, and lists directly under an intro line, are rendered'
 test('a Drive file on the mail card is named as such and passed on unchanged', () => {
   const mc = require('../lib/mail-card');
   const args = { to: 'a@b.de', subject: 'S', body: 'x', attachments: [{ driveFileId: '1abcdefghijkl', filename: 'Kündigung.pdf' }] };
-  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'Kündigung.pdf', source: 'aus Google Drive' }]);
+  assert.deepEqual(mc.view({ tool: 'google_gmail_send', args }).files, [{ key: 'a0', name: 'Kündigung.pdf', source: 'aus Google Drive', open: true }]);
   assert.deepEqual(mc.materialize(mc.compose(args, { attachments: '["a0"]' }), () => null).attachments, [{ driveFileId: '1abcdefghijkl', filename: 'Kündigung.pdf' }]);
   assert.match(fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8'), /driveFileId/);
 });

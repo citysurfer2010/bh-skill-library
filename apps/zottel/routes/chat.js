@@ -2,6 +2,7 @@
 /** Zottel API. Every chat and card belongs to the signed-in user; foreign ids answer 404. */
 const express = require('express');
 const mailCard = require('../lib/mail-card');
+const mailAttachment = require('../lib/mail-attachment');
 const eventCard = require('../lib/event-card');
 const gateway = require('../lib/gateway');
 const store = require('../lib/store');
@@ -101,7 +102,7 @@ function buildRouter() {
       const c = req.card.args.compose;
       if (!c) return res.json({ ...d, body: undefined, html: mailCard.view({ tool: 'google_gmail_send', args: d }).html, files: old });
       // Changes made on the card win until it is sent.
-      return res.json({ to: c.to || '', cc: c.cc || '', bcc: c.bcc || '', subject: c.subject || '', html: c.body, files: [...old.filter((a) => c.keep.includes(Number(a.key.slice(1)))), ...c.attachments.map((a) => ({ key: a.key, name: a.filename, source: 'neu' }))] });
+      return res.json({ to: c.to || '', cc: c.cc || '', bcc: c.bcc || '', subject: c.subject || '', html: c.body, files: [...old.filter((a) => c.keep.includes(Number(a.key.slice(1)))), ...c.attachments.map((a) => ({ key: a.key, name: a.filename, source: 'neu', open: true }))] });
     } catch (e) { console.error(`[zottel] mail preview: ${e.message}`); return res.status(502).json({ error: 'Die E-Mail ließ sich nicht laden' }); }
   });
   const takesFiles = (c) => c.status === 'pending' && (c.mail || mailCard.isDraft(c.tool));
@@ -121,6 +122,7 @@ function buildRouter() {
     res.set({ 'content-type': f.mime, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}` });
     return res.end(data);
   });
+  r.get('/cards/:id/attachments/:key', card, async (req, res) => mailAttachment.send(res, await mailAttachment.open(req.card, req.user.email, req.params.key)));
   // Changes in the composer are kept, so a reload loses nothing. Nothing is sent here.
   r.patch('/cards/:id', card, (req, res) => {
     if (!(req.card.mail || req.card.event || takesFiles(req.card)) || req.card.status !== 'pending') return res.status(409).json({ error: 'Diese Karte ist schon beantwortet' });

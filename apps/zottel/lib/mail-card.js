@@ -33,7 +33,7 @@ function bodyHtml(args) {
 // Everything a mail card sends is visible on it. Other arguments (for example another reply address) are dropped.
 const KEPT = ['to', 'cc', 'bcc', 'subject', 'body', 'html', 'replyToMessageId', 'threadId', 'attachments'];
 const source = (a) => (a.fileRef ? 'neu' : a.driveFileId ? 'aus Google Drive' : a.localPath ? `Datei: ${a.localPath}` : '');
-const fileList = (args) => (Array.isArray(args.attachments) ? args.attachments.map((a, i) => ({ key: keyOf(a, i), name: a.filename || 'Datei', source: source(a) })) : []);
+const fileList = (args) => (Array.isArray(args.attachments) ? args.attachments.map((a, i) => ({ key: keyOf(a, i), name: a.filename || 'Datei', source: source(a), open: !!(a.fileRef || a.driveFileId) })) : []);
 const view = (card) => (isComposer(card.tool) ? { html: bodyHtml(card.args || {}), files: fileList(card.args || {}) } : null);
 
 /** → a message for the person, or null. */
@@ -81,4 +81,4 @@ const summary = (args) => [['An', args.to], ['Kopie', args.cc], ['Blindkopie', a
 const lacksReply = (tool, args) => isComposer(tool) && /^\s*(re|aw|antw)\s*:/i.test(args.subject || '') && !args.replyToMessageId;
 const REPLY_MISSING = 'Fehler: Für eine Antwort fehlt replyToMessageId (ID der Mail, auf die geantwortet wird, aus thread oder search). Rufe das Werkzeug damit noch einmal auf.';
 
-module.exports = { preferSend, isDraft, composeDraft, materialize, keys, isMail, isComposer, view, problem, compose, summary, lacksReply, REPLY_MISSING };
+module.exports = { keyOf, preferSend, isDraft, composeDraft, materialize, keys, isMail, isComposer, view, problem, compose, summary, lacksReply, REPLY_MISSING };

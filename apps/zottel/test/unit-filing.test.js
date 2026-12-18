@@ -158,3 +158,56 @@ test('prompt: filing rule names the property of the document, not the postal add
   assert.match(systemPrompt(ME, { kind: 'chat', mode: 'do' }), /Leistungsort[\s\S]*property_folder[\s\S]*file_attachment/);
   assert.ok(path.isAbsolute(places.FILE()));
 });
+
+test('regression 18.12.2026: two mails in one batch become two cards, reads stay, every call has its result', async () => {
+
+  const mail = (to) => ({ name: 'google_gmail_send', arguments: { to, subject: 'S', body: 'Hallo' } });
+  gateway.setRpc(async (email, method) => (method === 'tools/list' ? { tools: [{ name: 'google_gmail_send', inputSchema: {} }, { name: 'google_drive_search', inputSchema: {} }] } : { content: [{ type: 'text', text: 'ok' }] }));
+  const me = `${ME}.x`; const own = store.createChat(me);
+  script({ calls: [call('b1', 'use_tool', { calls: [{ name: 'google_drive_search', arguments: { query: 'x' } }, mail('a@beispiel.de'), mail('b@beispiel.de')] })] }, { content: 'ok' });
+  await agent.sendMessage(own, me, 'zwei Anliegen');
+  const cards = store.cardsOf(own.id); assert.deepEqual(cards.map((c) => c.args.to), ['a@beispiel.de', 'b@beispiel.de']);
+  assert.ok(cards.every((c) => c.status === 'pending'));
+  for (const c of cards) await agent.decide(store.cardById(c.id), me, 'reject');
+  await settled(own.id);
+  const all = store.activeMessages(own.id); const asked = all.flatMap((m) => (m.tool_calls || []).map((t) => t.id)); const answered = all.filter((m) => m.role === 'tool').map((m) => m.tool_call_id);
+  assert.equal(new Set(asked).size, 3); assert.deepEqual([...asked].sort(), [...answered].sort());
+
+});
+
+test('regression 18.12.2026: the draft check knows the attachments', async () => {
+  const check = require('../lib/draft-check'); let seen = '';
+  llm.setStream(async ({ messages }) => { seen = messages.map((m) => m.content).join('\n'); return { content: '{"unsupported":[]}', toolCalls: [] }; });
+  await check.unsupported(store.createChat(ME), { subject: 'S', body: 'anbei die Bescheinigung als PDF', attachments: [{ driveFileId: 'x', filename: 'Bescheinigung_Beispiel.pdf' }] });
+  assert.match(seen, /ATTACHED\n- Bescheinigung_Beispiel\.pdf/);
+});
+
+test('layout: a long file name cannot push a card over its border', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/css/zottel.css'), 'utf8');
+  assert.match(css, /\.zt-card \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/);
+});
+
+test('an attachment on a mail card opens before sending, only for its owner', async () => {
+  const { startApp } = require('./helpers'); const asked = [];
+  gateway.setRpc(async (email, method, p) => {
+    if (method === 'tools/list') return { tools: [] };
+    asked.push([email, p.arguments.fileId]);
+    return p.arguments.fileId === 'drive-file-pdf' ? { content: [{ type: 'text', text: JSON.stringify({ filename: 'Beispiel.pdf', base64: Buffer.from('%PDF-1').toString('base64') }) }] } : { isError: true, content: [{ type: 'text', text: 'kein PDF' }] };
+  });
+  const chat = store.createChat(ME);
+  const card = store.addCard(chat.id, { tool: 'google_gmail_send', toolCallId: 'x', args: { to: 'a@beispiel.de', subject: 'S', body: 'Hallo', attachments: [{ driveFileId: 'drive-file-pdf', filename: 'a.pdf' }, { driveFileId: 'drive-file-doc', filename: 'b.docx' }, { localPath: '/etc/hostname', filename: 'c' }] } });
+  const own = store.addCardFile(card.id, 'neu.txt', 'text/plain', Buffer.from('hallo'));
+  const get = async (key, as) => t.call(`/api/cards/${card.id}/attachments/${key}`, { as, redirect: 'manual' });
+  const t = await startApp();
+  try {
+    const pdf = await get('a0', ME);
+    assert.equal(pdf.status, 200); assert.equal(pdf.headers.get('content-type'), 'application/pdf'); assert.match(pdf.headers.get('content-disposition'), /^inline/);
+    assert.deepEqual(asked, [[ME, 'drive-file-pdf']]);
+    assert.equal((await get('a2', ME)).status, 404, 'a path on the server is never opened');
+    assert.match((await get(`f:${own.id}`, ME)).headers.get('content-disposition'), /^attachment/);
+    assert.equal((await get('nix', ME)).status, 404);
+    assert.equal((await get('a0', 'fremd@beispiel.de')).status, 404);
+    assert.equal((await get('a0')).status, 401);
+  } finally { await t.close(); }
+  assert.deepEqual(await require('../lib/mail-attachment').open(store.cardById(card.id), ME, 'a1'), { url: 'https://drive.google.com/file/d/drive-file-doc/view' });
+});

@@ -52,7 +52,7 @@
 .zt-msg--user + .zt-msg { margin-top: 8px; }
 .zt-latest { position: absolute; right: max(24px, calc((100% - 760px) / 2)); bottom: 100px; z-index: 2; min-height: 44px; }
 .zt-latest[hidden] { display: none; }
-.zt-card-warn { margin: 0; padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-danger-bg); color: var(--bh-danger); font-size: 14px; overflow-wrap: anywhere; }
+.zt-card-warn { margin: 0; padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-warn-bg); color: var(--bh-warn); font-size: 14px; overflow-wrap: anywhere; }
 .zt-page:has(.zt-think, .zt-writing) .zt-status { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .zt-msg--user { justify-content: flex-end; }
 .zt-bubble { min-width: 0; max-width: 100%; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -70,7 +70,7 @@
 .zt-look { flex: none; margin: 0; padding: 6px max(24px, calc((100% - 760px) / 2)); background: var(--bh-primary-soft); font-size: 13px; }
 .zt-look[hidden] { display: none; }
 .zt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.zt-card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
+.zt-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
 .zt-card:focus { outline: none; }
 .zt-card:focus-visible { outline: none; }
 .zt-card--open { border-color: var(--bh-primary); }
@@ -135,7 +135,7 @@
 @media (prefers-reduced-motion: reduce) { .zf-eye, .zf-gaze, .zf-fringe, .zf-back, .zt-think, .zt-face, .zt-swap, .zt-writing * , .zt-writing *::after { animation: none !important; } .zt-dots { display: none; } }
 .zt-arg dd { white-space: pre-wrap; }
 .zt-args[hidden], .zt-editor[hidden], .zt-files[hidden], .zt-always[hidden], .zt-card-hint[hidden] { display: none; }
-.zt-editor { display: grid; gap: 10px; }
+.zt-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .zt-edit { display: grid; gap: 4px; color: var(--bh-muted); font-size: 13px; }
 .zt-edit input, .zt-edit textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg); color: var(--bh-text); font: inherit; font-size: 16px; line-height: 1.5; }
 .zt-edit textarea { resize: vertical; field-sizing: content; min-height: 160px; max-height: 50vh; }
