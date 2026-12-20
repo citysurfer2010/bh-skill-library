@@ -10,6 +10,7 @@ const mailCard = require('./mail-card');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
 const attachmentFile = require('./attachment-file');
+const driveNames = require('./drive-names');
 const { LOCAL_TOOLS } = require('./agent-tools');
 
 const RESULT_LIMIT = 16 * 1024;
@@ -130,7 +131,7 @@ async function runCall(chat, email, call) {
   if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
   if (Array.isArray(args.calls) && args.calls.length) return { content: await runBatch(chat, email, args.calls), name: String(args.calls[0]?.name || fn) };
   const name = mailCard.preferSend(String(args.name || ''), store.activeMessages(chat.id).findLast((m) => m.role === 'user')?.content);
-  const toolArgs = args.arguments || {};
+  let toolArgs = args.arguments || {};
   if (attachmentFile.isInternal(name)) return { content: 'Fehler: Mail-Anhänge in Drive ablegen geht mit file_attachment.', name };
   if (letterPost.isInternal(name)) return { content: 'Fehler: Briefe per Post gehen nur mit post_letter (driveFileId des Briefs).', name };
   const problem = await problemWith(email, name, args.arguments);
@@ -140,6 +141,7 @@ async function runCall(chat, email, call) {
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
   if (mailCard.lacksReply(name, toolArgs) && !store.activeMessages(chat.id).some((m) => m.content === mailCard.REPLY_MISSING)) return { content: mailCard.REPLY_MISSING, name };
+  toolArgs = await driveNames.apply(email, name, toolArgs);
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look or others' text was read in this task.

@@ -211,3 +211,18 @@ test('an attachment on a mail card opens before sending, only for its owner', as
   } finally { await t.close(); }
   assert.deepEqual(await require('../lib/mail-attachment').open(store.cardById(card.id), ME, 'a1'), { url: 'https://drive.google.com/file/d/drive-file-doc/view' });
 });
+
+test('regression 18.12.2026: a Drive attachment keeps its name from Drive, not the copy of the model', async () => {
+  const me = `${ME}.n`; const chat = store.createChat(me); llm.setStream(async () => ({ content: '{"unsupported":[]}', toolCalls: [] }));
+  gateway.setRpc(async (email, method, p) => {
+    if (method === 'tools/list') return { tools: [{ name: 'google_gmail_send', inputSchema: {} }] };
+    if (p.name !== 'google_drive_get_file_metadata') return { content: [{ type: 'text', text: 'ok' }] };
+    const meta = { 'drive-file-pdf': { name: 'Bescheinigung_Beispielstraße 3a.pdf', mimeType: 'application/pdf' }, 'drive-file-doc': { name: 'Brief', mimeType: 'application/vnd.google-apps.document' } }[p.arguments.fileId];
+    return meta ? { content: [{ type: 'text', text: JSON.stringify(meta) }] } : { isError: true, content: [{ type: 'text', text: 'nicht gefunden' }] };
+  });
+  const files = [{ driveFileId: 'drive-file-pdf', filename: 'Bescheinigung_Beispielstrase 3a.pdf' }, { driveFileId: 'drive-file-doc', filename: 'x' }, { driveFileId: 'drive-file-gone', filename: 'bleibt.pdf' }];
+  script({ calls: [call('n1', 'use_tool', { name: 'google_gmail_send', arguments: { to: 'a@beispiel.de', subject: 'S', body: 'Hallo, anbei die Bescheinigung.', attachments: files } })] }, { content: 'ok' });
+  await agent.sendMessage(chat, me, 'schick die Bescheinigung');
+  const [card] = store.cardsOf(chat.id);
+  assert.deepEqual(card.args.attachments.map((a) => a.filename), ['Bescheinigung_Beispielstraße 3a.pdf', 'Brief.pdf', 'bleibt.pdf']);
+});
