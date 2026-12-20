@@ -220,3 +220,10 @@ test('after a restart cut-off conversations get a message and stay usable, finis
   assert.equal(store.activeMessages(done.id).length, 1); assert.equal(store.activeMessages(wait.id).length, 1);
   const n = m.length; recoverInterrupted(); assert.equal(store.activeMessages(cut.id).length, n);
 });
+
+test('own Drive work runs without a card, deleting, sharing and mail keep it (20.12.2026)', () => {
+  const { isOwnWork } = require('../lib/tool-policy');
+  for (const n of ['google_docs_createLetter', 'google_docs_replaceText', 'google_docs_appendText', 'google_drive_upload_file', 'google_drive_rename_file', 'google_drive_update_file_content', 'google_drive_create_folder', 'google_drive_move_file', 'google_sheets_updateRange', 'google_sheets_createTable']) assert.equal(isOwnWork(n, {}), true, n);
+  for (const n of ['google_drive_delete_file', 'google_drive_trash_file', 'google_drive_share', 'google_gmail_send', 'google_calendar_createEvent', 'familycal_create', 'letterxpress_send_letter', 'google_drive_remove_permission']) assert.equal(isOwnWork(n, {}), false, n);
+  assert.equal(isOwnWork('google_drive_copy', { fileId: 'x', emailAddress: 'a@beispiel.de' }), false);
+});

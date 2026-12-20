@@ -2,7 +2,7 @@
 /** Runs the tool calls of one round. Reading runs in parallel, everything else one after the other. */
 const store = require('./store');
 const gateway = require('./gateway');
-const { isSafe } = require('./tool-policy');
+const { isSafe, isOwnWork } = require('./tool-policy');
 const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
 const draftCheck = require('./draft-check');
@@ -140,6 +140,7 @@ async function runCall(chat, email, call) {
   const safe = isSafe(name, toolArgs);
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
+  if (isOwnWork(name, toolArgs)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   if (mailCard.lacksReply(name, toolArgs) && !store.activeMessages(chat.id).some((m) => m.content === mailCard.REPLY_MISSING)) return { content: mailCard.REPLY_MISSING, name };
   toolArgs = await driveNames.apply(email, name, toolArgs);
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];

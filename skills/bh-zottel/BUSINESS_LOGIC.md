@@ -69,6 +69,11 @@
 - Qualitätswache (`lib/watch.js`): einmal täglich ab 7 Uhr, nur Zahlen, Meldung als Gespräch an Administratoren. Ohne Auffälligkeit keine Meldung.
 - Feste Testfragen: `scripts/eval.js` vor größeren Änderungen an Prompt, Modell oder Werkzeugwahl laufen lassen.
 
+## Was eine Karte braucht (20.12.2026)
+
+- Ohne Karte: Lesen und Arbeit im eigenen Drive (`isOwnWork` in `lib/tool-policy.js`): Google Docs, Sheets, Slides und Drive-Dateien anlegen, ändern, umbenennen, hochladen, kopieren, verschieben, auch Briefe als Dokument. Drive hebt die Versionen auf, nichts verlässt das Konto. Anlass: ein Nachlass-Gespräch mit rund 40 Karten für Briefe und Textänderungen.
+- Mit Karte: Mails, Briefe per Post, Termine, Löschen, Papierkorb, Freigeben/Teilen und alles andere. Im Modus „Nur schauen“ läuft auch eigene Drive-Arbeit nicht.
+
 ## Mehrere Anliegen in einer Nachricht (18.12.2026)
 
 - Eine eingefügte Nachricht mit mehreren Anliegen wird vollständig bearbeitet: je nötiger Mail eine Karte, auch an Dritte. Schickt das Modell mehrere Mails in einem Sammelaufruf, macht `splitMails` daraus einzelne Aufrufe mit eigener Karte; gesendet wird weiter nur per Klick.

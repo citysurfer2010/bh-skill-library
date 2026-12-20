@@ -105,7 +105,7 @@ test('mail composer: the person may change everything, the sent mail is cleaned 
 
 test('other cards: only texts that were on the card can be changed', async () => {
   const chat = store.createChat(ME);
-  const sent = setup([{ calls: [call('1', 'google_docs_create', { title: 'Alt' })] }], () => '{}');
+  const sent = setup([{ calls: [call('1', 'notes_create', { title: 'Alt' })] }], () => '{}');
   await agent.sendMessage(chat, ME, 'Anlegen'); const [card] = store.cardsOf(chat.id);
   await agent.decide(card, ME, 'once', { title: 'Neu', bcc: 'x' });
   assert.deepEqual(sent[0].arguments, { title: 'Neu' });
@@ -350,15 +350,15 @@ test('a change wish drops the card and goes to Zottel as a message', async () =>
 });
 
 test('after reading mails, a trusted action still shows its card', async () => {
-  const me = 'fremd@beispiel.de'; store.trust(me, 'google_drive_upload_file');
+  const me = 'fremd@beispiel.de'; store.trust(me, 'notes_create');
   const chat = store.createChat(me);
-  const sent = setup([{ calls: [call('1', 'google_gmail_search', { query: 'x' })] }, { calls: [call('2', 'google_drive_upload_file', { fileName: 'a', content: 'b' })] }], () => '{}');
+  const sent = setup([{ calls: [call('1', 'google_gmail_search', { query: 'x' })] }, { calls: [call('2', 'notes_create', { fileName: 'a', content: 'b' })] }], () => '{}');
   await agent.sendMessage(chat, me, 'Leg eine Liste an');
   assert.deepEqual(sent.map((p) => p.name), ['google_gmail_search']); assert.equal(store.pendingCount(chat.id), 1);
   const plain = store.createChat(me);
-  const sent2 = setup([{ calls: [call('3', 'google_drive_upload_file', { fileName: 'a', content: 'b' })] }], () => '{}');
+  const sent2 = setup([{ calls: [call('3', 'notes_create', { fileName: 'a', content: 'b' })] }], () => '{}');
   await agent.sendMessage(plain, me, 'Leg eine Liste an');
-  assert.deepEqual(sent2.map((p) => p.name), ['google_drive_upload_file']); assert.equal(store.pendingCount(plain.id), 0);
+  assert.deepEqual(sent2.map((p) => p.name), ['notes_create']); assert.equal(store.pendingCount(plain.id), 0);
 });
 
 test('calls as text that is no list gets a clear error instead of a missing name', async () => {
