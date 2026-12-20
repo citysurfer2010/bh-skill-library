@@ -20,6 +20,7 @@
 - Fotos als PDF richten nur Drehung und Schräglage gerade, keine Perspektive: ein stark schräg von oben fotografiertes Blatt bleibt leicht trapezförmig. Die Ecken schätzt das Sprachmodell, bei unruhigem Hintergrund liegen sie bis zu 2 % daneben (gemessen 08.12.2026); ein Rand von 2,5 % gleicht das aus, deshalb bleibt ein schmaler Streifen Hintergrund stehen.
 - Ablage in Drive (15.12.2026): `property_folder` kennt nur den festen Ordneraufbau der Immobilien; abweichende Unterordner in älteren Immobilien findet es über Stichworte, sonst meldet es, was fehlt. Jahresordner legt Zottel nicht von selbst an. `file_attachment` legt nur Mail-Anhänge ab (bis 25 MB), keine Uploads aus dem Chat; Dateien in Drive verschiebt Zottel weiter mit einer eigenen Karte.
 - Karten allgemein (UI-Prüfung 15.12.2026, später): „Immer erlauben“ ist ein kleiner Textlink nah an den Hauptknöpfen; die Bereichszeile unter dem Titel wiederholt ihn oft; Beschriftungen und Karte heben sich im Dunkelmodus schwach ab; lange Pfade brechen mitten im Wort statt an „/“.
+- Online-Formulare (20.12.2026): `submit_form` zeigt die Karte nach dem Lesen der Seite; wer die Seite zwischen Karte und Klick im Browser-Dienst ändert (zweite Aufgabe im selben Konto), bekommt beim Absenden eine Ablehnung statt eines Versands. Das Bildschirmfoto reicht bis 2.400 Pixel Höhe. Uploads nur aus Drive, nur PDF und Google-Dokumente.
 - Fotos bleiben 7 Tage im Gespräch, ältere müssen für ein PDF neu geschickt werden.
 
 ## Prozess

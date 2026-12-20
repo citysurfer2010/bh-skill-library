@@ -18,6 +18,7 @@ const KINDS = [
   [/_docs_createLetter$/, 'Brief', (a) => a.title || a.subject],
   [/^zottel_photos_pdf$/, 'PDF', (a) => a.name],
   [/^zottel_post_letter$/, 'Brief per Post', (a) => a.address],
+  [/^zottel_submit_form$/, 'Online-Formular', (a) => a.page],
   [/_(send|sendDraft)$/, 'E-Mail', (a) => a.subject || a.compose?.subject],
   [/_createDraft$/, 'Entwurf', (a) => a.subject],
   [/(calendar|familycal).*(create|new)|_new_create/, 'Termin', (a) => a.summary || a.title],

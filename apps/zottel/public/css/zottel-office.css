@@ -31,3 +31,5 @@
 .zt-suggest .bh-btn.zt-quick { border-color: var(--bh-primary-border); }
 .zt-nav .zt-nav-actions a.bh-btn { color: var(--bh-text); }
 .zt-nav .zt-nav-actions a.bh-btn-primary { color: var(--bh-on-primary); }
+.zt-form-shot { display: block; margin: 8px 0; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); overflow: hidden; max-height: 320px; }
+.zt-form-shot img { display: block; width: 100%; height: auto; object-fit: cover; object-position: top; }

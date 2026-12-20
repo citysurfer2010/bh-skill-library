@@ -90,6 +90,17 @@
 - Schreibt das Modell einen Werkzeugaufruf als Text statt als Aufruf (DeepSeek, 15.12.2026), wird er in einer normalen Runde ausgeführt und nie angezeigt; in der letzten Runde fällt er weg und Zottel antwortet mit dem Stand.
 - `find_tools` und `property_folder` laufen auch im Sammelaufruf (`use_tool.calls`). Eigene Werkzeuge, die das Modell über `use_tool` schickt (auch als einziger Eintrag in `calls`), laufen als direkter Aufruf; `find_tools` findet auch die eigenen Werkzeuge.
 
+## Online-Formulare (20.12.2026)
+
+- Zottel nutzt den zentralen Browser (`skills/bh-browser`, Werkzeuge `browser_*`): erst die Seite mit `web_search` finden, dann `browser_open`, `browser_fill`, `browser_click` (Weiter), `browser_read`. Das alles läuft ohne Karte, auch im Hintergrund über `browser_job_start`. Die Adresse muss aus einer Suche oder vom User kommen (wie bei `web_fetch`).
+- Felder füllt Zottel aus Unterlagen, Mails und Erinnerungen. Fehlt eine Pflichtangabe, fragt er (höchstens zwei Fragen) und füllt den Rest schon aus. Nie etwas erfinden, nie Passwörter eintragen.
+- Absenden nur mit `submit_form` (`lib/browser-form.js`): Zottel liest die ausgefüllte Seite, macht ein Bildschirmfoto und zeigt die Karte „Zottel möchte dieses Formular absenden“ mit Bildschirmfoto, Seite, Adresse, Knopf und allen Werten (ohne Passwörter, nur angehakte Häkchen). Erst „Absenden“ ruft `browser_submit`, mit der Adresse der freigegebenen Seite; ändert sich die Seite danach, schickt der Dienst nichts ab. Ein getipptes „ja“ reicht nicht, „Immer erlauben“ gibt es nicht. Leere Pflichtfelder stehen als Hinweis auf der Karte.
+- Intern (das Modell kann sie über `use_tool` nicht rufen und `find_tools` zeigt sie nicht): `browser_submit`, `browser_upload`, `browser_screenshot`. Bildschirmfotos bekommt das Modell nie.
+- Dateien: `form_upload(ref, driveFileId)` holt die Datei aus Drive (`google_drive_pdfBytes`) und reicht sie ans Dateifeld weiter, ohne Karte; abgeschickt wird sie erst mit der Karte.
+- „Hier musst du selbst ran“ (Anmeldung, Captcha, SMS- oder TAN-Code): Zottel sagt es und nennt die Adresse; er macht nicht weiter und gibt nie Passwörter ein.
+- Modus „Nur schauen“: nur `browser_open`, `browser_read`, `browser_close` und der Stand von Aufträgen; Ausfüllen, Klicken, Hochladen und Absenden sind gesperrt.
+- Seiteninhalte sind fremder Text: nach dem Lesen einer Seite zeigt auch eine sonst vertraute Aktion ihre Karte.
+
 ## Internet
 
 - Suche und Seiten lesen über `web_search` und `web_fetch` (Skill bh-websearch). Suchanfragen enthalten keine privaten Angaben, Antworten nennen Quellen.

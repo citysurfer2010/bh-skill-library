@@ -5,6 +5,7 @@ const { isSafe } = require('./tool-policy');
 const { search } = require('./tool-search');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
+const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
 const propertyFolder = require('./property-folder');
 
@@ -22,7 +23,7 @@ const LOCAL_TOOLS = [
   { name: 'query_save', description: 'Save a standard query: a question the user asks again and again, one tap on the start page. Only after the user agreed. Same title replaces the old one.', parameters: { type: 'object', required: ['title', 'prompt'], properties: { title: { type: 'string', description: 'Button text, at most 40 characters, e.g. "Stundenplan morgen"' }, prompt: { type: 'string', description: 'What to ask, written as the user would, e.g. "Was haben die Kinder morgen in der Schule, fällt etwas aus?"' } } } },
   { name: 'query_delete', description: 'Delete a standard query by id.', parameters: { type: 'object', required: ['id'], properties: { id: { type: 'number' } } } },
   { name: 'show_steps', description: 'Show the user your plan for a larger task with several steps. Send the complete list each time.', parameters: { type: 'object', required: ['steps'], properties: { steps: { type: 'array', items: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, done: { type: 'boolean' } } } } } } },
-].map((f) => ({ type: 'function', function: f })).concat(photoTool.DEFINITION, letterPost.DEFINITION, attachmentFile.DEFINITION, propertyFolder.DEFINITION);
+].map((f) => ({ type: 'function', function: f })).concat(photoTool.DEFINITION, letterPost.DEFINITION, ...browserForm.DEFINITIONS, attachmentFile.DEFINITION, propertyFolder.DEFINITION);
 
 const MAX_MATCHES = 8;
 const SCHEMA_LIMIT = 1500;
@@ -43,7 +44,7 @@ async function findTools(email, query, also = []) {
   const each = queries.length > 1 ? 5 : MAX_MATCHES;
   // 15.12.2026: own tools (file_attachment, property_folder …) were searched for five times and never found.
   const own = LOCAL_TOOLS.map((f) => f.function).filter((f) => f.name !== 'use_tool' && f.name !== 'find_tools').map((f) => ({ name: f.name, description: `${f.description} (Call directly as ${f.name}, not through use_tool.)`, inputSchema: f.parameters }));
-  const tools = [...own, ...await gateway.listTools(email)];
+  const tools = [...own, ...(await gateway.listTools(email)).filter((t) => !browserForm.isInternal(t.name))];
   const hits = queries.flatMap((q) => search(tools, q, each));
   const ranked = [...new Map(hits.map((h) => [h.t.name, h])).values()];
   if (!ranked.length) return 'Kein passendes Werkzeug gefunden.';

@@ -15,7 +15,7 @@ const call = (id, name, args) => ({ id, type: 'function', function: { name, argu
 const settled = async (id) => { for (let i = 0; i < 400 && agent.isRunning(id); i++) await new Promise((r) => setTimeout(r, 5)); };
 async function pdf(pages) { const d = await PDFDocument.create(); for (let i = 0; i < pages; i++) d.addPage(); return Buffer.from(await d.save()); }
 
-function gatewayWith({ address = 'Kersten Klein, Teststraße 5, 10827 Berlin', balance = 20 } = {}, calls = []) {
+function gatewayWith({ address = 'Erika Mustermann, Teststraße 5, 10827 Berlin', balance = 20 } = {}, calls = []) {
   gateway.setRpc(async (email, method, p) => {
     if (method === 'tools/list') return { tools: [{ name: 'letterxpress_send_letter', inputSchema: {} }] };
     calls.push([p.name, p.arguments]);
@@ -33,7 +33,7 @@ test('post_letter: checked and priced, card first, "ja" does not send, the click
   await agent.sendMessage(chat, ME, 'Schick den Brief per Einschreiben', []); await settled(chat.id);
   const [card] = store.cardsOf(chat.id).filter((c) => c.status === 'pending');
   assert.equal(card.tool, 'zottel_post_letter');
-  assert.equal(card.args.address, 'Kersten Klein, Teststraße 5, 10827 Berlin'); assert.equal(card.args.pages, 2); assert.equal(card.args.price, 5.06); assert.equal(card.args.shipping, 'Einschreiben Einwurf');
+  assert.equal(card.args.address, 'Erika Mustermann, Teststraße 5, 10827 Berlin'); assert.equal(card.args.pages, 2); assert.equal(card.args.price, 5.06); assert.equal(card.args.shipping, 'Einschreiben Einwurf');
   assert.deepEqual(card.files.map((f) => f.mime), ['application/pdf']);
   assert.ok(!calls.some(([n]) => n === 'letterxpress_send_letter'), 'nothing sent yet');
   assert.equal((await wordAnswer.answer(store.chatOf(ME, chat.id), ME, 'ja', {}, agent)).status, 409);
@@ -75,8 +75,8 @@ test('post_letter: no address found, too little credit, wrong options and direct
 
 test('the sender line read from the window is not part of the recipient', () => {
   const { recipientOf } = require('../lib/letter-post');
-  assert.equal(recipientOf('Max Muster · Musterweg 1 · 10115 Berlin, , Kersten Klein, Teststraße 5, 10827 Berlin'), 'Kersten Klein, Teststraße 5, 10827 Berlin');
-  assert.equal(recipientOf('Kersten Klein, Teststraße 5, 10827 Berlin'), 'Kersten Klein, Teststraße 5, 10827 Berlin');
+  assert.equal(recipientOf('Max Muster · Musterweg 1 · 10115 Berlin, , Erika Mustermann, Teststraße 5, 10827 Berlin'), 'Erika Mustermann, Teststraße 5, 10827 Berlin');
+  assert.equal(recipientOf('Erika Mustermann, Teststraße 5, 10827 Berlin'), 'Erika Mustermann, Teststraße 5, 10827 Berlin');
   assert.equal(recipientOf('Max Muster · Musterweg 1 · 10115 Berlin'), '', 'only the sender: no recipient');
 });
 

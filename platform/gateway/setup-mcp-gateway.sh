@@ -24,6 +24,8 @@ ENV=/srv/bh-platform/.env; val() { sed -n "s/^$1=//p" "$ENV" | tail -1; }
   printf 'BH_TAVILY_API_KEY=%s\n' "$(val BH_TAVILY_API_KEY)" >>"$D/nas.env"
   # Letters by post (skills/bh-letterxpress); account and key only in .env.
   printf 'BH_LETTERXPRESS_USER=%s\nBH_LETTERXPRESS_KEY=%s\n' "$(val BH_LETTERXPRESS_USER)" "$(val BH_LETTERXPRESS_KEY)" >>"$D/nas.env"
+  # Central browser for online forms (skills/bh-browser): the worker runs in its own container on bh-browser-net.
+  printf 'BH_BROWSER_URL=http://bh-browser:3810\nBH_BROWSER_TOKEN=%s\n' "$(val BH_BROWSER_TOKEN)" >>"$D/nas.env"
   # Finance tools for Zottel: read-only key with scope "finance" (apps/finance, created once by the admin), app reached inside bh-apps-net.
   # Inside bh-apps-net the app is reached on its own port and without the /finance prefix (that one belongs to the edge).
   printf 'BH_FINANCE_URL=http://bh-apps:%s\nBH_FINANCE_KEY=%s\n' "$(jq -r .port /srv/bh-apps/finance/app.json 2>/dev/null)" "$(val BH_FINANCE_KEY)" >>"$D/nas.env")
@@ -54,6 +56,8 @@ for net in $(docker network ls --format '{{.Name}}' | grep '^devbox-net-' || tru
 done
 # For the Beamer's display page in the login service and the finance tools (read-only API of apps/finance).
 docker network connect bh-apps-net mcp-gateway 2>/dev/null || true
+# The browser worker (skills/bh-browser/setup/setup-browser.sh) shares this network with the gateway only.
+docker network inspect bh-browser-net >/dev/null 2>&1 && docker network connect bh-browser-net mcp-gateway 2>/dev/null || true
 # Only for the local face analysis, which has no route to the outside.
 docker network connect bh-faces-net mcp-gateway 2>/dev/null || true
 echo "mcp-gateway laeuft"

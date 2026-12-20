@@ -1,0 +1,9 @@
+{
+  "name": "bh-browser-worker",
+  "version": "26.12.1",
+  "private": true,
+  "description": "Zentraler Browser fuer Online-Formulare (eigener Container, Warteschlange, Sitzungen je Nutzer)",
+  "main": "server.js",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "playwright-core": "1.65.0" }
+}

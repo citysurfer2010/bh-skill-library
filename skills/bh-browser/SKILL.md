@@ -1,0 +1,46 @@
+---
+name: bh-browser
+description: Zentraler Browser der BH Platform für Online-Formulare (Nachsendeauftrag, Abmeldungen, Anträge). Liest Seiten, füllt Felder aus, arbeitet Aufträge im Hintergrund ab und hält vor dem Absenden an. Nutzen, wenn eine App oder ein Nutzer etwas auf einer Webseite eintragen lassen will.
+---
+
+# Skill: BH Browser
+
+## Zweck
+
+Ein Chromium im eigenen Container `bh-browser`, den jede App und jeder angemeldete Nutzer über das MCP-Gateway nutzen kann (`browser_*`). Er liest Seiten, füllt Formulare, geht über „Weiter“ durch mehrseitige Formulare und hält an, bevor etwas abgeschickt wird. Abgeschickt wird nur mit `browser_submit`, und das ruft ein Aufrufer erst nach ausdrücklicher Freigabe der Person auf. Zottel ist der erste Nutzer (Karte „Zottel möchte dieses Formular absenden“).
+
+## Aufbau
+
+| Baustein | Aufgabe |
+|---|---|
+| `worker/server.js`, `worker/lib/app.js` | HTTP im Netz `bh-browser-net`, Port 3810, jeder Aufruf mit Schlüssel und Nutzer (`x-user`) |
+| `worker/lib/pool.js` | Ein Chromium, höchstens 2 Kontexte zugleich, je Nutzer oder Auftrag getrennt, 15 Minuten Leerlauf, Chromium geht zu, wenn nichts offen ist |
+| `worker/lib/actions.js` | Lesen, Ausfüllen, Klicken, Hochladen, Bildschirmfoto, Absenden |
+| `worker/lib/page-model.js` | Felder mit stabiler Referenz (`ref`), Knöpfe, Anzeichen für Anmeldung, Captcha, Code |
+| `worker/lib/classify.js`, `blockers.js` | Was ein Knopf tut (navigate oder submit); „Hier musst du selbst ran“ |
+| `worker/lib/guard.js` | Nur öffentliche http/https-Adressen, jede Anfrage und jede Weiterleitung wird geprüft |
+| `worker/lib/jobs.js`, `db.js`, `webhook.js` | Warteschlange mit SQLite (`/data/jobs.db`), Aufträge im Hintergrund, optionaler Ping an den Aufrufer |
+| `server/` | Schlanke stdio-Brücke für das Gateway (Server-ID `browser`, Werkzeuge `browser_*`) |
+| `setup/setup-browser.sh` | Baut und startet den Container, legt Schlüssel und Netz an |
+
+## Werkzeuge (Gateway-Namen)
+
+| Werkzeug | Zweck |
+|---|---|
+| `browser_open(url)` | Seite öffnen und lesen: Titel, URL, Text (gekürzt), Felder, Knöpfe |
+| `browser_read()` | Aktuelle Seite neu lesen |
+| `browser_fill(fields)` | `[{ref|label, value}]`: Text, Auswahl, Häkchen, Radio, Datum (TT.MM.JJJJ); Ergebnis je Feld |
+| `browser_click(ref|text)` | „Weiter“ und Ähnliches; Knöpfe, die absenden, bestellen oder bezahlen, werden abgelehnt |
+| `browser_upload(ref, filename, base64)` | Datei in ein Dateifeld (intern: der Aufrufer holt die Datei selbst) |
+| `browser_screenshot(jobId?)` | PNG base64 (intern) |
+| `browser_submit(ref, jobId?, expectUrl?)` | Absenden (intern: nur nach ausdrücklicher Freigabe der Person) |
+| `browser_close()` | Sitzung schließen |
+| `browser_job_start(steps, goal?, webhookUrl?)` | Auftrag in die Warteschlange, Antwort `jobId` |
+| `browser_job_status(jobId)` | Zustand, letzter Schritt, Seite, Bildschirmfoto, Fehler, „wartet auf Nutzer“ |
+| `browser_job_list()`, `browser_job_cancel(jobId)` | Eigene Aufträge ansehen, abbrechen |
+
+„Intern“ heißt: das Sprachmodell eines Aufrufers soll sie nie frei rufen können. Zottel sperrt sie für `use_tool`.
+
+## Ausrollen
+
+`bash /opt/bh-skill-library/skills/bh-browser/setup/setup-browser.sh` (Root auf dem BH-Server), danach `bash /opt/bh-skill-library/platform/gateway/setup-mcp-gateway.sh` (nimmt `BH_BROWSER_URL`/`BH_BROWSER_TOKEN` in die Gateway-Umgebung auf und verbindet das Netz). Betrieb und Fehlersuche: `README.md`.

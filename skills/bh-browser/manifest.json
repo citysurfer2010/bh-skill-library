@@ -1,0 +1,8 @@
+{
+  "skill_id": "bh-browser",
+  "name": "bh-browser",
+  "version": "26.12.1",
+  "description": "Zentraler Browser fuer Online-Formulare: Seiten lesen, Felder ausfuellen, Auftraege im Hintergrund, Absenden nur mit ausdruecklicher Freigabe",
+  "author": "bh-platform",
+  "schema_version": "2.0"
+}

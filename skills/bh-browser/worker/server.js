@@ -1,0 +1,10 @@
+'use strict';
+/** bh-browser worker: the central browser for forms on the BH platform. Sends nothing without an explicit submit call. */
+const fs = require('fs');
+const { createApp } = require('./lib/app');
+
+const PORT = Number(process.env.PORT || 3810);
+const token = (() => { try { return fs.readFileSync(process.env.TOKEN_FILE || '/run/bh-browser/token', 'utf8').trim(); } catch { return ''; } })();
+const { server, jobs } = createApp({ token, dataDir: process.env.DATA_DIR || '/data' });
+server.listen(PORT, '0.0.0.0', () => { console.log(`[bh-browser] läuft auf Port ${PORT}`); jobs.pump(); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));

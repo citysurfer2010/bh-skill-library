@@ -44,6 +44,7 @@ window.ZottelOffice = (() => {
   /** HTML for the card body, or null for other tools. */
   function preview(card) {
     if (card.tool === 'zottel_post_letter') return post(card);
+    if (card.tool === 'zottel_submit_form') return ZottelForm.preview(card);
     if (card.tool === 'zottel_photos_pdf') return photos(card);
     if (/_sheets_createTable$/.test(card.tool)) return table(card.args || {});
     if (/_docs_createLetter$/.test(card.tool)) return letter(card.args || {});

@@ -9,6 +9,7 @@ const draftCheck = require('./draft-check');
 const mailCard = require('./mail-card');
 const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
+const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
 const driveNames = require('./drive-names');
 const { LOCAL_TOOLS } = require('./agent-tools');
@@ -35,16 +36,17 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
  * Otherwise text in a mail could send private data out, hidden in an address.
  */
 function knownPage(chat, name, args) {
-  if (name !== 'web_fetch') return true;
-  const url = String(args?.url || '');
-  return /^https?:\/\//.test(url) && store.activeMessages(chat.id).some((m) => (m.role === 'user' || (m.role === 'tool' && m.tool_name === 'web_search')) && m.content.split(/[\s<>"')\]]+/).some((w) => w === url || w.replace(/[.,;:!?]+$/, '') === url));
+  const urls = name === 'web_fetch' ? [String(args?.url || '')] : browserForm.urlsOf(name, args);
+  if (!urls.length) return name !== 'web_fetch';
+  const heard = store.activeMessages(chat.id).filter((m) => m.role === 'user' || (m.role === 'tool' && m.tool_name === 'web_search')).flatMap((m) => m.content.split(/[\s<>"')\]]+/));
+  return urls.every((url) => /^https?:\/\//.test(url) && heard.some((w) => w === url || w.replace(/[.,;:!?]+$/, '') === url));
 }
 
 // Text others wrote: after reading it in this task, a trusted action still shows its card (as in Buddy, 06.12.2026).
-const FOREIGN = /^(google_gmail|google_drive|google_docs|google_sheets|web|icloud_mail|nas|files)_/;
+const FOREIGN = /^(google_gmail|google_drive|google_docs|google_sheets|web|browser|icloud_mail|nas|files)_/;
 function readForeign(chat) {
   const list = store.activeMessages(chat.id); const since = list.findLastIndex((m) => m.role === 'user');
-  return list.slice(since + 1).some((m) => m.role === 'tool' && (FOREIGN.test(m.tool_name || '') || /^## (google_gmail|google_drive|google_docs|google_sheets|web|icloud_mail|nas|files)_/m.test(m.content)));
+  return list.slice(since + 1).some((m) => m.role === 'tool' && (FOREIGN.test(m.tool_name || '') || /^## (google_gmail|google_drive|google_docs|google_sheets|web|browser|icloud_mail|nas|files)_/m.test(m.content)));
 }
 // A slow source does not hold up the answer; the call still runs to its end.
 const readWait = () => Number(process.env.ZOTTEL_READ_WAIT_MS || 25_000);
@@ -87,7 +89,7 @@ async function runBatch(chat, email, calls) {
     if (LOCAL_READ.has(name)) return `## ${name}\n${clip(await runLocal(chat, email, name, isObject(c.arguments) ? c.arguments : {}), limit)}`;
     if (OWN.has(name)) return `## ${name}\nFehler: Nicht ausgeführt. ${name} ist ein eigenes Werkzeug: direkt als ${name} aufrufen, nicht über use_tool.`;
     if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return isSafe(name, c.arguments) ? `## ${name}\n${UNKNOWN_PAGE}` : `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
-    return `## ${name}\n${clip(await runPlatformTool(chat, email, name, c.arguments || {}), limit)}`;
+    return `## ${name}\n${clip(await runPlatformTool(chat, email, name, browserForm.prepare(name, c.arguments || {})), limit)}`;
   }));
   if (calls.length > MAX_BATCH) results.push(`Nicht ausgeführt: ${calls.length - MAX_BATCH} weitere Aufrufe, höchstens ${MAX_BATCH} je Sammelaufruf.`);
   return results.join('\n\n');
@@ -126,6 +128,8 @@ async function runCall(chat, email, call) {
   if (!args) return { content: 'Fehler: Die Parameter waren kein gültiges JSON.', name: fn };
   if (fn === 'photos_pdf') { const r = await photoTool.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
   if (fn === 'post_letter') { const r = await letterPost.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
+  if (fn === 'submit_form') { const r = await browserForm.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
+  if (fn === 'form_upload') { const r = await browserForm.upload(chat, email, args, chat.mode === 'look' ? LOOK_ONLY : null); return { ...r, name: fn }; }
   if (fn === 'file_attachment') { const r = await attachmentFile.propose(chat, email, call, args, chat.mode === 'look' ? LOOK_ONLY : null); return r && { ...r, name: fn }; }
   if (fn !== 'use_tool') return { content: await runLocal(chat, email, fn, args), name: fn };
   if (args.calls !== undefined && !Array.isArray(args.calls)) return { content: 'Fehler: calls muss eine Liste sein, z. B. [{"name": …, "arguments": {…}}]. Änderungen nie in calls, sondern einzeln mit name und arguments.', name: fn };
@@ -134,9 +138,15 @@ async function runCall(chat, email, call) {
   let toolArgs = args.arguments || {};
   if (attachmentFile.isInternal(name)) return { content: 'Fehler: Mail-Anhänge in Drive ablegen geht mit file_attachment.', name };
   if (letterPost.isInternal(name)) return { content: 'Fehler: Briefe per Post gehen nur mit post_letter (driveFileId des Briefs).', name };
+  if (browserForm.isInternal(name)) return { content: 'Fehler: Absenden geht nur mit submit_form (mit Karte), Dateien mit form_upload; Bildschirmfotos macht Zottel selbst.', name };
   const problem = await problemWith(email, name, args.arguments);
   if (problem) return { content: problem, name: name || fn };
   if (!knownPage(chat, name, toolArgs)) return { content: UNKNOWN_PAGE, name };
+  if (browserForm.isFree(name)) {
+    if (chat.mode === 'look' && browserForm.lookBlocked(name)) return { content: LOOK_ONLY, name };
+    const refused = browserForm.check(name, toolArgs);
+    return { content: refused || await runPlatformTool(chat, email, name, browserForm.prepare(name, toolArgs), true), name };
+  }
   const safe = isSafe(name, toolArgs);
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };

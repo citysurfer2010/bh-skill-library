@@ -25,6 +25,10 @@ Zugangsdaten (Google, GitHub) liegen je User auf dem Gateway, nie im User-Contai
 2. Eintrag in `services/bh-mcp-gateway/servers.json`, zugehoerigen Skill mit `SKILL.md` schreiben.
 3. Auf dem Server `docker restart mcp-gateway`.
 
+## Zentrale Dienste mit eigenem Container
+
+Manche Server sind nur eine Brücke zu einem Dienst im eigenen Container, zum Beispiel `browser` (Skill `bh-browser`, Netz `bh-browser-net`). Adresse und Schlüssel kommen über `envFrom` aus `/srv/mcp-gateway/nas.env`; ohne beides gibt es die Werkzeuge nicht. Ohne `users`-Liste steht ein Server allen angemeldeten Nutzern offen, Dienstkonten (`bh-*`) brauchen einen Eintrag in `services`.
+
 ## Grenzen
 
 - Werkzeuge sehen das Dateisystem des Gateways, nicht das des User-Containers. Dateien als Inhalt uebergeben.
