@@ -127,5 +127,10 @@ test('app call for a user: act-as secret, finance access of that user, Drive fil
     assert.equal(r.status, 201); const { payment } = await r.json();
     assert.equal(payment.has_file, true); assert.equal(payment.amount_cents, 12050); assert.equal(payments.get(payment.id).created_by, 'admin@beispiel.de');
     assert.equal((await call({ source: 'drive', source_ref: 'file-10', file: { name: 'a.exe', mime: 'application/x-msdownload', base64: 'AA==' } })).status, 415);
+    // counterparties for the contacts app: same callers, payees with IBAN
+    const h = { headers: { 'x-act-as-secret': 'x'.repeat(40), 'x-act-as-email': 'admin@beispiel.de', 'x-act-as-role': 'admin' } };
+    const cp = await (await t.call('/api/external/counterparties', h)).json();
+    assert.ok(cp.items.some((x) => x.name === 'Praxis Beispiel' && x.iban === IBAN && x.source === 'payments'));
+    assert.equal((await t.call('/api/external/counterparties', { headers: { ...h.headers, 'x-act-as-role': 'user', 'x-act-as-email': 'gast@beispiel.de' } })).status, 403);
   } finally { await t.close(); delete process.env.BH_ACT_AS_FILE; }
 });
