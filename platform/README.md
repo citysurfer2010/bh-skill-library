@@ -44,6 +44,8 @@ Container: `gh` ist vorinstalliert. Jeder User meldet sich selbst an, gespeicher
 
 `/opt/bh-skill-library` aktualisiert sich stuendlich (`bh-skills-sync.timer`) und ist schreibgeschuetzt in jedem Container eingehaengt.
 
+**Sicherung:** `bh-backup.timer` sichert jede Nacht (02:40 UTC) alle App-Datenbanken (`/srv/bh-apps/*/data/app.db`, `auth.db`, konsistent ueber die SQLite-Backup-API im Container, mit `integrity_check`) und die Konfigurationsordner nach `/srv/bh-backup/` als `bh-backup-<zeit>.tar.zst.gpg` (AES256, Schluessel `/root/.config/bh-backup/key`, ohne ihn ist das Archiv nicht lesbar: Schluessel zusaetzlich im Passwortmanager aufbewahren). 14 Tage, Stand in `last.json`. Einrichten: `install -m 755 platform/host/bh-backup.sh /usr/local/sbin/bh-backup && install -m 644 platform/host/bh-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now bh-backup.timer`. Wiederherstellen: `gpg -d --batch --passphrase-file /root/.config/bh-backup/key <archiv> | zstd -d | tar -x -C <ordner>`.
+
 ## Gateways
 
 `gateway/setup-gateway.sh` startet das LLM-Gateway (Tageslimit 10 EUR), `gateway/setup-mcp-gateway.sh` das MCP-Gateway.

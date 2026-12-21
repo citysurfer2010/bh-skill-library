@@ -1,0 +1,9 @@
+[Unit]
+Description=BH-Plattform: nächtliche Sicherung der App-Daten
+After=docker.service
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/bh-backup
