@@ -76,5 +76,12 @@ test('API: finance rights, same origin, partner taken from the contacts app with
     assert.equal((await (await t.call('/api/external/contracts/match?no=sw100200', ext)).json()).contract.number, made.number);
     assert.equal((await (await t.call('/api/external/contracts/match?no=xyz', ext)).json()).contract, null);
     assert.ok((await (await t.call('/api/external/contracts', ext)).json()).items.length >= 1);
+    // for the DMS: the flats, and the one flat a written place names
+    getDb().prepare("INSERT INTO estate_units (unit_key, address, unit) VALUES (?, ?, ?), (?, ?, ?)").run('k27', '10115, Berlin, Musterstraße 3a', 'WE 27', 'k28', '10115, Berlin, Musterstraße 3a', 'WE 28');
+    const units = (await (await t.call('/api/external/units', ext)).json()).items;
+    assert.deepEqual(units.map((u) => u.label), ['Musterstraße 3a, WE 27', 'Musterstraße 3a, WE 28']);
+    assert.equal((await (await t.call(`/api/external/units/match?place=${encodeURIComponent('Musterstraße 3a, Wohnung 27')}`, ext)).json()).unit.unit_key, 'k27');
+    assert.equal((await (await t.call(`/api/external/units/match?place=${encodeURIComponent('Musterstraße 3a')}`, ext)).json()).unit, null);
+    assert.equal((await t.call('/api/external/units')).status, 401);
   } finally { await t.close(); cs.close(); delete process.env.BH_ACT_AS_FILE; delete process.env.BH_CONTACTS_URL; }
 });
