@@ -34,7 +34,7 @@ Zuständigkeit). Diese Datei ist die eine Quelle für die Felder des DMS; Änder
 - `content_hash`: gleiche Datei aus Mail und Scan nur einmal.
 - Pakete (`parent_id`, `pages`) wie bisher: Gesamtdokument bleibt, Auszüge verweisen darauf.
 
-## Umsetzung (Stand 21.12.2026, Version 26.12.5)
+## Umsetzung (Stand 21.12.2026, Version 26.12.6)
 
 Eine Quelle für Codes und Tabellen; der Code liest dieselben Listen (`lib/doc-types.js`, `lib/categories.js`).
 
@@ -54,7 +54,7 @@ Nicht mehr gelesen oder geschrieben (im Schema geblieben): `sub_cat`, `property`
 - **Aufbewahrung** (`keep_until`): `keep_years` leer = leer (unbegrenzt). `term` = Ende des Vertrags (`period_to`) + Jahre, ohne Ende leer. Sonst Ende des Kalenderjahres von `period_to`, sonst Steuerjahr, sonst Dokumentdatum, plus Jahre.
 - **Vertraulich**: Liste, Zähler, Detail, Bezugsliste und „Nach Immobilie“ zeigen solche Dokumente nur Admins und dem Eigentümer (`owner`); für andere gibt es das Dokument nicht (404). Die Vorgabe kommt beim Anlegen aus der Dokumentart und folgt einem Artwechsel, solange die Person es nicht selbst gesetzt hat.
 - **Gleiche Datei**: Hash vor dem Lesen, je Eigentümer; ist er bekannt, entsteht kein zweites Dokument, am bestehenden steht ein Hinweis, die Kopie kommt nach „DMS Eingang/Dubletten“. Aufgeteilte Originale tragen keinen Hash.
-- **Ablage**: Immobilien in den Ordner der Wohnung bzw. des Gebäudes (Art nach `lib/property-folders.js` `kindOf`), alles andere `DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>`; Jahr = Steuerjahr, sonst Jahr des Dokuments.
+- **Ablage**: Immobilien in den Ordner der Wohnung bzw. des Gebäudes (Art nach `lib/property-folders.js` `kindOf`, Ordner über das Werkzeug `google_drive_filing_target` des Google-Skills), alles andere `DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>`; Jahr = Steuerjahr, sonst Jahr des Dokuments.
 - **Filter**: `GET /api/documents?link=unit:<unit_key>` (auch `contract:`, `contact:`, `building:`), `type=<code>`, `sender=<C-Nr>`, `main`, `status`, `q`.
 - **Finanz-App**: `lib/apps.js` ruft `GET /api/external/units` (`{items:[{unit_key,label}]}`) und `GET /api/external/units/match?place=…` (`{unit}` oder `null`, nur bei genau einem Treffer; erkennt „Wohnung 27“, „Whg. 27“, „WE-Nr. 27“) auf. Ohne eindeutigen Treffer bleibt die Wohnung `uncertain`.
 - **Übergabe an die Finanzen**: Rechnungen und Mahnungen mit dem Merker `finance_sent`; schlägt die Übergabe fehl, wird sie später nachgeholt (3 Versuche), nie doppelt. Der Auftrag trägt `confidential`; die Finanzen werten es noch nicht aus.

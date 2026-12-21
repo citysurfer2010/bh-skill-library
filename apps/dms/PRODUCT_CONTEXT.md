@@ -49,7 +49,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Google Drive über das MCP-Gateway, immer im Namen der Person (lesen, Text mit OCR, umbenennen, verschieben, Ordner anlegen).
 - LLM-Gateway (`tier:balanced`) für die Metadaten.
 - Kontakte-App (`/api/external/contacts`) und Finanz-App (`/api/external/payments`, `/api/external/contracts`, `/api/external/units`) mit act-as.
-- Immobilien-Wurzelordner: beim ersten Speichern aus Zottels `drive-places.json` (nur auf dem Server).
+- Immobilien-Wurzelordner und Ablage-Regeln: im Google-Skill (`google_drive_places`, `google_drive_filing_target`), nicht in der DMS-Datenbank.
 
 ## 6. Architektur-Entscheidungen
 - Ein gemeinsamer Eingang für alle Dokumente (Matti, 21.12.2026): der frühere Ordner „Rechnungen Eingang“ heißt „DMS Eingang“,

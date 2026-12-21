@@ -40,9 +40,9 @@ function migrate(conn) {
     );
     CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
     CREATE INDEX IF NOT EXISTS idx_documents_main ON documents(main_cat, doc_date);
-    -- Je Person: Eingangsordner, Ablage-Wurzel, Immobilien-Wurzeln, Ordner-Cache (Pfad → Drive-Id).
+    -- Je Person: Eingangsordner, Ablage-Wurzel, Ordner-Cache (die Immobilien-Wurzeln liegen im Google-Skill, google_drive_places) (Pfad → Drive-Id).
     CREATE TABLE IF NOT EXISTS watch (user_email TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL DEFAULT 'admin', inbox_id TEXT, inbox_name TEXT,
-      archive_id TEXT, property_roots TEXT NOT NULL DEFAULT '[]', last_run TEXT, last_result TEXT);
+      archive_id TEXT, last_run TEXT, last_result TEXT);
     CREATE TABLE IF NOT EXISTS folders (user_email TEXT NOT NULL, path TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (user_email, path));
     -- Dokumentarten je Hauptkategorie (docs/METADATA.md): Daten, Startliste in lib/doc-types.js.
     CREATE TABLE IF NOT EXISTS doc_types (category TEXT NOT NULL, code TEXT NOT NULL, label TEXT NOT NULL, keep_years INTEGER, confidential_default INTEGER NOT NULL DEFAULT 0,

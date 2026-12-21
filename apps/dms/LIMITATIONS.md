@@ -11,7 +11,7 @@
 |-------|-------|---------------|
 | Eingang | lib/intake.js | Wichtig: nur Drive-Ordner; Gmail-Anhänge und Upload in der App fehlen noch (Kanäle sind angelegt) |
 | Eingang | lib/intake.js | Wichtig: Office-Dateien (docx, xlsx) ohne Text werden als Fehler gezeigt, nicht gelesen |
-| Ablage | lib/property-folders.js | Wichtig: Ablage-Regeln doppelt mit Zottel; bei Änderung beide anpassen (später gemeinsamer Baustein) |
+| Ablage | lib/property-folders.js | Wichtig: Die Ablage-Regeln liegen nur im Google-Skill (`drive_filing_target`); hier bleibt die Zuordnung Dokumentart → Art. Das DMS legt keine Ordner an (kein `create`); Wurzelordner stehen im Skill (`drive_places`), ohne Gateway zeigt die Einstellungsseite keine Wurzeln (`rootsProblem`) |
 | Aufteilen | lib/split.js | Wichtig: Gescannte PDFs werden nur bis Seite 8 gelesen (Texterkennung). Weitere Seiten bleiben beim letzten Teil, Auszüge daraus fehlen. Bricht das Hochladen der Teile ab, entstehen beim nächsten Lauf Doppel. |
 | Bezüge | lib/link-detect.js | Wichtig: Die Wohnung kommt nur bei genau einem Treffer der Finanz-App (`/api/external/units/match`); sonst `uncertain` = unit, und Immobilien-Dokumente liegen unter „Zu prüfen“, bis die Wohnung im Panel gesetzt ist. |
 | Bezüge | lib/links.js | Später: Der Gebäude-Bezug (`building`, Drive-Ordner-ID) wird nicht mehr automatisch gesetzt und ist in der Oberfläche nicht wählbar; er geht nur über die API. |

@@ -13,8 +13,6 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-'));
 process.env.DATA_DIR = dir;
 fs.writeFileSync(path.join(dir, 'secret'), 'k'.repeat(40));
 process.env.BH_ACT_AS_FILE = path.join(dir, 'secret');
-fs.writeFileSync(path.join(dir, 'places.json'), JSON.stringify([{ id: 'R1', label: 'Wohnungen', users: ['admin@beispiel.de'] }, { id: 'RX', users: ['other@beispiel.de'] }]));
-process.env.BH_ZOTTEL_PLACES = path.join(dir, 'places.json');
 const { startApp } = require('./helpers');
 const gateway = require('../lib/gateway');
 const extract = require('../lib/extract');
@@ -27,12 +25,29 @@ const drive = { // id → { name, parent, folder }
   INBOX00001: { name: 'DMS Eingang', folder: true }, LOOSE00001: { name: 'lose.pdf' }, root: { name: 'Meine Ablage', folder: true },
   f1: { name: 'scan1.pdf', parent: 'INBOX00001' }, f2: { name: 'arzt.pdf', parent: 'INBOX00001' }, f3: { name: 'unklar.pdf', parent: 'INBOX00001' },
 };
+const places = { 'admin@beispiel.de': [{ id: 'R1', label: 'Wohnungen' }], 'other@beispiel.de': [{ id: 'RX', label: '' }] };
+// Stand-in for google_drive_filing_target (the rules themselves are tested in the Google skill): a flat by its words, levels by keyword, year folder.
+const KIND_WORDS = { rechnung: [['buchhaltung'], ['rechnung']], etv_protokoll: [['objektunterlagen'], ['eigentümerversammlung']], hausgeld: [['objektunterlagen'], ['hausgeld']], sonstiges: [['sonstiges']], notar: [['notar'], ['kaufvertrag']] };
+const plain = (s) => s.toLowerCase().replace(/ß/g, 'ss').replace(/wohnung/g, 'we');
+const kids = (id) => Object.entries(drive).filter(([, f]) => f.parent === id && f.folder).map(([fid, f]) => ({ id: fid, name: f.name }));
+function fakeTarget(email, { property, kind, year }) {
+  const words = plain(property).split(/[^a-z0-9äöü]+/).filter((w) => w.length > 1 || /\d/.test(w));
+  const all = (places[email] || []).flatMap((r) => kids(r.id));
+  const hits = all.filter((f) => words.length > 1 && words.every((w) => plain(f.name).includes(w)));
+  if (!hits.length) return { problem: `Keine Immobilie passt zu „${property}“`, code: 'not_found', available: all.map((f) => f.name) };
+  const trail = [hits[0]];
+  for (const level of KIND_WORDS[kind] || KIND_WORDS.sonstiges) { const next = kids(trail.at(-1).id).find((f) => plain(f.name).includes(level[0])); if (!next) break; trail.push(next); }
+  const y = year && kids(trail.at(-1).id).find((f) => f.name === year); if (y) trail.push(y);
+  return { id: trail.at(-1).id, path: trail.map((f) => f.name).join(' / '), property: { key: hits[0].id, label: hits[0].name } };
+}
 const calls = []; let seq = 0;
-gateway.setRpc(async (_email, _m, { name, arguments: a }) => {
+gateway.setRpc(async (email, _m, { name, arguments: a }) => {
   calls.push([name, a]);
   if (fx.failOnce === name) { fx.failOnce = null; throw new Error('Drive hakt'); } // one call of this tool fails
   if (name === 'google_drive_upload_file' && fx.failAfter !== null) { if (fx.failAfter === 0) { fx.failAfter = null; throw new Error('Drive nicht erreichbar'); } fx.failAfter -= 1; } // breaks off the nth upload once
   const out = (v) => ({ content: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] });
+  if (name === 'google_drive_places') { if (a.action === 'set') places[email] = a.roots; return out({ roots: places[email] || [] }); }
+  if (name === 'google_drive_filing_target') return out(fakeTarget(email, a));
   if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
   if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
   if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
@@ -64,7 +79,7 @@ extract.setChat(async ({ messages }) => {
 });
 
 const seen = { finance: [], contacts: [] }; let other;
-const fx = { drive, calls, seen, ANSWERS, t: null, A: { as: 'admin@beispiel.de', role: 'admin', headers: { origin: 'http://x' } } };
+const fx = { drive, calls, places, seen, ANSWERS, t: null, A: { as: 'admin@beispiel.de', role: 'admin', headers: { origin: 'http://x' } } };
 const A = fx.A; Object.assign(fx, { financeDown: false, failAfter: null, failOnce: null, chatDelay: 0, chatFail: new Set(), chatCalls: [] });
 fx.setup = async () => {
   other = http.createServer((req, res) => {

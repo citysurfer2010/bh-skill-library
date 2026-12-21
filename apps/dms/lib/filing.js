@@ -4,7 +4,6 @@
  * Property documents into the property folder (property-folders.js: the flat or building link names it, the type picks the folder),
  * everything else into „DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>“ in the person's Drive. File name as in BUSINESS_LOGIC.md:
  * JJMMTT_Absender_Art Nummer_Objekt.pdf (date of the document), paid invoices get „_Paid“ elsewhere.
- * (A later task moves these filing rules into the Google skill.)
  */
 const { getDb } = require('./db');
 const gateway = require('./gateway');
@@ -46,8 +45,7 @@ async function target(email, watch, d, { dry = false } = {}) {
   if (!d.main_cat) return { problem: 'Kategorie fehlt' };
   const year = yearOf(d);
   if (d.main_cat === 'immobilien') {
-    const roots = JSON.parse(watch.property_roots || '[]');
-    return propertyFolders.find(email, roots, { property: placeOf(d), kind: propertyFolders.kindOf(d.doc_type), year });
+    return propertyFolders.find(email, { property: placeOf(d), kind: propertyFolders.kindOf(d.doc_type), year });
   }
   const names = [categories.labelOf(d.main_cat), clean(docTypes.labelOf(d.main_cat, d.doc_type)) || 'Ohne Art', year];
   if (dry) return { id: null, path: [ARCHIVE, ...names].join(' / ') }; // folders are made only when it is carried out

@@ -73,6 +73,9 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 | `drive_download_file` | Lädt eine Datei aus Google Drive herunter. |
 | `drive_fetch_file` | Holt EINE Datei eines Datenraums als base64 (Modal-Vorschau / Einzel-Download). |
 | `drive_fetch_to_dir` | Lädt Dateien eines Drive-Ordners rekursiv in ein lokales Verzeichnis (für ZIP-Bündelung der Datenraum-App). |
+| `drive_filing_rules` | Ablage-Regeln für Immobilien-Dokumente (zentrale Quelle): Arten mit Unterordnerpfad, Dateinamensregel, Jahresordner-Regel. Nur lesend. |
+| `drive_filing_target` | Findet den Ordner für ein Dokument einer Immobilie (`property`, `kind`, `year`, `tenant`); mit `create: true` legt es fehlende Unterordner und den Jahresordner an, sonst nur lesend. Liefert `{id, path, property, notes}` oder `{problem, code}`. |
+| `drive_places` | Liest (`get`) oder ersetzt (`set`) die Wurzelordner der Immobilien des aufrufenden Nutzers. |
 | `drive_get_file_metadata` | Ruft Metadaten einer Datei oder eines Ordners ab (inkl. |
 | `drive_list_folder` | Listet den Inhalt eines Google Drive Ordners nach ID auf. |
 | `drive_list_shared_drives` | Listet alle Shared Drives auf, auf die der Account Zugriff hat (mit IDs). |

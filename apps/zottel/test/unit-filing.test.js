@@ -14,40 +14,12 @@ const gateway = require('../lib/gateway');
 const llm = require('../lib/chat-llm');
 const events = require('../lib/events');
 const markup = require('../lib/tool-markup');
-const places = require('../lib/drive-places');
 const propertyFolder = require('../lib/property-folder');
 const { editable } = require('../lib/card-action');
 
 const ME = `ablage-${Date.now().toString(36)}@beispiel.de`;
-const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
-const settled = async (id) => { for (let i = 0; i < 400 && agent.isRunning(id); i++) await new Promise((r) => setTimeout(r, 5)); };
+const { call, settled, drive, script } = require('./filing-fixture')(ME);
 const DSML = '<｜DSML｜ calls>\n<｜DSML｜ invoke name="use_tool">\n<｜DSML｜ parameter name="calls" string="false">[{"name": "google_drive_search", "arguments": {"query": "2026"}}]</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>';
-
-const D = 'application/vnd.google-apps.folder';
-const dir = (id, name) => ({ id, name, mimeType: D });
-const TREE = {
-  ROOT: [dir('P1', '10999, Berlin, Musterstraße 1, WE 05'), dir('P2', '10999, Berlin, Musterstraße 1, WE 06'), dir('P3', '12345, Musterstadt, Beispielweg 3A, WE 99'), dir('V', '#_Vorlage')],
-  P3: [dir('P3-07', '07_Buchhaltung'), dir('P3-06', '06_Vermietung'), dir('P3-09', '09_Sonstiges')],
-  'P3-07': [dir('P3-R', '01_Rechnungen'), dir('P3-K', '02_Kontoauszüge')],
-  'P3-R': [dir('P3-R26', '2026')],
-  'P3-06': [dir('P3-Z1', '01_Zimmer 1'), dir('P3-T0', '#YYMMTT_Mieter')],
-  'P3-Z1': [dir('P3-T1', '250501_Beispiel, Erika')],
-  P1: [dir('P1-07', '07_Buchhaltung')], 'P1-07': [dir('P1-R', '01_Rechnungen')],
-};
-function drive(extra = {}, calls = []) {
-  gateway.setRpc(async (email, method, p) => {
-    if (method === 'tools/list') return { tools: [{ name: 'google_drive_search', inputSchema: {} }, { name: 'google_gmail_saveToDrive', inputSchema: {} }] };
-    calls.push([p.name, p.arguments]);
-    if (p.name === 'google_drive_list_folder') return { content: [{ type: 'text', text: JSON.stringify({ files: TREE[p.arguments.folderId] || [] }) }] };
-    const text = extra[p.name]?.(p.arguments) ?? 'ok';
-    return { content: [{ type: 'text', text }] };
-  });
-  return calls;
-}
-function script(...replies) {
-  llm.setStream(async ({ onText }) => { const r = replies.shift() || { content: 'Fertig' }; for (const piece of (r.content || '').match(/[\s\S]{1,7}/g) || []) onText?.(piece); return { content: r.content || '', toolCalls: r.calls || [] }; });
-}
-fs.writeFileSync(places.FILE(), JSON.stringify([{ id: 'ROOT', label: 'Wohnungen', users: [ME] }, { id: 'ROOT', label: 'fremd', users: ['jemand@beispiel.de'] }]));
 
 test('markup: found, cut off and turned back into a real call', () => {
   assert.equal(markup.has(DSML), true); assert.equal(markup.has('Preis < 5 € und a<b'), false);
@@ -101,6 +73,7 @@ test('property_folder: right flat by street and WE, year folder, kinds, tenants,
   assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'mieter', tenant: 'Erika Beispiel' }), /06_Vermietung \/ 01_Zimmer 1 \/ 250501_Beispiel, Erika\nfolderId: P3-T1/);
   assert.match(await propertyFolder.find(ME, { property: 'x', kind: 'quatsch' }), /kind muss/);
   assert.match(await propertyFolder.find('fremd@beispiel.de', { property: 'Musterstraße 1', kind: 'rechnung' }), /keine Immobilienordner hinterlegt/);
+  assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'rechnung' }), /Dateiname: JJMMTT_Absender_Art Nummer_Objekt\.pdf, Datum = Datum des Dokuments\. Beispiel: „261106_Beispiel GmbH/);
 });
 
 test('file_attachment: card shows mail, folder and name, ids stay hidden, only the name can change, click saves', async () => {
@@ -156,11 +129,9 @@ test('file_attachment: problems come back as text, the service is not callable d
 test('prompt: filing rule names the property of the document, not the postal address', () => {
   const { systemPrompt } = require('../lib/prompt');
   assert.match(systemPrompt(ME, { kind: 'chat', mode: 'do' }), /Leistungsort[\s\S]*property_folder[\s\S]*file_attachment/);
-  assert.ok(path.isAbsolute(places.FILE()));
 });
 
 test('regression 18.12.2026: two mails in one batch become two cards, reads stay, every call has its result', async () => {
-
   const mail = (to) => ({ name: 'google_gmail_send', arguments: { to, subject: 'S', body: 'Hallo' } });
   gateway.setRpc(async (email, method) => (method === 'tools/list' ? { tools: [{ name: 'google_gmail_send', inputSchema: {} }, { name: 'google_drive_search', inputSchema: {} }] } : { content: [{ type: 'text', text: 'ok' }] }));
   const me = `${ME}.x`; const own = store.createChat(me);

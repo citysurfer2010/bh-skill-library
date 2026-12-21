@@ -22,7 +22,7 @@
 
 ## Immobilienordner in Drive (15.12.2026)
 
-Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integration.“ Jede Immobilie hat einen eigenen Ordner mit demselben nummerierten Aufbau. Wo die Wurzelordner liegen, steht nur auf dem Server (`/apps/zottel/data/drive-places.json`, je Login), weil das Repo öffentlich ist.
+Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integration.“ Jede Immobilie hat einen eigenen Ordner mit demselben nummerierten Aufbau. Diese Regeln stehen nur hier und im Code des Skills (`server/lib/filing-rules.js`); Apps (DMS, Zottel, Buddys) fragen sie über die Werkzeuge `drive_filing_rules` (Arten, Pfade, Namensregel) und `drive_filing_target` (der konkrete Ordner) ab und halten keine Kopie. Wo die Wurzelordner liegen, steht nur auf dem Server (`~/.config/bh-google-workspace/drive-places.json` je Login, Werkzeug `drive_places`), weil das Repo öffentlich ist.
 
 **Wurzel:** Portfolio-Ordner mit `01_Multi-Family-Houses` (Häuser) und `02_Apartments` (Wohnungen). Darin je Immobilie ein Ordner `PLZ, Ort, Straße Nr, Lage, WE nn` (mehrere WE in einem Ordner möglich). Ordner mit `#` vorn sind keine Immobilien: `#_Vorlage` (Muster für neue Immobilien), `#_Leads` (Objekte in Prüfung), Sammelordner für Scans.
 
@@ -42,8 +42,12 @@ Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integrat
 
 **Welche Immobilie:** die, um die es im Dokument geht (Leistungsort, Objekt, WE), nicht die Postanschrift des Empfängers. Rechnungen gehen oft an die Wohnadresse, die Leistung war aber in einer anderen Wohnung (Fall 15.12.2026).
 
-**Jahre:** Gibt es im Zielordner einen Jahresordner (`2026`), kommt das Dokument dort hinein. Sonst direkt in den Ordner; das Datum vorn im Dateinamen trägt das Jahr. Neue Jahresordner nur, wenn die Person es will.
+**Jahre:** Gibt es im Zielordner einen Jahresordner (`2026`), kommt das Dokument dort hinein. Sonst direkt in den Ordner; das Datum vorn im Dateinamen trägt das Jahr. `drive_filing_target` legt Jahres- und fehlende Unterordner nur mit `create: true` an, nur wenn die Person es will; sonst liest es nur. Ein Jahresordner wird nur unterhalb einer gefundenen Unterebene genommen, nie direkt im Immobilienordner; fehlt die Unterebene (und gibt es keinen Ausweichordner), landet das Dokument im Immobilienordner selbst.
+
+**Arten (`kind`):** `rechnung`, `kontoauszug`, `vertrag` (fehlt `03_Verträge`: `sonstiges`), `darlehen`, `darlehen_kontoauszug`, `notar`, `steuer`, `weg`, `etv_protokoll`, `hausgeld` (auch Wirtschaftsplan und Betriebskostenabrechnung der WEG), `teilungserklaerung`, `energieausweis`, `grundbuch`, `grundriss`, `grundsteuer`, `bilder`, `bewertung`, `mieter` (mit `tenant`), `sanierung`, `sonstiges`; Pfade und Stichworte je Art in `filing-rules.js`. Die Zuordnung einer Dokumentart eines Fachsystems zur Art bleibt dort (DMS: `lib/property-folders.js`, Zottel: das Modell wählt die Art).
+
+**Treffer:** Der Immobilienordner muss eindeutig sein; bei keinem Treffer (`not_found`, mit Liste der vorhandenen) oder mehreren (`unclear`, mit Kandidaten) liefert `drive_filing_target` ein `problem`, nie einen geratenen Ordner. Ohne hinterlegte Wurzeln: `no_roots`.
 
 **Dateinamen:** `JJMMTT_Absender_Art Nummer_Objekt.pdf`, Datum = Datum des Dokuments (Rechnungsdatum, nicht Eingang), z. B. `261106_Beispiel GmbH_Rechnung 4711_WE 05, Musterstraße 1, Berlin.pdf`. Bezahlte Rechnungen bekommen `_Paid`, unterschriebene Verträge `_Signed`.
 
-**Ablegen aus Gmail:** `gmail.saveToDrive` legt einen Anhang direkt in einen Ordner, ohne dass die Datei durch den Chat geht. Mit `check: true` prüft es nur (Anhang, Ordnerpfad, gleicher Name schon vorhanden). In Zottel: `property_folder` findet den Ordner, `file_attachment` zeigt die Karte.
+**Ablegen aus Gmail:** `gmail.saveToDrive` legt einen Anhang direkt in einen Ordner, ohne dass die Datei durch den Chat geht. Mit `check: true` prüft es nur (Anhang, Ordnerpfad, gleicher Name schon vorhanden). In Zottel: `property_folder` fragt `drive_filing_target`, `file_attachment` zeigt die Karte; das DMS legt über dasselbe Werkzeug ab.

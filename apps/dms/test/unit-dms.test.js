@@ -22,13 +22,22 @@ test('Beträge und Antworten des Modells werden geprüft', () => {
   assert.equal(filing.fileName({ doc_date: '2026-11-03', sender_name: 'A/B GmbH', main_cat: 'immobilien', doc_type: 'invoice', invoice_no: 'R-77', links: [{ kind: 'unit', label: 'WE 10' }] }), '261103_A B GmbH_Rechnung R-77_WE 10.pdf');
 });
 
-test('Einstellungen: Eingang nur ein Ordner, Immobilien-Wurzeln von Zottel', async () => {
+test('Einstellungen: Eingang nur ein Ordner, Immobilien-Wurzeln aus dem Google-Skill (google_drive_places)', async () => {
   await assert.rejects(json('/api/watch', { method: 'PUT', body: { inbox: 'LOOSE00001' } }), /kein Ordner/);
   await assert.rejects(json('/api/watch', { method: 'PUT', body: { inbox: 'x' } }), /Ordner-Link/);
   await assert.rejects(json('/api/watch/run', { method: 'POST' }), /Eingangsordner/);
   const w = await json('/api/watch', { method: 'PUT', body: { inbox: 'https://drive.google.com/drive/folders/INBOX00001?usp=sharing', active: true } });
   assert.equal(w.inboxId, 'INBOX00001'); assert.equal(w.inboxName, 'DMS Eingang'); assert.equal(w.active, true);
   assert.deepEqual(w.propertyRoots, [{ id: 'R1', label: 'Wohnungen' }]);
+  fx.drive.ROOT000001 = { name: 'Neue Wurzel', folder: true };
+  const set = await json('/api/watch', { method: 'PUT', body: { propertyRoots: ['https://drive.google.com/drive/folders/ROOT000001'] } }); // kept by the skill, not in the DMS database
+  assert.deepEqual(set.propertyRoots, [{ id: 'ROOT000001', label: 'Neue Wurzel' }]); assert.deepEqual(fx.places['admin@beispiel.de'], set.propertyRoots);
+  fx.places['admin@beispiel.de'] = [{ id: 'R1', label: 'Wohnungen' }];
+  // all or nothing: when the skill refuses the roots, the inbox in the same request is not saved either
+  fx.failOnce = 'google_drive_places';
+  await assert.rejects(json('/api/watch', { method: 'PUT', body: { inbox: 'https://drive.google.com/drive/folders/ROOT000001', propertyRoots: ['ROOT000001'] } }), /Drive hakt/);
+  assert.equal((await json('/api/watch')).inboxId, 'INBOX00001');
+  assert.ok(!('property_roots' in require('../lib/db').getDb().prepare('SELECT * FROM watch').get()));
   assert.equal((await fx.t.call('/api/watch', { ...A, method: 'PUT', body: { active: false }, headers: { origin: 'http://evil.example' } })).status, 403);
 });
 
