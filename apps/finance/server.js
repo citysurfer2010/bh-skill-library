@@ -66,6 +66,7 @@ app.get('/build-version-check.js', (_req, res) => {
 
 // Bearer API for external clients, own check via API key, hence before the user check.
 app.use('/api/external/finance', require('./routes/external-finance').buildRouter());
+app.use('/api/external/payments', require('./routes/external-payments').buildRouter());
 app.use('/api/external', externalRoutes.buildRouter());
 
 app.use(currentUser);
@@ -78,7 +79,7 @@ app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) 
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-app.get(['/', '/transactions', '/transactions/:id', '/investments', '/accounts', '/import', '/categories', '/loans', '/estate', '/amazon', '/housing', '/wealth', '/tax', '/tax/:year', /^\/(\d{4}|all)\/?$/, /^\/(\d{4}|all)\/(transactions|investments)\/?$/], (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/transactions', '/transactions/:id', '/investments', '/accounts', '/import', '/categories', '/loans', '/estate', '/amazon', '/housing', '/wealth', '/tax', '/tax/:year', '/payments', '/payments/:id', /^\/(\d{4}|all)\/?$/, /^\/(\d{4}|all)\/(transactions|investments)\/?$/], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;
@@ -87,6 +88,8 @@ app.get('/api/me', (req, res) => {
 app.use('/api/me/api-keys', apiKeyRoutes.buildRouter());
 app.use('/api/bank', bankRoutes.buildRouter(financeRoutes));
 app.use('/api/amazon', amazonRoutes.buildRouter(financeRoutes));
+app.use('/api/payments', financeRoutes.sameOrigin, financeRoutes.requireFinance);
+app.use('/api', require('./routes/payments').buildRouter());
 app.use('/api', financeRoutes.buildRouter());
 
 app.use(errorPage.notFound);

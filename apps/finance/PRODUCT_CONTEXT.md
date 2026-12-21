@@ -16,9 +16,15 @@ _(Welche Leitlinien gelten, zum Beispiel „ein Klick bis zur Einreichung“?)_
 _(Fachliche Invarianten, zum Beispiel „Rechnungen über 5000 € brauchen eine zweite Unterschrift“.)_
 
 - Steuern: Ablauf, Belege und Regeln für Anlage V und private Kosten stehen in [TAX.md](TAX.md) (22.11.2026).
+- Zahlungen (21.12.2026): Die App bezahlt nie selbst. Sie bereitet einen Zahlungsauftrag vor (Empfänger, IBAN, Betrag, Verwendungszweck, Fälligkeit) und zeigt einen GiroCode (EPC069-12, Version 002, UTF-8, Fehlerkorrektur M, höchstens 331 Bytes). Bezahlt wird in der Banking-App per Foto-Überweisung, danach markiert man den Auftrag mit dem Tag der Zahlung als bezahlt.
+- Ein QR-Code entsteht nur mit Empfänger, gültiger IBAN (Prüfziffer mod 97) und Betrag in Euro. Felder, die das Modell nicht sicher lesen konnte, sind gelb markiert, bis jemand sie ändert.
+- Dubletten: dieselbe Mail oder Drive-Datei (Quelle + Verweis) oder dieselbe IBAN mit gleichem Betrag und gleicher Rechnungsnummer bzw. gleichem Verwendungszweck wird nicht zweimal angelegt. „Nicht zahlen“ gibt die Rechnung wieder frei.
+- Rechnungen, die schon bezahlt sind oder abgebucht werden (Lastschrift, Kreditkarte, PayPal), und Schreiben ohne Zahlungsaufforderung werden über die API übersprungen; beim Hochladen wird trotzdem ein Auftrag mit Hinweis angelegt, damit nichts verschwindet.
 
 ## 5. Integrationen
 _(Mit welchen Systemen spricht die App?)_
+
+- Zahlungen: `POST /api/external/payments` (API-Schlüssel mit Scope `payments`) nimmt Rechnungen aus Zottel an (Posteingang und Drive-Eingangsordner): Quelle `mail` oder `drive`, Verweis, Titel, Link und der Text; gelesen wird hier mit `tier:balanced` über das LLM-Gateway. Dateien gehen nicht durch das MCP-Gateway.
 
 ## 6. Architektur-Entscheidungen
 _(Nur Entscheidungen mit Auswirkung auf das Produkt.)_
@@ -32,7 +38,9 @@ _(Was wurde abgelehnt und warum, damit es nicht erneut vorgeschlagen wird.)_
 ## 9. Kontext je Modul
 _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 
+- Zahlungen: `lib/payments.js` (Aufträge, Dubletten, Status), `lib/payment-extract.js` (PDF-Text mit unpdf, Fotos über das Bild-Modell), `lib/epc.js` + `lib/qr-svg.js` (GiroCode), Seiten `fin-payments.js`/`fin-payment-detail.js`, Adressen `/finance/payments`, `/payments/paid`, `/payments/cancelled`, `/payments/<id>`.
+
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|
-|       |     |       |
+| 21.12.2026 | Modul Zahlungen mit GiroCode, Hochladen, „Als bezahlt markieren“ mit Datum | Rechnungen aus Post, Mail und Drive an einem Ort bezahlen und nachhalten |

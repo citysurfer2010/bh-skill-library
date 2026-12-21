@@ -1,17 +1,21 @@
 {
   "name": "finance",
-  "version": "26.11.56",
+  "version": "26.12.1",
   "private": true,
   "description": "Einnahmen, Ausgaben und Investments",
   "main": "server.js",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
     "test": "bash test/run-all.sh"
   },
   "dependencies": {
     "express": "^4.21.2",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "qrcode-generator": "^2.0.4",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "c8": "^10.1.3"

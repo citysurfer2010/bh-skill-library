@@ -106,6 +106,15 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS wealth_positions (asset_name TEXT NOT NULL, as_of TEXT NOT NULL, name TEXT NOT NULL, wkn TEXT NOT NULL DEFAULT '', isin TEXT NOT NULL DEFAULT '', qty REAL NOT NULL, price_cents INTEGER NOT NULL, value_cents INTEGER NOT NULL, invested_cents INTEGER, asset_class TEXT NOT NULL DEFAULT '');
     -- Drive folder of each flat and its financing papers (scripts/import-estate-links.js); kept across sheet imports.
     CREATE TABLE IF NOT EXISTS estate_links (unit_key TEXT PRIMARY KEY, folder_url TEXT, finance_url TEXT);
+    -- Payment orders (lib/payments.js, 21.12.2026): invoices to pay, from an upload, a mail or a Drive folder.
+    CREATE TABLE IF NOT EXISTS payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL DEFAULT 'open', payee TEXT NOT NULL DEFAULT '', iban TEXT NOT NULL DEFAULT '',
+      bic TEXT NOT NULL DEFAULT '', amount_cents INTEGER, reference TEXT NOT NULL DEFAULT '', invoice_no TEXT NOT NULL DEFAULT '',
+      due_on TEXT, invoice_on TEXT, sender TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, source_ref TEXT, source_title TEXT NOT NULL DEFAULT '',
+      source_url TEXT, file_name TEXT, file_mime TEXT, file_path TEXT, note TEXT NOT NULL DEFAULT '', uncertain TEXT NOT NULL DEFAULT '[]',
+      paid_on TEXT, paid_by TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, due_on);
   `);
   const txCols = conn.prepare('PRAGMA table_info(transactions)').all().map((c) => c.name);
   if (!txCols.includes('amazon_order')) conn.exec('ALTER TABLE transactions ADD COLUMN amazon_order TEXT');

@@ -10,7 +10,8 @@
   var TABS = [
     { id: 'home', href: '/finance/', label: 'Finanzen' },
     { id: 'estate', href: '/finance/estate', label: 'Immobilien' },
-    { id: 'tax', href: '/finance/tax', label: 'Einkommensteuer' }, // Module Einkommensteuer (24.11.2026) // Module Immobilien (15.11.2026); loans stay under Finanzen
+    { id: 'tax', href: '/finance/tax', label: 'Einkommensteuer' },
+    { id: 'payments', href: '/finance/payments', label: 'Zahlungen' }, // Module Zahlungen (21.12.2026) // Module Einkommensteuer (24.11.2026) // Module Immobilien (15.11.2026); loans stay under Finanzen
   ];
   var shell = null;
 

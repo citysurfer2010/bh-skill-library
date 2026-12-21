@@ -12,6 +12,8 @@ const PROTECTED = [
   ['GET', '/', 'user'],
   ['GET', '/transactions', 'user'],
   ['GET', '/api/overview', 'admin'],
+  ['GET', '/api/payments', 'admin'],
+  ['GET', '/payments', 'user'],
   ['GET', '/api/transactions', 'admin'],
   ['GET', '/api/bank/status', 'admin'],
   ['GET', '/api/accounts', 'admin'],

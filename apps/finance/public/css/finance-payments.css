@@ -1,0 +1,32 @@
+/* Zahlungen (21.12.2026): list, drop area, panel with QR code. Colours only from tokens.css. */
+.fin-pay-drop { border-radius: var(--bh-radius); outline: 2px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
+.fin-pay-drop.is-over { outline-color: var(--bh-primary); }
+.fin-pay-late { color: var(--bh-danger); }
+.fin-pay-src { margin: 2px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.fin-tag-warn { background: var(--bh-warn-bg); color: var(--bh-warn); }
+.fin-pay-warn, .fin-pay-noqr { padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-warn-bg); color: var(--bh-warn); font-size: 14px; }
+.fin-pay-qr { display: grid; justify-items: center; gap: 8px; margin: 0; }
+.fin-pay-qr img { width: min(220px, 70vw); height: auto; aspect-ratio: 1; padding: 8px; border-radius: var(--bh-radius-sm); background: var(--bh-qr-bg); }
+.fin-pay-qr figcaption { color: var(--bh-muted); font-size: 13px; text-align: center; }
+.fin-pay-copies { display: grid; gap: 0; }
+.fin-pay-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label btn" "value btn"; align-items: center; column-gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bh-border-light); }
+.fin-pay-copy span { grid-area: label; color: var(--bh-muted); font-size: 12px; }
+.fin-pay-copy strong { grid-area: value; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fin-pay-copy .bh-btn { grid-area: btn; min-height: 44px; }
+.fin-pay-source { margin: 0; font-size: 14px; }
+.fin-pay-source a { color: var(--bh-primary); text-decoration: none; }
+.fin-pay-paid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 8px; }
+.fin-pay-paid .bh-label { grid-column: 1 / -1; }
+.fin-pay-paid .bh-btn, .fin-pay-actions .bh-btn { min-height: 44px; }
+.fin-pay-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-pay-state { padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); font-weight: 600; }
+.fin-pay-state.is-paid { background: var(--bh-ok-bg); color: var(--bh-ok); }
+.fin-pay-form .bh-input.is-uncertain { border-color: var(--bh-warn); }
+@media (max-width: 720px) { .fin-pay-paid { grid-template-columns: 1fr; } .fin-pay-paid .bh-btn { width: 100%; } }
+@media (max-width: 720px) { .fin-pay-list th:nth-child(n+4), .fin-pay-list td:nth-child(n+4) { display: none; } .fin-pay-late .fin-tag { display: table; margin-top: 2px; } }
+.fin-tag-danger { background: var(--bh-danger-bg); color: var(--bh-danger); }
+.fin-pay-top { display: grid; gap: 14px; }
+.fin-pay-top:empty { display: none; }
+.fin-pay-form { display: grid; gap: 14px; }
+.fin-pay-field { display: grid; gap: 4px; }
+.fin-pay-field .bh-label { margin: 0; }

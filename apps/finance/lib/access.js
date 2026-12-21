@@ -11,7 +11,7 @@ function mayUse(user) {
 }
 
 function revokeFinanceKeys(email) {
-  return getDb().prepare("UPDATE api_keys SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL AND (',' || scopes || ',') LIKE '%,finance,%'")
+  return getDb().prepare("UPDATE api_keys SET revoked_at = ? WHERE owner_id = ? AND revoked_at IS NULL AND ((',' || scopes || ',') LIKE '%,finance,%' OR (',' || scopes || ',') LIKE '%,payments,%')")
     .run(new Date().toISOString(), String(email).toLowerCase()).changes;
 }
 
