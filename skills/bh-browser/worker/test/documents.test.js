@@ -76,6 +76,50 @@ test('many links: all of them up to 500, icon twins merged, the total named when
   assert.ok(JSON.stringify(cut).length < 150_000, String(JSON.stringify(cut).length));
 });
 
+test('only real file content counts: empty, HEAD and HTML answers go to the page; base64 and data: are read', opts, async () => {
+  await env.read('/open', { url: env.portal.url('/docs') }); page = await env.read();
+  for (const name of ['Preflight.pdf', 'AusJson.pdf', 'AusText.pdf', 'Adresse.pdf', 'Kette.pdf', 'KetteSeite.pdf', 'KetteXhr.pdf', 'Downloadattribut.pdf']) {
+    const r = await get(name);
+    assert.equal(r.status, 200, `${name}: ${r.error}`); assert.ok(bytes(r).equals(PDF), name);
+    // Preflight ends at a link that names its file itself; all others have no usable name and get the button's.
+    assert.equal(r.filename, name === 'Preflight.pdf' ? 'Abrechnung 2025.pdf' : name, name);
+  }
+});
+
+test('no file: the error says what came, without paths or contents', opts, async () => {
+  const r = await get('Nichts.pdf');
+  assert.equal(r.status, 409);
+  assert.match(r.error, /GET 200 application\/json \d+ B 127\.0\.0\.1; GET 200 application\/pdf 0 B 127\.0\.0\.1\. Blob: ja, neuer Tab: nein, Dialog: ja, Download: nein\./);
+  for (const secret of ['geheimes-token', '/doc/', 'Eintrag', 'nur Text']) assert.ok(!r.error.includes(secret), secret);
+});
+
+test('a folder with one document: the row keeps its own words, the document is listed and loads', opts, async () => {
+  page = await env.read('/open', { url: env.portal.url('/docs') });
+  const opened = await env.read('/click', { ref: button('Einzelordner (1)').ref });
+  assert.equal(opened.status, 200, opened.error); page = opened;
+  assert.ok(button('Einzelordner (1)'), 'still its own words after unfolding');
+  const doc = button('Heizkosten WE 7.pdf'); assert.ok(doc);
+  assert.equal((await env.read('/click', { ref: doc.ref })).code, 'submit');
+  const r = await env.read('/download', { ref: doc.ref });
+  assert.equal(r.status, 200, r.error); assert.ok(bytes(r).equals(PDF)); assert.equal(r.filename, 'Heizkosten WE 7.pdf');
+});
+
+test('folders built as real buttons open; with a changing word or inside a form they stay closed', opts, async () => {
+  page = await env.read('/open', { url: env.portal.url('/docs') });
+  for (const [text, opened] of [['Abrechnungen (3)', 'Ordner1'], ['WEG - Versammlungprotokolle (4)', 'Ordner2'], ['Dienst- & Wartungsverträge (1)', 'Ordner3'], ['Beschlüsse (4)', 'Ordner4'], ['Kündigungsschreiben (1)', 'Ordner5']]) {
+    const r = await env.read('/click', { ref: button(text).ref });
+    assert.equal(r.status, 200, `${text}: ${r.error}`); assert.match(r.text, new RegExp(`Geöffnet: ${opened}`), text);
+  }
+  env.reset();
+  for (const text of ['Freigeben (2)', 'Abstimmen (1)', 'Alle bestätigen (3)', 'Als gelesen markieren (5)', 'Auswahl (2)', 'Offen (6)', 'Alte Belege entfernen (2)', 'Offene Posten (2)']) assert.equal((await env.read('/click', { ref: button(text).ref })).code, 'submit', text);
+  assert.equal(env.posts().length, 0);
+});
+
+test('a redirect to another origin does not hand its answer to the page', opts, async () => {
+  assert.match((await get('Fremd.pdf')).error, /keine Datei/);
+  assert.match((await env.read()).text, /Geöffnet: verwehrt/);
+});
+
 test('without a portal session the rows are listed too, and ordering stays a submit', opts, async () => {
   const r = await env.call('/open', { url: env.portal.url('/docs') });
   assert.equal(r.buttons.find((b) => b.text === 'Protokolle (0)').kind, 'navigate');

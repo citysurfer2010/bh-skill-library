@@ -106,16 +106,22 @@ const PER_PAGE = /^\s*(\d{1,4}\s*)?(einträge\s+)?(pro|je) seite\s*$/i;
 const scripted = (d) => d.tag === 'a' && (!/^https?:/.test(d.href) || d.href.endsWith('#'));
 const VIEW = /öffnen|oeffnen|ansehen|herunterladen|download|(^|[^a-zäöüß])(weiter|anzeigen)([^a-zäöüß]|$)|zurück|zurueck|nächste|naechste|vorherige|(^|[^a-z])(next|previous|back)([^a-z]|$)|^\s*(seite \d+|\d{1,4}|[«»‹›<>]{1,2})\s*$/i;
 
+// A count alone does not make a folder: not with one of these activities as a whole word in any label or name.
+const ACTIVITY = /(^|[^a-zäöüß])(teilen|freigeben|hochladen|upload|senden|versenden|absenden|unterschreiben|signieren|löschen|loeschen|umbenennen|ersetzen|delete|send|sign|genehmigen|bestätigen|bestaetigen|zustimmen|ablehnen|abstimmen|bezahlen|beauftragen|kündigen|kuendigen|als gelesen markieren)([^a-zäöüß]|$)/i;
+const counted = (d) => /\(\s*\d{1,5}\s*\)\s*$/.test(d.text || '') && ![d.text, d.value, d.ariaLabel, d.title, d.name, d.id].some((v) => ACTIVITY.test(String(v || '').replace(/[\s_-]+/g, ' ')));
+
 /**
  * In a signed-in portal only links and buttons that look (open, show, download, forward, back, page, tab) may be
  * pressed, never a field or checkbox, and nothing that sends or changes.
  */
 function mayPress(d) {
   // An element without any role: only what looks like a folder or something that unfolds.
-  if (d.clickable) return !!d.text && (/\(\s*\d{1,5}\s*\)\s*$/.test(d.text) || !!d.expandable) && !changes(d) && classify(d) !== 'submit';
+  if (d.clickable) return !!d.text && (counted(d) || !!d.expandable) && !changes(d) && classify(d) !== 'submit';
   const button = d.tag === 'input' && ['button', 'submit', 'image'].includes(d.type);
   if (['select', 'textarea', 'label'].includes(d.tag) || (d.tag === 'input' && !button)) return false;
   if (classify(d) === 'submit' || changes(d)) return false;
+  // Folder rows built as real buttons: "Abrechnungen (3)", outside of any form.
+  if ((d.tag === 'button' || d.role === 'button') && !d.inForm && counted(d)) return true;
   // href="#" is a button in disguise. As a page number or arrow it counts only inside a page navigation.
   if (scripted(d) && PAGE_MARK.test(d.text)) return !!d.pager;
   if ((d.tag === 'a' && !scripted(d)) || d.role === 'tab' || (d.tag === 'a' && PER_PAGE.test(d.text))) return true;
@@ -138,7 +144,7 @@ function mayDownload(d) {
   const button = d.tag === 'button' || (d.tag === 'input' && ['submit', 'image'].includes(d.type));
   const label = { text: d.text, value: d.value, title: d.title, ariaLabel: d.ariaLabel, name: d.name, id: d.id };
   if (d.formHasFields || changes(d) || classify(label) === 'submit') return false;
-  if ((button || d.role === 'button') && documentName(d.text)) return !FILE_ACTIONS.test(Object.values(label).join(' '));
+  if ((button || d.role === 'button' || d.clickable) && documentName(d.text)) return !FILE_ACTIONS.test(Object.values(label).join(' '));
   return button && FILE_BUTTON.test(d.text || d.value || '');
 }
 

@@ -16,7 +16,7 @@ function watch() {
     window.__bhBlobHook = true;
   }
   window.__bhBlobs = [];
-  for (const el of document.querySelectorAll('button, a, input[type=button], [role=button], iframe, embed, object')) {
+  for (const el of document.querySelectorAll('button, a, input[type=button], [role=button], iframe, embed, object, dialog, [role=dialog], [aria-modal=true], .modal')) {
     if (el.getBoundingClientRect().width > 0) el.dataset.zseen = '1';
   }
 }
@@ -32,6 +32,11 @@ async function contents(max) {
     if (m) out.push(m[2].length > max * 1.4 ? { head: m[2].slice(0, 24), tooLarge: true } : { base64: m[2] });
   }
   return out;
+}
+
+/** In the page: did a dialog appear? */
+function dialogOpened() {
+  return [...document.querySelectorAll('dialog[open], [role=dialog], [aria-modal=true], .modal')].some((el) => !el.dataset.zseen && el.getBoundingClientRect().width > 0);
 }
 
 /** In the page: presses the download control a preview brought along. A plain link is handed back instead. */
@@ -55,24 +60,44 @@ function fits(base64, image) {
   return !!kind && (kind.mimeType === 'application/pdf' || image);
 }
 
-/** → what the capture caught, { body }, { redirect } or { href }; null when no file came in time. */
-async function awaitFile(h, capture, { max, image, waitMs }) {
-  const start = Date.now(); let pressed = false;
-  while (Date.now() - start < waitMs) {
-    const caught = await Promise.race([capture.result, sleep(250)]);
-    if (caught) return caught;
-    for (const page of [h.page, ...capture.pages]) {
-      for (const c of await page.evaluate(contents, max).catch(() => [])) {
-        if (!fits(c.base64 ?? c.head, image)) continue;
-        return c.tooLarge ? { tooLarge: true } : { body: Buffer.from(c.base64, 'base64') };
+/** → what the capture caught or what load(url) got for an address; null when no file came in time. */
+async function awaitFile(h, capture, { max, image, load, waitMs }) {
+  const start = Date.now(); let pressed = false; let tried = 0;
+  const listening = new Set();
+  const listen = (page) => {
+    if (listening.has(page)) return;
+    listening.add(page);
+    page.on('download', (d) => { capture.seen.download = true; capture.downloads.push(d.url()); });
+  };
+  try {
+    listen(h.page);
+    while (Date.now() - start < waitMs) {
+      const caught = await Promise.race([capture.result, sleep(250)]);
+      if (caught) return caught;
+      for (; tried < capture.downloads.length; tried++) {
+        const file = /^https?:/.test(capture.downloads[tried]) && await load(capture.downloads[tried]);
+        if (file) return file;
       }
-      if (pressed || Date.now() - start < BUTTON_AFTER_MS) continue;
-      const own = await page.evaluate(pressOwnButton).catch(() => null);
-      if (own?.href) return { href: own.href };
-      pressed = !!own;
+      for (const page of [h.page, ...capture.pages]) {
+        listen(page);
+        const found = await page.evaluate(contents, max).catch(() => []);
+        if (found.length) capture.seen.blob = true;
+        for (const c of found) {
+          if (!fits(c.base64 ?? c.head, image)) continue;
+          return c.tooLarge ? { tooLarge: true } : { body: Buffer.from(c.base64, 'base64') };
+        }
+        if (await page.evaluate(dialogOpened).catch(() => false)) capture.seen.dialog = true;
+        if (pressed || Date.now() - start < BUTTON_AFTER_MS) continue;
+        const own = await page.evaluate(pressOwnButton).catch(() => null);
+        const linked = own?.href ? await load(own.href) : null;
+        if (linked) return linked;
+        pressed = !!own;
+      }
     }
+    return null;
+  } finally {
+    for (const page of listening) page.removeAllListeners('download');
   }
-  return null;
 }
 
 module.exports = { watch, awaitFile };

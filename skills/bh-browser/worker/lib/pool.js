@@ -41,7 +41,7 @@ async function guardRoute(route, h) {
   if (/^(data|blob|about):/.test(url) && !req.isNavigationRequest()) return route.continue();
   const checked = await guard.check(url);
   if (!checked.ok) return route.abort('blockedbyclient');
-  if (h.net && !h.net.allow(req)) return route.abort('blockedbyclient');
+  if (h.net && !h.net.allow(req)) { h.capture?.blocked(req); return route.abort('blockedbyclient'); }
   // While a download click runs, possible files are streamed by us with a size limit, not buffered by the browser.
   if (h.capture?.wants(req)) return h.capture.take(route, h);
   let response;

@@ -53,21 +53,28 @@ function collect({ maxText, links: withLinks, hidden }) {
     .filter((el, i) => i < (withLinks ? 150 : 40) || isPageMark(el)).map((el) => ({
     ref: ref(el), text: clean(el.innerText || el.value || el.getAttribute('aria-label') || el.title, 200), tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: el.name || '', id: el.id || '', inForm: !!el.form,
   }));
-  // Things one can click that say nothing about themselves (folder rows in many portals). Only labelled ones, the
-  // innermost that makes sense: an inherited pointer cursor does not count, neither does a box around another hit.
+  // Things one can click that say nothing about themselves (folder rows and document names in many portals). Only
+  // labelled ones; a row carries its own words only: not those of the controls and rows inside it, and not the size
+  // and date of a document it holds (a branch with a file name and a control, without a "(n)" of its own).
   const SEMANTIC = 'a[href], button, input, select, textarea, label, [role=button], [role=tab]';
-  const textOf = (el) => clean(el.innerText || el.getAttribute('aria-label') || el.title, 300);
+  const FILE = /[^\s./\\]\.(pdf|jpe?g|png|tiff?)(?![a-z0-9])/i;
   const pointer = (el) => !!el && getComputedStyle(el).cursor === 'pointer';
-  const found = [...document.querySelectorAll('body *')].slice(0, 4000).filter((el) => {
-    el.removeAttribute('data-zclick');
-    const marked = el.hasAttribute('onclick') || el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY' || el.tabIndex >= 0 && el.hasAttribute('tabindex') || (pointer(el) && !pointer(el.parentElement));
-    if (!marked || el.closest(SEMANTIC) || el.querySelector('input, select, textarea') || !shown(el)) return false;
-    const text = textOf(el); return !!text && text.length <= 200;
-  });
-  const clickables = found.filter((el) => !found.some((other) => other !== el && el.contains(other))).slice(0, 60);
-  for (const el of clickables) {
-    el.dataset.zclick = '1';
-    buttons.push({ ref: ref(el), text: textOf(el), tag: el.tagName.toLowerCase(), type: '', value: '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: '', id: el.id || '', inForm: false });
+  const all = [...document.querySelectorAll('body *')].slice(0, 4000);
+  all.forEach((el) => el.removeAttribute('data-zclick'));
+  const namesFile = (el) => FILE.test(el.textContent || '') && FILE.test(el.innerText || '');
+  for (const el of all) {
+    const own = el.hasAttribute('onclick') || el.hasAttribute('tabindex') && el.tabIndex >= 0;
+    const marked = own || el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY' || (pointer(el) && !pointer(el.parentElement));
+    // A file name is clickable wherever the cursor says so, also inside a row that is clickable itself.
+    const file = (own || pointer(el) || !!el.parentElement.closest('[onclick], [aria-expanded], [data-zclick]')) && namesFile(el) && ![...el.children].some(namesFile);
+    if ((marked || file) && !el.closest(SEMANTIC) && !el.querySelector('input, select, textarea') && shown(el)) el.dataset.zclick = '1';
+  }
+  const ownText = (el) => [...el.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : n.nodeType === 1 && !n.matches(`${SEMANTIC}, [data-zclick]`) && shown(n) && !holdsDocument(n) ? ownText(n) : '')).join(' ');
+  const holdsDocument = (el) => !!el.querySelector(`${SEMANTIC}, [data-zclick]`) && FILE.test(el.textContent) && !/\(\d+\)(?!\s*\.)/.test(el.textContent);
+  const textOf = (el) => clean(el.querySelector(`${SEMANTIC}, [data-zclick]`) ? ownText(el) : el.innerText || el.getAttribute('aria-label') || el.title, 300);
+  const clickables = [...document.querySelectorAll('[data-zclick]')].map((el) => ({ el, text: textOf(el) })).filter((c) => c.text && c.text.length <= 200).slice(0, 80);
+  for (const { el, text } of clickables) {
+    buttons.push({ ref: ref(el), text, tag: el.tagName.toLowerCase(), type: '', value: '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: '', id: el.id || '', inForm: false });
   }
   // In a signed-in portal the links are needed too: that is where the documents are. Several links per document are
   // usual: an unlabeled one (icon) is left out when a labelled one goes to the same address.
@@ -91,12 +98,17 @@ function describe(ref) {
   if (!el) return null;
   const clean = (s, n = 80) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const clickable = el.hasAttribute('data-zclick');
+  // The same own words as in the list: without the controls and rows inside.
+  const INNER = 'a[href], button, input, select, textarea, label, [role=button], [role=tab], [data-zclick]';
+  const ownText = (x) => [...x.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : n.nodeType === 1 && !n.matches(INNER) && n.getBoundingClientRect().width > 0 && !holdsDocument(n) ? ownText(n) : '')).join(' ');
+  const holdsDocument = (x) => !!x.querySelector(INNER) && /[^\s./\\]\.(pdf|jpe?g|png|tiff?)(?![a-z0-9])/i.test(x.textContent) && !/\(\d+\)(?!\s*\.)/.test(x.textContent);
+  const words = clickable && el.querySelector(INNER) ? ownText(el) : el.innerText || el.value || (clickable ? el.getAttribute('aria-label') || el.title : '');
   // Inside a page navigation: marked as one, or a neighbour (also over the list item) is a page number too.
   const item = el.closest('li') || el;
   const pager = !!el.closest('nav, .pagination, [role=navigation]') || [...(item.parentElement?.children || [])].some((x) => x !== item && /^\d{1,4}$/.test((x.textContent || '').trim()));
   const visible = (x) => { const s = getComputedStyle(x); const r = x.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && (r.width > 0 || r.height > 0); };
   const formHasFields = !!el.form && [...el.form.elements].some((x) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(x.tagName) && !['hidden', 'submit', 'button', 'image', 'reset'].includes(x.type) && (visible(x) || [...(x.labels || [])].some(visible)));
-  return { formHasFields, pager, clickable, expandable: el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY', tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(el.innerText || el.value || (clickable ? el.getAttribute('aria-label') || el.title : ''), 300), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
+  return { formHasFields, pager, clickable, expandable: el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY', tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(words, 300), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
 }
 
 /** The radio buttons that share the group of the given radio: ref, value and label each. */

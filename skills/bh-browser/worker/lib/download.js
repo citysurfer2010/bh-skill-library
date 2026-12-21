@@ -4,8 +4,8 @@
  * or button on the portal page (which may lead to the portal's file host). Buttons that send or change are refused.
  */
 const { describe } = require('./page-model');
-const { fetchFile, send, cookieHeader, TIMEOUT_MS } = require('./fetch-file');
-const guard = require('./guard');
+const { fetchFile } = require('./fetch-file');
+const { catcher } = require('./capture');
 const { sniff, fileName } = require('./file-type');
 const { mayDownload, documentName } = require('./signed-in');
 const { watch, awaitFile } = require('./preview');
@@ -17,57 +17,27 @@ const MAX_BYTES_PAGE = 10 * 1024 * 1024;
 const tooLarge = () => new Fail('input', 'Die Datei ist größer als 10 MB.');
 const noFile = () => new Fail('input', 'Das ist keine PDF- oder Bilddatei.');
 
-/**
- * Catches what a click loads before the browser gets it. Possible files are streamed by us with the size limit; what
- * turns out to be a file is kept and the browser's request aborted (downloads stay off in the browser itself).
- */
-function catcher(max, pageMax) {
-  let done;
-  const result = new Promise((resolve) => { done = resolve; });
-  const wants = (req) => !['image', 'stylesheet', 'font', 'script', 'media'].includes(req.resourceType()) && /^https?:/.test(req.url());
-  const isFile = (req, head) => {
-    const type = String(head['content-type'] || '').toLowerCase();
-    return /^\s*attachment/i.test(head['content-disposition'] || '') || type.startsWith('application/pdf') || (req.isNavigationRequest() && type.startsWith('image/'));
-  };
-  const octet = (head) => /^application\/octet-stream/i.test(head['content-type'] || '');
-  async function take(route, h) {
-    const req = route.request();
-    try {
-      const headers = { ...req.headers(), 'accept-encoding': 'identity', ...(await cookieHeader(h.context, req.url())) };
-      const got = await send(new URL(req.url()), { method: req.method(), headers, data: req.postDataBuffer(), signal: AbortSignal.timeout(TIMEOUT_MS), limit: (status, head) => (isFile(req, head) || octet(head) ? max : pageMax) });
-      h.net?.allowStatus(req, got.status);
-      const head = { ...got.headers };
-      if (!got.body) {
-        const next = new URL(head.location, req.url()).href;
-        if (req.isNavigationRequest()) { done({ redirect: next }); return route.abort('aborted'); }
-        if (!(await guard.check(next)).ok) return route.abort('blockedbyclient');
-      } else if (got.status === 200 && (isFile(req, head) || (octet(head) && sniff(got.body)))) {
-        done({ body: got.body, disposition: head['content-disposition'], url: req.url() });
-        return route.abort('aborted');
-      }
-      for (const k of ['content-length', 'transfer-encoding', 'connection', 'keep-alive']) delete head[k];
-      if (Array.isArray(head['set-cookie'])) head['set-cookie'] = head['set-cookie'].join('\n');
-      return route.fulfill({ status: got.status, headers: head, body: got.body || '' });
-    } catch (e) {
-      if (e instanceof Fail) done({ error: e });
-      return route.abort('failed');
-    }
-  }
-  return { wants, take, result, pages: [] };
-}
+// A name in Content-Disposition is only worth taking when it says what the file is.
+const NAMED = /filename\*?\s*=[^;]*\.(pdf|jpe?g|png|tiff?|gif|webp|heic)/i;
 
 async function clickForFile(h, ref, { max, userAgent, name }) {
   await h.page.evaluate(watch);
-  const capture = catcher(max, MAX_BYTES_PAGE); h.capture = capture;
+  const image = /\.(jpe?g|png|tiff?)$/i.test(name);
+  const capture = catcher({ max, pageMax: MAX_BYTES_PAGE, image }); h.capture = capture;
   try {
     await h.page.locator(`[data-zref="${ref}"]`).evaluate((el) => el.click());
-    const got = await awaitFile(h, capture, { max, image: /\.(jpe?g|png|tiff?)$/i.test(name), waitMs: CLICK_WAIT_MS() });
-    if (!got) throw new Fail('state', 'Nach dem Klick kam keine Datei.');
-    if (got.error) throw got.error;
-    if (got.tooLarge) throw tooLarge();
-    const file = got.redirect || got.href ? await fetchFile(h.context, got.redirect || got.href, { max, userAgent }) : got;
-    // A blob has no name of its own: the one on the button is it.
-    return { ...file, url: file.url || h.page.url(), disposition: file.disposition || (name ? `attachment; filename="${name}"` : '') };
+    // An address the browser wanted to save, or a link in a preview: it counts only if it gives a file.
+    const load = async (url) => {
+      const got = await fetchFile(h.context, url, { max, userAgent }).catch((e) => { if (/größer/.test(e.message)) throw e; return null; });
+      return got && sniff(got.body) ? got : null;
+    };
+    const file = await awaitFile(h, capture, { max, image, load, waitMs: CLICK_WAIT_MS() });
+    if (!file) throw new Fail('state', `Nach dem Klick kam keine Datei. Danach: ${capture.summary()}`);
+    if (file.error) throw file.error;
+    if (file.tooLarge) throw tooLarge();
+    // Without a usable name of its own the file gets the one on the button.
+    const disposition = name && !NAMED.test(file.disposition || '') ? `attachment; filename="${name}"` : file.disposition;
+    return { ...file, url: file.url || h.page.url(), disposition };
   } finally {
     h.capture = null;
     await Promise.all(capture.pages.map((p) => p.close().catch(() => {})));

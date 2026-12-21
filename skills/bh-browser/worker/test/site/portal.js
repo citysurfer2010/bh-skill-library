@@ -49,7 +49,7 @@ function handler(state) {
       const signedIn = /(^|; )sid=ok/.test(req.headers.cookie || '');
       const good = () => { const p = new URLSearchParams(body); return p.get('username') === USER && p.get('password') === SECRET; };
       const enter = () => (good() ? go('/home', 303, { 'set-cookie': 'sid=ok; Path=/; HttpOnly' }) : html(page('Anmelden', `<p>Passwort oder E-Mail falsch.</p>${form(path)}`)));
-      if (docs.handle({ req, res, path, html, page, pdf: PDF, png: PNG })) return undefined;
+      if (docs.handle({ req, res, path, html, page, pdf: PDF, png: PNG, foreign: state.foreign })) return undefined;
       if (spa.handle({ req, res, url, body, state, good: (u, p) => u === USER && p === SECRET, html, page, signedIn })) return undefined;
       if (path === '/doc/post' && req.method === 'POST') return file(PDF, 'application/pdf');
       if (path === '/doc/endless' && req.method === 'POST') {
