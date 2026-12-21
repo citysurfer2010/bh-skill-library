@@ -49,7 +49,7 @@ function buildRouter() {
   r.get('/documents/:ref', wrap((req) => visible(req)));
   r.patch('/documents/:ref', wrap(async (req) => {
     visible(req);
-    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries']) delete b[k];
+    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part']) delete b[k];
     const d = documents.update(req.params.ref, b, user(req));
     return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; // a waiting takeover shows its new plan
   }));

@@ -62,11 +62,15 @@ function migrate(conn) {
     // docs/METADATA.md (21.12.2026)
     ['direction', "TEXT NOT NULL DEFAULT 'in'"], ['confidential', 'INTEGER NOT NULL DEFAULT 0'], ['period_from', 'TEXT'], ['period_to', 'TEXT'], ['tax_year', 'INTEGER'], ['tax_use', "TEXT NOT NULL DEFAULT ''"],
     ['keep_until', 'TEXT'], ['content_hash', "TEXT NOT NULL DEFAULT ''"], ['sender_contact', "TEXT NOT NULL DEFAULT ''"], ['subject', "TEXT NOT NULL DEFAULT ''"], ['title_manual', 'INTEGER NOT NULL DEFAULT 0'], ['hints', "TEXT NOT NULL DEFAULT '[]'"],
-    ['finance_sent', 'INTEGER NOT NULL DEFAULT 0'], ['finance_tries', 'INTEGER NOT NULL DEFAULT 0'], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"]]) {
+    ['finance_sent', 'INTEGER NOT NULL DEFAULT 0'], ['finance_tries', 'INTEGER NOT NULL DEFAULT 0'], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"],
+    // mail channel (docs/METADATA.md): the Gmail message a document came with
+    ['mail_url', "TEXT NOT NULL DEFAULT ''"], ['mail_subject', "TEXT NOT NULL DEFAULT ''"], ['mail_from', "TEXT NOT NULL DEFAULT ''"],
+    ['mail_id', "TEXT NOT NULL DEFAULT ''"], ['mail_part', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);
   }
   conn.exec('CREATE INDEX IF NOT EXISTS idx_documents_parent ON documents(parent_id); CREATE INDEX IF NOT EXISTS idx_documents_hash ON documents(content_hash) WHERE content_hash <> \'\';');
   conn.exec('DROP INDEX IF EXISTS idx_documents_property');
+  conn.exec("CREATE INDEX IF NOT EXISTS idx_documents_mail ON documents(mail_id) WHERE mail_id <> ''");
   require('./categories').seed(conn);
   require('./doc-types').seed(conn);
   require('./legacy-migrate').run(conn); // once; only then the categories of the first version go

@@ -28,11 +28,11 @@ async function splitFile(ctx, user, w, f, { pdf, name, text, hash, known = null 
   const made = [];
   for (const [i, p] of plan.parts.entries()) {
     const ref = `split:${f.id}:${split.pagesText(p)}`;
-    let part = documents.bySourceRef(ref);
+    let part = documents.bySourceRef(ref, user.email);
     if (!part) try {
       const partName = plan.mode === 'package' ? split.extractName(f.name, p) : split.partName(f.name, i, plan.parts.length, p);
       const up = JSON.parse(await gateway.callTool(user.email, 'google_drive_upload_file', { content: bufs[i].toString('base64'), contentEncoding: 'base64', fileName: partName, parentId: w.inbox_id, mimeType: 'application/pdf', format: 'json' }));
-      part = documents.create({ drive_id: up.id, drive_url: up.webViewLink || '', file_name: partName, mime: 'application/pdf', channel: 'drive_inbox', status: 'error', problem: 'Teil noch nicht gelesen', source_ref: ref, pages: split.pagesText(p), parent_id: parent?.id ?? null }, user.email);
+      part = documents.create({ drive_id: up.id, drive_url: up.webViewLink || '', file_name: partName, mime: 'application/pdf', channel: 'drive_inbox', ...ctx.base, status: 'error', problem: 'Teil noch nicht gelesen', source_ref: ref, pages: split.pagesText(p), parent_id: parent?.id ?? null }, user.email);
     } catch (e) {
       if (!parent) throw e; // separate: the original stays, the run is tried again
       documents.addHint(parent.id, `Auszug Seite ${split.pagesText(p)} fehlt: ${e.message}`.slice(0, 300)); tally(result, 'error'); result.problem = e.message; continue;
@@ -50,7 +50,7 @@ async function splitFile(ctx, user, w, f, { pdf, name, text, hash, known = null 
     try {
       const d = await ctx.record(user, { id: m.part.drive_id, name: m.part.file_name, webViewLink: m.part.drive_url }, { pdf: m.buf, name: m.part.file_name, text: m.text, sourceRef: m.ref, parent, pages: m.part.pages, existing: m.part });
       tally(result, (await ctx.place(user, { ...d, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
-    } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(user.email, { id: m.part.drive_id, name: m.part.file_name }, e.message); }
+    } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(user.email, { id: m.part.drive_id, name: m.part.file_name }, e.message, ctx.base); }
   }
 }
 

@@ -4,7 +4,7 @@ const { getDb } = require('./db');
 const links = require('./links');
 const { row, visibleSql } = require('./doc-row');
 
-const COLS = 'id, number, status, main_cat, doc_type, direction, confidential, title, subject, sender_name, sender_contact, doc_date, received_at, period_from, period_to, tax_year, keep_until, gross_cents, plan_name, plan_path, plan_problem, parent_id, pages, file_name, channel, size_bytes, drive_url, uncertain, problem, owner, '
+const COLS = 'id, number, status, main_cat, doc_type, direction, confidential, title, subject, sender_name, sender_contact, doc_date, received_at, period_from, period_to, tax_year, keep_until, gross_cents, plan_name, plan_path, plan_problem, parent_id, pages, file_name, channel, mail_url, size_bytes, drive_url, uncertain, problem, owner, '
   + "(SELECT group_concat(label, ' · ') FROM document_links l WHERE l.document_id = documents.id AND l.kind IN ('unit', 'building')) AS place_labels";
 
 /** filters: q, main, status, type, sender (C-number), link ("unit:<unit_key>", all documents about this flat) */

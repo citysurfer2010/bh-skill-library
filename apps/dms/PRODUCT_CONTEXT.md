@@ -24,6 +24,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
   Wo nur ein Name bekannt ist, entsteht kein Bezug, sondern ein „bitte prüfen“. „Alles zu Wohnung X“: `?link=unit:<unit_key>`.
 - Kategorien und Dokumentarten sind Daten (Tabellen `categories`, `doc_types`), keine Code-Liste. Die frühere Unterkategorie ist keine Eingabe mehr; der Drive-Ordner wird aus Kategorie, Dokumentart und Bezug berechnet.
 - Vertraulich (Gesundheit, Steuer, Ausweise, Zeugnisse standardmäßig): nur Admins und der Eigentümer sehen das Dokument, sonst gibt es es nicht.
+- Gmail-Rechnungen (Matti, 21.12.2026): Zottel gibt die Anhänge von Rechnungs-Mails (PDF, Foto) über `POST /api/external/documents` (App-Schlüssel, Nutzer, kein Bearer) ans DMS. Das DMS lädt die Datei in „DMS Eingang/Mail“ der Person (nie in den Eingang selbst) und verarbeitet sie sofort wie den Ordner-Eingang (lesen, aufteilen, einordnen, ablegen), Kanal „E-Mail“, `source_ref` `gmail:<Nachricht>:<Datei>`, Betreff, Absender und Link „In Gmail öffnen“ am Dokument. Für Mail-Dokumente übergibt NUR Zottel an die Finanzen, das DMS nie (auch nicht Teile, Pakete, Wiederholungen); eine mitgegebene `payment_id` wird nur der Bezug „Zahlung“. Schlüssel: `source_ref` = `gmail:<Nachricht>:<16 Zeichen sha256 des Inhalts>` (die Anhangs-Id von Gmail ist nicht stabil), auch auf Teilen über `mail_part`. Der Platzhalter ist der Zustand des Anhangs und wird nie gelöscht; Dublette nur, wenn der Anhang schon eine Datei hat.
 - Gleiche Datei zweimal (SHA-256): kein zweites Dokument, Hinweis am ersten, Kopie nach „DMS Eingang/Dubletten“.
 - Ablage: Immobilien-Dokumente in den Ordner der Wohnung (Regeln aus `skills/bh-google-workspace/BUSINESS_LOGIC.md`,
   „Immobilienordner in Drive“; die Dokumentart wählt den Unterordner), alles andere nach „DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>“. Dateiname `JJMMTT_Absender_Art Nummer_Objekt.pdf`.
@@ -53,7 +54,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 
 ## 6. Architektur-Entscheidungen
 - Ein gemeinsamer Eingang für alle Dokumente (Matti, 21.12.2026): der frühere Ordner „Rechnungen Eingang“ heißt „DMS Eingang“,
-  Zottel überwacht ihn nicht mehr (Zottel prüft weiter Gmail auf Rechnungen).
+  Zottel überwacht ihn nicht mehr (Zottel prüft weiter Gmail auf Rechnungen und gibt deren Anhänge ans DMS, siehe oben).
 - Eigene App statt Teil der Finanz-App (Matti, 21.12.2026): Kontakte, DMS und Verträge (in den Finanzen) getrennt.
 
 ## 7. Lessons Learned
@@ -63,10 +64,11 @@ _(noch keine)_
 - Kein eigener Dateispeicher: Drive bleibt die Ablage, das DMS hält nur Metadaten und Links.
 
 ## 9. Kontext je Modul
-- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/apps.js` andere Apps.
+- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/apps.js` andere Apps · `lib/mail-intake.js` + `routes/app-documents.js` + `lib/app-caller.js` Übergabe von Zottel (Gmail).
 
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|
 | 21.12.2026 | App angelegt: Eingang, Metadaten, Ablage, Kreditor, Vertrag, Zahlung | Mattis Auftrag: alle Dokumente erfassen, mit Link in Drive |
+| 21.12.2026 | Gmail-Anhänge ins DMS (Kanal E-Mail, Route für Plattform-Apps) | Matti: Gmail-Rechnungen auch ins DMS; die Dateien liegen ohnehin im Drive |
 | 21.12.2026 | Mehrteilige PDFs teilen, ETV-Pakete ganz behalten plus Auszüge, Ansicht je Immobilie | Matti: nachvollziehen, welche Dokumente zu WE 10 gehören |

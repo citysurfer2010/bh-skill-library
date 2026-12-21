@@ -23,7 +23,7 @@ window.DocForm = (() => {
 
   function html(d) {
     const state = { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
-    const ext = [d.drive_url && `<a href="${esc(d.drive_url)}" target="_blank" rel="noopener">In Drive öffnen</a>`, d.sender_contact && `<span><a href="/contacts/c/${esc(d.sender_contact)}">Absender: ${esc(d.sender_name || d.sender_contact)}</a> <span class="dm-sub">${esc(d.sender_contact)}</span></span>`].filter(Boolean).join('');
+    const ext = [d.drive_url && `<a href="${esc(d.drive_url)}" target="_blank" rel="noopener">In Drive öffnen</a>`, d.mail_url && `<a href="${esc(d.mail_url)}" target="_blank" rel="noopener">In Gmail öffnen</a>`, d.sender_contact && `<span><a href="/contacts/c/${esc(d.sender_contact)}">Absender: ${esc(d.sender_name || d.sender_contact)}</a> <span class="dm-sub">${esc(d.sender_contact)}</span></span>`].filter(Boolean).join('');
     return `<div class="dm-form">
       <p class="dm-state is-${esc(d.status)}">${esc(d.number)} · ${state}${d.confidential ? ' · Vertraulich' : ''}</p>
       ${d.hints.length ? `<ul class="dm-hints">${d.hints.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
@@ -37,7 +37,7 @@ window.DocForm = (() => {
       ${group('Absender', `${field(d, 'sender_name', 'Absender')}${pick('dm-sender', 'Absender als Kontakt')}${field(d, 'invoice_no', 'Rechnungsnummer')}${field(d, 'contract_no', 'Vertrags- / Kundennummer')}`)}
       ${DocLinks.html(d)}
       ${group('Beträge', `${field(d, 'gross_cents', 'Brutto in €', { money: true })}${field(d, 'net_cents', 'Netto in €', { money: true })}${field(d, 'tax_cents', 'Steuer in €', { money: true })}${field(d, 'tax_rate', 'Steuersatz in %', { type: 'number' })}${field(d, 'labor_cents', 'Lohnanteil in € (§ 35a)', { money: true })}${field(d, 'due_on', 'Fällig am', { type: 'date' })}`)}
-      <section class="dm-group"><h3 class="dm-group-title">Datei</h3><dl class="dm-facts"><dt>Eingang</dt><dd>${esc(d.channel_label)}, ${esc(date(d.received_at))}</dd><dt>Datei</dt><dd>${esc(d.file_name)}</dd><dt>Größe</dt><dd>${esc(size(d.size_bytes))}</dd></dl></section>
+      <section class="dm-group"><h3 class="dm-group-title">Datei</h3><dl class="dm-facts"><dt>Eingang</dt><dd>${esc(d.channel_label)}, ${esc(date(d.received_at))}</dd>${d.mail_subject || d.mail_from ? `<dt>E-Mail</dt><dd>${esc([d.mail_subject, d.mail_from && `von ${d.mail_from}`].filter(Boolean).join(' '))}</dd>` : ''}<dt>Datei</dt><dd>${esc(d.file_name)}</dd><dt>Größe</dt><dd>${esc(size(d.size_bytes))}</dd></dl></section>
       <div class="dm-actions">${d.sender_name && !d.sender_contact ? '<button type="button" class="bh-btn" data-sender>Absender als Kontakt anlegen</button>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-file>${d.status === 'filed' ? 'Neu ablegen' : 'Ablegen'}</button></div>
     </div>`;
   }

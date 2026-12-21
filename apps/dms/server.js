@@ -12,6 +12,7 @@ const { getDb, closeDb } = require('./lib/db');
 const { currentUser, requireUser, requireRole } = require('./lib/auth');
 const assets = require('./lib/assets');
 const errorPage = require('./lib/error-page');
+const appDocuments = require('./routes/app-documents');
 const externalRoutes = require('./routes/external');
 const apiKeyRoutes = require('./routes/api-keys');
 const documentRoutes = require('./routes/documents');
@@ -46,6 +47,8 @@ const worksWithoutUser = (p) => p === '/favicon.svg' || p === '/manifest.webmani
 
 const app = express();
 app.disable('x-powered-by');
+// Other apps of the platform hand over files (base64): own route with its own check and size limit, before the small general limit.
+app.use('/api/external/documents', appDocuments.buildRouter());
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', skill: APP_ID, version: require('./package.json').version }));

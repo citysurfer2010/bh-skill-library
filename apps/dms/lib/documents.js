@@ -17,7 +17,7 @@ const TEXT = { title: 200, subject: 160, summary: 1000, sender_name: 160, sender
 const CENTS = ['net_cents', 'tax_cents', 'gross_cents', 'labor_cents'];
 const DATES = ['doc_date', 'due_on', 'period_from', 'period_to'];
 const TITLE_KEYS = ['doc_type', 'main_cat', 'subject', 'invoice_no', 'contract_no', 'sender_name', 'period_from', 'period_to', 'tax_year'];
-const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual'];
+const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const numberOf = (id) => `D${String(id).padStart(6, '0')}`;
@@ -127,8 +127,8 @@ function get(ref, viewer) {
 }
 
 /** A file that could not be read: its row goes to „error“ and counts a try (made on the spot when there is none yet) */
-function markError(owner, f, message) {
-  const d = byDrive(f.id) || create({ drive_id: f.id, file_name: f.name, channel: 'drive_inbox' }, owner);
+function markError(owner, f, message, extra = {}) {
+  const d = byDrive(f.id) || create({ drive_id: f.id, file_name: f.name, channel: 'drive_inbox', ...extra }, owner);
   getDb().prepare("UPDATE documents SET status = 'error', problem = ?, tries = tries + 1 WHERE id = ?").run(String(message).slice(0, 500), d.id);
   return d;
 }
@@ -138,6 +138,14 @@ const byDrive = (driveId) => row(getDb().prepare('SELECT * FROM documents WHERE 
 /** The document of this owner that has the file; two people filing the same file each get their own */
 const byHash = (hash, owner) => (hash ? row(getDb().prepare("SELECT * FROM documents WHERE content_hash = ? AND content_hash <> '' AND owner = ? ORDER BY id LIMIT 1").get(String(hash), String(owner))) : null);
 const bySourcePrefix = (prefix) => getDb().prepare('SELECT * FROM documents WHERE substr(source_ref, 1, length(?)) = ? ORDER BY id').all(String(prefix), String(prefix)).map(row);
-const bySourceRef = (ref) => row(getDb().prepare('SELECT * FROM documents WHERE source_ref = ?').get(String(ref)));
+const bySourceRef = (ref, owner) => row(getDb().prepare('SELECT * FROM documents WHERE source_ref = ? AND owner = ? ORDER BY id LIMIT 1').get(String(ref), String(owner)));
+/** The document of this owner made from this mail attachment (ref = its source_ref): the document itself or a part of it */
+const byMailPart = (ref, owner) => row(getDb().prepare('SELECT * FROM documents WHERE owner = ? AND (source_ref = ? OR mail_part = ?) ORDER BY id LIMIT 1').get(String(owner), String(ref), String(ref)));
+/** A mail attachment whose file is not (known to be) in Drive yet: drive_id is „pending:<source_ref>“ and means just that */
+const isPending = (d) => !!d && String(d.drive_id).startsWith('pending:');
+/** The oldest placeholder of this owner for the attachment with this content key (16 hex, the file name prefix in the mail folder) */
+/** Any document of this owner that came by mail with this content key (a real one or a placeholder) */
+const byContentKey = (owner, key) => row(getDb().prepare("SELECT * FROM documents WHERE owner = ? AND mail_id <> '' AND substr(mail_part, -16) = ? ORDER BY id LIMIT 1").get(String(owner), String(key)));
+const pendingByKey = (owner, key) => row(getDb().prepare("SELECT * FROM documents WHERE owner = ? AND mail_id <> '' AND drive_id LIKE 'pending:%' AND substr(mail_part, -16) = ? ORDER BY id LIMIT 1").get(String(owner), String(key)));
 
-module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields };
+module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, byMailPart, isPending, byContentKey, pendingByKey, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields };

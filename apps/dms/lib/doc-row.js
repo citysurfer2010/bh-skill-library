@@ -11,7 +11,7 @@ const TAX_USES = { anlage_v: 'Anlage V (Vermietung)', krankheit: 'Krankheitskost
 const GONE = ['sub_cat', 'property', 'property_key', 'property_label', 'person', 'contract', 'creditor', 'payment_id'];
 const clean = (r) => { const o = { ...r }; for (const k of GONE) delete o[k]; return o; };
 const row = (r) => (r ? { ...clean(r), uncertain: JSON.parse(r.uncertain || '[]'), hints: JSON.parse(r.hints || '[]'), confidential: !!r.confidential, channel_label: CHANNELS[r.channel] || r.channel,
-  main_label: categories.labelOf(r.main_cat), type_label: docTypes.labelOf(r.main_cat, r.doc_type), preview_url: r.drive_id ? `https://drive.google.com/file/d/${r.drive_id}/preview` : '' } : null);
+  main_label: categories.labelOf(r.main_cat), type_label: docTypes.labelOf(r.main_cat, r.doc_type), preview_url: r.drive_id && !r.drive_id.startsWith('pending:') ? `https://drive.google.com/file/d/${r.drive_id}/preview` : '' } : null);
 
 /** viewer { email, role }: confidential documents only for admins and their owner. No viewer = the system itself (intake). */
 const canSee = (d, viewer) => !viewer || !d.confidential || viewer.role === 'admin' || d.owner === viewer.email;

@@ -3,13 +3,14 @@
  * Invoices to pay (21.12.2026): every 30 minutes from 07 to 22 o'clock (Berlin) Zottel looks into the inbox and, if set,
  * into a Drive folder of the user, and hands what looks like an invoice to the finance app (Zahlungen), which reads it
  * into a payment order with a QR code. Mails are only read, never changed. A Drive file moves to "Verarbeitet" or
- * "Keine Rechnung" afterwards. Photos (also iPhone HEIC) go on as PDF: the PDF lands next to the others, the photo in
+ * "Keine Rechnung" afterwards. The attachments of a mail that is an invoice (or was paid already) also go to the DMS (lib/mail-dms.js), once per mail, never in the way of finance. Photos (also iPhone HEIC) go on as PDF: the PDF lands next to the others, the photo in
  * "Verarbeitet/Originalfotos". Each mail and file is handed over once; finance also refuses duplicates itself.
  */
 const { getDb } = require('./db');
 const gateway = require('./gateway');
 const finance = require('./finance-client');
 const imagePdf = require('./image-pdf');
+const mailDms = require('./mail-dms');
 
 const EVERY_MS = 30 * 60_000;
 const HOURS = [7, 22];
@@ -48,16 +49,37 @@ function mailsOf(text) {
 
 function tally(result, outcome) { result[outcome] = (result[outcome] || 0) + 1; }
 
+const mailUrl = (email, id) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}#all/${id}`;
+const DAY_MS = 24 * 3600_000;
+const DMS_FILES = 10; const DMS_MS = 120_000; // per run: more waits for the next one
+/** After finance: the attachments to the DMS, one marker per attachment (key = content) and one per mail when all are handled (a failure is retried 3 times). Never throws; finance has its answer already. */
+async function toDms(email, role, m, result, budget, text) {
+  const fin = seen(email, 'mail', m.id);
+  if (!['created', 'duplicate', 'already_paid'].includes(fin?.outcome) || done(seen(email, 'dms', m.id))) return; // not an invoice: nothing for the archive
+  const wait = seen(email, 'dms-wait', m.id); // no inbox folder at the DMS: looked at again once a day
+  if (wait && Date.now() - Date.parse(wait.at) < DAY_MS) return;
+  const store = { skip: (ref) => done(seen(email, 'dms', ref)), mark: (ref, outcome) => mark(email, 'dms', ref, outcome) };
+  try {
+    const r = await mailDms.hand(email, role, m, { paymentId: fin.payment_id, mailUrl: mailUrl(email, m.id), text, store, budget });
+    for (const [k, n] of [['dms', r.sent], ['dms_duplicate', r.duplicate], ['dms_error', r.failed + r.waiting]]) if (n) result[k] = (result[k] || 0) + n;
+    if (r.noInbox) mark(email, 'dms-wait', m.id, 'no_inbox');
+    if (r.complete) mark(email, 'dms', m.id, r.files ? 'sent' : 'none');
+  } catch (e) { result.dms_error = (result.dms_error || 0) + 1; }
+}
+
 async function scanMail(email, role, result) {
+  const budget = { files: DMS_FILES, until: Date.now() + DMS_MS };
   for (const m of mailsOf(await gateway.callTool(email, 'google_gmail_search', { query: QUERY, maxResults: 15 }))) {
-    if (done(seen(email, 'mail', m.id))) continue;
+    if (done(seen(email, 'mail', m.id))) { await toDms(email, role, m, result, budget); continue; }
     try {
-      const body = String(await gateway.callTool(email, 'google_gmail_get', { messageId: m.id, format: 'full' })).slice(0, 6000);
+      const mailText = String(await gateway.callTool(email, 'google_gmail_get', { messageId: m.id, format: 'full' }));
+      const body = mailText.slice(0, 6000);
       const files = await gateway.callTool(email, 'google_gmail_attachmentText', { messageId: m.id }).catch(() => '');
       const text = `${body}\n\n${String(files || '').slice(0, MAX_TEXT - body.length)}`;
-      const out = await finance.hand(email, role, { source: 'mail', source_ref: m.id, source_title: m.subject.slice(0, 200), source_url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}#all/${m.id}`, text });
+      const out = await finance.hand(email, role, { source: 'mail', source_ref: m.id, source_title: m.subject.slice(0, 200), source_url: mailUrl(email, m.id), text });
       const outcome = out.skipped || (out.duplicate ? 'duplicate' : 'created');
       mark(email, 'mail', m.id, outcome, out.id || null); tally(result, outcome);
+      await toDms(email, role, m, result, budget, mailText);
     } catch (e) {
       mark(email, 'mail', m.id, 'error'); tally(result, 'error'); result.problem = e.message;
       if (e.status === 401 || e.status === 403) throw e; // no access: stop, and say so on "Mein Zottel"

@@ -17,7 +17,7 @@ Zuständigkeit). Diese Datei ist die eine Quelle für die Felder des DMS; Änder
 | Rechnungsdatum / Vertragsdatum | `doc_date` | bleibt |
 | Posteingang (Datum) | `received_at` | bleibt |
 | Posteingang / Postausgang / Ablage | fehlt | **übernehmen**: `direction` = in, out, internal (eigene Schreiben, Kündigungen, Mieterhöhungen) |
-| Eingangskanal | `channel` | bleibt (drive_inbox, gmail, upload, import, zottel) |
+| Eingangskanal | `channel` | bleibt (drive_inbox, mail, upload, import, scan, app); Kanal `mail` setzt `source_ref` = `gmail:<Nachricht>:<16 Zeichen sha256 des Inhalts>`, `mail_id` (Gmail-Nachricht), `mail_part` (`source_ref` des Anhangs, auch auf Teilen und Paket), `mail_url` (Link zur Nachricht, nur mail.google.com), `mail_subject`, `mail_from` (alle nur lesbar, nicht änderbar) und `finance_sent` = 1 ab der ersten Zeile (die Finanzen bekommt nur Zottel) |
 | Netto / Steuer / Brutto | `net/tax/gross_cents`, ein `tax_rate` | bleibt; mehrere Steuersätze später als Positionen |
 | Datenschutz | fehlt | **übernehmen**: `confidential` 0/1 (Gesundheit, Steuer, Ausweise, Gehalt standardmäßig an); sichtbar nur für Admins und ausdrücklich Berechtigte |
 | Teilen mit | fehlt | später: Freigabe einzelner Dokumente an Steuerberater/Hausverwaltung über Links mit Ablaufdatum |

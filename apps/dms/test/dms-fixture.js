@@ -43,7 +43,8 @@ function fakeTarget(email, { property, kind, year }) {
 const calls = []; let seq = 0;
 gateway.setRpc(async (email, _m, { name, arguments: a }) => {
   calls.push([name, a]);
-  if (fx.failOnce === name) { fx.failOnce = null; throw new Error('Drive hakt'); } // one call of this tool fails
+  if (fx.gone.has(a?.folderId) || fx.gone.has(a?.parentId)) throw new Error('404 File not found'); // a folder deleted by hand
+  if (fx.failOnce === name) { fx.failOnce = null; throw Object.assign(new Error('Drive hakt'), fx.failWith || {}); } // one call of this tool fails
   if (name === 'google_drive_upload_file' && fx.failAfter !== null) { if (fx.failAfter === 0) { fx.failAfter = null; throw new Error('Drive nicht erreichbar'); } fx.failAfter -= 1; } // breaks off the nth upload once
   const out = (v) => ({ content: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] });
   if (name === 'google_drive_places') { if (a.action === 'set') places[email] = a.roots; return out({ roots: places[email] || [] }); }
@@ -52,7 +53,7 @@ gateway.setRpc(async (email, _m, { name, arguments: a }) => {
   if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
   if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
   if (name === 'google_drive_pdfBytes') return out({ base64: (drive[a.fileId].pdf || Buffer.from(`%PDF-1.4 ${a.fileId}`)).toString('base64'), mimeType: 'application/pdf' });
-  if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64') }; return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
+  if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64'), text: fx.textFor[a.fileName] }; if (fx.loseAnswer) { fx.loseAnswer = false; throw Object.assign(new Error('Antwort verloren'), { name: 'TimeoutError' }); } /* the file arrived, the answer did not */ return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
   if (name === 'google_files_text') { const f = Object.values(drive).find((x) => x.pdf && x.pdf.toString('base64') === a.base64); return out(f?.text || `Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`); }
   if (name === 'google_drive_move_file') { drive[a.fileId].parent = a.newParentId; return out('ok'); }
   if (name === 'google_drive_rename_file') { drive[a.fileId].name = a.name; return out('ok'); }
@@ -80,7 +81,7 @@ extract.setChat(async ({ messages }) => {
 
 const seen = { finance: [], contacts: [] }; let other;
 const fx = { drive, calls, places, seen, ANSWERS, t: null, A: { as: 'admin@beispiel.de', role: 'admin', headers: { origin: 'http://x' } } };
-const A = fx.A; Object.assign(fx, { financeDown: false, failAfter: null, failOnce: null, chatDelay: 0, chatFail: new Set(), chatCalls: [] });
+const A = fx.A; Object.assign(fx, { textFor: {}, gone: new Set(), loseAnswer: false, failWith: null, financeDown: false, failAfter: null, failOnce: null, chatDelay: 0, chatFail: new Set(), chatCalls: [] });
 fx.setup = async () => {
   other = http.createServer((req, res) => {
     let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => {

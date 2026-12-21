@@ -34,4 +34,5 @@ _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 <!-- 21.12.2026: Rechnungen erkennen (Posteingang + Drive-Ordner → Finanzen/Zahlungen), siehe skills/bh-zottel/BUSINESS_LOGIC.md -->
 | Datum | Was | Warum |
 |-------|-----|-------|
+| 21.12.2026 | Rechnungs-Mails: Anhänge zusätzlich ans DMS (Kanal E-Mail) | Matti: Gmail-Rechnungen auch ins DMS |
 |       |     |       |

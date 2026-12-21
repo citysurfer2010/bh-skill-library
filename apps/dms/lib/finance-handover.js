@@ -2,7 +2,7 @@
 /**
  * Invoices and reminders go to finance (Zahlungen); finance decides itself whether something is still to be paid. The state „handed over“
  * is kept on the document (finance_sent), so a failed hand-over is made up for in a later run (3 tries) and a handed one is never sent twice.
- * The payload carries `confidential`; finance does not evaluate it yet (LIMITATIONS.md).
+ * Documents that came by mail (channel mail, mail_id) are never handed over here, Zottel does that. The payload carries `confidential`; finance does not evaluate it yet (LIMITATIONS.md).
  */
 const { getDb } = require('./db');
 const apps = require('./apps');
@@ -21,7 +21,7 @@ function failed(d, e) {
 
 /** d = document with its fields, pdf = the file → d (finance_sent set on success) */
 async function send(user, d, pdf) {
-  if (d.finance_sent || !docTypes.isPayable(d.doc_type)) return d;
+  if (d.finance_sent || d.channel === 'mail' || d.mail_id || !docTypes.isPayable(d.doc_type)) return d; // mail documents: only Zottel hands them over
   const sourceRef = d.original_id || d.drive_id;
   try {
     const out = await apps.handInvoice(user, { source: 'drive', source_ref: sourceRef, source_title: d.title || d.file_name, source_url: d.drive_url, confidential: !!d.confidential,
@@ -36,7 +36,7 @@ async function send(user, d, pdf) {
 /** Filed documents of the inbox whose hand-over failed: try again (a few per run), file loaded with `load(user, { id, name })` */
 async function catchUp(user, load) {
   const types = docTypes.all().filter((t) => docTypes.isPayable(t.code)).map((t) => t.code);
-  const open = getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND status IN ('filed', 'review') AND channel = 'drive_inbox' AND finance_sent = 0 AND finance_tries < ? AND doc_type IN (${[...new Set(types)].map(() => '?').join(', ')}) ORDER BY id LIMIT 5`).all(user.email, MAX_TRIES, ...new Set(types));
+  const open = getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND status IN ('filed', 'review') AND channel = 'drive_inbox' AND mail_id = '' AND finance_sent = 0 AND finance_tries < ? AND doc_type IN (${[...new Set(types)].map(() => '?').join(', ')}) ORDER BY id LIMIT 5`).all(user.email, MAX_TRIES, ...new Set(types));
   for (const d of open) { try { await send(user, d, (await load(user, { id: d.drive_id, name: d.file_name })).pdf); } catch (e) { failed(d, e); } }
 }
 
