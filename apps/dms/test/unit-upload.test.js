@@ -12,11 +12,11 @@ const fx = require('./dms-fixture');
 const documents = require('../lib/documents');
 const intake = require('../lib/intake');
 const cleanup = require('../lib/mail-cleanup');
-const upload = require('../lib/upload-intake'); const kinds = require('../lib/file-kinds');
+const upload = require('../lib/upload-intake'); const queue = require('../lib/drop-queue'); const kinds = require('../lib/file-kinds');
 const financeHandover = require('../lib/finance-handover');
 const { getDb } = require('../lib/db');
 const split = require('../lib/split'); const filing = require('../lib/filing'); const { PDFDocument } = require('pdf-lib');
-upload.retry.ms = 20; // a round that finds the person's run going waits this long (30 s in production), at most 10 times
+queue.retry.ms = 20; // a round that finds the person's run going waits this long (30 s in production), at most 10 times
 
 const { drive, seen, calls, json } = fx;
 before(fx.setup); after(fx.teardown);
@@ -65,7 +65,7 @@ test('Datei: ins Drive „Upload“, Antwort vor der Verarbeitung, danach abgele
   const d0 = await doc(out.number); assert.equal(d0.in_progress, true, 'the list shows it as „In Arbeit“'); assert.equal(d0.channel, 'upload'); assert.equal(seen.finance.length, 0, 'the answer came before the work');
   const up = calls.find(([n]) => n === 'google_drive_upload_file');
   assert.equal(up[1].parentId, uploadFolder(), 'into „DMS Eingang/Upload“, never the inbox itself'); assert.notEqual(up[1].parentId, 'INBOX00001'); assert.equal(up[1].fileName, `${key('up1')}_Rechnung Müller (1) ä.pdf`);
-  await upload.settled(ME); fx.chatDelay = 0;
+  await queue.settled(ME); fx.chatDelay = 0;
   const d = await doc(out.number);
   assert.equal(d.status, 'filed'); assert.equal(d.in_progress, false); assert.equal(d.channel, 'upload'); assert.equal(d.channel_label, 'Hochgeladen'); assert.equal(d.source_ref, `upload:${key('up1')}`); assert.equal(d.mail_id, '');
   assert.equal(d.folder_path, '01 Musterstraße 1 WE 10 / 07_Buchhaltung / 01_Rechnungen / 2026'); assert.equal(d.sender_contact, 'C000007');
@@ -91,13 +91,13 @@ test('Antwort verloren: die Datei ist im Drive, der zweite Versuch lädt nicht n
   assert.ok(documents.isPending(ph), 'the placeholder stays'); assert.equal(ph.problem, 'Hochladen nach Drive fehlgeschlagen'); assert.equal(ph.in_progress, false);
   const r = await post(bytes('up2'), 'up2.pdf'); assert.equal(r.status, 201); const out = await r.json();
   assert.equal(uploads(), before + 1, 'one upload in all'); assert.equal(out.number, ph.number, 'the same row');
-  await upload.settled(ME); assert.equal((await doc(out.number)).status, 'filed');
+  await queue.settled(ME); assert.equal((await doc(out.number)).status, 'filed');
   assert.equal(Object.values(drive).filter((f) => f.pdf && f.pdf.equals(bytes('up2'))).length, 1, 'one file in Drive');
 });
 
 test('Finanzen genau einmal: Fehlschlag wird nachgeholt, nie doppelt; Mail-Belege nie', async () => {
   fx.financeDown = true; const n = seen.finance.length;
-  const out = await (await post(bytes('up3'), 'up3.pdf')).json(); await upload.settled(ME);
+  const out = await (await post(bytes('up3'), 'up3.pdf')).json(); await queue.settled(ME);
   let d = await doc(out.number); assert.equal(d.status, 'filed'); assert.equal(d.finance_sent, 0); assert.equal(d.finance_tries, 1); assert.equal(seen.finance.length, n);
   fx.financeDown = false;
   await intake.run(ME); d = await doc(out.number); assert.equal(d.finance_sent, 1, 'the next folder run makes it up'); assert.equal(seen.finance.length, n + 1);
@@ -109,7 +109,7 @@ test('Finanzen genau einmal: Fehlschlag wird nachgeholt, nie doppelt; Mail-Beleg
 
 test('Lauf aktiv: nichts geht verloren, die nächste Runde nimmt die Datei', async () => {
   intake.active.add(ME);
-  const out = await (await post(bytes('up4'), 'up4.pdf')).json(); await upload.settled(ME);
+  const out = await (await post(bytes('up4'), 'up4.pdf')).json(); await queue.settled(ME);
   assert.equal(out.in_progress, true); assert.equal((await doc(out.number)).in_progress, true, 'waits, file is in Drive');
   assert.equal((await cleanup.run(ME)).busy, true); assert.equal((await doc(out.number)).status, 'error');
   intake.active.delete(ME);
@@ -122,7 +122,7 @@ test('Stapel: sieben Dateien zugleich, alle abgelegt (höchstens 5 je Runde, dan
   const rs = await Promise.all([...ids.map((i) => post(bytes(i), `${i}.pdf`)), post(bytes('st1'), 'st1-nochmal.pdf')]);
   const outs = await Promise.all(rs.map((r) => r.json()));
   assert.equal(outs.filter((o) => !o.duplicate).length, 7); assert.equal(outs.filter((o) => o.duplicate).length, 1); assert.equal(outs[7].number, outs[0].number);
-  await upload.settled(ME);
+  await queue.settled(ME);
   for (const o of outs.slice(0, 7)) assert.equal((await doc(o.number)).status, 'filed', o.number);
   assert.equal(fx.chatCalls.filter((c) => c === 'st1').length, 1, 'read once');
 });
@@ -130,7 +130,7 @@ test('Stapel: sieben Dateien zugleich, alle abgelegt (höchstens 5 je Runde, dan
 test('Foto: wird wie im Ordnerlauf zum PDF, das Original bleibt aufbewahrt', async () => {
   const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#ffffff' } }).png().toBuffer();
   fx.textOverride = 'Text von ph1';
-  const out = await (await post(png, 'IMG_0001.png')).json(); await upload.settled(ME); fx.textOverride = null;
+  const out = await (await post(png, 'IMG_0001.png')).json(); await queue.settled(ME); fx.textOverride = null;
   assert.equal(calls.filter(([n, a]) => n === 'google_drive_upload_file' && a.mimeType === 'image/png').length, 1);
   const d = await doc(out.number); assert.equal(d.status, 'filed'); assert.equal(d.mime, 'application/pdf'); assert.match(d.file_name, /\.pdf$/); assert.ok(d.original_id, 'the photo is kept aside'); assert.equal(d.channel, 'upload');
   assert.equal(drive[d.original_id].parent && drive[drive[d.original_id].parent].name, 'Originalfotos');
@@ -149,7 +149,7 @@ test('Aufräumen: Datei ohne Zeile wird Upload-Dokument, Platzhalter ohne Datei 
 
 test('Lauf endet während der Wartezeit: die Runde versucht es nochmals und nimmt die Datei', async () => {
   intake.active.add(ME); setTimeout(() => intake.active.delete(ME), 50);
-  const out = await (await post(bytes('rt'), 'rt.pdf')).json(); await upload.settled(ME);
+  const out = await (await post(bytes('rt'), 'rt.pdf')).json(); await queue.settled(ME);
   assert.equal(out.in_progress, true); assert.equal((await doc(out.number)).status, 'filed');
 });
 
@@ -157,7 +157,7 @@ test('Gleiche Datei zugleich (erster Versuch gescheitert): nur ein Hochladen, di
   fx.failOnce = 'google_drive_upload_file'; assert.equal((await post(bytes('cc'), 'cc.pdf')).status, 502);
   const before = uploads(); const [a, b] = await Promise.all([post(bytes('cc'), 'cc.pdf'), post(bytes('cc'), 'cc.pdf')]);
   assert.deepEqual([a.status, b.status].sort(), [200, 201]); assert.equal(uploads(), before + 1); assert.equal((await a.json()).number, (await b.json()).number);
-  await upload.settled(ME);
+  await queue.settled(ME);
 });
 
 test('Mail-Altdatei und Upload gleichen Inhalts: die Datei im Mail-Ordner nimmt nie den Upload-Platzhalter und geht nie an die Finanzen', async () => {

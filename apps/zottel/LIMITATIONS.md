@@ -22,7 +22,18 @@
 - Karten allgemein (UI-Prüfung 15.12.2026, später): „Immer erlauben“ ist ein kleiner Textlink nah an den Hauptknöpfen; die Bereichszeile unter dem Titel wiederholt ihn oft; Beschriftungen und Karte heben sich im Dunkelmodus schwach ab; lange Pfade brechen mitten im Wort statt an „/“.
 - Online-Formulare (20.12.2026): `submit_form` zeigt die Karte nach dem Lesen der Seite; wer die Seite zwischen Karte und Klick im Browser-Dienst ändert (zweite Aufgabe im selben Konto), bekommt beim Absenden eine Ablehnung statt eines Versands. Das Bildschirmfoto reicht bis 2.400 Pixel Höhe. Uploads nur aus Drive, nur PDF und Google-Dokumente.
 - Fotos bleiben 7 Tage im Gespräch, ältere müssen für ein PDF neu geschickt werden.
-- Rechnungen erkennen (21.12.2026, `lib/invoices.js`): HEIC-Fotos und Office-Dateien im Drive-Ordner werden nicht gelesen (PDFs, Google-Dokumente, JPG, PNG und WebP schon). Gmail-Link führt bei mehreren angemeldeten Konten über `authuser`. Ein Lauf liest höchstens 15 Mails und 50 Dateien; mehr kommt im nächsten Lauf. Keine Meldung im Gespräch, nur das Ergebnis auf „Mein Zottel“. Anhänge ans DMS (`lib/mail-dms.js`): nur PDF, JPG, PNG, HEIC bis 20 MB, höchstens 6 je Mail, nur bei Mails, die die Finanzen als Rechnung (auch schon bezahlt) angenommen haben; ein Merker je Anhang (Schlüssel = Inhalt, nicht die Gmail-Anhangs-Id; dafür wird jeder noch offene Anhang je Lauf geladen); „kein Eingangsordner“ im DMS: höchstens einmal täglich neu geprüft; DMS-Fehler werden je Anhang 3-mal versucht, „kein Eingangsordner“ oder „Durchgang läuft“ (409) nicht gezählt und beim nächsten Lauf wieder versucht; je Lauf höchstens 10 Dateien oder 120 s, der Rest folgt im nächsten Lauf. Das DMS erreicht Zottel über `BH_DMS_URL` (Standard `http://127.0.0.1:3304`, Port prüfen).
+- Rechnungen erkennen (21.12.2026, `lib/invoices.js`): HEIC-Fotos und Office-Dateien im Drive-Ordner werden nicht gelesen (PDFs, Google-Dokumente, JPG, PNG und WebP schon). Gmail-Link führt bei mehreren angemeldeten Konten über `authuser`. Ein Lauf liest höchstens 15 Rechnungsmails und 50 Drive-Dateien; mehr kommt im nächsten Lauf. Keine Meldung im Gespräch, nur das Ergebnis auf „Mein Zottel“.
+
+- Dokumente aus E-Mails (21.12.2026, `lib/mail-documents.js`):
+  - Office-Dateien, ZIP und andere Dateitypen kann das DMS nicht annehmen: ohne Auftrag „nicht übernommen“, mit „DMS/Ablegen“ „Zu prüfen“.
+  - Eingebettete Bilder ohne Dateinamen listet Gmail nicht als Anhang: fremde Mails nur damit sind „Nicht übernommen“, eigene „Zu prüfen“.
+  - Der Textanfang für die Modellfrage wird nur bei PDFs bis 2 MB geholt (höchstens 3 je Mail); bei Fotos und großen Scans entscheiden Absender, Betreff, Mailtext und Dateiname.
+  - Neue Aufträge „DMS/Ablegen“ werden nur zwischen 7 und 22 Uhr gesehen.
+  - „Immer ablegen von“ vertraut der Absenderangabe der Mail: wer sie fälscht, dessen Anhang wird abgelegt und, wenn zahlbar, als Zahlungsauftrag angelegt (bezahlt wird nur von Hand). Nach einer neuen Adresse werden nur ihre ganz nicht übernommenen Mails neu angesehen; bei teilweise übernommenen hilft „Doch ablegen“.
+  - Ein Hinweis „Übergabe unterbrochen“ lässt sich nicht wegklicken; angezeigt werden die letzten fünf.
+  - Die Finanzen lesen eine Rechnung je Datei: mehrere Rechnungen in einem Anhang werden nicht getrennt übergeben (Hinweis). Ein Duplikat, das das DMS aus einer anderen Quelle schon kennt, wird nicht noch einmal auf Zahlbarkeit geprüft.
+  - Mails vom eigenen Konto an sich selbst findet die Zusatzsuche nur mit der eigenen Adresse in „An“ (`from:me to:me`).
+  - Das DMS erreicht Zottel über `BH_DMS_URL` (Standard `http://127.0.0.1:3304`).
 
 ## Prozess
 

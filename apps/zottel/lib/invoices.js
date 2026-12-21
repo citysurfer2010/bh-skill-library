@@ -2,19 +2,22 @@
 /**
  * Invoices to pay (21.12.2026): every 30 minutes from 07 to 22 o'clock (Berlin) Zottel looks into the inbox and, if set,
  * into a Drive folder of the user, and hands what looks like an invoice to the finance app (Zahlungen), which reads it
- * into a payment order with a QR code. Mails are only read, never changed. A Drive file moves to "Verarbeitet" or
- * "Keine Rechnung" afterwards. The attachments of a mail that is an invoice (or was paid already) also go to the DMS (lib/mail-dms.js), once per mail, never in the way of finance. Photos (also iPhone HEIC) go on as PDF: the PDF lands next to the others, the photo in
+ * into a payment order with a QR code. Mails are only read. A Drive file moves to "Verarbeitet" or "Keine Rechnung"
+ * afterwards. Photos (also iPhone HEIC) go on as PDF: the PDF lands next to the others, the photo in
  * "Verarbeitet/Originalfotos". Each mail and file is handed over once; finance also refuses duplicates itself.
+ * Right after it the mails go to the DMS (lib/mail-documents.js, same switch).
  */
 const { getDb } = require('./db');
 const gateway = require('./gateway');
 const finance = require('./finance-client');
 const imagePdf = require('./image-pdf');
-const mailDms = require('./mail-dms');
+const mailDocuments = require('./mail-documents');
+const { mailsOf } = require('./mail-search');
+const { mailUrl } = require('./mail-dms');
+const { seen, mark, done, inHours, handOver, interrupted } = require('./seen');
+const { locked } = require('./user-lock');
 
 const EVERY_MS = 30 * 60_000;
-const HOURS = [7, 22];
-const MAX_TRIES = 3;
 const MAX_TEXT = 14_000;
 const QUERY = 'in:inbox newer_than:3d -in:sent (rechnung OR invoice OR zahlungserinnerung OR mahnung OR zahlbar OR überweisen OR "zu zahlen")';
 const FOLDERS = { done: 'Verarbeitet', skip: 'Keine Rechnung', photos: 'Originalfotos' };
@@ -32,56 +35,28 @@ function save(email, patch) {
   return settings(email);
 }
 
-const seen = (email, source, ref) => db().prepare('SELECT * FROM invoice_seen WHERE user_email = ? AND source = ? AND ref = ?').get(email, source, ref);
-function mark(email, source, ref, outcome, paymentId = null) {
-  const before = seen(email, source, ref);
-  db().prepare(`INSERT INTO invoice_seen (user_email, source, ref, outcome, payment_id, tries, at) VALUES (?, ?, ?, ?, ?, 1, ?)
-    ON CONFLICT (user_email, source, ref) DO UPDATE SET outcome = excluded.outcome, payment_id = excluded.payment_id, tries = tries + 1, at = excluded.at`).run(email, source, ref, outcome, paymentId, now());
-  return before;
-}
-/** Handled for good, or tried too often. */
-const done = (row) => !!row && (row.outcome !== 'error' || row.tries >= MAX_TRIES);
-
-/** "ID: <id> | Von: … | Betreff: … | <date> | Thread: …" lines of google_gmail_search. */
-function mailsOf(text) {
-  return String(text || '').split('\n').map((l) => /^ID:\s*([\w-]+)\s*\|\s*Von:\s*(.*?)\s*\|\s*Betreff:\s*(.*?)\s*\|/.exec(l)).filter(Boolean).map((m) => ({ id: m[1], from: m[2], subject: m[3] }));
-}
-
 function tally(result, outcome) { result[outcome] = (result[outcome] || 0) + 1; }
 
-const mailUrl = (email, id) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}#all/${id}`;
-const DAY_MS = 24 * 3600_000;
-const DMS_FILES = 10; const DMS_MS = 120_000; // per run: more waits for the next one
-/** After finance: the attachments to the DMS, one marker per attachment (key = content) and one per mail when all are handled (a failure is retried 3 times). Never throws; finance has its answer already. */
-async function toDms(email, role, m, result, budget, text) {
-  const fin = seen(email, 'mail', m.id);
-  if (!['created', 'duplicate', 'already_paid'].includes(fin?.outcome) || done(seen(email, 'dms', m.id))) return; // not an invoice: nothing for the archive
-  const wait = seen(email, 'dms-wait', m.id); // no inbox folder at the DMS: looked at again once a day
-  if (wait && Date.now() - Date.parse(wait.at) < DAY_MS) return;
-  const store = { skip: (ref) => done(seen(email, 'dms', ref)), mark: (ref, outcome) => mark(email, 'dms', ref, outcome) };
-  try {
-    const r = await mailDms.hand(email, role, m, { paymentId: fin.payment_id, mailUrl: mailUrl(email, m.id), text, store, budget });
-    for (const [k, n] of [['dms', r.sent], ['dms_duplicate', r.duplicate], ['dms_error', r.failed + r.waiting]]) if (n) result[k] = (result[k] || 0) + n;
-    if (r.noInbox) mark(email, 'dms-wait', m.id, 'no_inbox');
-    if (r.complete) mark(email, 'dms', m.id, r.files ? 'sent' : 'none');
-  } catch (e) { result.dms_error = (result.dms_error || 0) + 1; }
-}
-
 async function scanMail(email, role, result) {
-  const budget = { files: DMS_FILES, until: Date.now() + DMS_MS };
   for (const m of mailsOf(await gateway.callTool(email, 'google_gmail_search', { query: QUERY, maxResults: 15 }))) {
-    if (done(seen(email, 'mail', m.id))) { await toDms(email, role, m, result, budget); continue; }
+    if (done(seen(email, 'mail', m.id)) || seen(email, 'pay-mail', m.id)) continue; // handled, or its file went to finance already
+    if (interrupted(email, m.id)) { mark(email, 'mail', m.id, 'unclear'); tally(result, 'check'); continue; }
     try {
       const mailText = String(await gateway.callTool(email, 'google_gmail_get', { messageId: m.id, format: 'full' }));
       const body = mailText.slice(0, 6000);
       const files = await gateway.callTool(email, 'google_gmail_attachmentText', { messageId: m.id }).catch(() => '');
       const text = `${body}\n\n${String(files || '').slice(0, MAX_TEXT - body.length)}`;
-      const out = await finance.hand(email, role, { source: 'mail', source_ref: m.id, source_title: m.subject.slice(0, 200), source_url: mailUrl(email, m.id), text });
-      const outcome = out.skipped || (out.duplicate ? 'duplicate' : 'created');
-      mark(email, 'mail', m.id, outcome, out.id || null); tally(result, outcome);
-      await toDms(email, role, m, result, budget, mailText);
+      const give = () => finance.hand(email, role, { source: 'mail', source_ref: m.id, source_title: m.subject.slice(0, 200), source_url: mailUrl(email, m.id), text }).catch((e) => {
+        if (!e.status) mark(email, 'noanswer', m.id, 'mail'); // finance may have it: only this way may try again
+        throw e;
+      });
+      await handOver(email, m.id, give, (out) => {
+        const outcome = out.skipped || (out.duplicate ? 'duplicate' : 'created');
+        mark(email, 'mail', m.id, outcome, out.id || null); tally(result, outcome);
+      });
     } catch (e) {
       mark(email, 'mail', m.id, 'error'); tally(result, 'error'); result.problem = e.message;
+      if (!seen(email, 'noanswer', m.id)) mark(email, 'refused', m.id, 'mail'); // finance surely has nothing of this mail
       if (e.status === 401 || e.status === 403) throw e; // no access: stop, and say so on "Mein Zottel"
     }
   }
@@ -129,7 +104,8 @@ async function scanFolder(email, role, result) {
 }
 
 /** One run for one user; the result is kept for "Mein Zottel". */
-async function run(email) {
+const run = (email) => locked(email, () => runNow(email));
+async function runNow(email) {
   const w = db().prepare('SELECT * FROM invoice_watch WHERE user_email = ?').get(email);
   const result = {};
   save(email, { lastRun: now() });
@@ -138,17 +114,17 @@ async function run(email) {
   return result;
 }
 
-// formatToParts: a German hour alone reads "06 Uhr", which is no number.
-const berlinHour = (at) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at).find((x) => x.type === 'hour').value);
 let running = false;
 /** Called every minute: runs whoever is due, one after the other. */
 async function tick(at = new Date()) {
-  const h = berlinHour(at);
-  if (running || h < HOURS[0] || h >= HOURS[1]) return 0;
+  if (running || !inHours(at)) return 0;
   running = true;
   try {
     const due = db().prepare('SELECT user_email FROM invoice_watch WHERE active = 1 AND (last_run IS NULL OR last_run < ?)').all(new Date(at - EVERY_MS).toISOString());
-    for (const { user_email: email } of due) await run(email).catch((e) => console.error(`[zottel] invoices: ${e.message}`));
+    for (const { user_email: email } of due) {
+      await run(email).catch((e) => console.error(`[zottel] invoices: ${e.message}`));
+      mailDocuments.run(email, { at }); // not awaited: its own budget and lock, nobody waits for another's scans
+    }
     return due.length;
   } finally { running = false; }
 }

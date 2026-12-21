@@ -47,11 +47,12 @@ window.ZottelMine = (() => {
         body.innerHTML = `<div class="zt-mine-head"><div class="zt-big" data-big-figure>${ZottelFigure.html('look')}</div><div><h1>Mein Zottel</h1><p class="zt-muted">Was er regelmäßig für dich tut, deine Standardabfragen, was er gelernt hat und was er sich merkt.</p></div></div>
           <section class="zt-mine"><h2>Routinen</h2>${routinesHtml(routines)}</section>
           <section class="zt-mine" data-invoices></section>
+          <section class="zt-mine" data-mail-docs></section>
           <section class="zt-mine"><h2>Standardabfragen</h2><p class="zt-muted">Stehen als Knöpfe auf der Startseite, mit einem Tipp gefragt.</p>${queriesHtml(queries)}</section>
           <section class="zt-mine"><h2>Gelernt</h2><p class="zt-muted">${active} von 5 Regeln aktiv. Ein Vorschlag gilt, wenn du ihn übernimmst oder er ein zweites Mal vorkommt.</p>${lessonsHtml(lessons, active >= 5)}</section>
           <section class="zt-mine"><h2>Gedächtnis</h2><p class="zt-muted">Was du vergessen lässt, ist danach ganz weg.</p>${memoriesHtml(memories)}</section>
           <section class="zt-mine zt-restart"><p class="zt-muted">Zottel stellt sich noch einmal vor und fragt dich neu ab. Dein Gedächtnis bleibt.</p><div>${btn('data-setup', 'Einrichtung neu starten')}</div></section>`;
-        ZottelInvoices.mount(body.querySelector('[data-invoices]'));
+        ZottelInvoices.mount(body.querySelector('[data-invoices]'), body.querySelector('[data-mail-docs]'));
       } catch (x) {
         body.innerHTML = '<p class="zt-muted">Zottel konnte deine Sachen nicht laden.</p><button type="button" class="bh-btn" data-reload>Nochmal versuchen</button>';
       }

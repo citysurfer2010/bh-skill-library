@@ -1,11 +1,13 @@
 'use strict';
 /**
- * POST /api/external/documents: another app of the platform hands over a file for a user (Zottel: Gmail attachments). Auth: the act-as
+ * /api/external/documents: another app of the platform hands over a file for a user (POST, Zottel: Gmail attachments and whole mails) and asks what
+ * became of a mail (GET /mail/<messageId>, lib/mail-status.js). Auth: the act-as
  * secret (lib/app-caller.js), nothing else; the Bearer keys of routes/external.js do not open this route. The work is in lib/mail-intake.js.
  */
 const express = require('express');
 const { callerOf } = require('../lib/app-caller');
 const mailIntake = require('../lib/mail-intake');
+const mailStatus = require('../lib/mail-status');
 
 function buildRouter() {
   const r = express.Router();
@@ -13,6 +15,7 @@ function buildRouter() {
     try { req.appUser = callerOf(req); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
     return next();
   });
+  r.get('/mail/:messageId', (req, res) => res.json(mailStatus.ofMail(req.appUser.email, req.params.messageId)));
   r.use(express.json({ limit: '30mb' }));
   r.post('/', async (req, res) => {
     try { const out = await mailIntake.ingest(req.appUser, req.body || {}); res.status(out.duplicate ? 200 : 201).json(out); }

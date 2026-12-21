@@ -23,7 +23,7 @@ const KINDS = {
   steuer: { path: [lv('04_Finanzamt_Steuer', 'finanzamt', 'steuer')], what: 'Schreiben des Finanzamts, Grunderwerbsteuer, Steuerbescheide zur Wohnung' },
   weg: { path: [lv('05_WEG-Verwaltung', 'weg')], what: 'Schreiben der WEG-Verwaltung: Einladungen, Hausgeld-Lastschrift, Rundschreiben' },
   etv_protokoll: { path: [OBJ, lv('02_Eigentümerversammlungsprotokolle', 'eigentümerversammlung', 'etv')], what: 'Einladungen und Protokolle der Eigentümerversammlung' },
-  hausgeld: { path: [OBJ, lv('03_Hausgeldabrechnungen, Wirtschaftspläne', 'hausgeld', 'wirtschaftsplan')], what: 'Hausgeldabrechnungen, Wirtschaftspläne, Betriebskostenabrechnung der WEG' },
+  hausgeld: { path: [OBJ, lv('03_Hausgeldabrechnungen, Wirtschaftspläne', 'hausgeld', 'wirtschaftsplan')], what: 'Hausgeldabrechnungen, Wirtschaftspläne, Betriebskostenabrechnung der WEG, Heizkostenabrechnung des Messdienstes (Techem, ista, Brunata) zur Wohnung' },
   teilungserklaerung: { path: [OBJ, lv('01_Teilungserklärung', 'teilungserkl')], what: 'Teilungserklärung und Nachträge' },
   energieausweis: { path: [OBJ, lv('04_Energieausweis', 'energieausweis')], what: 'Energieausweis' },
   grundbuch: { path: [OBJ, lv('05_Grundbuchauszug', 'grundbuch')], what: 'Grundbuchauszüge' },

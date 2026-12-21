@@ -95,6 +95,8 @@ if (require.main === module) {
   setInterval(() => require('./lib/agent').runRoutines().catch((e) => console.error(`[zottel] ${e.message}`)), 60_000).unref();
   // Invoices to pay: due users every 30 minutes, 07 to 22 o'clock Berlin.
   setInterval(() => require('./lib/invoices').tick().catch((e) => console.error(`[zottel] invoices: ${e.message}`)), 60_000).unref();
+  // Mails into the DMS: every two minutes new orders "DMS/Ablegen", and whatever is still on its way.
+  setInterval(() => require('./lib/mail-documents').tick().catch((e) => console.error(`[zottel] mail documents: ${e.message}`)), 60_000).unref();
   setInterval(() => { try { require('./lib/watch').tick(); } catch (e) { console.error(`[zottel] watch: ${e.message}`); } }, 60_000).unref();
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });

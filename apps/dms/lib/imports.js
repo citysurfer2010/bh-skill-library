@@ -36,11 +36,11 @@ async function scan(email, folderId) {
   (async () => {
     for (const f of files) {
       try {
-        const { pdf, name, hash } = await intake.load(user, f);
-        if (intake.duplicateOf(f, hash)) j.duplicates = (j.duplicates || 0) + 1; // a document has this file already: a hint there, nothing new
+        const { pdf, name, hash, fileId } = await intake.load(user, f);
+        if (intake.duplicateOf(f, hash, email)) j.duplicates = (j.duplicates || 0) + 1; // a document has this file already: a hint there, nothing new
         else {
-          const text = await extract.textOf({ email, name, base64: pdf.toString('base64') });
-          await plan(email, await intake.record(user, f, { pdf, name, text, hash, channel: 'import', folderId, toFinance: false, status: 'new' }));
+          const { text, missing } = await extract.textOf({ email, name, base64: pdf.toString('base64'), fileId });
+          await plan(email, await intake.record(user, f, { pdf, name, text, missing, hash, channel: 'import', folderId, toFinance: false, status: 'new' }));
         }
       } catch (e) { j.failed += 1; j.problem = `${f.name}: ${e.message}`; }
       j.done += 1;

@@ -39,6 +39,7 @@ function migrate(conn) {
       text_excerpt TEXT NOT NULL DEFAULT '', uncertain TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
+    CREATE TABLE IF NOT EXISTS split_plans (owner TEXT NOT NULL, drive_id TEXT NOT NULL, plan TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (owner, drive_id));
     CREATE INDEX IF NOT EXISTS idx_documents_main ON documents(main_cat, doc_date);
     -- Je Person: Eingangsordner, Ablage-Wurzel, Ordner-Cache (die Immobilien-Wurzeln liegen im Google-Skill, google_drive_places) (Pfad → Drive-Id).
     CREATE TABLE IF NOT EXISTS watch (user_email TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL DEFAULT 'admin', inbox_id TEXT, inbox_name TEXT,
@@ -70,6 +71,8 @@ function migrate(conn) {
     // mail channel (docs/METADATA.md): the Gmail message a document came with
     ['mail_url', "TEXT NOT NULL DEFAULT ''"], ['mail_subject', "TEXT NOT NULL DEFAULT ''"], ['mail_from', "TEXT NOT NULL DEFAULT ''"],
     ['mail_id', "TEXT NOT NULL DEFAULT ''"], ['mail_part', "TEXT NOT NULL DEFAULT ''"],
+    ['mail_payment', "TEXT NOT NULL DEFAULT ''"], // the payment Zottel made of this mail attachment, kept for work done later
+    ['mail_own_scan', 'INTEGER NOT NULL DEFAULT 0'], // mail.own_scan: from the person's scanner, its address and name are no sender
     // first 16 hex of the sha256 of the FILE a document was made from (also on its parts and package): the same file again is found even when the original row is gone
     ['origin_key', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);

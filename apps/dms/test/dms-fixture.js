@@ -35,27 +35,44 @@ function fakeTarget(email, { property, kind, year }) {
   const all = (places[email] || []).flatMap((r) => kids(r.id));
   const hits = all.filter((f) => words.length > 1 && words.every((w) => plain(f.name).includes(w)));
   if (!hits.length) return { problem: `Keine Immobilie passt zu „${property}“`, code: 'not_found', available: all.map((f) => f.name) };
+  if (hits.length > 1) return { problem: `Mehrere Immobilien passen zu „${property}“`, code: 'unclear', candidates: hits.map((f) => f.name) };
   const trail = [hits[0]];
   for (const level of KIND_WORDS[kind] || KIND_WORDS.sonstiges) { const next = kids(trail.at(-1).id).find((f) => plain(f.name).includes(level[0])); if (!next) break; trail.push(next); }
   const y = year && kids(trail.at(-1).id).find((f) => f.name === year); if (y) trail.push(y);
   return { id: trail.at(-1).id, path: trail.map((f) => f.name).join(' / '), property: { key: hits[0].id, label: hits[0].name } };
 }
 const calls = []; let seq = 0;
+const bytesOf = (id) => drive[id].pdf || Buffer.from(`%PDF-1.4 ${id}`);
+const sessions = {};
+// google_drive_uploadLarge: parts are collected, fx.breakPart = n loses the answer of the nth part
+function fakeLarge(a) {
+  if (a.action === 'start') { const id = `S${seq += 1}`; sessions[id] = { ...a, got: Buffer.alloc(0) }; return { session: id }; }
+  const s = sessions[a.session];
+  if (a.offset === s.got.length) s.got = Buffer.concat([s.got, Buffer.from(a.base64, 'base64')]);
+  if (fx.breakPart && --fx.breakPart === 0) throw new Error('Verbindung weg');
+  if (s.got.length < a.total) return { done: false, next: s.got.length };
+  const id = s.id || (s.id = `U${seq += 1}`); drive[id] = { name: s.fileName, parent: s.parentId, pdf: s.got, mime: s.mimeType, text: fx.textFor[s.fileName] };
+  if (fx.loseAnswer) { fx.loseAnswer = false; fx.breakPart = 0; throw Object.assign(new Error('Antwort verloren'), { name: 'TimeoutError' }); }
+  return { id, webViewLink: `https://drive.google.com/file/d/${id}/view` };
+}
 gateway.setRpc(async (email, _m, { name, arguments: a }) => {
   calls.push([name, a]);
+  if (Buffer.byteLength(JSON.stringify(a ?? {})) > 16 * 1024 * 1024) throw new Error('413 zu gross'); // as the real gateway
   if (fx.gone.has(a?.folderId) || fx.gone.has(a?.parentId)) throw new Error('404 File not found'); // a folder deleted by hand
   if (fx.failOnce === name) { fx.failOnce = null; throw Object.assign(new Error('Drive hakt'), fx.failWith || {}); } // one call of this tool fails
   if (name === 'google_drive_upload_file' && fx.failAfter !== null) { if (fx.failAfter === 0) { fx.failAfter = null; throw new Error('Drive nicht erreichbar'); } fx.failAfter -= 1; } // breaks off the nth upload once
   const out = (v) => ({ content: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] });
   if (name === 'google_drive_places') { if (a.action === 'set') places[email] = a.roots; return out({ roots: places[email] || [] }); }
   if (name === 'google_drive_filing_target') return out(fakeTarget(email, a));
-  if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
+  if (name === 'google_drive_get_file_metadata' && !drive[a.fileId]) throw new Error('drive_get_file_metadata Fehler 404: File not found');
+  if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, parents: [drive[a.fileId].parent], name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
   if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
   if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
-  if (name === 'google_drive_pdfBytes') return out({ base64: (drive[a.fileId].pdf || Buffer.from(`%PDF-1.4 ${a.fileId}`)).toString('base64'), mimeType: String(drive[a.fileId].mime).startsWith('image/') ? drive[a.fileId].mime : 'application/pdf' });
+  if (name === 'google_drive_pdfBytes') { const all = bytesOf(a.fileId); const part = a.length ? all.subarray(a.offset, a.offset + a.length) : all; return out({ base64: part.toString('base64'), size: all.length, ...(drive[a.fileId].native ? {} : { offset: a.offset }), md5: drive[a.fileId].md5, mimeType: String(drive[a.fileId].mime).startsWith('image/') ? drive[a.fileId].mime : 'application/pdf' }); }
+  if (name === 'google_drive_uploadLarge') return out(fakeLarge(a));
   if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64'), mime: a.mimeType, text: fx.textFor[a.fileName] }; if (fx.loseAnswer) { fx.loseAnswer = false; throw Object.assign(new Error('Antwort verloren'), { name: 'TimeoutError' }); } /* the file arrived, the answer did not */ return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
-  if (name === 'google_files_text' && fx.textOverride) return out(fx.textOverride); // a converted photo has bytes the fake cannot read
-  if (name === 'google_files_text') { const f = Object.values(drive).find((x) => x.pdf && x.pdf.toString('base64') === a.base64); return out(f?.text || `Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`); }
+  if (name === 'google_files_text' && fx.textOverride) return out(typeof fx.textOverride === 'function' ? fx.textOverride(a) : fx.textOverride); // a converted photo has bytes the fake cannot read
+  if (name === 'google_files_text') { const bytes = a.fileId ? bytesOf(a.fileId) : Buffer.from(a.base64, 'base64'); const f = a.fileId ? drive[a.fileId] : Object.values(drive).find((x) => x.pdf?.equals(bytes)); return out(f?.text || `Text von ${bytes.subarray(9, 200).toString()}`); }
   if (name === 'google_drive_move_file') { drive[a.fileId].parent = a.newParentId; return out('ok'); }
   if (name === 'google_drive_rename_file') { drive[a.fileId].name = a.name; return out('ok'); }
   throw new Error(`unbekannt ${name}`);

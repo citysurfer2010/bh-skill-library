@@ -82,6 +82,9 @@ test('API: finance rights, same origin, partner taken from the contacts app with
     assert.deepEqual(units.map((u) => u.label), ['Musterstraße 3a, WE 27', 'Musterstraße 3a, WE 28']);
     assert.equal((await (await t.call(`/api/external/units/match?place=${encodeURIComponent('Musterstraße 3a, Wohnung 27')}`, ext)).json()).unit.unit_key, 'k27');
     assert.equal((await (await t.call(`/api/external/units/match?place=${encodeURIComponent('Musterstraße 3a')}`, ext)).json()).unit, null);
+    const flat = async (place) => (await (await t.call(`/api/external/units/match?place=${encodeURIComponent(place)}`, ext)).json()).unit?.unit_key || null;
+    for (const p of ['Wohnung Nr. 27', 'Whg.-Nr. 27', 'Einheit Nr. 27', 'WE-Nr.: 27', 'WE 0027']) assert.equal(await flat(`Musterstraße 3a, ${p}`), 'k27', p);
+    assert.equal(await flat('Musterstraße 3a, Nutzeinheit 99'), null);
     assert.equal((await t.call('/api/external/units')).status, 401);
   } finally { await t.close(); cs.close(); delete process.env.BH_ACT_AS_FILE; delete process.env.BH_CONTACTS_URL; }
 });

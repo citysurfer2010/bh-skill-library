@@ -5,7 +5,7 @@
  *  - a file in a drop folder without a document: its name prefix (the content key) names the placeholder it belongs to, then it is processed like any file of that channel;
  *    without any placeholder (an old case) it becomes a document of its own (mail: a mail document, never handed to finance, mail-fields.js; upload: channel upload).
  *  - at most 5 files per run (result.left = more are waiting, the caller runs again). The person's lock is taken per file; a file whose turn finds the person's run going waits (result.busy).
- *  - an error row of such a file (a part, a reading that failed) is tried again by the same step.
+ *  - an error row of such a file (a part, a reading that failed) is tried again by the same step (not with `fresh`, see drop-queue.js).
  *  - a placeholder older than 24 hours without a file goes to „Zu prüfen“: the file did not arrive.
  */
 const { getDb } = require('./db');
@@ -32,12 +32,13 @@ async function one(email, user, wm, f, src, result) {
     const known = documents.byDrive(f.id);
     if (known && known.status !== 'error') return true;
     const mine = known || documents.pendingByKey(email, /^([0-9a-f]{16})_/.exec(f.name)?.[1], src.kind); // handle() takes a placeholder over by the name prefix
-    await intake.handle(user, wm, f, result, src.defaults(f, !!mine));
+    await intake.handle(user, wm, f, result, src.defaults(f, src.kind === 'mail' ? !!mine?.mail_id : !!mine));
     return true;
   } finally { intake.active.delete(email); }
 }
 
-async function run(email) {
+/** fresh: only files that were never tried (the rounds right after a hand-over) */
+async function run(email, { fresh = false } = {}) {
   const w = intake.watchOf(email); const result = {};
   const has = getDb().prepare("SELECT 1 FROM documents WHERE owner = ? AND (mail_id <> '' OR channel = 'upload') LIMIT 1").get(email);
   if (!w?.inbox_id || !has) return result;
@@ -56,6 +57,7 @@ async function run(email) {
         for (const f of (list.files || []).filter((x) => x.mimeType !== drop.FOLDER)) {
           const known = documents.byDrive(f.id);
           if (known && known.status !== 'error') continue;
+          if (fresh && known?.tries) continue;
           if (handled >= MAX_FILES) { result.left = true; break; } // the rest at the next round
           if (!(await one(email, user, wm, f, src, result))) break;
           handled += 1;

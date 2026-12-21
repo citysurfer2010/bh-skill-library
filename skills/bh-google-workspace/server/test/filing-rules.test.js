@@ -89,3 +89,8 @@ test('places: limits of the list and of the id, label cut, file readable only by
   assert.equal(r.roots[0].label.length, 120);
   assert.equal(fs.statSync(require('../lib/drive-places.js').FILE()).mode & 0o777, 0o600);
 });
+
+test('the Heizkostenabrechnung of a flat goes where its Hausgeld statement goes (21.12.2026)', () => {
+  assert.match(KINDS.hausgeld.what, /Heizkostenabrechnung/);
+  assert.deepEqual(KINDS.hausgeld.path.map((l) => l.make), ['01_Objektunterlagen', '03_Hausgeldabrechnungen, Wirtschaftspläne']);
+});

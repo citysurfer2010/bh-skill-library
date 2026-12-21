@@ -96,6 +96,8 @@ app.use(errorPage.errorHandler);
 if (require.main === module) {
   getDb();
   // The inbox: every minute a look whether someone is due (intake.tick decides).
+  require('./lib/recovery').interrupted(); // processing cut off by the restart
+  require('./lib/drop-queue').resume(); // files handed over before a restart
   const timer = setInterval(() => require('./lib/intake').tick().catch((e) => console.error('[dms] Eingang:', e.message)), 60_000); timer.unref();
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });

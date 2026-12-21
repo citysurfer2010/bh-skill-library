@@ -17,7 +17,7 @@ const TEXT = { title: 200, subject: 160, summary: 1000, sender_name: 160, sender
 const CENTS = ['net_cents', 'tax_cents', 'gross_cents', 'labor_cents'];
 const DATES = ['doc_date', 'due_on', 'period_from', 'period_to'];
 const TITLE_KEYS = ['doc_type', 'main_cat', 'subject', 'invoice_no', 'contract_no', 'sender_name', 'period_from', 'period_to', 'tax_year'];
-const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual', 'file_name_manual', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part', 'origin_key'];
+const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual', 'file_name_manual', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part', 'mail_payment', 'mail_own_scan', 'origin_key'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const numberOf = (id) => `D${String(id).padStart(6, '0')}`;

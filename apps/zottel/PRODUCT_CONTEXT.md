@@ -34,5 +34,6 @@ _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 <!-- 21.12.2026: Rechnungen erkennen (Posteingang + Drive-Ordner → Finanzen/Zahlungen), siehe skills/bh-zottel/BUSINESS_LOGIC.md -->
 | Datum | Was | Warum |
 |-------|-----|-------|
-| 21.12.2026 | Rechnungs-Mails: Anhänge zusätzlich ans DMS (Kanal E-Mail) | Matti: Gmail-Rechnungen auch ins DMS |
+| 21.12.2026 | Jede Mail mit Anhang wird für das DMS geprüft; Gmail-Labels „DMS/Abgelegt“, „DMS/Zu prüfen“ (Rückmeldung) und „DMS/Ablegen“ (Auftrag); ersetzt „nur Rechnungsmails“ | Matti: jede E-Mail ins DMS, im Zweifel ablegen; eigene Scans immer |
+| 21.12.2026 | „Immer ablegen von“ (Scanner- oder Firmenadresse) und „Doch ablegen“ | Scans kommen nicht von der Adresse des Kontos; ein Dateiname allein wäre ein Einfallstor |
 |       |     |       |

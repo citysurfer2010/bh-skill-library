@@ -12,6 +12,7 @@ const letterPost = require('./letter-post');
 const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
 const driveNames = require('./drive-names');
+const { chatProblem } = require('./mail-labels');
 const { LOCAL_TOOLS } = require('./agent-tools');
 
 const RESULT_LIMIT = 16 * 1024;
@@ -139,7 +140,7 @@ async function runCall(chat, email, call) {
   if (attachmentFile.isInternal(name)) return { content: 'Fehler: Mail-Anhänge in Drive ablegen geht mit file_attachment.', name };
   if (letterPost.isInternal(name)) return { content: 'Fehler: Briefe per Post gehen nur mit post_letter (driveFileId des Briefs).', name };
   if (browserForm.isInternal(name)) return { content: 'Fehler: Absenden geht nur mit submit_form (mit Karte), Dateien mit form_upload; Bildschirmfotos macht Zottel selbst.', name };
-  const problem = await problemWith(email, name, args.arguments);
+  const problem = chatProblem(name, toolArgs) || await problemWith(email, name, args.arguments);
   if (problem) return { content: problem, name: name || fn };
   if (!knownPage(chat, name, toolArgs)) return { content: UNKNOWN_PAGE, name };
   if (browserForm.isFree(name)) {

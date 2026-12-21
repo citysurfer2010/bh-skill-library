@@ -67,9 +67,20 @@ function snapshot() {
 const renderTitle = (doc, over = {}) => templates.render(over.title_tpl || resolve(doc.main_cat, doc.doc_type).title_tpl.value, doc);
 const renderFile = (doc, over = {}) => templates.render(over.file_tpl || resolve(doc.main_cat, doc.doc_type).file_tpl.value, doc, { file: true });
 
+// Types added after the first seed get their start value once of their own; a row a person has is left alone
+const LATER = ['immobilien/heating_costs'];
+function seedLater(conn) {
+  for (const key of LATER) {
+    const mark = `name_templates_seed:${key}`;
+    if (conn.prepare('SELECT 1 FROM meta WHERE key = ?').get(mark)) continue;
+    conn.prepare("INSERT OR IGNORE INTO name_templates (scope, key, title_tpl, file_tpl, updated_by, updated_at) VALUES ('doc_type', ?, ?, NULL, 'system', ?)").run(key, YEAR_TITLE, nowIso());
+    conn.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(mark, nowIso());
+  }
+}
+
 /** Start values, once (a level a person emptied later stays empty). Year documents get the year, invoices the service. */
 function seed(conn) {
-  if (conn.prepare("SELECT 1 FROM meta WHERE key = 'name_templates_seed'").get()) return;
+  if (conn.prepare("SELECT 1 FROM meta WHERE key = 'name_templates_seed'").get()) return seedLater(conn);
   const ins = conn.prepare('INSERT OR IGNORE INTO name_templates (scope, key, title_tpl, file_tpl, updated_by, updated_at) VALUES (?, ?, ?, NULL, ?, ?)');
   ins.run('default', '', BUILTIN.title_tpl, 'system', nowIso());
   conn.prepare("UPDATE name_templates SET file_tpl = ? WHERE scope = 'default' AND key = ''").run(BUILTIN.file_tpl);
@@ -78,6 +89,7 @@ function seed(conn) {
     if (invoice || year) ins.run('doc_type', keyOf(category, code), invoice ? INVOICE_TITLE(year ? YEAR_TITLE : BUILTIN.title_tpl) : YEAR_TITLE, 'system', nowIso());
   }
   conn.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('name_templates_seed', ?)").run(nowIso());
+  seedLater(conn);
 }
 
 module.exports = { BUILTIN, snapshot, resolve, save, rows, rowOf, checkLevel, renderTitle, renderFile, seed, FIELDS };

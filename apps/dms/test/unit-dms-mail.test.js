@@ -13,6 +13,8 @@ const split = require('../lib/split');
 const documents = require('../lib/documents');
 const cleanup = require('../lib/mail-cleanup'); // mail files are not in the inbox: leftovers are taken up there, not by the folder run
 const linkDetect = require('../lib/link-detect');
+const queue = require('../lib/drop-queue');
+queue.retry.ms = 20;
 
 const { drive, seen, calls, json } = fx;
 before(fx.setup); after(fx.teardown);
@@ -26,8 +28,11 @@ const ref = (id, content = id) => `gmail:msg${id}:${key(content)}`;
 const mailFolder = () => Object.entries(drive).find(([, f]) => f.name === 'Mail' && f.parent === 'INBOX00001')?.[0];
 const body = (id, over = {}) => ({ file: { name: `${id}.pdf`, mime: 'application/pdf', base64: pdf(id) }, source_ref: ref(id),
   mail: { subject: 'Rechnung Heizungswartung', from: 'Muster Heizung GmbH <rechnung@beispiel.de>', url: `https://mail.google.com/mail/?authuser=erika%40beispiel.de#all/msg${id}` }, ...over });
-const send = (b, headers = { 'x-act-as-secret': SECRET, 'x-act-as-email': ME, 'x-act-as-role': 'admin' }) =>
-  fetch(`${fx.t.base}/api/external/documents`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(b) });
+// the answer comes as soon as the file is in Drive; the helper also waits for the work in the background
+const send = async (b, headers = { 'x-act-as-secret': SECRET, 'x-act-as-email': ME, 'x-act-as-role': 'admin' }) => {
+  const r = await fetch(`${fx.t.base}/api/external/documents`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(b) });
+  await queue.settled(ME); return r;
+};
 const uploads = () => calls.filter(([n]) => n === 'google_drive_upload_file').length;
 const doc = (n) => json(`/api/documents/${n}`);
 fx.ANSWERS.m1 = { category: 'immobilien', doc_type: 'invoice', subject: 'Heizungswartung', sender: 'Muster Heizung GmbH', sender_iban: 'DE02 1203 0000 0000 2020 51', date: '2026-11-03', invoice_no: 'R-90', gross: '119,00', units: ['Musterstraße 1, Wohnung 10'], to_pay: true };
@@ -66,7 +71,7 @@ test('Eingabe: Dateityp, Inhalt, Base64, Größe, Bezug, Mail-Link, Zahlungsnumm
 test('Anhang mit Zahlung von Zottel: ins Drive, sofort abgelegt, Kanal E-Mail, Link zur Mail, nie an die Finanzen', async () => {
   const r = await send(body('m1', { payment_id: 77 }));
   assert.equal(r.status, 201); const out = await r.json();
-  assert.equal(out.problem, undefined); assert.match(out.number, /^D\d{6}$/); assert.equal(out.duplicate, false); assert.equal(out.status, 'filed');
+  assert.equal(out.problem, undefined); assert.match(out.number, /^D\d{6}$/); assert.equal(out.duplicate, false); assert.equal(out.status, 'working');
   const up = calls.find(([n]) => n === 'google_drive_upload_file'); assert.equal(up[1].parentId, mailFolder(), 'into „DMS Eingang/Mail“, never the inbox itself'); assert.notEqual(up[1].parentId, 'INBOX00001'); assert.equal(up[1].fileName, `${key('m1')}_m1.pdf`);
   const d = await doc(out.number);
   assert.equal(d.channel, 'mail'); assert.equal(d.channel_label, 'E-Mail'); assert.equal(d.source_ref, ref('m1')); assert.equal(d.mail_id, 'msgm1'); assert.equal(d.mail_part, ref('m1'));
@@ -129,19 +134,21 @@ test('Stapel aus einer Mail: Teile erben Kanal, Mail und „gesendet“; scheite
 test('Einzeldatei: wirft das Verknüpfen, bleibt die Zeile „gesendet“, nichts geht an die Finanzen', async () => {
   const real = linkDetect.attach; linkDetect.attach = async () => { throw new Error('Verknüpfen kaputt'); };
   let out; try { out = await (await send(body('m7'))).json(); } finally { linkDetect.attach = real; }
-  assert.equal(out.status, 'error'); assert.equal(seen.finance.length, 0);
-  const row = await doc(out.number); assert.equal(row.channel, 'mail'); assert.equal(row.finance_sent, 1); assert.equal(row.mail_id, 'msgm7');
+  assert.equal(seen.finance.length, 0);
+  const row = await doc(out.number); assert.equal(row.status, 'error'); assert.equal(row.channel, 'mail'); assert.equal(row.finance_sent, 1); assert.equal(row.mail_id, 'msgm7');
   await cleanup.run(ME); await cleanup.run(ME);
   const fin = await doc(out.number); assert.notEqual(fin.status, 'error', fin.problem); assert.equal(seen.finance.length, 0);
 });
 
-test('Laufender Durchgang: die Übergabe wartet nicht dazwischen, sondern meldet 409', async () => {
+test('Laufender Durchgang: die Übergabe wird angenommen und erst danach verarbeitet', async () => {
   drive.e2 = { name: 'langsam.pdf', parent: 'INBOX00001' }; fx.ANSWERS.e2 = { category: 'sonstiges_main', doc_type: 'correspondence', subject: 'Langsam', sender: 'Absender Beispiel', date: '2026-12-07' };
+  fx.ANSWERS.m9 = { ...fx.ANSWERS.m1, invoice_no: 'R-m9', subject: 'Während des Laufs' };
   fx.chatDelay = 150;
   const run = json('/api/watch/run', { method: 'POST' });
   await new Promise((r) => setTimeout(r, 30));
-  const busy = await send(body('m9')); assert.equal(busy.status, 409);
-  await run; fx.chatDelay = 0; assert.equal(drive.e2.parent !== 'INBOX00001', true);
+  const busy = await send(body('m9')); assert.equal(busy.status, 201); const { number } = await busy.json();
+  await run; await queue.settled(ME); fx.chatDelay = 0; assert.equal(drive.e2.parent !== 'INBOX00001', true);
+  await cleanup.run(ME); assert.equal((await doc(number)).status, 'filed'); assert.equal(seen.finance.length, 0);
 });
 
 test('Upload-Antwort verloren: die Datei liegt im Mail-Ordner, die Wiederholung ordnet sie zu, kein zweiter Upload, keine Finanzen', async () => {
@@ -189,8 +196,8 @@ test('Aufräumschritt: Datei mit Platzhalter wird zugeordnet, Datei ohne Platzha
 test('Lesefehler: das Dokument bleibt als Fehlerzeile im Kanal E-Mail, der Ordnerdurchgang holt es nach', async () => {
   fx.ANSWERS.m5 = { ...fx.ANSWERS.m1, invoice_no: 'R-93', subject: 'Reparatur' }; fx.chatFail.add('m5');
   const out = await (await send(body('m5'))).json();
-  assert.equal(out.status, 'error'); assert.equal(out.duplicate, false);
-  const row = await doc(out.number); assert.equal(row.channel, 'mail'); assert.equal(row.mail_subject, 'Rechnung Heizungswartung'); assert.equal(row.finance_sent, 1);
+  assert.equal(out.duplicate, false);
+  const row = await doc(out.number); assert.equal(row.status, 'error'); assert.equal(row.channel, 'mail'); assert.equal(row.mail_subject, 'Rechnung Heizungswartung'); assert.equal(row.finance_sent, 1);
   assert.equal((await (await send(body('m5'))).json()).duplicate, true); // Zottel's retry makes nothing new
   fx.chatFail.delete('m5'); const r = await cleanup.run(ME);
   assert.equal(r.filed, 1); assert.equal((await doc(out.number)).status, 'filed'); assert.equal(seen.finance.length, 0);

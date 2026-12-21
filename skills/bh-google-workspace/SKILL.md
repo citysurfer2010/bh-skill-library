@@ -7,7 +7,7 @@ description: Gmail, Google Drive, Docs, Sheets, Slides, Kalender und Chat des ei
 
 ## Zweck
 
-Direkter Zugriff auf die Google-APIs ueber den MCP-Server `bh-google-workspace` hinter dem zentralen Gateway (93 Werkzeuge,
+Direkter Zugriff auf die Google-APIs ueber den MCP-Server `bh-google-workspace` hinter dem zentralen Gateway (114 Werkzeuge,
 Node.js ohne Fremdpakete). Jeder User arbeitet mit dem eigenen Konto, die Anmeldung liegt je User auf dem Gateway.
 
 In opencode tragen die Werkzeuge das Praefix `google_` und `_` statt Punkt, aus `gmail.search` wird `google_gmail_search`.
@@ -36,7 +36,7 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 | Tabellen lesen oder schreiben | `sheets.*` |
 | Termine pruefen oder anlegen | `calendar.*` |
 
-## Tool-Referenz (93 Tools)
+## Tool-Referenz (114 Tools)
 
 ### Anmeldung
 
@@ -50,7 +50,7 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 
 | Tool | Zweck |
 |---|---|
-| `files.text` | Text einer mitgegebenen Datei (base64), für Uploads aus Apps. Speichert nichts. |
+| `files.text` | Text einer mitgegebenen Datei (base64), für Uploads aus Apps. Speichert nichts. `fromPage` liest weiter, `format: "json"` liefert `{text,totalPages,nextPage}`. |
 | `gmail.saveToDrive` | Legt einen Mail-Anhang direkt in einen Drive-Ordner (ohne Umweg über den Chat). `check: true` prüft nur Anhang, Ordnerpfad und gleichen Namen. |
 | `gmail.attachmentText` | Liest den Text in den Anhängen einer Mail: PDF (Scans mit Texterkennung), Bilder, Word, Excel, Text. |
 | `gmail.createDraft` | Erstellt einen E-Mail-Entwurf. Mit `replyToMessageId` als Antwort im Mailverlauf, mit Zitat. |
@@ -59,7 +59,10 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 | `gmail.thread` | Liest einen ganzen Mailverlauf in einem Aufruf (neueste zuerst, ohne Zitate, mit Anhängen). Statt einzelner `gmail.get`. |
 | `gmail.listLabels` | Listet alle Gmail-Labels auf. |
 | `gmail.modify` | Ändert Labels einer Gmail-Nachricht (z.B. |
-| `gmail.search` | Durchsucht Google Mail nach Nachrichten. |
+| `gmail.search` | Durchsucht Google Mail nach Nachrichten. Weitere Treffer: letzte Zeile „Nächste Seite: <token>“, weiter mit `pageToken`. |
+| `drive.uploadLarge` | Nur für Apps: große Datei in Stücken nach Drive (start, part). |
+| `gmail.messagePdf` | Eine Mail als PDF (base64) mit Kopf, Anhangsliste und Text, ohne Skripte und externe Bilder. |
+| `gmail.setLabels` | Labels einer Mail nach Namen setzen und entfernen, fehlende anlegen (auch den Oberordner). |
 | `gmail.send` | Sendet eine E-Mail. Mit `replyToMessageId` als Antwort im Mailverlauf, mit Zitat. |
 | `gmail.sendDraft` | Sendet einen bestehenden E-Mail-Entwurf. |
 

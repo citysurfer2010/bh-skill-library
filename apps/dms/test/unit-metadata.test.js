@@ -25,7 +25,7 @@ const make = (extra = {}, owner = 'a@beispiel.de') => documents.create({ drive_i
 
 test('Dokumentarten: Startliste als Daten, je Kategorie gültig, Hand-Einträge bleiben', () => {
   const n = db.prepare('SELECT count(*) AS n FROM doc_types').get().n; assert.equal(n, docTypes.SEED.length);
-  assert.equal(docTypes.forCategory('immobilien').length, 18); assert.equal(docTypes.forCategory('gesundheit').length, 6);
+  assert.equal(docTypes.forCategory('immobilien').length, 19); assert.equal(docTypes.forCategory('gesundheit').length, 6);
   assert.ok(docTypes.valid('immobilien', 'hoa_statement')); assert.ok(!docTypes.valid('gesundheit', 'hoa_statement'));
   assert.equal(docTypes.labelOf('steuern', 'tax_assessment'), 'Steuerbescheid'); assert.equal(docTypes.get('gesundheit', 'doctor_invoice').confidential_default, 1);
   db.prepare("INSERT INTO doc_types (category, code, label) VALUES ('immobilien', 'custom_x', 'Eigene Art')").run();

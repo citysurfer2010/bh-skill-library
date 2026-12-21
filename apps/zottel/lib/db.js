@@ -76,10 +76,16 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS profiles (user_email TEXT PRIMARY KEY, setup_chat_id TEXT, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS invoice_watch (user_email TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL DEFAULT 'user', folder_id TEXT, folder_name TEXT, done_id TEXT, skip_id TEXT, last_run TEXT, last_result TEXT);
     CREATE TABLE IF NOT EXISTS invoice_seen (user_email TEXT NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL, outcome TEXT NOT NULL, payment_id INTEGER, tries INTEGER NOT NULL DEFAULT 1, at TEXT NOT NULL, PRIMARY KEY (user_email, source, ref));
+    CREATE TABLE IF NOT EXISTS mail_docs (user_email TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, asked INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, next_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_email, id));
+    CREATE INDEX IF NOT EXISTS idx_mail_docs_due ON mail_docs(next_at);
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.
   const has = (table, column) => conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
   if (!has('invoice_watch', 'photos_id')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN photos_id TEXT');
+  if (!has('invoice_watch', 'docs_run')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN docs_run TEXT');
+  if (!has('invoice_watch', 'docs_problem')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN docs_problem TEXT');
+  if (!has('invoice_watch', 'always_from')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN always_from TEXT');
+  if (!has('invoice_watch', 'docs_ok')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN docs_ok TEXT');
   if (!has('chats', 'kind')) conn.exec("ALTER TABLE chats ADD COLUMN kind TEXT NOT NULL DEFAULT 'chat'");
   if (!has('chats', 'unread')) conn.exec('ALTER TABLE chats ADD COLUMN unread INTEGER NOT NULL DEFAULT 0');
   if (!has('cards', 'hint')) conn.exec('ALTER TABLE cards ADD COLUMN hint TEXT');

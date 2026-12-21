@@ -15,7 +15,7 @@ const SEED = [
   ['immobilien', 'termination', 'Kündigung', 10, 0, 'none'], ['immobilien', 'handover_protocol', 'Übergabeprotokoll', 10, 0, 'none'],
   ['immobilien', 'meeting_invitation', 'Einladung Eigentümerversammlung', 10, 0, 'none'], ['immobilien', 'meeting_minutes', 'Protokoll Eigentümerversammlung', null, 0, 'none'],
   ['immobilien', 'hoa_statement', 'Hausgeldabrechnung', 10, 0, 'year'], ['immobilien', 'business_plan', 'Wirtschaftsplan', 10, 0, 'year'],
-  ['immobilien', 'operating_costs', 'Betriebskostenabrechnung', 10, 0, 'year'], ['immobilien', 'property_tax_notice', 'Grundsteuerbescheid', 10, 0, 'year'],
+  ['immobilien', 'operating_costs', 'Betriebskostenabrechnung', 10, 0, 'year'], ['immobilien', 'heating_costs', 'Heizkostenabrechnung', 10, 0, 'year'], ['immobilien', 'property_tax_notice', 'Grundsteuerbescheid', 10, 0, 'year'],
   ['immobilien', 'invoice', 'Rechnung', 10, 0, 'none'], ['immobilien', 'reminder', 'Mahnung', 10, 0, 'none'], ['immobilien', 'quote', 'Angebot', 10, 0, 'none'], ['immobilien', 'correspondence', 'Schriftverkehr', null, 0, 'none'],
   ['gesundheit', 'doctor_invoice', 'Arztrechnung', 10, 1, 'none'], ['gesundheit', 'prescription', 'Rezept', 10, 1, 'none'], ['gesundheit', 'medical_report', 'Befund', null, 1, 'none'],
   ['gesundheit', 'beihilfe_notice', 'Erstattungsbescheid Beihilfe', 10, 1, 'none'], ['gesundheit', 'insurer_refund', 'Erstattung PKV', 10, 1, 'none'], ['gesundheit', 'correspondence', 'Schriftverkehr', null, 1, 'none'],

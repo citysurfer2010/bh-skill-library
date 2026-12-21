@@ -20,6 +20,11 @@
 - Signatur (`lib/gmail-signature.js`, Matti 08.12.2026): Gmail hängt seine Signatur nur in der eigenen Oberfläche an, nicht bei Mails über die API. Deshalb hängen `gmail.send`, `gmail.createDraft` und `gmail.updateDraft` die Signatur des Standard-Absenders (`settings/sendAs`, Freigabe `gmail.modify` reicht) selbst unter den Text, bei Antworten vor das Zitat. Eine vom Modell getippte Signatur (Zeile `-- ` und alles darunter) fällt vorher weg; steht die Signatur schon im Text (geänderter Entwurf), kommt keine zweite. `signature: false` schaltet das ab. Ohne Signatur in Gmail oder bei Lesefehler geht die Mail unverändert raus.
 - Mail-Anhänge (`gmail.send`, `gmail.createDraft`, `gmail.updateDraft`) dürfen eine Drive-Datei sein (`driveFileId`): Google Docs, Tabellen und Präsentationen gehen als PDF raus, andere Dateien unverändert; je Datei höchstens 20 MB, zusammen 24 MB (Matti 08.12.2026).
 
+## Mail als Dokument und Labels (21.12.2026)
+
+- `gmail.messagePdf` baut das PDF über ein kurzlebiges Google Doc im Drive der Person und löscht genau dieses Dokument wieder. Mail-Inhalt ist Daten: HTML wird auf eine feste Tag-Liste neu aufgebaut, keine externen Bilder, Links nur http(s).
+- `gmail.setLabels` vergleicht Namen ohne Groß-/Kleinschreibung, rührt keine Gmail-Systemlabels an und ändert nur Labels (nie löschen, verschieben, als gelesen markieren). Freigabe `gmail.modify`.
+
 ## Immobilienordner in Drive (15.12.2026)
 
 Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integration.“ Jede Immobilie hat einen eigenen Ordner mit demselben nummerierten Aufbau. Diese Regeln stehen nur hier und im Code des Skills (`server/lib/filing-rules.js`); Apps (DMS, Zottel, Buddys) fragen sie über die Werkzeuge `drive_filing_rules` (Arten, Pfade, Namensregel) und `drive_filing_target` (der konkrete Ordner) ab und halten keine Kopie. Wo die Wurzelordner liegen, steht nur auf dem Server (`~/.config/bh-google-workspace/drive-places.json` je Login, Werkzeug `drive_places`), weil das Repo öffentlich ist.
@@ -44,7 +49,7 @@ Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integrat
 
 **Jahre:** Gibt es im Zielordner einen Jahresordner (`2026`), kommt das Dokument dort hinein. Sonst direkt in den Ordner; das Datum vorn im Dateinamen trägt das Jahr. `drive_filing_target` legt Jahres- und fehlende Unterordner nur mit `create: true` an, nur wenn die Person es will; sonst liest es nur. Ein Jahresordner wird nur unterhalb einer gefundenen Unterebene genommen, nie direkt im Immobilienordner; fehlt die Unterebene (und gibt es keinen Ausweichordner), landet das Dokument im Immobilienordner selbst.
 
-**Arten (`kind`):** `rechnung`, `kontoauszug`, `vertrag` (fehlt `03_Verträge`: `sonstiges`), `darlehen`, `darlehen_kontoauszug`, `notar`, `steuer`, `weg`, `etv_protokoll`, `hausgeld` (auch Wirtschaftsplan und Betriebskostenabrechnung der WEG), `teilungserklaerung`, `energieausweis`, `grundbuch`, `grundriss`, `grundsteuer`, `bilder`, `bewertung`, `mieter` (mit `tenant`), `sanierung`, `sonstiges`; Pfade und Stichworte je Art in `filing-rules.js`. Die Zuordnung einer Dokumentart eines Fachsystems zur Art bleibt dort (DMS: `lib/property-folders.js`, Zottel: das Modell wählt die Art).
+**Arten (`kind`):** `rechnung`, `kontoauszug`, `vertrag` (fehlt `03_Verträge`: `sonstiges`), `darlehen`, `darlehen_kontoauszug`, `notar`, `steuer`, `weg`, `etv_protokoll`, `hausgeld` (auch Wirtschaftsplan, Betriebskostenabrechnung der WEG und Heizkostenabrechnung des Messdienstes), `teilungserklaerung`, `energieausweis`, `grundbuch`, `grundriss`, `grundsteuer`, `bilder`, `bewertung`, `mieter` (mit `tenant`), `sanierung`, `sonstiges`; Pfade und Stichworte je Art in `filing-rules.js`. Die Zuordnung einer Dokumentart eines Fachsystems zur Art bleibt dort (DMS: `lib/property-folders.js`, Zottel: das Modell wählt die Art).
 
 **Treffer:** Der Immobilienordner muss eindeutig sein; bei keinem Treffer (`not_found`, mit Liste der vorhandenen) oder mehreren (`unclear`, mit Kandidaten) liefert `drive_filing_target` ein `problem`, nie einen geratenen Ordner. Ohne hinterlegte Wurzeln: `no_roots`.
 

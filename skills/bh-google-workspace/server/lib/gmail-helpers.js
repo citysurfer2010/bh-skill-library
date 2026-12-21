@@ -30,11 +30,29 @@ function formatMessage(msg) {
 }
 
 // Attachments of a message with their ids, so gmail.downloadAttachment can fetch them (23.11.2026: get showed none).
-function listAttachments(part, out = []) {
-  if (!part) return out;
-  if (part.filename && part.body?.attachmentId) out.push({ filename: part.filename, mimeType: part.mimeType || '', size: part.body.size || 0, attachmentId: part.body.attachmentId });
-  for (const p of part.parts || []) listAttachments(p, out);
-  return out;
+// Parts without a file name count too when they are a PDF or TIFF or sent as attachment (21.12.2026: they got lost without a trace);
+// unnamed embedded pictures and message texts that Gmail keeps as attachments do not.
+const UNNAMED = { 'application/pdf': 'pdf', 'image/tiff': 'tif' };
+const OTHER = { 'image/jpeg': 'jpg', 'image/png': 'png', 'message/rfc822': 'eml', 'text/plain': 'txt', 'text/calendar': 'ics' };
+function isUnnamedAttachment(part) {
+  if (part.filename || !part.body?.attachmentId) return false;
+  const disposition = (part.headers || []).find((h) => h.name.toLowerCase() === 'content-disposition')?.value || '';
+  return !!UNNAMED[String(part.mimeType).toLowerCase()] || /^\s*attachment\b/i.test(disposition);
+}
+function listAttachments(payload) {
+  const found = [];
+  const walk = (part) => {
+    if (!part) return;
+    if (part.body?.attachmentId && (part.filename || isUnnamedAttachment(part))) found.push(part);
+    for (const p of part.parts || []) walk(p);
+  };
+  walk(payload);
+  const unnamed = found.filter((p) => !p.filename);
+  return found.map((p) => {
+    const mime = String(p.mimeType || '').toLowerCase();
+    const number = unnamed.length > 1 ? ` ${unnamed.indexOf(p) + 1}` : '';
+    return { filename: p.filename || `Anhang${number}.${UNNAMED[mime] || OTHER[mime] || 'dat'}`, mimeType: p.mimeType || '', size: p.body.size || 0, attachmentId: p.body.attachmentId };
+  });
 }
 
 // RFC 2047: a raw non-ASCII header is read as Latin-1 by Gmail ("„getrennt“" became mojibake in the subject,
@@ -79,4 +97,4 @@ function encodeEmailWithAttachments(headers, body, attachments, bodyType = 'text
   return Buffer.from(lines.join('\r\n')).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-module.exports = { decodeBase64Url, extractBody, formatMessage, listAttachments, encodeEmail, encodeEmailWithAttachments, encodeHeaderValue };
+module.exports = { decodeBase64Url, extractBody, formatMessage, listAttachments, isUnnamedAttachment, encodeEmail, encodeEmailWithAttachments, encodeHeaderValue };

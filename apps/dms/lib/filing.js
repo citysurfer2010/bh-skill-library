@@ -18,7 +18,8 @@ const clean = (s) => templates.safe(s);
 
 /** The flat or building a document is about (first link), as text for names and for finding the property folder */
 const placeOf = (d) => ((d.links || []).find((l) => l.kind === 'unit' && l.label) || (d.links || []).find((l) => l.kind === 'building' && l.label))?.label || '';
-const yearOf = (d) => String(d.tax_year || (d.doc_date || d.received_at || '').slice(0, 4));
+/** The folder year: a yearly statement belongs to the year its period ends, whatever tax year or date it carries */
+const yearOf = (d) => String((docTypes.get(d.main_cat, d.doc_type)?.period_kind === 'year' && d.period_to?.slice(0, 4)) || d.tax_year || (d.doc_date || d.received_at || '').slice(0, 4));
 
 /** From the file template of the document's level (lib/name-templates.js): Drive-safe, at most 150 characters before the extension */
 const fileName = (d, ext = 'pdf') => `${nameTemplates.renderFile(d)}.${ext}`;

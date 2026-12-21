@@ -15,8 +15,8 @@ async function readOne(messageId, a) {
   const r = await gapiJSON('GET', `${USERS}/messages/${encodeURIComponent(messageId)}/attachments/${a.attachmentId}`);
   if (r.status !== 200 || !r.data?.data) return `Nicht lesbar (Status ${r.status}).`;
   try {
-    const { text, how } = await fileText(Buffer.from(r.data.data, 'base64url'), { name: a.filename, mime: a.mimeType });
-    return text ? `(${how})\n${text}` : 'Kein Text gefunden.';
+    const { text, how, nextPage } = await fileText(Buffer.from(r.data.data, 'base64url'), { name: a.filename, mime: a.mimeType });
+    return text ? `(${how}${nextPage ? `, Seiten ab ${nextPage} nicht gelesen` : ''})\n${text}` : 'Kein Text gefunden.';
   } catch (e) { return `Nicht lesbar: ${e.message}`; }
 }
 

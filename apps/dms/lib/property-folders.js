@@ -9,7 +9,7 @@ const gateway = require('./gateway');
 /** document type (doc-types.js, Immobilien) → kind of the filing rules; unlisted types go to „sonstiges“ */
 const DOC_KIND = { purchase_contract: 'notar', land_register: 'grundbuch', declaration_of_division: 'teilungserklaerung', rental_agreement: 'mieter', rental_amendment: 'mieter', rent_adjustment: 'mieter',
   termination: 'mieter', handover_protocol: 'mieter', meeting_invitation: 'etv_protokoll', meeting_minutes: 'etv_protokoll', hoa_statement: 'hausgeld', business_plan: 'hausgeld',
-  operating_costs: 'hausgeld', property_tax_notice: 'grundsteuer', invoice: 'rechnung', quote: 'rechnung', correspondence: 'sonstiges' };
+  operating_costs: 'hausgeld', heating_costs: 'hausgeld', property_tax_notice: 'grundsteuer', invoice: 'rechnung', quote: 'rechnung', correspondence: 'sonstiges' };
 const kindOf = (docType) => DOC_KIND[docType] || 'sonstiges';
 
 /** → { id, path, property: { key, label } } | { problem } ; kind = kindOf(doc_type), year = "2026". The person's roots are kept by the skill (google_drive_places). */

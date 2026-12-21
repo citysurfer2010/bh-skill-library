@@ -19,9 +19,15 @@ async function arrived(email, folderId, key) {
   return (list.files || []).find((f) => f.mimeType !== FOLDER && f.name.startsWith(`${key}_`) && !documents.byDrive(f.id)) || null;
 }
 
+const making = new Map(); // two hand-overs at once must not make the folder twice: a file in the second one would never be seen
+
 /** fn(folderId) in the sub-folder `name` of the person's inbox; if Drive says the folder is gone (deleted by hand), the remembered id goes and the folder is made again, once. */
 async function inSubfolder(email, w, name, fn) {
-  const get = () => filing.ensure(email, w.inbox_id, [name], `I:${w.inbox_id}`);
+  const get = () => {
+    const k = `${email}/${w.inbox_id}/${name}`;
+    if (!making.has(k)) making.set(k, filing.ensure(email, w.inbox_id, [name], `I:${w.inbox_id}`).finally(() => making.delete(k)));
+    return making.get(k);
+  };
   try { return await fn(await get()); } catch (e) {
     if (!/404|not ?found|nicht gefunden/i.test(e.message)) throw e;
     getDb().prepare('DELETE FROM folders WHERE user_email = ? AND path = ?').run(email, `I:${w.inbox_id}/${name}`);
