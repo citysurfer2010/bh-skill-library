@@ -153,6 +153,7 @@ function migrate(conn) {
   const newKind = !payCols.includes('kind');
   if (newKind) conn.exec('ALTER TABLE payments ADD COLUMN kind TEXT REFERENCES invoice_kinds(code) ON DELETE SET NULL');
   if (!payCols.includes('person')) conn.exec("ALTER TABLE payments ADD COLUMN person TEXT NOT NULL DEFAULT ''");
+  if (!payCols.includes('unit_key')) conn.exec('ALTER TABLE payments ADD COLUMN unit_key TEXT REFERENCES estate_units(unit_key) ON DELETE SET NULL');
   require('./invoice-kinds').seed(conn);
   // Once, when kinds arrive: invoices already there get their kind by keywords (and their claims).
   if (newKind) {

@@ -70,7 +70,7 @@ window.FinPaymentDetail = (() => {
     }).join('')}</div>`;
   }
 
-  const top = (p) => `${warning(p)}${qrBlock(p)}${sourceLine(p)}`;
+  const top = (p) => `${warning(p)}${qrBlock(p)}${sourceLine(p)}${p.unit_key ? `<p class="fin-hint">Immobilie: ${esc(p.unit_key)}</p>` : ''}`;
   // Work first when something is missing: the fields come right under the warning, paying comes after.
   const body = (p, claimsFirst) => (claimsFirst && p.claims
     ? `${FinClaimBlock.html(p)}<div class="fin-pay-top" data-top>${top(p)}</div>${statusBlock(p)}${form(p)}` // opened from Krankenkasse: handing in comes first

@@ -28,6 +28,11 @@ function fields(input, partial) {
     if (v && !iban.valid(v)) throw fail('Die IBAN stimmt nicht (Prüfziffer)');
     out.iban = v;
   }
+  if (input.unit_key !== undefined) { // the flat of a property invoice (estate_units)
+    const u = String(input.unit_key || '');
+    if (u && !getDb().prepare('SELECT 1 FROM estate_units WHERE unit_key = ?').get(u)) throw fail('Wohnung unbekannt');
+    out.unit_key = u || null;
+  }
   if (input.kind !== undefined) {
     const k = String(input.kind || '');
     if (k && !require('./invoice-kinds').exists(k)) throw fail('Art unbekannt');
@@ -107,7 +112,7 @@ function update(id, input) {
   // A new patient goes into the Verwendungszweck too, unless the reference was changed by hand in the same step.
   if (f.person && !('reference' in f)) {
     const before = get(id); const { purpose } = require('./payment-extract');
-    if (before) { const base = before.person ? String(before.reference || '').replace(before.person, '').trim() : before.reference; f.reference = purpose(base, f.person); }
+    if (before) { const base = before.person ? String(before.reference || '').replace(`, ${before.person}`, '').replace(before.person, '').trim() : before.reference; f.reference = purpose(base, f.person); }
   }
   const keys = Object.keys(f); if (!keys.length) return !!get(id);
   const ok = getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;

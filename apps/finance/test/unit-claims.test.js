@@ -71,16 +71,22 @@ test('reading: the model names kind and patient; a dentist without the model sti
   assert.equal(extract.normalize('{"payee":"Stadtwerke"}').fields.kind, null);
   // Verwendungszweck names the patient, else the topic
   assert.equal(n.fields.reference, 'Max Mustermann');
-  assert.equal(extract.normalize('{"invoice_no":"Z-9","person":"Erika Mustermann"}').fields.reference, 'Rechnung Z-9 Erika Mustermann');
-  assert.equal(extract.normalize('{"reference":"KD 4711","topic":"Stromabschlag"}').fields.reference, 'KD 4711 Stromabschlag');
+  assert.equal(extract.normalize('{"invoice_no":"Z-9","person":"Erika Mustermann"}').fields.reference, 'Rechnung Z-9, Erika Mustermann');
+  assert.equal(extract.normalize('{"reference":"KD 4711","topic":"Stromabschlag"}').fields.reference, 'KD 4711, Stromabschlag');
   assert.equal(extract.normalize('{"reference":"RE 1 Erika Mustermann","person":"Erika Mustermann"}').fields.reference, 'RE 1 Erika Mustermann');
   assert.equal(extract.purpose('x'.repeat(140), 'Max').length, 140);
+  // property invoices name the flat; one of ours is written the way the app knows it and linked
+  getDb().prepare("INSERT OR IGNORE INTO estate_units (unit_key, address, unit) VALUES ('39104, Musterstadt, Beispielstraße 3a – WE 10', '39104, Musterstadt, Beispielstraße 3a', 'WE 10')").run();
+  const h = extract.normalize('{"invoice_no":"H-1","topic":"Heizungswartung","property":"Wohnung 10, Beispielstraße 3a, Musterstadt"}').fields;
+  assert.deepEqual([h.reference, h.unit_key], ['Rechnung H-1, Heizungswartung, WE 10, Beispielstraße 3a, Musterstadt', '39104, Musterstadt, Beispielstraße 3a – WE 10']);
+  const o = extract.normalize('{"invoice_no":"H-2","property":"Haus am See 1, Irgendwo"}').fields;
+  assert.deepEqual([o.reference, o.unit_key], ['Rechnung H-2, Haus am See 1, Irgendwo', null]);
 });
 
 test('a patient set later moves into the Verwendungszweck, a changed patient replaces the old one', () => {
   const id = make({ kind: 'medical', reference: 'Rechnung Z-77' });
-  payments.update(id, { person: 'Erika Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77 Erika Mustermann');
-  payments.update(id, { person: 'Max Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77 Max Mustermann');
+  payments.update(id, { person: 'Erika Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77, Erika Mustermann');
+  payments.update(id, { person: 'Max Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77, Max Mustermann');
   payments.update(id, { person: 'Erika Mustermann', reference: 'Von Hand' }); assert.equal(payments.get(id).reference, 'Von Hand');
 });
 
