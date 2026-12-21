@@ -69,6 +69,19 @@ test('reading: the model names kind and patient; a dentist without the model sti
   assert.deepEqual([n.fields.kind, n.fields.person], ['medical', 'Max Mustermann']);
   assert.equal(extract.normalize('{"payee":"Zahnarztpraxis Muster","kind":"nonsense"}').fields.kind, 'medical');
   assert.equal(extract.normalize('{"payee":"Stadtwerke"}').fields.kind, null);
+  // Verwendungszweck names the patient, else the topic
+  assert.equal(n.fields.reference, 'Max Mustermann');
+  assert.equal(extract.normalize('{"invoice_no":"Z-9","person":"Erika Mustermann"}').fields.reference, 'Rechnung Z-9 Erika Mustermann');
+  assert.equal(extract.normalize('{"reference":"KD 4711","topic":"Stromabschlag"}').fields.reference, 'KD 4711 Stromabschlag');
+  assert.equal(extract.normalize('{"reference":"RE 1 Erika Mustermann","person":"Erika Mustermann"}').fields.reference, 'RE 1 Erika Mustermann');
+  assert.equal(extract.purpose('x'.repeat(140), 'Max').length, 140);
+});
+
+test('a patient set later moves into the Verwendungszweck, a changed patient replaces the old one', () => {
+  const id = make({ kind: 'medical', reference: 'Rechnung Z-77' });
+  payments.update(id, { person: 'Erika Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77 Erika Mustermann');
+  payments.update(id, { person: 'Max Mustermann' }); assert.equal(payments.get(id).reference, 'Rechnung Z-77 Max Mustermann');
+  payments.update(id, { person: 'Erika Mustermann', reference: 'Von Hand' }); assert.equal(payments.get(id).reference, 'Von Hand');
 });
 
 test('page API: kinds with open count, claims, people; finance rights and same origin', async () => {

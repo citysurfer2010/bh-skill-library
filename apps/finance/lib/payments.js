@@ -104,6 +104,11 @@ function update(id, input) {
     const left = (get(id)?.uncertain || []).filter((k) => !(k in f));
     f.uncertain = JSON.stringify(left);
   }
+  // A new patient goes into the Verwendungszweck too, unless the reference was changed by hand in the same step.
+  if (f.person && !('reference' in f)) {
+    const before = get(id); const { purpose } = require('./payment-extract');
+    if (before) { const base = before.person ? String(before.reference || '').replace(before.person, '').trim() : before.reference; f.reference = purpose(base, f.person); }
+  }
   const keys = Object.keys(f); if (!keys.length) return !!get(id);
   const ok = getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;
   if (ok && 'kind' in f) require('./claims').sync(id);
