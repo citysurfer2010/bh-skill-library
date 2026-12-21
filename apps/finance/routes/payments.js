@@ -22,7 +22,11 @@ const wrap = (fn) => async (req, res) => {
 };
 const found = (req, res, next) => { req.payment = payments.get(req.params.id); return req.payment ? next() : res.status(404).json({ error: 'Zahlung nicht gefunden' }); };
 /** The order as the page shows it: with the QR text check. */
-const view = (p) => ({ ...p, qr_missing: epc.missing(p), remittance: epc.remittance(p) });
+const { getDb } = require('../lib/db');
+const { SCOPES } = require('../lib/accounts');
+/** paid_from_scope: Privat / Immobilien / Treuhand of the account the payment left. */
+const scopeOf = (name) => (name ? SCOPES[getDb().prepare('SELECT scope FROM accounts WHERE name = ?').get(name)?.scope || 'haushalt'] : null);
+const view = (p) => ({ ...p, qr_missing: epc.missing(p), remittance: epc.remittance(p), paid_from_scope: scopeOf(p.paid_from) });
 
 /** Mounted under /api with requireFinance and sameOrigin in front. */
 function buildRouter() {
@@ -45,7 +49,7 @@ function buildRouter() {
   }));
   r.patch('/payments/:id', found, wrap((req, res) => { payments.update(req.payment.id, req.body || {}); res.json(view(payments.get(req.payment.id))); }));
   r.post('/payments/:id/status', found, wrap((req, res) => {
-    payments.setStatus(req.payment.id, String(req.body?.status || ''), { on: req.body?.on, by: req.user.email });
+    payments.setStatus(req.payment.id, String(req.body?.status || ''), { on: req.body?.on, by: req.user.email, from: req.body?.from });
     res.json(view(payments.get(req.payment.id)));
   }));
   r.delete('/payments/:id', found, wrap((req, res) => { payments.remove(req.payment.id); res.json({ ok: true }); }));

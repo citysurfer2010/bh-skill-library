@@ -20,7 +20,7 @@ window.FinPayments = (() => {
     { key: 'payee', label: 'Empfänger', html: (p) => `<strong>${esc(p.payee || 'Empfänger fehlt')}</strong>${p.uncertain.length ? ' <span class="fin-tag fin-tag-warn">prüfen</span>' : ''}` },
     { key: 'amount_cents', label: 'Betrag', align: 'right', html: (p) => (p.amount_cents ? `<span class="fin-num">${esc(euro(p.amount_cents))}</span>` : '<span class="muted">–</span>') },
     status === 'paid'
-      ? { key: 'paid_on', label: 'Bezahlt am', sortValue: (p) => p.paid_on || '', html: (p) => (p.paid_on ? `<span class="fin-num">${esc(date(p.paid_on))}</span>` : '–') }
+      ? { key: 'paid_on', label: 'Bezahlt am', sortValue: (p) => p.paid_on || '', html: (p) => (p.paid_on ? `<span class="fin-num">${esc(date(p.paid_on))}</span>${p.paid_from || p.paid_by === 'Kontoabgleich' ? `<div class="fin-hint fin-pay-src">${[p.paid_from ? `von ${esc(p.paid_from)}` : '', p.paid_by === 'Kontoabgleich' ? (p.paid_from ? 'erkannt' : 'aus dem Konto erkannt') : ''].filter(Boolean).join(' · ')}</div>` : ''}` : '–') }
       : { key: 'due_on', label: 'Fällig', sortValue: (p) => p.due_on || '9999', html: due },
     { key: 'reference', label: 'Verwendungszweck', html: (p) => esc(p.reference || p.invoice_no || '–') },
     { key: 'source', label: 'Quelle', html: (p) => `${esc(SOURCE[p.source] || p.source)}${p.source_title ? `<div class="fin-hint fin-pay-src">${esc(p.source_title)}</div>` : ''}` },
@@ -37,7 +37,7 @@ window.FinPayments = (() => {
     sidebar(status, c);
     const sum = status === 'open' && c.open?.cents ? ` · zusammen ${euro(c.open.cents)}` : '';
     AppShell.listPage(host, {
-      title: 'Zahlungen', sub: 'Rechnungen zum Bezahlen: mit dem QR-Code in der Banking-App zahlen, danach als bezahlt markieren.',
+      title: 'Zahlungen', sub: 'Rechnungen zum Bezahlen: mit dem QR-Code in der Banking-App zahlen; bezahlt wird im Konto erkannt oder von Hand markiert.',
       count: data.items.length, countLabel: `${data.items.length === 1 ? 'Rechnung' : 'Rechnungen'}${sum}`,
       list: `<div class="fin-pay-drop" data-pay-drop>${AppShell.list({ columns: columns(), rows: data.items, storageKey: 'finance-payments', className: 'fin-pay-list', rowHref: (p) => `${BASE}/payments/${p.id}`,
         empty: status === 'open' ? 'Keine offenen Rechnungen. Lade eine Rechnung hoch oder zieh sie hierher.' : 'Keine Einträge.' })}</div>`,

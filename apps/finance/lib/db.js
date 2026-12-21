@@ -130,6 +130,10 @@ function migrate(conn) {
     CREATE INDEX IF NOT EXISTS idx_splits_category ON transaction_splits(category);`);
   if (conn.prepare("SELECT 1 FROM categories WHERE code = 'IMMORATE'").get()) conn.prepare("INSERT OR IGNORE INTO categories (code, art, name, description) VALUES ('TILG', 'Investment', 'Tilgung Immobilienkredite', 'Tilgungsanteil der Darlehensraten: baut Vermögen auf, die Restschuld sinkt')").run();
   // Since 16.11.2026: NLW ("Besitzer seit") of a flat and the sheet's interest rate of a loan (fallback when no statement names one).
+  // Payment orders: the account a payment left and the booking that proved it (bank match, 21.12.2026).
+  const payCols = conn.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
+  if (!payCols.includes('paid_from')) conn.exec('ALTER TABLE payments ADD COLUMN paid_from TEXT');
+  if (!payCols.includes('tx_id')) conn.exec('ALTER TABLE payments ADD COLUMN tx_id INTEGER');
   if (!conn.prepare('PRAGMA table_info(estate_units)').all().some((c) => c.name === 'owned_since')) conn.exec('ALTER TABLE estate_units ADD COLUMN owned_since TEXT');
   if (!conn.prepare('PRAGMA table_info(loans)').all().some((c) => c.name === 'rate_pct')) conn.exec('ALTER TABLE loans ADD COLUMN rate_pct REAL');
   // Optional link per asset (22.11.2026: portal of an employee participation), kept across value points.

@@ -80,6 +80,7 @@ function create(input, by, file) {
 }
 
 function list(status) {
+  require('./payment-match').matchBank(); // cheap: only open orders with an amount, one indexed query each
   const s = STATUS.includes(status) ? status : 'open';
   const order = s === 'paid' ? 'paid_on DESC, id DESC' : "coalesce(due_on, '9999') ASC, id DESC";
   const rows = getDb().prepare(`SELECT * FROM payments WHERE status = ? ORDER BY ${order} LIMIT 500`).all(s).map(row);
@@ -101,11 +102,13 @@ function update(id, input) {
 }
 
 /** status paid with the day (default today), open again, or cancelled ("nicht zahlen"). */
-function setStatus(id, status, { on, by } = {}) {
+function setStatus(id, status, { on, by, from } = {}) {
   if (!STATUS.includes(status)) throw fail('Unbekannter Status');
   const day = status === 'paid' ? (on || new Date().toISOString().slice(0, 10)) : null;
   if (day && !DATE.test(day)) throw fail('Datum im Format JJJJ-MM-TT');
-  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, nowIso(), Number(id)).changes > 0;
+  const account = day && from ? getDb().prepare('SELECT name FROM accounts WHERE name = ?').get(String(from))?.name : null;
+  if (day && from && !account) throw fail('Konto unbekannt');
+  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, paid_from = ?, tx_id = NULL, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, account, nowIso(), Number(id)).changes > 0;
 }
 
 function remove(id) {

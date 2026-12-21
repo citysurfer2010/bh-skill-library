@@ -15,7 +15,7 @@
 | Mieten oder Kaufen | `public/components/fin-rentbuy.js` | Zins über die ganze Laufzeit gleich (kein Anschlusszins), keine Wertentwicklung der Wohnung, keine Mietsteigerung, keine Steuern; Kaufnebenkosten sind verloren und werden nicht auf Jahre verteilt. Freier Cashflow und Sparraten trägt man selbst ein (stehen nur in der Adresse, nicht in der Datenbank). |
 | Wohnkosten | `lib/housing.js` | Vermieter = häufigster Empfänger unter „Wohnung“ auf Privatkonten; Miete = Betrag, der im Jahr mindestens 3-mal gezahlt wurde, jede andere Zahlung an den Vermieter gilt als Nebenkostenabrechnung. Ändert sich die Miete im November/Dezember (unter 3 Zahlungen im Jahr), zählen diese Monate vorübergehend als Abrechnung. Energie nur bei bekannten Versorgern (Stadtwerke, Vattenfall, GASAG …). Ein Umzug (neuer Vermieter) wird noch nicht getrennt dargestellt. |
 
-| Zahlungen | `lib/payment-extract.js` | Gescannte PDFs ohne Textebene werden nicht gelesen (Hinweis „Scan“, Felder von Hand); dafür ein Foto hochladen. HEIC-Fotos vom iPhone werden nicht angenommen (JPG, PNG, WebP, PDF bis 15 MB). Kein Abgleich mit Bankbuchungen: „bezahlt“ setzt man von Hand. Nur Euro, nur SEPA. |
+| Zahlungen | `lib/payment-extract.js`, `lib/pdf-scan.js`, `lib/payment-match.js` | Scans: gelesen wird das größte Bild der ersten 2 Seiten (bis 12 MB); Scans aus Vektorgrafik oder sehr kleinen Kacheln haben kein solches Bild, dann Felder von Hand. HEIC-Fotos vom iPhone werden nicht angenommen (JPG, PNG, WebP, PDF bis 15 MB). Kontoabgleich nur für Konten, die hier Buchungen haben; Teilzahlungen und Sammelüberweisungen werden nicht erkannt. Nur Euro, nur SEPA. |
 
 ## Steuern (22.11.2026)
 

@@ -56,8 +56,14 @@ async function read({ buffer, mime, text }) {
   if (typeof text === 'string') content = text.slice(0, MAX_TEXT);
   else if (mime === 'application/pdf') {
     const t = await pdfText(buffer).catch(() => '');
-    if (t.trim().length < 40) return { ...normalize(''), note: 'Im PDF steht kein lesbarer Text (Scan). Bitte die Felder ausfüllen oder ein Foto hochladen.' };
-    content = t.slice(0, MAX_TEXT);
+    if (t.trim().length >= 40) content = t.slice(0, MAX_TEXT);
+    else {
+      // A scan: read the page pictures with the image model.
+      const pages = await require('./pdf-scan').pageImages(buffer).catch(() => []);
+      if (!pages.length) return { ...normalize(''), note: 'Im PDF steht weder Text noch ein lesbares Seitenbild. Bitte die Felder ausfüllen oder ein Foto hochladen.' };
+      content = [{ type: 'text', text: `The invoice is a scan, ${pages.length === 1 ? 'one page' : `the first ${pages.length} pages`} as images.` },
+        ...pages.map((pg) => ({ type: 'image_url', image_url: { url: `data:${pg.mime};base64,${pg.data.toString('base64')}` } }))];
+    }
   } else if (IMAGES.has(mime)) {
     content = [{ type: 'text', text: 'The invoice is in the image.' }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buffer.toString('base64')}` } }];
   } else throw Object.assign(new Error('Nur PDF, JPG, PNG oder WebP'), { status: 415 });
