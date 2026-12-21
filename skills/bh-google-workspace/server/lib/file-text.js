@@ -50,9 +50,15 @@ function xlsx(buf) {
   }).join('\n\n');
 }
 
+/** pdftotext separates pages by a form feed; with more than one page each gets „Seite N:“ like the OCR path (the DMS splits files by it). */
+function pageLabels(text) {
+  const pages = text.split('\f'); while (pages.length > 1 && !pages.at(-1).trim()) pages.pop();
+  return pages.length > 1 ? pages.map((t, i) => `Seite ${i + 1}:\n${t.trim()}`).join('\n\n') : text;
+}
+
 async function pdf(buf) {
   const text = (await run(PDFTOTEXT, ['-layout', '-', '-'], buf, 45, 'pdftotext')).toString('utf8');
-  if (text.replace(/\s+/g, '').length >= 100) return { text, how: 'PDF-Text' };
+  if (text.replace(/\s+/g, '').length >= 100) return { text: pageLabels(text), how: 'PDF-Text' };
   const pages = []; const until = Date.now() + OCR_BUDGET_MS;
   for (let p = 1; p <= OCR_PAGES && Date.now() < until; p++) {
     try { pages.push(`Seite ${p}:\n${(await ocrPdfPage(buf, p)).trim()}`); } catch (e) {
@@ -85,4 +91,4 @@ async function fileText(buf, { name, mime } = {}) {
   return { ...r, text: clean(r.text) };
 }
 
-module.exports = { fileText, kindOf, unzip };
+module.exports = { fileText, kindOf, unzip, pageLabels };

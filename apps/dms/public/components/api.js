@@ -50,6 +50,7 @@ window.DmsApi = (() => {
     file: (ref) => req('POST', `/api/documents/${enc(ref)}/file`),
     newCreditor: (ref) => req('POST', `/api/documents/${enc(ref)}/creditor`),
     meta: () => req('GET', '/api/dms-meta'),
+    properties: () => req('GET', '/api/properties'),
     contacts: () => req('GET', '/api/lookup/contacts'),
     contracts: () => req('GET', '/api/lookup/contracts'),
     watch: () => req('GET', '/api/watch'),

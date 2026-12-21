@@ -40,7 +40,7 @@ async function target(email, watch, d) {
   const year = (d.doc_date || d.received_at || '').slice(0, 4);
   if (d.main_cat === 'immobilien') {
     const roots = JSON.parse(watch.property_roots || '[]');
-    return propertyFolders.find(email, roots, { property: d.property, kind: d.sub_cat || 'sonstiges', year });
+    return propertyFolders.find(email, roots, { property: d.property || d.property_label, kind: d.sub_cat || 'sonstiges', year });
   }
   const main = categories.labelOf(d.main_cat);
   const id = await ensure(email, watch.archive_id || 'root', watch.archive_id ? [main, year] : [ARCHIVE, main, year], watch.archive_id ? 'A' : 'R');

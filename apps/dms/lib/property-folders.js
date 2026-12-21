@@ -10,10 +10,10 @@ const FOLDER = 'application/vnd.google-apps.folder';
 const KINDS = {
   rechnung: [['buchhaltung'], ['rechnung']], kontoauszug: [['buchhaltung'], ['kontoausz']], vertrag: [['buchhaltung'], ['vertr']],
   darlehen: [['finanzierung'], ['finanzierungsvertrag', 'darlehn', 'darlehen', 'vertr']], notar: [['notar'], ['kaufvertrag']], steuer: [['finanzamt', 'steuer']],
-  weg: [['weg']], etv_protokoll: [['objektunterlagen'], ['eigentümerversammlung', 'etv']], hausgeld: [['objektunterlagen'], ['hausgeld', 'wirtschaftsplan']],
+  weg: [['weg']], etv_protokoll: [['objektunterlagen'], ['eigentümerversammlung', 'etv']], hausgeld: [['objektunterlagen'], ['hausgeld', 'wirtschaftsplan']], wirtschaftsplan: [['objektunterlagen'], ['hausgeld', 'wirtschaftsplan']], betriebskosten: [['objektunterlagen'], ['hausgeld', 'wirtschaftsplan']],
   teilungserklaerung: [['objektunterlagen'], ['teilungserkl']], energieausweis: [['objektunterlagen'], ['energieausweis']], grundbuch: [['objektunterlagen'], ['grundbuch']],
   grundriss: [['objektunterlagen'], ['grundriss']], grundsteuer: [['objektunterlagen'], ['grundsteuer']], bilder: [['objektunterlagen'], ['bilder']],
-  bewertung: [['objektunterlagen'], ['bewertung', 'marktwert']], mieter: [['vermietung']], sanierung: [['sanierung']], sonstiges: [['sonstiges']],
+  bewertung: [['objektunterlagen'], ['bewertung', 'marktwert']], mieter: [['vermietung']], nebenkosten: [['vermietung']], sanierung: [['sanierung']], sonstiges: [['sonstiges']],
 };
 
 const plain = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/ß/g, 'ss').replace(/str\.(?=\s|,|$)/g, 'strasse').replace(/straße/g, 'strasse')
@@ -56,7 +56,7 @@ async function find(email, roots, { property, kind, year }) {
     trail.push(next);
   }
   if (year) { const y = (await children(email, trail.at(-1).id)).find((f) => f.name.trim() === String(year)); if (y) trail.push(y); }
-  return { id: trail.at(-1).id, path: trail.map((f) => f.name).join(' / '), property: hit.folder.name };
+  return { id: trail.at(-1).id, path: trail.map((f) => f.name).join(' / '), property: { key: hit.folder.id, label: hit.folder.name } };
 }
 
 module.exports = { find, bestProperty, weOf, KINDS };

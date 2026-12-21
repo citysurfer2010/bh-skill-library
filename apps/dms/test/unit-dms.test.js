@@ -19,11 +19,14 @@ const { startApp } = require('./helpers');
 const gateway = require('../lib/gateway');
 const extract = require('../lib/extract');
 const filing = require('../lib/filing');
+const split = require('../lib/split');
+const { PDFDocument } = require('pdf-lib');
 
 const F = 'application/vnd.google-apps.folder';
 const drive = { // id → { name, parent, folder }
   R1: { name: 'Wohnungen', folder: true }, P1: { name: '01 Musterstraße 1 WE 10', parent: 'R1', folder: true }, P2: { name: '02 Beispielweg 2', parent: 'R1', folder: true },
-  B1: { name: '07_Buchhaltung', parent: 'P1', folder: true }, RE: { name: '01_Rechnungen', parent: 'B1', folder: true }, Y26: { name: '2026', parent: 'RE', folder: true },
+  B1: { name: '07_Buchhaltung', parent: 'P1', folder: true }, O1: { name: '01_Objektunterlagen', parent: 'P1', folder: true },
+  O2: { name: '02_Eigentümerversammlungsprotokolle', parent: 'O1', folder: true }, O3: { name: '03_Hausgeldabrechnungen, Wirtschaftspläne', parent: 'O1', folder: true }, RE: { name: '01_Rechnungen', parent: 'B1', folder: true }, Y26: { name: '2026', parent: 'RE', folder: true },
   INBOX00001: { name: 'DMS Eingang', folder: true }, LOOSE00001: { name: 'lose.pdf' }, root: { name: 'Meine Ablage', folder: true },
   f1: { name: 'scan1.pdf', parent: 'INBOX00001' }, f2: { name: 'arzt.pdf', parent: 'INBOX00001' }, f3: { name: 'unklar.pdf', parent: 'INBOX00001' },
 };
@@ -34,8 +37,9 @@ gateway.setRpc(async (_email, _m, { name, arguments: a }) => {
   if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
   if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
   if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
-  if (name === 'google_drive_pdfBytes') return out({ base64: Buffer.from(`%PDF-1.4 ${a.fileId}`).toString('base64'), mimeType: 'application/pdf' });
-  if (name === 'google_files_text') return out(`Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`);
+  if (name === 'google_drive_pdfBytes') return out({ base64: (drive[a.fileId].pdf || Buffer.from(`%PDF-1.4 ${a.fileId}`)).toString('base64'), mimeType: 'application/pdf' });
+  if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64') }; return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
+  if (name === 'google_files_text') { const f = Object.values(drive).find((x) => x.pdf && x.pdf.toString('base64') === a.base64); return out(f?.text || `Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`); }
   if (name === 'google_drive_move_file') { drive[a.fileId].parent = a.newParentId; return out('ok'); }
   if (name === 'google_drive_rename_file') { drive[a.fileId].name = a.name; return out('ok'); }
   throw new Error(`unbekannt ${name}`);
@@ -44,6 +48,11 @@ const ANSWERS = {
   f1: { doc_type: 'Rechnung', category: 'immobilien/rechnung', title: 'Rechnung Heizungswartung', sender: 'Muster Heizung GmbH', sender_iban: 'DE02 1203 0000 0000 2020 51', date: '2026-11-03', invoice_no: 'R-77', gross: '119,00', tax: '19,00', tax_rate: '19', labor: '80.00', property: 'Musterstraße 1, Wohnung 10' },
   f2: { doc_type: 'Rechnung', category: 'gesundheit/g_arzt', title: 'Arztrechnung', sender: 'Praxis Beispiel', date: '2026-12-01', gross: '1.234,56', person: 'Erika Mustermann', contract_no: 'KV 4711' },
   f3: { doc_type: 'Brief', title: 'Schreiben' },
+  f4: { doc_type: 'Brief', category: 'immobilien/etv_protokoll', title: 'Einladung Eigentümerversammlung 2026', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', property: 'Musterstraße 1, Wohnung 10' },
+  f4b: { doc_type: 'Abrechnung', category: 'immobilien/hausgeld', title: 'Hausgeldabrechnung 2025', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', gross: '412,50' },
+  f4c: { doc_type: 'Abrechnung', category: 'immobilien/wirtschaftsplan', title: 'Wirtschaftsplan 2027', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20' },
+  f5a: { doc_type: 'Quittung / Beleg', category: 'haushalt/h_rechnung', title: 'Quittung Baumarkt', sender: 'Baumarkt Beispiel', date: '2026-12-02', gross: '23,10' },
+  f5b: { doc_type: 'Quittung / Beleg', category: 'fahrzeug/k_rechnung', title: 'Quittung Werkstatt', sender: 'Werkstatt Muster', date: '2026-12-03', gross: '80' },
 };
 extract.setChat(async ({ messages }) => JSON.stringify(ANSWERS[/Text von (\w+)/.exec(messages[1].content)[1]]));
 
@@ -127,6 +136,43 @@ test('Zu prüfen: unklares Dokument wartet, nach Einordnung ablegen', async () =
   await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { sender_name: 'Stadt Musterstadt' } });
   assert.equal((await json(`/api/documents/${u.number}/creditor`, { method: 'POST' })).creditor, 'C000009');
   assert.deepEqual(seen.contacts[0], { type: 'company', name: 'Stadt Musterstadt', iban: '', roles: ['creditor'] });
+});
+
+test('Mehrere Dokumente in einer Datei: Paket bleibt ganz mit Auszügen, Stapel wird geteilt', async () => {
+  const pdf = async (n) => { const d = await PDFDocument.create(); for (let i = 0; i < n; i += 1) d.addPage([200, 200]); return Buffer.from(await d.save()); };
+  drive.f4 = { name: 'etv.pdf', parent: 'INBOX00001', pdf: await pdf(4), text: 'Seite 1:\nText von f4 Einladung\n\nSeite 2:\nTagesordnung\n\nSeite 3:\nText von f4b Abrechnung\n\nSeite 4:\nText von f4c Plan' };
+  drive.f5 = { name: 'stapel.pdf', parent: 'INBOX00001', pdf: await pdf(2), text: 'Seite 1:\nText von f5a\n\nSeite 2:\nText von f5b' };
+  split.setChat(async ({ messages }) => (messages[1].content.includes('f4 Einladung')
+    ? JSON.stringify({ kind: 'package', what: 'Einladung ETV', extracts: [{ pages: '4', what: 'Wirtschaftsplan' }, { pages: '3', what: 'Hausgeldabrechnung' }] })
+    : JSON.stringify({ kind: 'separate', documents: [{ pages: '1', what: 'Baumarkt' }, { pages: '2', what: 'Werkstatt' }] })));
+  const r = await json('/api/watch/run', { method: 'POST' });
+  assert.equal(r.package, 1); assert.equal(r.split, 1); assert.equal(r.filed, 5); assert.equal(r.error, undefined);
+  // the package: the whole invitation in the owners' meeting folder, both statements in the Hausgeld folder, all on WE 10
+  const etv = (await json('/api/documents?q=Einladung')).items[0];
+  const whole = await json(`/api/documents/${etv.number}`);
+  assert.equal(drive.f4.parent, 'O2'); assert.equal(whole.property_key, 'P1');
+  assert.deepEqual(whole.children.map((c) => [c.title, c.pages, c.sub_label]), [['Hausgeldabrechnung 2025', '3', 'Hausgeldabrechnung'], ['Wirtschaftsplan 2027', '4', 'Wirtschaftsplan']]);
+  const plan = await json(`/api/documents/${whole.children[1].number}`); // sorted by page
+  assert.equal(plan.parent.number, whole.number); assert.equal(plan.property, '01 Musterstraße 1 WE 10'); // the property folder of the package assert.equal(plan.folder_id, 'O3'); assert.equal(plan.property_key, 'P1');
+  assert.match(plan.file_name, /^261120_Muster Hausverwaltung GmbH_Abrechnung_/);
+  // the stack: two documents, the original kept aside
+  assert.equal(drive[drive.f5.parent].name, 'Originale (aufgeteilt)');
+  const shop = (await json('/api/documents?q=Baumarkt')).items[0];
+  assert.equal(shop.pages, '1'); assert.equal(shop.parent_id, null); assert.equal(shop.main_cat, 'haushalt');
+  // per property: everything of WE 10 together
+  const props = (await json('/api/properties')).items;
+  assert.deepEqual(props.map((p) => [p.key, p.n]), [['P1', 4]]);
+  assert.equal((await json('/api/documents?property=P1')).items.length, 4);
+});
+
+test('Aufteilung: Antworten des Modells werden streng geprüft', () => {
+  assert.equal(split.ranges('{"kind":"separate","documents":[{"pages":"1"},{"pages":"3"}]}', 3), null); // gap
+  assert.equal(split.ranges('{"kind":"separate","documents":[{"pages":"1-2"}]}', 2), null);
+  assert.equal(split.ranges('{"kind":"package","extracts":[{"pages":"1-3"}]}', 3), null); // the whole file is no extract
+  assert.equal(split.ranges('{"kind":"package","extracts":[{"pages":"2-3"},{"pages":"3"}]}', 3), null); // overlap
+  assert.equal(split.ranges('{"kind":"one"}', 3), null); assert.equal(split.ranges('Unsinn', 3), null);
+  assert.deepEqual(split.ranges('{"kind":"package","what":"ETV","extracts":[{"pages":"2-3","what":"WP"}]}', 4), { mode: 'package', what: 'ETV', parts: [[2, 3, 'WP']] });
+  assert.deepEqual(split.pagesOf('Seite 1:\na\n\nSeite 2:\nb'), [{ page: 1, text: 'a' }, { page: 2, text: 'b' }]);
 });
 
 test('Zweiter Lauf: nichts doppelt, Kategorien und Nachschlagen', async () => {

@@ -5,8 +5,8 @@
  * „DMS Ablage/<Hauptkategorie>/<Jahr>“. A new category is a row, not code.
  */
 const SEED = [
-  ['immobilien', 'Immobilien', [['rechnung', 'Rechnungen'], ['vertrag', 'Verträge (Strom, Internet, Versicherung)'], ['weg', 'WEG-Verwaltung'], ['hausgeld', 'Hausgeld / Wirtschaftsplan'],
-    ['etv_protokoll', 'Protokolle Eigentümerversammlung'], ['mieter', 'Vermietung / Mieter'], ['sanierung', 'Sanierung / Instandhaltung'], ['steuer', 'Finanzamt / Steuer'], ['grundsteuer', 'Grundsteuer'],
+  ['immobilien', 'Immobilien', [['rechnung', 'Rechnungen'], ['vertrag', 'Verträge (Strom, Internet, Versicherung)'], ['weg', 'WEG-Verwaltung (Schreiben, Rundschreiben)'], ['etv_protokoll', 'Eigentümerversammlung (Einladung, Protokoll)'],
+    ['hausgeld', 'Hausgeldabrechnung'], ['wirtschaftsplan', 'Wirtschaftsplan'], ['betriebskosten', 'Betriebskostenabrechnung (WEG)'], ['nebenkosten', 'Nebenkostenabrechnung an Mieter'], ['mieter', 'Vermietung / Mieter'], ['sanierung', 'Sanierung / Instandhaltung'], ['steuer', 'Finanzamt / Steuer'], ['grundsteuer', 'Grundsteuer'],
     ['darlehen', 'Finanzierung / Darlehen'], ['kontoauszug', 'Kontoauszüge Mietkonto'], ['notar', 'Notar / Kaufvertrag'], ['teilungserklaerung', 'Teilungserklärung'], ['energieausweis', 'Energieausweis'],
     ['grundbuch', 'Grundbuch'], ['grundriss', 'Grundriss'], ['bewertung', 'Bewertung / Gutachten'], ['bilder', 'Bilder'], ['sonstiges', 'Sonstiges']]],
   ['gesundheit', 'Gesundheit', [['g_arzt', 'Arzt- und Zahnarztrechnungen'], ['g_rezept', 'Rezepte / Apotheke'], ['g_bescheid', 'Erstattungen / Bescheide PKV und Beihilfe'], ['g_befund', 'Befunde / Atteste']]],
@@ -23,7 +23,8 @@ const SEED = [
 const TYPES = ['Rechnung', 'Gutschrift', 'Mahnung', 'Vertrag', 'Police', 'Bescheid', 'Kontoauszug', 'Abrechnung', 'Angebot', 'Brief', 'Protokoll', 'Quittung / Beleg', 'Bescheinigung', 'Urkunde', 'Foto', 'Sonstiges'];
 
 function seed(conn) {
-  const ins = conn.prepare('INSERT OR IGNORE INTO categories (code, label, parent, sort) VALUES (?, ?, ?, ?)');
+  // labels and order follow the code; a category added by hand in the database stays
+  const ins = conn.prepare('INSERT INTO categories (code, label, parent, sort) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET label = excluded.label, parent = excluded.parent, sort = excluded.sort');
   SEED.forEach(([code, label, subs], i) => { ins.run(code, label, null, i); subs.forEach(([c, l], j) => ins.run(c, l, code, j)); });
 }
 

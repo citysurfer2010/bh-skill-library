@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
-const { fileText, kindOf } = require('../lib/file-text.js');
+const { fileText, kindOf, pageLabels } = require('../lib/file-text.js');
 
 function zip(files) {
   const local = []; const dir = []; let at = 0;
@@ -32,4 +32,9 @@ test('text loses control characters, unknown and broken files name the reason', 
 test('kind by name or type', () => {
   assert.equal(kindOf('Rechnung.PDF'), 'pdf'); assert.equal(kindOf('x', 'application/pdf'), 'pdf');
   assert.equal(kindOf('scan.jpeg'), 'image'); assert.equal(kindOf('film.mp4', 'video/mp4'), null);
+});
+
+test('PDF pages get „Seite N:“ when there is more than one', () => {
+  assert.equal(pageLabels('Rechnung 1\fRechnung 2\f'), 'Seite 1:\nRechnung 1\n\nSeite 2:\nRechnung 2');
+  assert.equal(pageLabels('Nur eine Seite\f'), 'Nur eine Seite\f');
 });

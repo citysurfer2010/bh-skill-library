@@ -43,9 +43,10 @@ async function checkFolder(email, ref) {
 function buildRouter() {
   const r = express.Router();
   r.get('/dms-meta', (_req, res) => res.json({ tree: categories.tree(), types: categories.TYPES, channels: documents.CHANNELS }));
-  r.get('/documents', wrap((req) => documents.list({ q: req.query.q, main: req.query.main, status: req.query.status, creditor: req.query.creditor, contract: req.query.contract })));
+  r.get('/documents', wrap((req) => documents.list({ q: req.query.q, main: req.query.main, status: req.query.status, creditor: req.query.creditor, contract: req.query.contract, property: req.query.property })));
+  r.get('/properties', wrap(() => ({ items: documents.properties() })));
   r.get('/documents/:ref', wrap((req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; }));
-  r.patch('/documents/:ref', wrap((req) => { const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id']) delete b[k]; return documents.update(req.params.ref, b); }));
+  r.patch('/documents/:ref', wrap((req) => { const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'property_key', 'property_label', 'source_ref']) delete b[k]; return documents.update(req.params.ref, b); }));
   r.post('/documents/:ref/file', wrap(async (req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return intake.place(user(req), d); }));
   r.post('/documents/:ref/creditor', wrap(async (req) => {
     const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 });

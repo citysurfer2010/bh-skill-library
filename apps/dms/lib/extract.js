@@ -48,12 +48,15 @@ function normalize(answer) {
   return { fields: { ...out, uncertain }, toPay: a.to_pay === true && ['Rechnung', 'Mahnung'].includes(out.doc_type) };
 }
 
-/** { email, name, base64 } → { text, fields, toPay } */
-async function read({ email, name, base64 }) {
-  const text = String(await gateway.callTool(email, 'google_files_text', { name, base64 }).catch(() => '')).slice(0, 30000);
+/** Text of a file (PDF with OCR, pages marked „Seite N:“) */
+const textOf = async ({ email, name, base64 }) => String(await gateway.callTool(email, 'google_files_text', { name, base64 }).catch(() => '')).slice(0, 30000);
+
+/** { email, name, base64, text? } → { text, fields, toPay } */
+async function read({ email, name, base64, text: known }) {
+  const text = known ?? await textOf({ email, name, base64 });
   if (!text.trim()) return { text: '', ...normalize('') };
   const answer = await chat({ model: 'tier:balanced', temperature: 0, messages: [{ role: 'system', content: PROMPT() }, { role: 'user', content: `File: ${name}\n\n${text}` }] });
   return { text, ...normalize(answer) };
 }
 
-module.exports = { read, normalize, cents, setChat, PROMPT };
+module.exports = { read, textOf, normalize, cents, setChat, PROMPT };

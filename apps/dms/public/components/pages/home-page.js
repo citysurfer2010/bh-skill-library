@@ -3,6 +3,7 @@
  * DMS (21.12.2026)
  *   /                 all documents · /review those waiting for a person · /c/<main> one main category
  *   /d/<D000001>      the same list with the document in the side panel (Drive preview + metadata)
+ *   /properties       every property with its documents · /p/<key> the documents of one property (Drive folder of the property)
  *   /settings         inbox folder „DMS Eingang“, archive and property folders, run now
  */
 (async () => {
@@ -13,15 +14,18 @@
   const { money, date } = DocForm;
   let me = null; let meta = null; let page = null; let pageKey = ''; let rows = []; let counts = { main: {} };
 
+  let props = [];
   const viewOf = (p) => (p === '/review' ? { key: 'review', title: 'Zu prüfen', filter: { status: 'review,error' } }
+    : p.startsWith('/p/') ? { key: `p:${p.slice(3)}`, title: props.find((x) => x.key === p.slice(3))?.label || 'Immobilie', filter: { property: p.slice(3) }, property: true }
     : p.startsWith('/c/') ? { key: p.slice(3), title: meta.tree.find((m) => m.code === p.slice(3))?.label || 'Kategorie', filter: { main: p.slice(3) } }
       : { key: 'all', title: 'Alle Dokumente', filter: {} });
-  const hrefOf = (key) => (key === 'all' ? `${BASE}/` : key === 'review' ? `${BASE}/review` : `${BASE}/c/${key}`);
+  const hrefOf = (key) => (key === 'all' ? `${BASE}/` : key === 'review' ? `${BASE}/review` : key.startsWith('p:') ? `${BASE}/p/${key.slice(2)}` : `${BASE}/c/${key}`);
 
   function sidebar(active) {
     ModuleSidebar.show({ title: 'DMS', active, storageKey: 'dms-sidebar-collapsed', items: [
       { id: 'all', label: 'Alle Dokumente', href: `${BASE}/`, icon: 'list', count: counts.all },
       { id: 'review', label: 'Zu prüfen', href: `${BASE}/review`, icon: 'list', count: (counts.review || 0) + (counts.error || 0) },
+      { id: 'properties', label: 'Nach Immobilie', href: `${BASE}/properties`, icon: 'list', count: props.length },
       ...meta.tree.filter((m) => counts.main[m.code]).map((m) => ({ id: m.code, label: m.label, href: `${BASE}/c/${m.code}`, icon: 'list', count: counts.main[m.code] })),
       { id: 'settings', label: 'Einstellungen', href: `${BASE}/settings`, icon: 'settings' },
     ] });
@@ -30,7 +34,7 @@
   const catText = (r) => [r.main_label, r.sub_label].filter(Boolean).join(' · ');
 
   async function list(view, number) {
-    AppShell.crumbs([['DMS', `${BASE}/`]].concat(view.key !== 'all' ? [[view.title]] : []));
+    AppShell.crumbs([['DMS', `${BASE}/`]].concat(view.property ? [['Nach Immobilie', `${BASE}/properties`]] : []).concat(view.key !== 'all' ? [[view.title]] : []));
     if (!page || pageKey !== view.key || !host.contains(page.root)) {
       pageKey = view.key;
       const kpis = () => [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }];
@@ -49,7 +53,7 @@
       const data = await DmsApi.list(view.filter);
       rows = data.items; counts = data.counts; page.table.setRows(rows); page.setKpis(kpis(), view.key);
     }
-    sidebar(view.key);
+    sidebar(view.property ? 'properties' : view.key);
     if (number) return detail(number, view);
     if (BHSideDrawer.isOpen()) BHSideDrawer.close({ silent: true });
     return undefined;
@@ -78,6 +82,16 @@
       if (r.problem && !parts.length) Toast.error(r.problem); else Toast.success(parts.join(', ') || 'Nichts Neues im Eingang');
       page = null; await route();
     } catch (e) { Toast.error(e.message); }
+  }
+
+  async function propertiesView() {
+    page = null; sidebar('properties'); AppShell.crumbs([['DMS', `${BASE}/`], ['Nach Immobilie']]);
+    const pp = BHListPage.render(host, { title: 'Nach Immobilie', sub: 'Jede Immobilie mit ihren Dokumenten. Zugeordnet wird beim Ablegen in den Ordner der Immobilie.',
+      search: { placeholder: 'Immobilie suchen …' }, countLabel: ['Immobilie', 'Immobilien'],
+      table: { storageKey: 'dms-properties', rowHref: (r) => `${BASE}/p/${r.key}`, emptyMessage: 'Noch keine Dokumente einer Immobilie zugeordnet.',
+        columns: [{ key: 'label', label: 'Immobilie', width: 420 }, { key: 'n', label: 'Dokumente', width: 120, align: 'right' },
+          { key: 'last', label: 'Zuletzt', width: 130, render: (r) => esc(date(r.last)) }] } });
+    pp.table.setLoading(true); props = (await DmsApi.properties()).items; pp.table.setRows(props); sidebar('properties');
   }
 
   async function settingsView() {
@@ -109,11 +123,12 @@
     me = me || await DmsApi.me();
     if (me.role !== 'admin') { AppShell.render(host, '<header class="app-topbar"><div><h1>Kein Zugang</h1><div class="sub">Das DMS ist nur für Admins.</div></div></header>'); return undefined; }
     meta = meta || await DmsApi.meta();
-    if (!route.counted) { route.counted = true; counts = (await DmsApi.list()).counts; }
+    if (!route.counted) { route.counted = true; [counts, props] = await Promise.all([DmsApi.list().then((r) => r.counts), DmsApi.properties().then((r) => r.items)]); }
     const p = path().replace(/\/$/, '') || '/';
     if (p === '/settings') return settingsView();
+    if (p === '/properties') return propertiesView();
     const m = p.match(/^\/d\/(D\d{6})$/i);
-    if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' ? '/review' : `/c/${from}`) : '/'), m[1].toUpperCase()); }
+    if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' ? '/review' : from.startsWith('p:') ? `/p/${from.slice(2)}` : `/c/${from}`) : '/'), m[1].toUpperCase()); }
     return list(viewOf(p));
   }
   const go = (href) => { history.pushState(null, '', href); route().catch((e) => Toast.error(e.message || 'Fehler beim Laden')); };

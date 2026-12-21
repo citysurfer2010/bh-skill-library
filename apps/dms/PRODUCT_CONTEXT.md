@@ -27,6 +27,16 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Fotos (auch iPhone-HEIC) werden als PDF abgelegt, das Foto kommt nach „DMS Eingang/Originalfotos“.
 - Rechnungen und Mahnungen gehen zusätzlich an die Finanzen (Zahlungen); die Finanzen entscheiden selbst, ob noch zu zahlen ist.
 - Kreditor: Treffer über IBAN oder Namen in der Kontakte-App; fehlt er, legt „Als Kreditor anlegen“ ihn dort an.
+- Mehrere Dokumente in einer Datei (`lib/split.js`, Matti 21.12.2026). Grundlage sind die Seitenmarken „Seite N:“ aus `files.text`.
+  - **Getrennte Dokumente** (Stapel-Scan, zwei Rechnungen): Jeder Teil wird ein eigenes Dokument. Das Original kommt nach „DMS Eingang/Originale (aufgeteilt)“.
+  - **Paket**, vor allem die Einladung zur Eigentümerversammlung mit Hausgeldabrechnung, Wirtschaftsplan und Betriebskostenabrechnung:
+    - Das Ganze bleibt erhalten und wird als ein Dokument unter „Eigentümerversammlung“ abgelegt.
+    - Die wichtigen Teile werden zusätzlich als eigene Dokumente herausgelöst, jeweils mit Verweis auf das Paket und die Seiten.
+    - Jeder Auszug gehört zur selben Immobilie wie das Paket.
+  - **Im Zweifel:** ein Dokument.
+  - **Prüfung:** Die Seitenbereiche aus der Antwort des Modells werden streng geprüft: keine Lücken, keine Überschneidungen, nicht die ganze Datei als Auszug.
+- Immobilie: Beim Ablegen in den Ordner einer Immobilie merkt sich das Dokument diesen Ordner (`property_key` = Drive-Ordner-ID, `property_label` = Ordnername).
+  „Nach Immobilie“ zeigt je Immobilie alle Dokumente, wie die Objektakte in d.velop.
 - Nie löschen: das DMS verschiebt und benennt um, mehr nicht.
 
 ## 5. Integrationen
@@ -53,3 +63,4 @@ _(noch keine)_
 | Datum | Was | Warum |
 |-------|-----|-------|
 | 21.12.2026 | App angelegt: Eingang, Metadaten, Ablage, Kreditor, Vertrag, Zahlung | Mattis Auftrag: alle Dokumente erfassen, mit Link in Drive |
+| 21.12.2026 | Mehrteilige PDFs teilen, ETV-Pakete ganz behalten plus Auszüge, Ansicht je Immobilie | Matti: nachvollziehen, welche Dokumente zu WE 10 gehören |

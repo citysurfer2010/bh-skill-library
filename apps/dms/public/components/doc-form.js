@@ -10,6 +10,7 @@ window.DocForm = (() => {
   const toCents = (v) => { const s = String(v).trim(); if (!s) return null; const n = Math.round(Number(s.replace(/\./g, '').replace(',', '.')) * 100); return Number.isFinite(n) ? n : NaN; };
   const size = (b) => (b == null ? '' : b > 1e6 ? `${(b / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
   const date = (s) => (s ? new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+  const BASE = window.APP_BASE || '';
   const CONTACTS = '/contacts/c/'; const CONTRACTS = '/finance/contracts/'; const PAYMENTS = '/finance/payments/';
 
   function field(d, key, label, { type = 'text', wide = false, money: isMoney = false } = {}) {
@@ -30,6 +31,9 @@ window.DocForm = (() => {
       <p class="dm-state is-${esc(d.status)}">${esc(d.number)} · ${state}</p>
       ${d.preview_url ? `<iframe class="dm-preview" src="${esc(d.preview_url)}" title="Vorschau ${esc(d.file_name)}" loading="lazy" allow="autoplay"></iframe>` : ''}
       <div class="dm-links">${links}</div>
+      ${d.property_label ? `<p class="dm-related">Immobilie: <a href="${BASE}/p/${esc(d.property_key)}">${esc(d.property_label)}</a></p>` : ''}
+      ${d.parent ? `<p class="dm-related">Auszug aus <a href="${BASE}/d/${esc(d.parent.number)}">${esc(d.parent.number)} ${esc(d.parent.title || d.parent.file_name)}</a>${d.pages ? `, Seite ${esc(d.pages)}` : ''}</p>` : ''}
+      ${d.children.length ? `<section class="dm-group"><h3 class="dm-group-title">Enthaltene Dokumente</h3><ul class="dm-children">${d.children.map((c) => `<li><a href="${BASE}/d/${esc(c.number)}">${esc(c.title || c.file_name)}</a><span class="dm-sub">${esc([c.number, c.sub_label, c.pages && `Seite ${c.pages}`].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul></section>` : ''}
       ${d.summary ? `<p class="dm-summary">${esc(d.summary)}</p>` : ''}
       ${group('Einordnung', `${pick('dm-main', 'Hauptkategorie', d.uncertain.includes('main_cat'))}${pick('dm-sub', 'Unterkategorie', d.uncertain.includes('sub_cat'))}${pick('dm-type', 'Dokumentart', d.uncertain.includes('doc_type'))}${field(d, 'doc_date', 'Datum', { type: 'date' })}${field(d, 'title', 'Titel', { wide: true })}`)}
       ${group('Absender und Bezug', `${field(d, 'sender_name', 'Absender')}${pick('dm-creditor', 'Kreditor (Kontakt)')}${field(d, 'property', 'Immobilie', { wide: true })}${field(d, 'person', 'Person')}${pick('dm-contract', 'Vertrag')}${field(d, 'contract_no', 'Vertrags- / Kundennummer')}${field(d, 'invoice_no', 'Rechnungsnummer')}`)}

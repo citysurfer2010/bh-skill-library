@@ -45,6 +45,12 @@ function migrate(conn) {
       archive_id TEXT, property_roots TEXT NOT NULL DEFAULT '[]', last_run TEXT, last_result TEXT);
     CREATE TABLE IF NOT EXISTS folders (user_email TEXT NOT NULL, path TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (user_email, path));
   `);
+  // 21.12.2026: packages (an owners' meeting invitation with its statements) and the property a document belongs to
+  const cols = new Set(conn.prepare('PRAGMA table_info(documents)').all().map((c) => c.name));
+  for (const [c, def] of [['parent_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['pages', "TEXT NOT NULL DEFAULT ''"], ['property_key', "TEXT NOT NULL DEFAULT ''"], ['property_label', "TEXT NOT NULL DEFAULT ''"]]) {
+    if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);
+  }
+  conn.exec('CREATE INDEX IF NOT EXISTS idx_documents_property ON documents(property_key); CREATE INDEX IF NOT EXISTS idx_documents_parent ON documents(parent_id);');
   require('./categories').seed(conn);
 }
 
