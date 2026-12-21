@@ -1,0 +1,17 @@
+{
+  "name": "Kontakte",
+  "short_name": "Kontakte",
+  "description": "Adressbuch: Personen und Firmen mit fester Nummer",
+  "lang": "de",
+  "start_url": "/contacts/",
+  "scope": "/contacts/",
+  "display": "standalone",
+  "background_color": "#1d4ed8",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "/contacts/favicon.svg?v=3", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "/contacts/branding/icon-192.png?v=3", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/contacts/branding/icon-512.png?v=3", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/contacts/branding/icon-maskable-512.png?v=3", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
