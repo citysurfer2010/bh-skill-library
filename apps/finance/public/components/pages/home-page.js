@@ -25,6 +25,8 @@
   const TAX = { id: 'tax', label: 'Übersicht', href: `${BASE}/tax`, icon: 'chart', match: /^\/tax(?:\/(\d{4}))?\/?$/ };
   // Module Zahlungen (21.12.2026): /payments (open), /payments/paid, /payments/cancelled, /payments/<id>.
   const PAY = /^\/payments(?:\/(paid|cancelled|\d+))?\/?$/;
+  // Invoice kinds with claims (21.12.2026): /payments/kind/medical[/<id>]?view=todo|waiting|done|all
+  const KIND = /^\/payments\/kind\/([a-z_]+)(?:\/(\d+))?\/?$/;
   let me = null;
 
   /** Old links with ?year=2026 become /finance/2026/… (other query parameters stay). */
@@ -51,12 +53,23 @@
   }
 
   async function payRoute() {
+    const kindMatch = KIND.exec(path());
+    if (kindMatch) {
+      const [, kind, kid] = kindMatch; const view = new URLSearchParams(location.search).get('view') || 'todo';
+      Navbar.render('payments', me); AppShell.crumbs([['Zahlungen', `${BASE}/payments`]]);
+      FinPayments.sidebar(`kind-${kind}`); FinPayments.loadKinds();
+      if (FinClaims.isOpen(host, kind, view)) return FinClaims.show(kid);
+      AppShell.loading(host, 'Zahlungen', 'table');
+      me = me || await FinanceApi.me();
+      if (!me.finance) { AppShell.render(host, '<header class="app-topbar"><div><h1>Kein Zugang</h1></div></header>'); return undefined; }
+      return FinClaims.render(host, kind, view, kid);
+    }
     const part = PAY.exec(path())[1]; const id = /^\d+$/.test(part || '') ? part : null;
     const view = id ? 'open' : part || 'open';
     Navbar.render('payments', me);
     AppShell.crumbs([['Zahlungen', `${BASE}/payments`]]);
     if (id && FinPayments.isOpen(host)) return FinPayments.show(id);
-    FinPayments.sidebar(view);
+    FinPayments.sidebar(view); FinPayments.loadKinds();
     AppShell.loading(host, 'Zahlungen', 'table');
     me = me || await FinanceApi.me();
     if (!me.finance) { AppShell.render(host, '<header class="app-topbar"><div><h1>Kein Zugang</h1></div></header>'); return undefined; }
@@ -66,7 +79,7 @@
   async function route() {
     yearQueryToPath();
     if (TAX.match.test(path())) return taxRoute();
-    if (PAY.test(path())) return payRoute();
+    if (PAY.test(path()) || KIND.test(path())) return payRoute();
     const estate = ESTATE.find((x) => x.match.test(path()));
     const p = estate || PAGES.find((x) => x.match.test(path())) || PAGES[0];
     const id = p.match.exec(path())?.[1];

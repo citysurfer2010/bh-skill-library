@@ -72,7 +72,9 @@ window.FinPaymentDetail = (() => {
 
   const top = (p) => `${warning(p)}${qrBlock(p)}${sourceLine(p)}`;
   // Work first when something is missing: the fields come right under the warning, paying comes after.
-  const body = (p) => `<div class="fin-pay-top" data-top>${top(p)}</div>${needsWork(p) ? `${form(p)}${statusBlock(p)}` : `${statusBlock(p)}${form(p)}`}`;
+  const body = (p, claimsFirst) => (claimsFirst && p.claims
+    ? `${FinClaimBlock.html(p)}<div class="fin-pay-top" data-top>${top(p)}</div>${statusBlock(p)}${form(p)}` // opened from Krankenkasse: handing in comes first
+    : `<div class="fin-pay-top" data-top>${top(p)}</div>${needsWork(p) ? `${form(p)}${statusBlock(p)}` : `${statusBlock(p)}`}${FinClaimBlock.html(p)}${needsWork(p) ? '' : form(p)}`);
 
   function bindCopies(panel) {
     panel.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
@@ -88,9 +90,9 @@ window.FinPaymentDetail = (() => {
   }
 
   /** p: the order; list: the orders of the visible list for prev/next; onChange reloads the list. */
-  function open(p, { list = [], onChange, onClose, onOpen }) {
+  function open(p, { list = [], onChange, onClose, onOpen, claimsFirst = false }) {
     const i = list.findIndex((x) => x.id === p.id);
-    const o = { title: title(p), body: body(p), storageKey: 'finance-payment', onClose, position: i >= 0 ? `${i + 1} von ${list.length}` : '',
+    const o = { title: title(p), body: body(p, claimsFirst), storageKey: 'finance-payment', onClose, position: i >= 0 ? `${i + 1} von ${list.length}` : '',
       prev: i > 0 ? () => onOpen(list[i - 1].id) : null, next: i >= 0 && i < list.length - 1 ? () => onOpen(list[i + 1].id) : null };
     if (BHSideDrawer.isOpen()) BHSideDrawer.update(o); else BHSideDrawer.open(o);
     const panel = document.querySelector('.bh-sd-panel');
@@ -98,7 +100,7 @@ window.FinPaymentDetail = (() => {
     const pick = panel.querySelector('#fin-pay-from');
     if (pick) accounts().then((list) => (!list.length ? pick.closest('.fin-pay-field').remove() : BHSelectCore.create(pick, { label: 'Bezahlt von', placeholder: 'Konto wählen (optional)', searchable: list.length > 8, value: '',
       options: [{ value: '', label: 'Nicht angeben' }, ...list.map((a) => ({ value: a.name, label: `${a.name} (${a.scopeLabel})` }))], onChange: (v) => { from = v; } }))).catch(() => { pick.closest('.fin-pay-field').remove(); });
-    const again = async (next) => { await onChange(); open(next, { list, onChange, onClose, onOpen }); };
+    const again = async (next) => { await onChange(); open(next, { list, onChange, onClose, onOpen, claimsFirst }); };
     panel.querySelectorAll('[data-field]').forEach((input) => input.addEventListener('change', async () => {
       const k = input.dataset.field; let v = input.value.trim();
       if (k === 'amount') { v = cents(v); if (Number.isNaN(v)) { Toast.error('Betrag bitte als Zahl, z. B. 49,90'); return; } }
@@ -125,6 +127,7 @@ window.FinPaymentDetail = (() => {
       try { await Fin.api('DELETE', `/payments/${p.id}`); Toast.success('Gelöscht'); BHSideDrawer.close({ silent: true }); onClose(); await onChange(); } catch (e) { Toast.error(e.message); }
     });
     bindCopies(panel);
+    FinClaimBlock.bind(panel, p, (next) => (next ? again(next) : onChange()));
   }
 
   return { open, cents, today };

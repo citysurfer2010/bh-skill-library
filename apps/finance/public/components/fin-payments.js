@@ -27,9 +27,19 @@ window.FinPayments = (() => {
   ];
 
   /** One navigation: the sidebar, with the numbers once they are loaded (no second row of chips). */
+  let kindItems = []; let last = null;
+  /** view: open | paid | cancelled | kind-<code>. Invoice kinds (Krankenkasse …) follow with what is left to hand in. */
   function sidebar(view, counts = null) {
-    ModuleSidebar.show({ title: 'Zahlungen', active: `pay-${view}`, storageKey: 'finance-sidebar-collapsed',
-      items: VIEWS.map(([k, l]) => ({ id: `pay-${k}`, label: l, href: hrefOf(k), icon: ICON[k], ...(counts ? { count: counts[k]?.n || 0 } : {}) })) });
+    last = [view, counts || last?.[1] || null];
+    const c = last[1];
+    ModuleSidebar.show({ title: 'Zahlungen', active: view.startsWith('kind-') ? view : `pay-${view}`, storageKey: 'finance-sidebar-collapsed',
+      items: [...VIEWS.map(([k, l]) => ({ id: `pay-${k}`, label: l, href: hrefOf(k), icon: ICON[k], ...(c ? { count: c[k]?.n || 0 } : {}) })), ...kindItems] });
+  }
+  /** Loads the kinds once per page view of the module and redraws the sidebar with them. */
+  async function loadKinds() {
+    const list = await FinClaimBlock.kinds(true).catch(() => []);
+    kindItems = list.map((k) => ({ id: `kind-${k.code}`, label: k.label, href: `${BASE}/payments/kind/${k.code}`, icon: 'page', count: k.todo }));
+    if (last) sidebar(...last);
   }
 
   function draw() {
@@ -89,5 +99,5 @@ window.FinPayments = (() => {
   const isOpen = (target) => !!data && target === host && host.querySelector('.fin-pay-list, .fin-pay-drop');
   /** The list on screen, for the sidebar while only the panel changes. */
   const current = () => status;
-  return { render, show, isOpen, sidebar, current, VIEWS };
+  return { render, show, isOpen, sidebar, loadKinds, current, VIEWS };
 })();

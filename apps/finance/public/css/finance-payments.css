@@ -30,3 +30,33 @@
 .fin-pay-form { display: grid; gap: 14px; }
 .fin-pay-field { display: grid; gap: 4px; }
 .fin-pay-field .bh-label { margin: 0; }
+/* Kind and claims (21.12.2026) */
+.fin-claim-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.fin-claims { display: grid; gap: 12px; }
+.fin-claim { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); display: grid; gap: 10px; min-width: 0; }
+.fin-claim legend { padding: 0 6px; font-weight: 700; }
+.fin-claim legend .fin-hint { margin: 0 0 0 6px; font-weight: 400; }
+.fin-claim-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; }
+.fin-claim-state { white-space: nowrap; }
+.fin-claim-state.is-open { color: var(--bh-warn); font-weight: 600; }
+.fin-claim-state.is-settled { color: var(--bh-ok); }
+@media (max-width: 720px) { .fin-claim-head, .fin-claim-grid { grid-template-columns: 1fr; } }
+.fin-people { display: grid; gap: 8px; margin-top: 28px; max-width: 760px; }
+.fin-people .app-list-title { margin: 0; padding: 0; }
+.fin-people .fin-hint { margin: 0; }
+.fin-people-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.fin-person { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bh-border-light); }
+.fin-person .bh-btn { min-height: 44px; flex: none; }
+.fin-people > .bh-btn { justify-self: start; min-height: 44px; }
+.fin-claim-phone { display: none; }
+/* Phone: invoice (with patient and amount), PKV, Beihilfe; the rest is in the panel */
+@media (max-width: 720px) { .fin-claim-phone { display: block; } .fin-claim-list th:nth-child(2), .fin-claim-list td:nth-child(2), .fin-claim-list th:nth-child(3), .fin-claim-list td:nth-child(3), .fin-claim-list th:last-child, .fin-claim-list td:last-child { display: none; } .fin-claim-state { white-space: normal; } }
+.fin-claim-state.is-rejected { color: var(--bh-danger); font-weight: 600; }
+.fin-pay-warn-text { color: var(--bh-warn); margin: 2px 0 0; }
+/* Fields that fit the state: handed-in data from "Eingereicht", refund only when settled or rejected */
+.fin-claim[data-status="open"] .fin-claim-sent, .fin-claim[data-status="open"] .fin-claim-back, .fin-claim[data-status="skipped"] .fin-claim-sent,
+.fin-claim[data-status="skipped"] .fin-claim-back, .fin-claim[data-status="submitted"] .fin-claim-back { display: none; }
+/* Panel open on a desktop: the list keeps invoice, PKV and Beihilfe */
+@media (min-width: 721px) { body.bh-sd-open .fin-claim-list th:nth-child(2), body.bh-sd-open .fin-claim-list td:nth-child(2), body.bh-sd-open .fin-claim-list th:nth-child(3), body.bh-sd-open .fin-claim-list td:nth-child(3), body.bh-sd-open .fin-claim-list th:last-child, body.bh-sd-open .fin-claim-list td:last-child { display: none; } body.bh-sd-open .fin-claim-phone { display: block; } body.bh-sd-open .fin-claim-state { white-space: normal; } }
+.fin-person-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fin-person-picks:empty { display: none; }

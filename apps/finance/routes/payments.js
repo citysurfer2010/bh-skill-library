@@ -26,7 +26,7 @@ const { getDb } = require('../lib/db');
 const { SCOPES } = require('../lib/accounts');
 /** paid_from_scope: Privat / Immobilien / Treuhand of the account the payment left. */
 const scopeOf = (name) => (name ? SCOPES[getDb().prepare('SELECT scope FROM accounts WHERE name = ?').get(name)?.scope || 'haushalt'] : null);
-const view = (p) => ({ ...p, qr_missing: epc.missing(p), remittance: epc.remittance(p), paid_from_scope: scopeOf(p.paid_from) });
+const view = (p) => ({ ...p, qr_missing: epc.missing(p), remittance: epc.remittance(p), paid_from_scope: scopeOf(p.paid_from), claims: p.kind ? require('../lib/claims').claimsOf(p.id) : null });
 
 /** Mounted under /api with requireFinance and sameOrigin in front. */
 function buildRouter() {

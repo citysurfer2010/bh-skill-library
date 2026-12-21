@@ -13,7 +13,7 @@ const iban = require('./iban');
 
 const STATUS = ['open', 'paid', 'cancelled'];
 const SOURCES = ['upload', 'mail', 'drive', 'manual'];
-const TEXT = { payee: 140, bic: 11, reference: 140, invoice_no: 60, sender: 140, note: 1000, source_title: 300 };
+const TEXT = { payee: 140, bic: 11, reference: 140, invoice_no: 60, sender: 140, note: 1000, source_title: 300, person: 120 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -27,6 +27,11 @@ function fields(input, partial) {
     const v = iban.clean(input.iban);
     if (v && !iban.valid(v)) throw fail('Die IBAN stimmt nicht (Prüfziffer)');
     out.iban = v;
+  }
+  if (input.kind !== undefined) {
+    const k = String(input.kind || '');
+    if (k && !require('./invoice-kinds').exists(k)) throw fail('Art unbekannt');
+    out.kind = k || null;
   }
   if (out.bic && !iban.validBic(out.bic)) throw fail('Die BIC stimmt nicht');
   if (out.bic) out.bic = iban.clean(out.bic);
@@ -76,7 +81,9 @@ function create(input, by, file) {
   const all = { ...base, ...stored, created_by: String(by), created_at: nowIso(), updated_at: nowIso() };
   const keys = Object.keys(all);
   const info = getDb().prepare(`INSERT INTO payments (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => all[k]));
-  return { id: Number(info.lastInsertRowid), duplicate: false };
+  const id = Number(info.lastInsertRowid);
+  require('./claims').sync(id); // an invoice of a kind gets its claims (Krankenkasse → PKV, Beihilfe)
+  return { id, duplicate: false };
 }
 
 function list(status) {
@@ -98,7 +105,9 @@ function update(id, input) {
     f.uncertain = JSON.stringify(left);
   }
   const keys = Object.keys(f); if (!keys.length) return !!get(id);
-  return getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;
+  const ok = getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;
+  if (ok && 'kind' in f) require('./claims').sync(id);
+  return ok;
 }
 
 /** status paid with the day (default today), open again, or cancelled ("nicht zahlen"). */

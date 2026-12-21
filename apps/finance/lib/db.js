@@ -115,6 +115,22 @@ function migrate(conn) {
       paid_on TEXT, paid_by TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, due_on);
+    -- Invoice kinds (21.12.2026): reusable categories of invoices with their own follow-up, e.g. "Krankenkasse".
+    -- hint tells the model when an invoice belongs here, keywords catch it without the model (and for old invoices).
+    CREATE TABLE IF NOT EXISTS invoice_kinds (code TEXT PRIMARY KEY, label TEXT NOT NULL, hint TEXT NOT NULL DEFAULT '', keywords TEXT NOT NULL DEFAULT '', person_label TEXT NOT NULL DEFAULT 'Für', sort INTEGER NOT NULL DEFAULT 0);
+    -- Where an invoice of a kind is handed in for money back (PKV, Beihilfe; later tax office, insurance, tenants).
+    CREATE TABLE IF NOT EXISTS claim_targets (code TEXT PRIMARY KEY, kind TEXT NOT NULL REFERENCES invoice_kinds(code) ON DELETE CASCADE, label TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
+    -- One claim per invoice and target: handed in when, file number, refunded when and how much.
+    CREATE TABLE IF NOT EXISTS claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, payment_id INTEGER NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+      target TEXT NOT NULL REFERENCES claim_targets(code) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'submitted', 'settled', 'rejected', 'skipped')),
+      submitted_on TEXT, reference TEXT NOT NULL DEFAULT '', refund_cents INTEGER, refund_on TEXT, note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,
+      UNIQUE (payment_id, target)
+    );
+    CREATE INDEX IF NOT EXISTS idx_claims_target ON claims(target, status);
+    -- People an invoice can be for, with their share per target (Beihilfe 50 %, PKV 50 %): gives the expected refund.
+    CREATE TABLE IF NOT EXISTS claim_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, aliases TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS claim_shares (person_id INTEGER NOT NULL REFERENCES claim_people(id) ON DELETE CASCADE, target TEXT NOT NULL REFERENCES claim_targets(code) ON DELETE CASCADE, percent INTEGER NOT NULL CHECK (percent BETWEEN 0 AND 100), PRIMARY KEY (person_id, target));
   `);
   const txCols = conn.prepare('PRAGMA table_info(transactions)').all().map((c) => c.name);
   if (!txCols.includes('amazon_order')) conn.exec('ALTER TABLE transactions ADD COLUMN amazon_order TEXT');
@@ -134,6 +150,18 @@ function migrate(conn) {
   const payCols = conn.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
   if (!payCols.includes('paid_from')) conn.exec('ALTER TABLE payments ADD COLUMN paid_from TEXT');
   if (!payCols.includes('tx_id')) conn.exec('ALTER TABLE payments ADD COLUMN tx_id INTEGER');
+  const newKind = !payCols.includes('kind');
+  if (newKind) conn.exec('ALTER TABLE payments ADD COLUMN kind TEXT REFERENCES invoice_kinds(code) ON DELETE SET NULL');
+  if (!payCols.includes('person')) conn.exec("ALTER TABLE payments ADD COLUMN person TEXT NOT NULL DEFAULT ''");
+  require('./invoice-kinds').seed(conn);
+  // Once, when kinds arrive: invoices already there get their kind by keywords (and their claims).
+  if (newKind) {
+    const ins = conn.prepare("INSERT OR IGNORE INTO claims (payment_id, target, updated_at) SELECT ?, code, ? FROM claim_targets WHERE kind = ?");
+    for (const r of conn.prepare('SELECT id, payee, sender, source_title, reference FROM payments').all()) {
+      const k = require('./invoice-kinds').byKeywords([r.payee, r.sender, r.source_title, r.reference].join(' '), conn);
+      if (k) { conn.prepare('UPDATE payments SET kind = ? WHERE id = ?').run(k, r.id); ins.run(r.id, new Date().toISOString(), k); }
+    }
+  }
   if (!conn.prepare('PRAGMA table_info(estate_units)').all().some((c) => c.name === 'owned_since')) conn.exec('ALTER TABLE estate_units ADD COLUMN owned_since TEXT');
   if (!conn.prepare('PRAGMA table_info(loans)').all().some((c) => c.name === 'rate_pct')) conn.exec('ALTER TABLE loans ADD COLUMN rate_pct REAL');
   // Optional link per asset (22.11.2026: portal of an employee participation), kept across value points.
