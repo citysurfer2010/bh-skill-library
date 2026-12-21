@@ -93,7 +93,7 @@
 ## Rechnungen erkennen (21.12.2026)
 - Einschalten auf „Mein Zottel“, nur wer Zugang zu den Finanzen hat (die Finanz-App entscheidet). Alle 30 Minuten von 7 bis 22 Uhr (Berlin) schaut Zottel in den Posteingang der letzten 3 Tage nach Mails mit Rechnung, Mahnung, Zahlungserinnerung oder Zahlungsaufforderung.
 - Übergeben werden nur Verweis, Betreff und Text (Mailtext plus Text der PDF-Anhänge) an die Finanz-App, die daraus einen Zahlungsauftrag mit QR-Code macht. Mails werden nie verändert, markiert oder verschoben.
-- Rechnungsordner in Drive (frei wählbar, Link einfügen): Jede neue PDF-Datei geht mit Datei an die Finanzen und wandert danach in den Unterordner „Verarbeitet“ (Rechnung, auch schon bezahlt oder doppelt) oder „Keine Rechnung“. Fotos bleiben liegen (Drive gibt sie hier nicht als Datei heraus) und werden auf der Seite gezählt: in den Finanzen hochladen.
+- Rechnungsordner in Drive (frei wählbar, Link einfügen): Jede neue PDF-Datei geht mit Datei an die Finanzen und wandert danach in den Unterordner „Verarbeitet“ (Rechnung, auch schon bezahlt oder doppelt) oder „Keine Rechnung“. Fotos (JPG, PNG, WebP) gehen ebenso mit Datei an die Finanzen und werden vom Bild-Modell gelesen; nur nicht lesbare Dateien (etwa HEIC vom iPhone, Office-Dateien) bleiben liegen und werden auf der Seite gezählt.
 - Jede Mail und Datei nur einmal; nach 3 Fehlversuchen nicht mehr. Schon bezahlte oder abgebuchte Rechnungen (Lastschrift, Kreditkarte, PayPal) und Werbung werden nicht angelegt.
 - Zottel spricht die Finanz-App im Namen des Nutzers an (gemeinsames App-Geheimnis wie beim MCP-Gateway, mit Adresse und Rolle); es gibt dafür keinen eigenen Schlüssel.
 

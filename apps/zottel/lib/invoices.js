@@ -78,10 +78,10 @@ async function scanFolder(email, role, result) {
   for (const f of (list.files || []).filter((x) => x.mimeType !== 'application/vnd.google-apps.folder')) {
     if (done(seen(email, 'drive', f.id))) continue;
     let file;
-    try { file = JSON.parse(await gateway.callTool(email, 'google_drive_pdfBytes', { fileId: f.id })); } catch { file = null; }
-    if (!file?.base64) { mark(email, 'drive', f.id, 'unreadable'); tally(result, 'unreadable'); continue; } // photos: upload them in the finance app
+    try { file = JSON.parse(await gateway.callTool(email, 'google_drive_pdfBytes', { fileId: f.id, images: true })); } catch { file = null; }
+    if (!file?.base64) { mark(email, 'drive', f.id, 'unreadable'); tally(result, 'unreadable'); continue; } // e.g. HEIC from an iPhone or an Office file
     try {
-      const out = await finance.hand(email, role, { source: 'drive', source_ref: f.id, source_title: f.name, source_url: `https://drive.google.com/file/d/${f.id}/view`, file: { name: file.filename || f.name, mime: 'application/pdf', base64: file.base64 } });
+      const out = await finance.hand(email, role, { source: 'drive', source_ref: f.id, source_title: f.name, source_url: `https://drive.google.com/file/d/${f.id}/view`, file: { name: file.filename || f.name, mime: file.mimeType || 'application/pdf', base64: file.base64 } });
       const outcome = out.skipped || (out.duplicate ? 'duplicate' : 'created');
       mark(email, 'drive', f.id, outcome, out.id || null); tally(result, outcome);
       const target = await folderId(email, db().prepare('SELECT * FROM invoice_watch WHERE user_email = ?').get(email), outcome === 'not_invoice' ? 'skip' : 'done');

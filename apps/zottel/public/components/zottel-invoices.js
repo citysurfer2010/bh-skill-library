@@ -8,7 +8,7 @@ window.ZottelInvoices = (() => {
   const esc = (s) => AppShell.esc(s);
   const when = (iso) => (iso ? new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const WORDS = { created: ['neue Rechnung', 'neue Rechnungen'], duplicate: ['schon vorhanden', 'schon vorhanden'], not_invoice: ['keine Rechnung', 'keine Rechnungen'],
-    already_paid: ['schon bezahlt oder abgebucht', 'schon bezahlt oder abgebucht'], unreadable: ['Foto, bitte in Finanzen hochladen', 'Fotos, bitte in Finanzen hochladen'], error: ['Fehler', 'Fehler'] };
+    already_paid: ['schon bezahlt oder abgebucht', 'schon bezahlt oder abgebucht'], unreadable: ['Datei nicht lesbar (etwa HEIC), bitte in Finanzen hochladen', 'Dateien nicht lesbar (etwa HEIC), bitte in Finanzen hochladen'], error: ['Fehler', 'Fehler'] };
   function resultText(r) {
     if (!r) return '';
     const parts = Object.keys(WORDS).filter((k) => r[k]).map((k) => `${r[k]} ${WORDS[k][r[k] === 1 ? 0 : 1]}`);

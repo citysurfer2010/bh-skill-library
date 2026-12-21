@@ -22,7 +22,7 @@
 - Karten allgemein (UI-Prüfung 15.12.2026, später): „Immer erlauben“ ist ein kleiner Textlink nah an den Hauptknöpfen; die Bereichszeile unter dem Titel wiederholt ihn oft; Beschriftungen und Karte heben sich im Dunkelmodus schwach ab; lange Pfade brechen mitten im Wort statt an „/“.
 - Online-Formulare (20.12.2026): `submit_form` zeigt die Karte nach dem Lesen der Seite; wer die Seite zwischen Karte und Klick im Browser-Dienst ändert (zweite Aufgabe im selben Konto), bekommt beim Absenden eine Ablehnung statt eines Versands. Das Bildschirmfoto reicht bis 2.400 Pixel Höhe. Uploads nur aus Drive, nur PDF und Google-Dokumente.
 - Fotos bleiben 7 Tage im Gespräch, ältere müssen für ein PDF neu geschickt werden.
-- Rechnungen erkennen (21.12.2026, `lib/invoices.js`): Fotos im Drive-Ordner werden nicht gelesen (nur PDFs und Google-Dokumente). Gmail-Link führt bei mehreren angemeldeten Konten über `authuser`. Ein Lauf liest höchstens 15 Mails und 50 Dateien; mehr kommt im nächsten Lauf. Keine Meldung im Gespräch, nur das Ergebnis auf „Mein Zottel“.
+- Rechnungen erkennen (21.12.2026, `lib/invoices.js`): HEIC-Fotos und Office-Dateien im Drive-Ordner werden nicht gelesen (PDFs, Google-Dokumente, JPG, PNG und WebP schon). Gmail-Link führt bei mehreren angemeldeten Konten über `authuser`. Ein Lauf liest höchstens 15 Mails und 50 Dateien; mehr kommt im nächsten Lauf. Keine Meldung im Gespräch, nur das Ergebnis auf „Mein Zottel“.
 
 ## Prozess
 
