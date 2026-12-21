@@ -1,6 +1,6 @@
 {
   "name": "bh-browser-worker",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "private": true,
   "description": "Zentraler Browser fuer Online-Formulare (eigener Container, Warteschlange, Sitzungen je Nutzer)",
   "main": "server.js",

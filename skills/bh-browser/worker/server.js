@@ -1,6 +1,10 @@
 'use strict';
 /** bh-browser worker: the central browser for forms on the BH platform. Sends nothing without an explicit submit call. */
 const fs = require('fs');
+const testmode = require('./lib/testmode');
+testmode.refuseOutsideTests(); // exits: the relaxed test mode must never run in operation
+// Playwright's debug output would quote typed values.
+delete process.env.DEBUG; delete process.env.PWDEBUG;
 const { createApp } = require('./lib/app');
 
 const PORT = Number(process.env.PORT || 3810);

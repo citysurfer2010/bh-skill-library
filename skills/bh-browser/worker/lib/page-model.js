@@ -4,9 +4,11 @@
  * Self-contained on purpose, it is serialized into the browser. Refs are data-zref attributes, kept while the
  * page stays the same.
  */
-function collect(maxText) {
+function collect({ maxText, links: withLinks, hidden }) {
   const state = (window.__bhBrowser = window.__bhBrowser || { n: 0 });
-  const clean = (s, n = 160) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  // The password is taken out before anything is shortened, so no half of it survives a cut.
+  const hide = (s) => (hidden || []).reduce((t, n) => t.split(n).join('•••'), String(s || ''));
+  const clean = (s, n = 160) => hide(s).replace(/\s+/g, ' ').trim().slice(0, n);
   const shown = (el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && (r.width > 0 || r.height > 0); };
   const labelShown = (el) => [...(el.labels || [])].some(shown);
   const ref = (el) => { if (!el.dataset.zref) el.dataset.zref = `f${++state.n}`; return el.dataset.zref; };
@@ -44,12 +46,14 @@ function collect(maxText) {
     else if (type === 'file') fields.push({ ...base, value: [...(el.files || [])].map((f) => f.name).join(', '), ...(el.accept ? { accept: el.accept } : {}) });
     else fields.push({ ...base, value: clean(el.value, 500), ...(el.placeholder ? { placeholder: clean(el.placeholder, 80) } : {}) });
   }
-  const buttons = [...document.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], a[href]')].filter(shown).filter((el) => el.tagName !== 'A' || /^(weiter|zurück|next|back|continue|fortfahren)/i.test(clean(el.innerText))).slice(0, 40).map((el) => ({
+  const buttons = [...document.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], [role=tab], a[href]')].filter(shown).filter((el) => el.tagName !== 'A' || /^(weiter|zurück|next|back|continue|fortfahren)/i.test(clean(el.innerText))).slice(0, 40).map((el) => ({
     ref: ref(el), text: clean(el.innerText || el.value || el.getAttribute('aria-label') || el.title, 80), tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: el.name || '', id: el.id || '', inForm: !!el.form,
   }));
-  const text = (document.body?.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+  // In a signed-in portal the links are needed too: that is where the documents are.
+  const links = withLinks ? [...document.querySelectorAll('a[href]')].filter((a) => shown(a) && /^https?:/.test(a.href)).slice(0, 80).map((a) => ({ ref: ref(a), text: clean(a.innerText || a.getAttribute('aria-label') || a.title, 120), href: hide(a.href) })) : null;
+  const text = hide(document.body?.innerText).replace(/\n{3,}/g, '\n\n').trim();
   const captcha = !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], iframe[src*="captcha"], .g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey]');
-  return { title: document.title, url: location.href, text: text.slice(0, maxText), textLength: text.length, fields, buttons, signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
+  return { title: hide(document.title), url: hide(location.href), text: text.slice(0, maxText), textLength: text.length, fields, buttons, ...(links ? { links } : {}), signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
 }
 
 /** Describes one element (by ref) for the checks before clicking and filling. */
@@ -57,7 +61,9 @@ function describe(ref) {
   const el = document.querySelector(`[data-zref="${ref}"]`);
   if (!el) return null;
   const clean = (s, n = 80) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
-  return { tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(el.innerText || el.value), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled };
+  const visible = (x) => { const s = getComputedStyle(x); const r = x.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && (r.width > 0 || r.height > 0); };
+  const formHasFields = !!el.form && [...el.form.elements].some((x) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(x.tagName) && !['hidden', 'submit', 'button', 'image', 'reset'].includes(x.type) && (visible(x) || [...(x.labels || [])].some(visible)));
+  return { formHasFields, tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(el.innerText || el.value), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
 }
 
 /** The radio buttons that share the group of the given radio: ref, value and label each. */

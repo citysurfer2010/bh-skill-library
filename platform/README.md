@@ -44,7 +44,7 @@ Container: `gh` ist vorinstalliert. Jeder User meldet sich selbst an, gespeicher
 
 `/opt/bh-skill-library` aktualisiert sich stuendlich (`bh-skills-sync.timer`) und ist schreibgeschuetzt in jedem Container eingehaengt.
 
-**Sicherung:** `bh-backup.timer` sichert jede Nacht (02:40 UTC) alle App-Datenbanken (`/srv/bh-apps/*/data/app.db`, `auth.db`, konsistent ueber die SQLite-Backup-API im Container, mit `integrity_check`) und die Konfigurationsordner nach `/srv/bh-backup/` als `bh-backup-<zeit>.tar.zst.gpg` (AES256, Schluessel `/root/.config/bh-backup/key`, ohne ihn ist das Archiv nicht lesbar: Schluessel zusaetzlich im Passwortmanager aufbewahren). 14 Tage, Stand in `last.json`. Einrichten: `install -m 755 platform/host/bh-backup.sh /usr/local/sbin/bh-backup && install -m 644 platform/host/bh-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now bh-backup.timer`. Wiederherstellen: `gpg -d --batch --passphrase-file /root/.config/bh-backup/key <archiv> | zstd -d | tar -x -C <ordner>`.
+**Sicherung:** `bh-backup.timer` sichert jede Nacht (02:40 UTC) alle App-Datenbanken (`/srv/bh-apps/*/data/app.db`, `keys.db` von `bh-keys`, `auth.db`, konsistent ueber die SQLite-Backup-API im Container, mit `integrity_check`) und die Konfigurationsordner nach `/srv/bh-backup/` als `bh-backup-<zeit>.tar.zst.gpg` (AES256, Schluessel `/root/.config/bh-backup/key`, ohne ihn ist das Archiv nicht lesbar: Schluessel zusaetzlich im Passwortmanager aufbewahren). 14 Tage, Stand in `last.json`. Einrichten: `install -m 755 platform/host/bh-backup.sh /usr/local/sbin/bh-backup && install -m 644 platform/host/bh-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now bh-backup.timer`. Wiederherstellen: `gpg -d --batch --passphrase-file /root/.config/bh-backup/key <archiv> | zstd -d | tar -x -C <ordner>`.
 
 ## Gateways
 
@@ -74,6 +74,8 @@ keine Ports. Domain und DKIM stehen als `EDGE_DOMAIN` und `BH_DKIM` in der `.env
 Die App entsteht mit `init.sh <slug> "<Titel>" --base /<slug>` und liegt danach zum Beispiel unter
 `/srv/devbox/users/<user>/home/projects/<slug>`. `deploy` faehrt zuerst die Tests. Rote Tests rollen nichts aus,
 kommt die App nicht hoch, bleibt der vorherige Stand aktiv. Erreichbar ist sie unter `apps.<domain>/<slug>/`, nur nach Anmeldung.
+
+**BH Keys** (`apps/keys`, Zugänge zu Portalen) laeuft nicht in `bh-apps`, sondern im eigenen Container `bh-keys`, damit keine andere App Schluessel oder Datenbank lesen kann: `bash /opt/bh-skill-library/platform/keys/setup-keys.sh` (root, wiederholbar; Daten `/srv/bh-keys/data`, Schluessel in `.env`, Teil der Nachtsicherung). Kein `bhapp deploy keys`.
 
 ## Heimnetz
 

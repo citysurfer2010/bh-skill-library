@@ -23,8 +23,10 @@ const iso = (ms) => new Date(ms).toISOString();
 
 function createJobs({ db, pool }) {
   const cancelled = new Set();
+  let stopped = false; // on shutdown: the database closes, nothing is written any more
   /** Every state change goes through here, so the ping never gets forgotten. */
   const set = (id, patch) => {
+    if (stopped) return;
     db.update(id, patch);
     if (patch.state && PINGED.has(patch.state)) { const row = db.byId(id); webhook.ping(row?.webhook, { jobId: id, user: row?.user, state: patch.state, reason: patch.reason || null }); }
   };
@@ -56,12 +58,14 @@ function createJobs({ db, pool }) {
 
   let pumping = false;
   async function pump() {
-    if (pumping) return; pumping = true;
+    if (pumping || stopped) return; pumping = true;
     try {
       for (;;) {
+        if (stopped) return;
         const job = db.nextQueued(); if (!job) return;
         const h = await pool.tryAcquire(keyOf(job.id), job.user).catch(() => null);
         if (!h) return; // no free context: the pool calls pump again when one is free
+        if (stopped) { await pool.close(keyOf(job.id), 'shutdown'); return; } // acquired while shutting down
         set(job.id, { state: 'running' });
         h.onClose = (reason) => {
           const row = db.byId(job.id);
@@ -93,7 +97,7 @@ function createJobs({ db, pool }) {
     const steps = parse(job.steps) || []; let snap = null;
     try {
       for (let i = 0; i < steps.length; i++) {
-        if (cancelled.has(job.id)) return undefined;
+        if (stopped || cancelled.has(job.id)) return undefined;
         const s = steps[i];
         db.update(job.id, { step_index: i, last_step: label(s) });
         const out = await h.run(() => step(h, s));
@@ -149,7 +153,7 @@ function createJobs({ db, pool }) {
     return snap;
   }
 
-  return { start, status, list, cancel, submit, pump: safePump, cleanup: () => db.purgeOlderThan(RESULT_DAYS), RESULT_DAYS };
+  return { start, status, list, cancel, submit, stop: () => { stopped = true; }, pump: safePump, cleanup: () => db.purgeOlderThan(RESULT_DAYS), RESULT_DAYS };
 }
 
 module.exports = { createJobs, OPS, MAX_STEPS };

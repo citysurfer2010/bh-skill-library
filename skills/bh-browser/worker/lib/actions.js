@@ -5,6 +5,7 @@ const { Fail } = require('./errors');
 const { collect, describe, radios } = require('./page-model');
 const { classify } = require('./classify');
 const { detect } = require('./blockers');
+const signedIn = require('./signed-in');
 
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -20,7 +21,7 @@ async function settle(page) {
 async function snapshot(h, maxText = 3000) {
   let raw;
   for (let i = 0; i < 3 && !raw; i++) {
-    try { raw = await h.page.evaluate(collect, maxText); } catch (e) { if (i === 2) throw new Fail('state', `Die Seite ließ sich nicht lesen: ${String(e.message).split('\n')[0]}`); await settle(h.page); }
+    try { raw = await h.page.evaluate(collect, { maxText, links: !!h.signedIn, hidden: h.secrets ? h.secrets.flatMap(signedIn.forms) : [] }); } catch (e) { if (i === 2) throw new Fail('state', `Die Seite ließ sich nicht lesen: ${String(e.message).split('\n')[0]}`); await settle(h.page); }
   }
   const { signals, buttons, ...page } = raw;
   const blocker = detect(signals);
@@ -56,6 +57,7 @@ async function open(h, url) {
 const read = (h) => snapshot(h);
 
 async function screenshot(h) {
+  await signedIn.refuseSecretScreen(h);
   const height = await h.page.evaluate(() => Math.min(Math.max(document.documentElement.scrollHeight, 400), 2400)).catch(() => 900);
   const buf = await h.page.screenshot({ type: 'png', fullPage: true, animations: 'disabled', clip: { x: 0, y: 0, width: 1280, height } });
   return { mime: 'image/png', base64: buf.toString('base64'), url: h.page.url(), title: await h.page.title().catch(() => '') };
@@ -144,6 +146,7 @@ async function pressable(h, { ref, text }, allowSubmit) {
   }
   const d = await h.page.evaluate(describe, r);
   if (!d) throw new Fail('ref', 'Das Element gibt es auf dieser Seite nicht mehr. Seite neu lesen.');
+  if (h.signedIn && !signedIn.mayPress(d)) throw new Fail('submit', 'Im angemeldeten Portal nur Links und Knöpfe zum Ansehen und Weitergehen, dieser bleibt gesperrt.');
   if (!allowSubmit && classify(d) === 'submit') throw new Fail('submit', `Der Knopf „${d.text || d.value || r}“ schickt etwas ab, bestellt oder bindet. Das geht nur mit browser_submit nach ausdrücklicher Freigabe des Nutzers.`);
   return r;
 }

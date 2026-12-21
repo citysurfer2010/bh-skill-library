@@ -6,6 +6,7 @@
  */
 const net = require('net');
 const dns = require('dns').promises;
+const testmode = require('./testmode');
 
 const V4_PRIVATE = [
   [[0, 0, 0, 0], 8], [[10, 0, 0, 0], 8], [[100, 64, 0, 0], 10], [[127, 0, 0, 0], 8], [[169, 254, 0, 0], 16],
@@ -55,22 +56,24 @@ const setLookup = (fn) => { lookup = fn || realLookup; cache.clear(); };
 async function check(input) {
   let u;
   try { u = new URL(String(input)); } catch { return { ok: false, error: 'Das ist keine gültige Adresse.' }; }
-  if (exemption(u)) return { ok: true, url: u.href };
+  if (testmode.loopback(u) || exemption(u)) return { ok: true, url: u.href };
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'Nur http- und https-Adressen sind erlaubt.' };
   if (u.username || u.password) return { ok: false, error: 'Adressen mit Zugangsdaten sind nicht erlaubt.' };
   const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
   if (!host) return { ok: false, error: DENIED };
   if (net.isIP(host)) return isPrivateIp(host) ? { ok: false, error: DENIED } : { ok: true, url: u.href };
   if (NAMES.test(host) || !host.includes('.')) return { ok: false, error: DENIED };
+  // Only the verdict about the host is cached; the address in the answer is always the one asked for.
+  const answer = (v) => (v.ok ? { ok: true, url: u.href } : v);
   const hit = cache.get(host);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.result;
-  let result;
+  if (hit && Date.now() - hit.at < CACHE_MS) return answer(hit.verdict);
+  let verdict;
   try {
     const addresses = await lookup(host);
-    result = addresses.length && addresses.every((a) => !isPrivateIp(a.address)) ? { ok: true, url: u.href } : { ok: false, error: DENIED };
-  } catch { result = { ok: false, error: 'Die Adresse lässt sich nicht auflösen.' }; }
-  cache.set(host, { at: Date.now(), result });
-  return result;
+    verdict = addresses.length && addresses.every((a) => !isPrivateIp(a.address)) ? { ok: true } : { ok: false, error: DENIED };
+  } catch { verdict = { ok: false, error: 'Die Adresse lässt sich nicht auflösen.' }; }
+  cache.set(host, { at: Date.now(), verdict });
+  return answer(verdict);
 }
 
 module.exports = { check, isPrivateIp, setExemption, setLookup };

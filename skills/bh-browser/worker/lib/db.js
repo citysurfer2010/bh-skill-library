@@ -16,6 +16,8 @@ function open(dataDir) {
     step_index INTEGER NOT NULL DEFAULT 0, last_step TEXT, page TEXT, screenshot BLOB, error TEXT,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, finished_at INTEGER)`);
   db.exec('CREATE INDEX IF NOT EXISTS jobs_user ON jobs (user, created_at)');
+  // Used login orders: kept in the database, so a restart does not make one usable again.
+  db.exec('CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
   const now = () => Date.now();
   const q = {
     insert: db.prepare("INSERT INTO jobs (id, user, goal, steps, webhook, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)"),
@@ -28,12 +30,17 @@ function open(dataDir) {
     purge: db.prepare('DELETE FROM jobs WHERE finished_at IS NOT NULL AND finished_at < ?'),
   };
   const FIELDS = new Set(['goal', 'steps', 'state', 'reason', 'step_index', 'last_step', 'page', 'screenshot', 'error', 'finished_at']);
+  const nonceAdd = db.prepare('INSERT OR IGNORE INTO nonces (nonce, expires) VALUES (?, ?)');
+  const nonceDrop = db.prepare('DELETE FROM nonces WHERE expires < ?');
+  let closed = false; // the queue may look once more while the service shuts down
   return {
+    /** → true the first time only. */
+    useNonce(nonce, expires) { nonceDrop.run(now()); return Number(nonceAdd.run(nonce, Math.ceil(expires)).changes) === 1; },
     create(id, user, goal, steps, webhook) { q.insert.run(id, user, goal || null, JSON.stringify(steps), webhook || null, now(), now()); },
     get: (user, id) => q.get.get(id, user) || null,
     byId: (id) => q.byId.get(id) || null,
     list: (user) => q.list.all(user),
-    nextQueued: () => q.queued.get() || null,
+    nextQueued: () => (closed ? null : q.queued.get() || null),
     activeCount: (user) => q.active.get(user).n,
     update(id, patch) {
       const keys = Object.keys(patch).filter((k) => FIELDS.has(k));
@@ -42,7 +49,7 @@ function open(dataDir) {
     },
     markRestart() { q.restart.run(now(), now()); },
     purgeOlderThan(days) { return Number(q.purge.run(now() - days * DAY).changes); },
-    close() { db.close(); },
+    close() { closed = true; db.close(); },
   };
 }
 

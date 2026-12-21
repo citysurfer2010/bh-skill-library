@@ -1,0 +1,37 @@
+/* BH Keys: form and secrets in the side panel. Only tokens. */
+.keys-view, .keys-form { display: flex; flex-direction: column; gap: 14px; }
+.keys-view { padding-bottom: 14px; border-bottom: 1px solid var(--bh-border); }
+.keys-form .bh-field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.keys-form .bh-input { width: 100%; box-sizing: border-box; border: 1px solid var(--bh-input-border); background: var(--bh-surface); color: var(--bh-text); }
+.keys-note { min-height: 80px; resize: vertical; padding-top: 8px; padding-bottom: 8px; }
+.keys-note-load { align-self: flex-start; }
+.keys-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.keys-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.keys-chips:empty { display: none; }
+.keys-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--bh-primary-border); border-radius: var(--bh-radius-sm); background: var(--bh-primary-soft); font-size: 13px; }
+.keys-chip button { width: 28px; height: 28px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: inherit; font-size: 18px; cursor: pointer; }
+.keys-switch { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
+.keys-switch input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--bh-primary); flex-shrink: 0; }
+.keys-switch small { display: block; color: var(--bh-muted); font-size: 13px; }
+.keys-actions, .keys-confirm, .keys-secret-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.keys-actions .bh-btn-danger { margin-left: auto; }
+.keys-actions[hidden], .keys-confirm[hidden], .keys-note-load[hidden] { display: none; }
+.keys-error { margin: 0; padding: 8px 10px; border-radius: var(--bh-radius-sm); background: var(--bh-danger-bg); color: var(--bh-danger); font-size: 13px; }
+.keys-secret { display: grid; gap: 6px; }
+.keys-secret-value { display: block; min-height: 40px; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-surface); font-family: ui-monospace, monospace; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.keys-banner { padding: 10px 24px; background: var(--bh-warn-bg); color: var(--bh-warn); font-size: 13px; }
+.keys-view .keys-banner { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--bh-radius-sm); overflow-wrap: anywhere; }
+.keys-origins { min-height: 56px; resize: vertical; padding-top: 8px; padding-bottom: 8px; }
+.keys-row-auto { display: none; }
+.bhdt-footer button { white-space: nowrap; }
+@media (max-width: 720px) {
+  .keys-row-auto { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--bh-muted); }
+  .bhdt-footer .bhdt-sizes { display: none; }
+}
+.keys-log { overflow-x: auto; }
+@media (max-width: 960px) {
+  .keys-banner { padding-left: 16px; padding-right: 16px; }
+  .keys-form .bh-input { font-size: 16px; min-height: 44px; }
+  .keys-form .bh-btn, .keys-view .bh-btn { min-height: 44px; }
+}
+@media (max-width: 480px) { .keys-row { grid-template-columns: 1fr; } }

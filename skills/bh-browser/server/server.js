@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * bh-browser MCP server v26.12.1: a thin stdio bridge from the gateway to the browser worker (own container).
- * Tools: browser_open, read, fill, click, upload, screenshot, submit, close and the job tools (see tools.js).
+ * bh-browser MCP server v26.12.2: a thin stdio bridge from the gateway to the browser worker (own container).
+ * Tools: browser_open, read, fill, click, upload, screenshot, submit, login, download, close and the job tools (see tools.js).
  */
 'use strict';
 const readline = require('readline');
@@ -15,7 +15,7 @@ rl.on('line', async (line) => {
   if (!line.trim()) return;
   let msg; try { msg = JSON.parse(line); } catch { return; }
   const { method, id, params } = msg;
-  if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'bh-browser', version: '26.12.1' } } });
+  if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'bh-browser', version: '26.12.2' } } });
   if (method === 'notifications/initialized') return undefined;
   if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: hasKey() ? SCHEMAS : [] } });
   if (method === 'tools/call') {
@@ -28,4 +28,4 @@ rl.on('line', async (line) => {
 });
 rl.on('close', () => process.exit(0));
 process.stdin.on('error', () => {});
-process.stderr.write('[bh-browser] v26.12.1 started\n');
+process.stderr.write('[bh-browser] v26.12.2 started\n');

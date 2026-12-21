@@ -27,7 +27,7 @@ Kanonische Skills und Server-Einrichtung der BH Platform. Dieses Repo ist oeffen
 | `bh-zottel` | Zottel, der persönliche Assistent je User |
 | `bh-opencode` | Gleicher Kontext, gleiche Regeln und Hooks für OpenCode bei jedem User |
 | `bh-amazon` | Amazon-Zahlungen und Artikel lesend abrufen (Browser im eigenen Container) |
-| `bh-browser` | Zentraler Browser für Online-Formulare: lesen, ausfüllen, Aufträge im Hintergrund, Absenden nur mit Freigabe (`browser_*` über das Gateway) |
+| `bh-browser` | Zentraler Browser für Online-Formulare: lesen, ausfüllen, Aufträge im Hintergrund, Absenden nur mit Freigabe; Portal-Anmeldung aus BH Keys und Herunterladen von PDF/Bildern (`browser_*` über das Gateway) |
 | `bh-finance` | Private Haushaltsfinanzen: Bankabruf, Import, Kategorien, Auswertung, Investments |
 | `bh-github` | Git, GitHub und Pull Requests |
 | `bh-google-workspace` | Gmail, Drive, Docs, Sheets, Slides, Kalender und Chat |

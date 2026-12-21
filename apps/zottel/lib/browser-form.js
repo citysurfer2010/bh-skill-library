@@ -2,8 +2,8 @@
 /**
  * Online forms through the central browser (skills/bh-browser). Reading, filling and navigating run without a card.
  * Sending goes only through submit_form: Zottel reads the filled page, takes a screenshot and shows a card with the
- * page and the values; browser_submit is called only after the click on "Absenden". Uploads, screenshots and the
- * submit call itself are internal: the model cannot reach them through use_tool.
+ * page and the values; browser_submit is called only after the click on "Absenden". Uploads, screenshots, the
+ * submit call itself and the portal calls of BH Keys (login, download) are internal: the model cannot reach them through use_tool.
  */
 const store = require('./store');
 const gateway = require('./gateway');
@@ -11,7 +11,7 @@ const { publish } = require('./events');
 
 const TOOL = 'zottel_submit_form';
 // Only these flows may call them; through use_tool the model could send a form without the card.
-const INTERNAL = new Set(['browser_submit', 'browser_upload', 'browser_screenshot']);
+const INTERNAL = new Set(['browser_submit', 'browser_upload', 'browser_screenshot', 'browser_login', 'browser_download']);
 const LOOKING = new Set(['browser_open', 'browser_read', 'browser_close', 'browser_job_status', 'browser_job_list']);
 const FREE = new Set([...LOOKING, 'browser_fill', 'browser_click', 'browser_job_start', 'browser_job_cancel']);
 const MISSING = 'Fehler: Es fehlen Angaben.';

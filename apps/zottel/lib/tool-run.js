@@ -89,6 +89,7 @@ async function runBatch(chat, email, calls) {
     // 15.12.2026: the model put find_tools into calls four times in a row and lost a round each time.
     if (LOCAL_READ.has(name)) return `## ${name}\n${clip(await runLocal(chat, email, name, isObject(c.arguments) ? c.arguments : {}), limit)}`;
     if (OWN.has(name)) return `## ${name}\nFehler: Nicht ausgeführt. ${name} ist ein eigenes Werkzeug: direkt als ${name} aufrufen, nicht über use_tool.`;
+    if (browserForm.isInternal(name)) return `## ${name}\nFehler: Nicht ausgeführt. ${name} ist intern und geht auch im Sammelaufruf nicht.`;
     if (!isSafe(name, c.arguments) || !knownPage(chat, name, c.arguments)) return isSafe(name, c.arguments) ? `## ${name}\n${UNKNOWN_PAGE}` : `## ${name}\nFehler: Nicht ausgeführt. Im Sammelaufruf geht nur Lesen, rufe dieses Werkzeug einzeln auf.`;
     return `## ${name}\n${clip(await runPlatformTool(chat, email, name, browserForm.prepare(name, c.arguments || {})), limit)}`;
   }));

@@ -1,6 +1,6 @@
 ---
 name: bh-browser
-description: Zentraler Browser der BH Platform für Online-Formulare (Nachsendeauftrag, Abmeldungen, Anträge). Liest Seiten, füllt Felder aus, arbeitet Aufträge im Hintergrund ab und hält vor dem Absenden an. Nutzen, wenn eine App oder ein Nutzer etwas auf einer Webseite eintragen lassen will.
+description: Zentraler Browser der BH Platform für Online-Formulare (Nachsendeauftrag, Abmeldungen, Anträge) und Portale mit Anmeldung. Liest Seiten, füllt Felder aus, arbeitet Aufträge im Hintergrund ab, hält vor dem Absenden an, meldet sich mit versiegelten Zugangsdaten aus BH Keys an und lädt Dokumente herunter. Nutzen, wenn eine App oder ein Nutzer etwas auf einer Webseite eintragen oder aus einem Portal holen lassen will.
 ---
 
 # Skill: BH Browser
@@ -17,6 +17,10 @@ Ein Chromium im eigenen Container `bh-browser`, den jede App und jeder angemelde
 | `worker/lib/pool.js` | Ein Chromium, höchstens 2 Kontexte zugleich, je Nutzer oder Auftrag getrennt, 15 Minuten Leerlauf, Chromium geht zu, wenn nichts offen ist |
 | `worker/lib/actions.js` | Lesen, Ausfüllen, Klicken, Hochladen, Bildschirmfoto, Absenden |
 | `worker/lib/page-model.js` | Felder mit stabiler Referenz (`ref`), Knöpfe, Anzeichen für Anmeldung, Captcha, Code |
+| `worker/lib/login.js`, `login-outcome.js`, `login-page.js`, `seal.js`, `signed-routes.js` | Anmeldung mit versiegeltem Auftrag aus BH Keys |
+| `worker/lib/signed-in.js` | Schutz der angemeldeten Sitzung: Passwort nur zum Portal, Schwärzen, nur lesen |
+| `worker/lib/download.js`, `fetch-file.js`, `file-type.js` | PDF und Bilder aus dem angemeldeten Portal |
+| `worker/lib/testmode.js` | Test-Schalter `BH_BROWSER_TEST_LOOPBACK`, nur mit `NODE_ENV=test` |
 | `worker/lib/classify.js`, `blockers.js` | Was ein Knopf tut (navigate oder submit); „Hier musst du selbst ran“ |
 | `worker/lib/guard.js` | Nur öffentliche http/https-Adressen, jede Anfrage und jede Weiterleitung wird geprüft |
 | `worker/lib/jobs.js`, `db.js`, `webhook.js` | Warteschlange mit SQLite (`/data/jobs.db`), Aufträge im Hintergrund, optionaler Ping an den Aufrufer |
@@ -34,7 +38,10 @@ Ein Chromium im eigenen Container `bh-browser`, den jede App und jeder angemelde
 | `browser_upload(ref, filename, base64)` | Datei in ein Dateifeld (intern: der Aufrufer holt die Datei selbst) |
 | `browser_screenshot(jobId?)` | PNG base64 (intern) |
 | `browser_submit(ref, jobId?, expectUrl?)` | Absenden (intern: nur nach ausdrücklicher Freigabe der Person) |
-| `browser_close()` | Sitzung schließen |
+| `browser_login(sealed)` | Portal-Anmeldung (intern: nur BH Keys): `{state, reason, sent, session, blockedHost}` |
+| `browser_close({session})` | Pflicht nach der Arbeit im Portal (sonst Ende nach 3 Minuten Leerlauf) |
+| `browser_download(session, ref\|url)` | PDF oder Bild bis 10 MB aus dem angemeldeten Portal (intern): `{filename, mimeType, size, base64}` |
+| `browser_close()` | Sitzung schließen; `open`, `read`, `click`, `screenshot`, `close` wirken mit `session` auf die Portalsitzung |
 | `browser_job_start(steps, goal?, webhookUrl?)` | Auftrag in die Warteschlange, Antwort `jobId` |
 | `browser_job_status(jobId)` | Zustand, letzter Schritt, Seite, Bildschirmfoto, Fehler, „wartet auf Nutzer“ |
 | `browser_job_list()`, `browser_job_cancel(jobId)` | Eigene Aufträge ansehen, abbrechen |

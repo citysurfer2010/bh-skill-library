@@ -7,9 +7,9 @@ const client = require('../lib/client');
 const { SCHEMAS, BY_NAME } = require('../tools');
 
 test('all tools exist under the names the gateway turns into browser_*', () => {
-  assert.deepEqual(SCHEMAS.map((t) => t.name).sort(), ['click', 'close', 'fill', 'job_cancel', 'job_list', 'job_start', 'job_status', 'open', 'read', 'screenshot', 'submit', 'upload']);
+  assert.deepEqual(SCHEMAS.map((t) => t.name).sort(), ['click', 'close', 'download', 'fill', 'job_cancel', 'job_list', 'job_start', 'job_status', 'login', 'open', 'read', 'screenshot', 'submit', 'upload']);
   for (const t of SCHEMAS) { assert.ok(t.description.length > 20); assert.equal(t.inputSchema.type, 'object'); }
-  for (const n of ['submit', 'upload', 'screenshot']) assert.match(BY_NAME[n].description, /^INTERNAL/, n);
+  for (const n of ['submit', 'upload', 'screenshot', 'login', 'download']) assert.match(BY_NAME[n].description, /^INTERNAL/, n);
   assert.ok(!SCHEMAS.find((t) => t.name === 'job_start').inputSchema.properties.steps.items.properties.op.enum.includes('submit'), 'submit is no job step');
 });
 
@@ -35,7 +35,7 @@ test('over stdio: without key no tools, with key all of them, errors come back a
   const none = await run({ HOME: '/x/anna' }, [list]); assert.deepEqual(none[0].result.tools, []);
   const all = await run({ HOME: '/x/anna', BH_BROWSER_URL: 'http://127.0.0.1:1', BH_BROWSER_TOKEN: 'k' }, [list, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read', arguments: {} } }, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'nix', arguments: {} } }]);
   const by = (id) => all.find((m) => m.id === id);
-  assert.equal(by(2).result.tools.length, 12);
+  assert.equal(by(2).result.tools.length, 14);
   assert.equal(by(3).result.isError, true); assert.match(by(3).result.content[0].text, /^Fehler:/);
   assert.equal(by(4).error.code, -32601);
 });

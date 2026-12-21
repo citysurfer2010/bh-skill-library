@@ -1,13 +1,21 @@
 # BH Browser: Bekannte Grenzen
 
 - Nur Formulare auf der Hauptseite: Felder in `iframe`s (eingebettete Formulare, Zahlungsfenster), Shadow-DOM-Komponenten und selbstgebaute Auswahlfelder ohne `input`/`select` sieht der Dienst nicht.
-- Anmeldung, Captcha und Codes macht immer die Person selbst, außerhalb dieses Browsers: Der Dienst hält eine Anmeldung nicht für sie offen. Seiten mit Passwortfeld (auch eine Registrierung) gelten deshalb als „Hier musst du selbst ran“.
+- Captcha und Codes macht immer die Person selbst, außerhalb dieses Browsers: Der Dienst hält eine Anmeldung nicht für sie offen. Ohne `browser_login` gelten Seiten mit Passwortfeld (auch eine Registrierung) als „Hier musst du selbst ran“.
+- `browser_login` erlaubt nur die Origins aus dem Auftrag: Weitere Hosts (Single Sign-on, API) enden mit `origin_mismatch`, bis sie in `origins` stehen. Anmeldemasken in `iframe`s oder hinter einem Knopf „Anmelden“ ergeben `no_form`.
+- Auch unsichtbare Captchas (reCAPTCHA-Abzeichen) zählen als `captcha`. Eine Code-Abfrage ohne erkennbare Wörter (Code, TAN) kann fälschlich `logged_in` ergeben.
+- `logged_in` ist ein Beleg, kein Beweis: Eine Fehlerseite ohne bekannten Wortlaut unter neuer Adresse kann durchgehen. Ein Portal ohne Abmelden-Knopf, neue Adresse und neues Cookie ergibt `unknown`.
+- Fehlertexte werden deutsch und englisch erkannt; anders formulierte Ablehnungen ergeben `unknown`. Verschlüsselt das Portal das Passwort selbst vor dem Senden, gibt es keine Statusauswertung, nur Texte und Zeichen der Seite.
+- Das Passwort ist geschützt vor Versand an andere Hosts per HTTP, nicht vor dem Portal selbst: Ein Portal-Skript (auch eines von einem fremden Host) könnte es verändert über die erlaubten Skript-, Stil- und Schriftaufrufe, WebRTC oder DNS hinausgeben.
+- Die Portalsitzung hängt an ihrer `session`: Wer sie kennt und derselbe Nutzer ist, kann lesen, bis sie endet. Je Nutzer nur eine; bei 2 Kontexten insgesamt kann eine Anmeldung mit `busy` enden.
+- Nur-Ansehen erkennt Knöpfe am Text. Ein Link, dessen Aufruf allein schon etwas ändert, oder ein Skript hinter einem harmlos benannten Knopf (mit GET oder POST) wird nicht erkannt. Knöpfe, die anders heißen als „öffnen, anzeigen, herunterladen …“, bleiben gesperrt.
+- `browser_download` über einen Knopf: Holt ihn ein Skript per Weiterleitung auf einen anderen Host oder entsteht die Datei erst im Browser, kommt „keine Datei“.
 - Ein „Weiter“, das in Wahrheit absendet, lässt sich nicht immer erkennen. Die Erkennung läuft über Knopftext, Namen und Formulartyp; im Zweifel zählt ein Knopf als Absenden. Mehrstufige Formulare, die erst im letzten Schritt „Weiter“ heißen, aber verbindlich sind, bitte vor dem letzten Schritt von der Person prüfen lassen (Bildschirmfoto).
 - DNS-Rebinding: Der Dienst prüft den Namen vor jeder Anfrage, Chromium löst ihn danach selbst noch einmal auf. Ein Angreifer mit eigenem DNS-Server könnte dazwischen auf eine private Adresse umschalten. Gegenmittel sind das eigene Netz `bh-browser-net` (nur das Gateway ist dort) und die Host-Firewall, die private Bereiche für Container sperrt.
-- WebSockets sind gesperrt, Dienst-Worker blockiert, Downloads aus. Seiten, die davon abhängen, gehen nicht.
+- WebSockets sind gesperrt, Dienst-Worker blockiert, Downloads im Browser aus. Seiten, die davon abhängen, gehen nicht.
 - Pro Seite wird der Text auf etwa 3.000 Zeichen gekürzt, höchstens 60 Optionen je Auswahlfeld, 40 Knöpfe. Das Bildschirmfoto reicht bis 2.400 Pixel Höhe.
 - Datei-Upload höchstens 10 MB je Datei, Aufträge zusammen höchstens 15 MB.
 - Höchstens 2 Kontexte zugleich: Bei Andrang wartet ein neuer Aufruf bis zu 60 Sekunden (`busy`), Aufträge warten unbegrenzt in der Warteschlange. Offene Aufträge (`waiting_user`) halten einen Kontext bis zum Leerlauf-Ende; mehr als 2 gleichzeitig wartende Aufträge verzögern also die Warteschlange bis zu 15 Minuten.
 - Der Webhook erreicht nur Adressen, die der Container `bh-browser` sieht. Standardmäßig ist das nur das Netz zum Gateway; für Pings an Apps muss `BH_BROWSER_WEBHOOK_NET=1` gesetzt werden (verbindet auch `bh-apps-net`). Ein Ping geht einmal raus, ohne Wiederholung: der Aufrufer muss `browser_job_status` zusätzlich gelegentlich abfragen.
 - Dienstkonten (`bh-apps`) teilen sich Sitzung und Aufträge als ein Nutzer; Apps unterscheiden sich nicht untereinander.
-- Der Dienst liest keine Datei-Inhalte von Seiten (kein PDF-Viewer, keine Downloads).
+- Der Dienst liest keine Datei-Inhalte (kein PDF-Viewer); Dateien gibt es nur als Ganzes über `browser_download`.

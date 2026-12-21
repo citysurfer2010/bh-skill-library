@@ -105,12 +105,23 @@ test('internal tools through use_tool are refused: browser_submit, browser_uploa
   llm.setStream(async ({ messages }) => { seen.push(messages.at(-1)); const r = replies.shift(); return { content: r.content || '', toolCalls: r.calls || [] }; });
   await agent.sendMessage(chat, ME, 'los', []); await settled(chat.id);
   for (const i of [1, 2, 3]) assert.match(seen[i].content, /nur mit submit_form/);
-  assert.match(seen[4].content, /Im Sammelaufruf geht nur Lesen/);
+  assert.match(seen[4].content, /intern und geht auch im Sammelaufruf nicht/);
   assert.equal(calls.filter(([n]) => ['browser_submit', 'browser_upload', 'browser_screenshot'].includes(n)).length, 0, 'none of them reached the gateway');
   assert.equal(store.cardsOf(chat.id).length, 0);
-  for (const n of ['browser_submit', 'browser_upload', 'browser_screenshot']) assert.equal(browserForm.isInternal(n), true, n);
+  for (const n of ['browser_submit', 'browser_upload', 'browser_screenshot', 'browser_login', 'browser_download']) assert.equal(browserForm.isInternal(n), true, n);
   const found = JSON.parse(await findTools(ME, 'browser submit upload screenshot form')).map((t) => t.name);
   assert.ok(found.includes('submit_form') && found.includes('form_upload')); assert.ok(!found.some((n) => browserForm.isInternal(n)), 'internal tools are not offered');
+});
+
+test('browser_download and browser_login in a batch never reach the gateway', async () => {
+  const calls = gatewayWith();
+  const chat = store.createChat(ME); const seen = [];
+  const batch = [{ name: 'browser_download', arguments: { session: 'x', url: '/a.pdf' } }, { name: 'browser_login', arguments: { sealed: 'x' } }];
+  const replies = [{ calls: [call('b1', 'use_tool', { calls: batch })] }, { content: 'ok' }];
+  llm.setStream(async ({ messages }) => { seen.push(messages.at(-1)); const r = replies.shift() || { content: 'ok' }; return { content: r.content || '', toolCalls: r.calls || [] }; });
+  await agent.sendMessage(chat, ME, 'los', []); await settled(chat.id);
+  assert.equal(seen[1].content.match(/intern und geht auch im Sammelaufruf nicht/g).length, 2);
+  assert.equal(calls.filter(([n]) => ['browser_download', 'browser_login'].includes(n)).length, 0);
 });
 
 test('browser_open, browser_fill and browser_click run without a card; the address has to come from the person or a search', async () => {

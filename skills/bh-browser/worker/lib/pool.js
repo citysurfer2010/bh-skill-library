@@ -10,6 +10,9 @@ const { Fail } = require('./errors');
 
 const MAX_CONTEXTS = () => Number(process.env.MAX_CONTEXTS || 2);
 const IDLE_MS = () => Number(process.env.IDLE_MS || 15 * 60_000);
+// A signed-in portal ("p:<user>") is left open much shorter.
+const PORTAL_IDLE_MS = () => Number(process.env.PORTAL_IDLE_MS || 3 * 60_000);
+const idleFor = (key) => (key.startsWith('p:') ? PORTAL_IDLE_MS() : IDLE_MS());
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const ARGS = ['--disable-dev-shm-usage', '--disable-gpu', '--js-flags=--max-old-space-size=256'];
 
@@ -33,36 +36,42 @@ async function closeBrowserIfIdle() {
  * a redirect chain, so the request is fetched here without following redirects: a redirect is checked as well, and the
  * browser then follows it as a new request that comes back through this guard. Downloads stay off.
  */
-async function guardRoute(route) {
+async function guardRoute(route, h) {
   const req = route.request(); const url = req.url();
   if (/^(data|blob|about):/.test(url) && !req.isNavigationRequest()) return route.continue();
   const checked = await guard.check(url);
   if (!checked.ok) return route.abort('blockedbyclient');
+  if (h.net && !h.net.allow(req)) return route.abort('blockedbyclient');
+  // While a download click runs, possible files are streamed by us with a size limit, not buffered by the browser.
+  if (h.capture?.wants(req)) return h.capture.take(route, h);
   let response;
-  try { response = await route.fetch({ maxRedirects: 0, timeout: 20_000 }); } catch { return route.abort('failed'); }
+  try { response = await route.fetch({ maxRedirects: 0, timeout: 20_000 }); } catch { h.net?.failed(req); return route.abort('failed'); }
   const status = response.status(); const location = response.headers().location;
   if (status >= 300 && status < 400 && location) {
     let next; try { next = new URL(location, url).href; } catch { return route.abort('blockedbyclient'); }
     if (!(await guard.check(next)).ok) return route.abort('blockedbyclient');
   }
+  if (h.net && !h.net.allowStatus(req, status)) return route.abort('blockedbyclient');
   return route.fulfill({ response });
 }
 
 class Handle {
-  constructor(key, user) { this.key = key; this.user = user; this.page = null; this.context = null; this.chain = Promise.resolve(); this.timer = null; this.onClose = null; this.busy = 0; }
+  constructor(key, user) { this.key = key; this.user = user; this.page = null; this.context = null; this.chain = Promise.resolve(); this.timer = null; this.onClose = null; this.busy = 0; this.signedIn = null; this.secrets = null; this.net = null; this.capture = null; }
   /** One action at a time on this context; touching it restarts the idle time. */
   run(fn) { this.touch(); this.busy += 1; const next = this.chain.then(fn, fn); this.chain = next.catch(() => {}); return next.finally(() => { this.busy -= 1; this.touch(); }); }
   /** Idle time counts only while nothing runs on this context. */
-  touch() { clearTimeout(this.timer); this.timer = setTimeout(() => (this.busy ? this.touch() : close(this.key, 'idle')), IDLE_MS()); this.timer.unref?.(); }
+  touch() { clearTimeout(this.timer); this.timer = setTimeout(() => (this.busy ? this.touch() : close(this.key, 'idle')), idleFor(this.key)); this.timer.unref?.(); }
 }
 
 async function create(key, user) {
   const h = new Handle(key, user);
   const browser = await getBrowser();
   h.context = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', userAgent: UA, viewport: { width: 1280, height: 900 }, acceptDownloads: false, serviceWorkers: 'block', permissions: [] });
-  await h.context.route('**/*', guardRoute);
+  await h.context.route('**/*', (route) => guardRoute(route, h));
   await h.context.routeWebSocket('**/*', (ws) => ws.close());
   h.context.on('page', (p) => {
+    // A window opened by a download click is only passing through; the portal page stays.
+    if (h.capture) { h.capture.pages.push(p); return; }
     // A link that opens a new tab continues there; the old tab is not needed any more.
     const old = h.page; h.page = p; p.setDefaultTimeout(15_000); p.setDefaultNavigationTimeout(25_000);
     p.on('dialog', (d) => d.dismiss().catch(() => {}));
@@ -115,4 +124,4 @@ async function closeAll() { for (const k of [...handles.keys()]) await close(k, 
 const stats = () => ({ contexts: handles.size, max: MAX_CONTEXTS(), waiting: waiters.length, browser: !!browserPromise });
 const onFree = (fn) => freeListeners.push(fn);
 
-module.exports = { acquire, tryAcquire, existing, close, closeAll, stats, onFree, setLauncher };
+module.exports = { UA, acquire, tryAcquire, existing, close, closeAll, stats, onFree, setLauncher };

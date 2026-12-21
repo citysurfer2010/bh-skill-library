@@ -1,0 +1,130 @@
+'use strict';
+/**
+ * Everything that keeps a signed-in session harmless: the password never leaves for another host and never shows up in
+ * an answer, nothing is written or sent, and buttons that change something are refused.
+ */
+const { Fail } = require('./errors');
+
+const { classify } = require('./classify');
+
+/** Origin for comparing: with https, "www.name" and "name" are the same place; otherwise the host must be identical. */
+const canon = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? `https://${x.host.replace(/^www\./, '')}` : x.origin; } catch { return ''; } };
+/** → allows(url): is this one of the origins that may get the password and be the portal? */
+const allower = (origins) => { const set = new Set(origins.map(canon)); return (u) => !!canon(u) && set.has(canon(u)); };
+const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+/** The forms a secret can take in a URL, a header or a request body. */
+const forms = (s) => [...new Set([s, encodeURIComponent(s), new URLSearchParams({ a: s }).toString().slice(2), JSON.stringify(s).slice(1, -1), Buffer.from(s).toString('base64')])];
+const decodeBasic = (v) => (/^basic /i.test(v) ? Buffer.from(v.slice(6), 'base64').toString('utf8') : '');
+
+/** A request of a window that is only just opening has no frame yet: that counts as the page itself. */
+const mainFrame = (req) => { try { return !req.frame().parentFrame(); } catch { return true; } };
+const STATIC = new Set(['script', 'stylesheet', 'font']);
+const CALLS = new Set(['fetch', 'xhr']);
+/** Same main domain (only to name a host the person may want to allow; it never allows anything). */
+function sameDomain(a, b) {
+  const main = (host) => {
+    if (/^[\d.]+$|:/.test(host)) return host;
+    const parts = host.replace(/\.$/, '').split('.');
+    const deep = parts.length > 2 && parts.at(-1).length === 2 && /^(co|com|org|net|ac|gv|or)$/.test(parts.at(-2));
+    return parts.slice(deep ? -3 : -2).join('.');
+  };
+  return !!a && !!b && main(a) === main(b);
+}
+const WRITES = new Set(['PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Request guard of one login (phase before → login → signed). During the login only the allowed origins are reached,
+ * except plain scripts, styles and fonts without the password, and the password is sent at most once. It never goes
+ * anywhere else, not even later. A 307/308 would repeat the body, so it is refused.
+ */
+function netGuard(allows, password, portal = '') {
+  const needles = forms(password);
+  const found = (s) => needles.some((n) => s.includes(n));
+  const has = (req) => found(`${req.url()}\n${req.postDataBuffer()?.toString('utf8') || ''}\n${Object.values(req.headers()).flatMap((v) => [v, decodeBasic(v)]).join('\n')}`);
+  function decide(req) {
+    const secret = has(req);
+    if (net.phase === 'signed' && WRITES.has(req.method())) return false;
+    if (!allows(req.url()) && (net.phase === 'login' || secret)) {
+      if (!secret && req.method() === 'GET' && STATIC.has(req.resourceType())) return true;
+      // A dropped call of the portal's own domain explains a login that leads nowhere.
+      if (!secret && CALLS.has(req.resourceType()) && sameDomain(hostOf(req.url()), hostOf(portal))) net.siblingHost ||= hostOf(req.url());
+      // Third-party beacons are simply dropped; only the password or the page itself going elsewhere is a mismatch.
+      if (secret) net.flags.stopped = true;
+      if (secret || (req.isNavigationRequest() && mainFrame(req))) { net.flags.foreign = true; net.blockedHost = hostOf(req.url()); }
+      return false;
+    }
+    if (!secret) return true;
+    if (found(req.url())) { net.flags.leak = true; net.flags.stopped = true; return false; }
+    net.sends += 1;
+    if (net.phase === 'login' && net.sends > 1) { net.flags.again = true; return false; }
+    return true;
+  }
+  const net = {
+    phase: 'before', sends: 0, answer: undefined, flags: {}, blockedHost: '', siblingHost: '', clicked: false, posted: false,
+    allow(req) {
+      const ok = decide(req);
+      // A POST to the portal after the click may carry the password in a form we cannot read (hashed by the page).
+      if (ok && net.clicked && req.method() === 'POST' && allows(req.url())) net.posted = true;
+      return ok;
+    },
+    /** The answer to the request that carried the password tells how the login went. */
+    allowStatus(req, status) {
+      if (!has(req)) return true;
+      net.answer ??= status;
+      if (status !== 307 && status !== 308) return true;
+      net.flags.redirect = true; return false;
+    },
+    failed(req) { if (has(req)) net.answer ??= 0; },
+  };
+  return net;
+}
+
+/** Replaces every occurrence of the secrets in all strings of an answer; file contents (base64) stay as they are. */
+function redact(value, secrets) {
+  if (typeof value === 'string') return secrets.flatMap(forms).reduce((s, n) => s.split(n).join('•••'), value);
+  if (Array.isArray(value)) return value.map((v) => redact(v, secrets));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'base64' ? v : redact(v, secrets)]));
+  return value;
+}
+
+/** A picture cannot be redacted: refuse it when the page shows the password anywhere. */
+async function refuseSecretScreen(h) {
+  if (!h.secrets) return;
+  const shown = await h.page.evaluate(() => [document.title, document.body?.innerText || '', ...[...document.querySelectorAll('input, textarea')].filter((e) => e.type !== 'password').map((e) => e.value)].join('\n'));
+  if (h.secrets.some((s) => shown.includes(s))) throw new Fail('state', 'Die Seite zeigt das Passwort an, davon gibt es kein Bildschirmfoto.');
+}
+
+function refuseWrite() {
+  throw new Fail('state', 'Angemeldetes Portal: hier wird nur gelesen und heruntergeladen. Ausfüllen, Hochladen und Absenden sind gesperrt.');
+}
+
+const CHANGES = /speichern|einricht|erteil|schaden|ändern|aendern|aktivieren|entfernen|stornier|widerruf|beauftrag|anfordern|hinzufüg|annehmen|ablehnen|überweis|ueberweis|einwillig|save|update|remove|cancel|(^|[^a-z])add([^a-z]|$)/i;
+const changes = (d) => CHANGES.test([d.text, d.value, d.title, d.ariaLabel, d.name, d.id].filter(Boolean).join(' '));
+const VIEW = /öffnen|oeffnen|ansehen|herunterladen|download|(^|[^a-zäöüß])(weiter|anzeigen)([^a-zäöüß]|$)|zurück|zurueck|nächste|naechste|vorherige|(^|[^a-z])(next|previous|back)([^a-z]|$)|^\s*(seite \d+|\d{1,4}|[«»‹›<>]{1,2})\s*$/i;
+
+/**
+ * In a signed-in portal only links and buttons that look (open, show, download, forward, back, page, tab) may be
+ * pressed, never a field or checkbox, and nothing that sends or changes.
+ */
+function mayPress(d) {
+  const button = d.tag === 'input' && ['button', 'submit', 'image'].includes(d.type);
+  if (['select', 'textarea', 'label'].includes(d.tag) || (d.tag === 'input' && !button)) return false;
+  if (classify(d) === 'submit' || changes(d)) return false;
+  // href="#" is a button in disguise.
+  if ((d.tag === 'a' && /^https?:/.test(d.href) && !d.href.endsWith('#')) || d.role === 'tab') return true;
+  return [d.text, d.value, d.ariaLabel, d.title].some((label) => label && VIEW.test(label));
+}
+
+const FILE_BUTTON = /^\s*(herunterladen|download|pdf öffnen|pdf anzeigen)\s*$/i;
+/**
+ * For browser_download only: also a form button, when its whole text asks for the file, the form has nothing to fill in
+ * and neither its label nor its name says that it sends or changes something.
+ */
+function mayDownload(d) {
+  if (mayPress(d)) return true;
+  const button = d.tag === 'button' || (d.tag === 'input' && ['submit', 'image'].includes(d.type));
+  const label = { text: d.text, value: d.value, title: d.title, ariaLabel: d.ariaLabel, name: d.name, id: d.id };
+  return button && FILE_BUTTON.test(d.text || d.value || '') && !d.formHasFields && !changes(d) && classify(label) !== 'submit';
+}
+
+module.exports = { netGuard, mayDownload, redact, refuseSecretScreen, refuseWrite, mayPress, changes, allower, canon, hostOf, forms };

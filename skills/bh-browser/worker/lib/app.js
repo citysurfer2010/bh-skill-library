@@ -7,6 +7,11 @@ const http = require('http');
 const crypto = require('crypto');
 const pool = require('./pool');
 const actions = require('./actions');
+const signedIn = require('./signed-in');
+const { download } = require('./download');
+const testmode = require('./testmode');
+const { createSignedRoutes } = require('./signed-routes');
+const { loadKey } = require('./seal');
 const dbmod = require('./db');
 const { createJobs } = require('./jobs');
 const { Fail, STATUS } = require('./errors');
@@ -19,25 +24,49 @@ async function readBody(req) {
   try { return s ? JSON.parse(s) : {}; } catch { throw new Fail('input', 'Kein gültiges JSON'); }
 }
 
-function createApp({ token, dataDir }) {
+function createApp({ token, dataDir, loginKey = loadKey() }) {
+  testmode.refuseOutsideTests();
   const db = dbmod.open(dataDir); db.markRestart();
   const jobs = createJobs({ db, pool });
   const sessionKey = (user) => `s:${user}`;
-  /** The person's own session. Reading, filling and the like need an open page first. */
+  const signed = createSignedRoutes({ db, pool, loginKey });
+  /** One action on a context; whatever a page with a password shows, it is taken out of answers and errors. */
+  const on = (h, fn) => h.run(async () => {
+    try { const out = await fn(h); return h.secrets ? signedIn.redact(out, h.secrets) : out; } catch (e) {
+      if (h.secrets) e.message = signedIn.redact(e.message, h.secrets);
+      throw e;
+    }
+  });
+  /** The person's own session for forms. Reading, filling and the like need an open page first. */
   const inSession = async (user, fn, create = false) => {
     const h = create ? await pool.acquire(sessionKey(user), user) : pool.existing(sessionKey(user));
     if (!h) throw new Fail('state', 'Es ist keine Seite offen. Zuerst browser_open aufrufen.');
-    return h.run(() => fn(h));
+    return on(h, fn);
+  };
+  // With "session" a call works on the signed-in portal, without it on the form session; neither reaches the other.
+  const looking = (u, b, fn, create) => (b.session === undefined ? inSession(u, fn, create) : on(signed.portal(u, b.session), fn));
+  const writing = (u, b, fn) => (b.session === undefined ? inSession(u, fn) : signedIn.refuseWrite());
+  /** In the portal session only addresses of the portal itself, also after a redirect. */
+  const openIn = async (h, url) => {
+    if (h.signedIn && !h.signedIn.allows(url)) throw new Fail('input', 'In der Portalsitzung gehen nur Adressen des Portals.');
+    const page = await actions.open(h, url);
+    if (h.signedIn && !h.signedIn.allows(h.page.url())) { await h.page.goto('about:blank').catch(() => {}); throw new Fail('input', 'Die Seite leitet aus dem Portal hinaus.'); }
+    return page;
   };
   const routes = {
-    'POST /open': (u, b) => inSession(u, (h) => actions.open(h, b.url), true),
-    'POST /read': (u) => inSession(u, (h) => actions.read(h)),
-    'POST /screenshot': (u, b) => (b.jobId ? jobs.status(u, b.jobId, true).screenshot || Promise.reject(new Fail('state', 'Noch kein Bildschirmfoto.')) : inSession(u, (h) => actions.screenshot(h))),
-    'POST /fill': (u, b) => inSession(u, (h) => actions.fill(h, b.fields)),
-    'POST /upload': (u, b) => inSession(u, (h) => actions.upload(h, b)),
-    'POST /click': (u, b) => inSession(u, (h) => actions.click(h, b)),
-    'POST /submit': (u, b) => (b.jobId ? jobs.submit(u, b.jobId, b) : inSession(u, (h) => actions.submit(h, b))),
-    'POST /close': async (u) => ({ closed: await pool.close(sessionKey(u), 'closed') }),
+    'POST /open': (u, b) => looking(u, b, (h) => openIn(h, b.url), true),
+    'POST /login': (u, b) => signed.login(u, b.sealed),
+    'POST /download': async (u, b) => on(signed.portal(u, b.session), (h) => download(h, b, pool.UA)),
+    'POST /read': async (u, b) => looking(u, b, (h) => actions.read(h)),
+    'POST /screenshot': async (u, b) => (b.jobId ? jobs.status(u, b.jobId, true).screenshot || Promise.reject(new Fail('state', 'Noch kein Bildschirmfoto.')) : looking(u, b, (h) => actions.screenshot(h))),
+    'POST /fill': async (u, b) => writing(u, b, (h) => actions.fill(h, b.fields)),
+    'POST /upload': async (u, b) => writing(u, b, (h) => actions.upload(h, b)),
+    'POST /click': async (u, b) => looking(u, b, (h) => actions.click(h, b)),
+    'POST /submit': async (u, b) => (b.jobId ? jobs.submit(u, b.jobId, b) : writing(u, b, (h) => actions.submit(h, b))),
+    'POST /close': async (u, b) => {
+      if (b.session === undefined) return { closed: await pool.close(sessionKey(u), 'closed') };
+      signed.portal(u, b.session); return { closed: await pool.close(signed.key(u), 'closed') };
+    },
     'POST /job/start': (u, b) => jobs.start(u, b),
     'POST /job/status': async (u, b) => jobs.status(u, b.jobId, b.screenshot !== false),
     'POST /job/list': async (u) => ({ jobs: jobs.list(u) }),
@@ -54,7 +83,7 @@ function createApp({ token, dataDir }) {
     const fn = routes[key]; if (!fn) return send(res, 404, { error: 'unbekannt' });
     try { return send(res, 200, await fn(user, await readBody(req))); } catch (e) { return send(res, STATUS[e.code] || 502, { error: e.message, code: e.code || 'error' }); }
   });
-  server.on('close', () => { clearInterval(timer); pool.closeAll().finally(() => db.close()); });
+  server.on('close', () => { clearInterval(timer); jobs.stop(); pool.closeAll().finally(() => db.close()); });
   return { server, jobs, db };
 }
 

@@ -25,7 +25,7 @@ snap() {
       const db = new DatabaseSync(src, { readOnly: true }); await backup(db, dst); db.close();
       const ok = new DatabaseSync(dst, { readOnly: true }).prepare("PRAGMA integrity_check").get();
       if (Object.values(ok)[0] !== "ok") { console.error("integrity_check failed: " + src); process.exit(2); }
-    })().catch((e) => { console.error(e.message); process.exit(1); });' "$2" "$3"
+    })().catch((e) => { console.error(e.message); process.exit(1); });' "$2" "$3" || return 1 # set -e is off inside „snap || …“
   mkdir -p "$work/db"; mv "$4" "$work/db/$5"
 }
 
@@ -35,6 +35,10 @@ for dir in /srv/bh-apps/*/; do
   [ -f "$dir/data/app.db" ] || continue
   snap bh-apps "/apps/$app/data/app.db" "/apps/$app/data/.nightly-backup.db" "$dir/data/.nightly-backup.db" "$app.db" || failed+=("$app")
 done
+# BH Keys runs in its own container with its own data folder (platform/keys/setup-keys.sh); its key is in /srv/bh-platform/.env.
+if [ -f /srv/bh-keys/data/app.db ]; then
+  snap bh-keys /data/app.db /data/.nightly-backup.db /srv/bh-keys/data/.nightly-backup.db keys.db || failed+=(keys)
+fi
 snap bh-auth /data/auth.db /data/.nightly-backup.db /srv/bh-auth/data/.nightly-backup.db auth.db || failed+=(auth)
 
 present=(); for f in "${FOLDERS[@]}"; do [ -e "$f" ] && present+=("${f#/}"); done
