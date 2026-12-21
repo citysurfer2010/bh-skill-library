@@ -20,6 +20,10 @@
 | Vertraulich | lib/doc-row.js | Wichtig: Das DMS ist nur für Admins offen; die Regel „Eigentümer“ greift erst, wenn andere Rollen Zugang bekommen. Die Kontrollseite „Übernahme“ zeigt allen Admins alles. |
 | Finanzen | lib/finance-handover.js | Wichtig: Der Auftrag an die Finanzen trägt `confidential`, die Finanzen werten es noch nicht aus (vertrauliche Rechnungen erscheinen dort wie andere). |
 | Fotos | lib/intake.js | Später: Die Umwandlung eines Fotos in PDF beim späteren „Ablegen“ (Foto aus Drive neu laden) ist nur durch Lesen des Codes geprüft, nicht durch einen Test. |
+| Vorlagen | lib/templates.js | Wichtig: Die Vorlage gilt je Ebene, nicht je Dokument; die Startvorlagen ergeben das Ergebnis der früheren Regeln (Test vergleicht über alle Dokumentarten). Der Dateiname ist auf 150 Zeichen vor der Endung begrenzt (früher 200 samt Endung). |
+| Vorlagen | lib/name-apply.js | Wichtig: „Übernehmen“ benennt nur abgelegte Dokumente in Drive um (25 je Aufruf, der Browser wiederholt); eine Datei, die Drive nicht umbenennen lässt, wird gezählt und bleibt beim alten Namen, die Bezeichnung ändert sich trotzdem. Ein von Hand gesetzter Dateiname eines Fotos wird beim Ablegen als PDF-Name übernommen, wie getippt. |
+| Vorlagen | lib/name-templates.js | Später: Die Startwerte werden nur einmal eingespielt; neue Dokumentarten im Code bekommen keine eigene Startvorlage und erben vom Standard. Kein Verlauf der Vorlagen (nur `updated_by`/`updated_at`). |
+| Vorlagen | public/components/names-view.js | Später: Die Vorschau zeigt je Feldpaar das neueste Dokument der Ebene (Beispieldaten, wenn es keins gibt); ein anderes Dokument wählen geht nur über die API (`document` im Aufruf). |
 | Aufbewahrung | lib/doc-types.js | Später: Fristen sind ein Richtwert aus der Dokumentart (Jahresende-Regel), keine Rechtsprüfung; Löschen macht das DMS nie. |
 | Steuer | lib/documents.js | Später: Mehrere Steuerjahre je Dokument gehen nur über Bezüge (`tax_year`), die Spalte hält ein Jahr. |
 | Suche | lib/documents.js | Später: Volltext nur über die ersten 4000 Zeichen |

@@ -10,6 +10,8 @@ const apps = require('../lib/apps');
 const gateway = require('../lib/gateway');
 const imports = require('../lib/imports');
 const propertyFolders = require('../lib/property-folders');
+const nameApply = require('../lib/name-apply');
+const nameRoutes = require('./name-templates');
 
 function sameOrigin(req, res, next) {
   if (req.method === 'GET') return next();
@@ -48,8 +50,9 @@ function buildRouter() {
   const visible = (req) => { const d = documents.get(req.params.ref, user(req)); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; };
   r.get('/documents/:ref', wrap((req) => visible(req)));
   r.patch('/documents/:ref', wrap(async (req) => {
-    visible(req);
-    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part']) delete b[k];
+    const current = visible(req);
+    const b = { ...(req.body || {}) }; for (const k of ['file_name_manual', 'status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part']) delete b[k];
+    if (b.file_name !== undefined) Object.assign(b, await nameApply.setByHand(current, b.file_name)); // a name typed by hand is never renamed by a template
     const d = documents.update(req.params.ref, b, user(req));
     return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; // a waiting takeover shows its new plan
   }));
@@ -86,6 +89,7 @@ function buildRouter() {
     return settings(email);
   }));
   r.post('/watch/run', wrap((req) => { if (!intake.watchOf(req.user.email)?.inbox_id) throw Object.assign(new Error('Erst den Eingangsordner wählen'), { status: 400 }); return intake.run(req.user.email); }));
+  r.use(nameRoutes.buildRouter({ wrap, user }));
   return r;
 }
 

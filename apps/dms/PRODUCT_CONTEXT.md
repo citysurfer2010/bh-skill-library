@@ -17,8 +17,8 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Unklares bleibt nicht liegen, sondern steht unter „Zu prüfen“ mit Grund; nach dem Korrigieren „Ablegen“.
 
 ## 4. Fachregeln
-- Metadaten (Festlegung und Codes: `docs/METADATA.md`): Hauptkategorie, Dokumentart (feste Liste je Kategorie, Tabelle `doc_types`), Bezeichnung nach Regel
-  `<Dokumentart> [<Nummer>] – <Bezug>` (`lib/title.js`), Richtung (Eingang, Ausgang, Intern), Datum, Zeitraum, Steuerjahr und -verwendung, vertraulich, Aufbewahrung bis,
+- Metadaten (Festlegung und Codes: `docs/METADATA.md`): Hauptkategorie, Dokumentart (feste Liste je Kategorie, Tabelle `doc_types`), Bezeichnung nach Vorlage
+  (Startwert `<Dokumentart> [<Nummer>] – <Bezug>`, `lib/title.js` + `lib/templates.js`), Richtung (Eingang, Ausgang, Intern), Datum, Zeitraum, Steuerjahr und -verwendung, vertraulich, Aufbewahrung bis,
   Absender (Name + Kontakt C000001 der Kontakte-App), Vertrags-/Kundennummer, Rechnungsnummer, Beträge (Brutto, Netto, Steuer, Satz, Lohnanteil § 35a), fällig am, Eingangskanal, Dateigröße, Drive-Link.
 - Bezüge (Tabelle `document_links`, mehrere je Dokument, nur feste Kennungen): Wohnung (`unit_key` der Finanzen), Gebäude, Vertrag (V000001), Kontakt (C000001), Zahlung, Steuerjahr.
   Wo nur ein Name bekannt ist, entsteht kein Bezug, sondern ein „bitte prüfen“. „Alles zu Wohnung X“: `?link=unit:<unit_key>`.
@@ -27,7 +27,8 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Gmail-Rechnungen (Matti, 21.12.2026): Zottel gibt die Anhänge von Rechnungs-Mails (PDF, Foto) über `POST /api/external/documents` (App-Schlüssel, Nutzer, kein Bearer) ans DMS. Das DMS lädt die Datei in „DMS Eingang/Mail“ der Person (nie in den Eingang selbst) und verarbeitet sie sofort wie den Ordner-Eingang (lesen, aufteilen, einordnen, ablegen), Kanal „E-Mail“, `source_ref` `gmail:<Nachricht>:<Datei>`, Betreff, Absender und Link „In Gmail öffnen“ am Dokument. Für Mail-Dokumente übergibt NUR Zottel an die Finanzen, das DMS nie (auch nicht Teile, Pakete, Wiederholungen); eine mitgegebene `payment_id` wird nur der Bezug „Zahlung“. Schlüssel: `source_ref` = `gmail:<Nachricht>:<16 Zeichen sha256 des Inhalts>` (die Anhangs-Id von Gmail ist nicht stabil), auch auf Teilen über `mail_part`. Der Platzhalter ist der Zustand des Anhangs und wird nie gelöscht; Dublette nur, wenn der Anhang schon eine Datei hat.
 - Gleiche Datei zweimal (SHA-256): kein zweites Dokument, Hinweis am ersten, Kopie nach „DMS Eingang/Dubletten“.
 - Ablage: Immobilien-Dokumente in den Ordner der Wohnung (Regeln aus `skills/bh-google-workspace/BUSINESS_LOGIC.md`,
-  „Immobilienordner in Drive“; die Dokumentart wählt den Unterordner), alles andere nach „DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>“. Dateiname `JJMMTT_Absender_Art Nummer_Objekt.pdf`.
+  „Immobilienordner in Drive“; die Dokumentart wählt den Unterordner), alles andere nach „DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>“. Dateiname nach Vorlage (Startwert `JJMMTT_Absender_Art Nummer_Objekt.pdf`).
+- Bezeichnung und Dateiname wie in d.velop aus Vorlagen mit Platzhaltern (Matti, 21.12.2026): Standard in den Einstellungen („Bezeichnungen“), je Kategorie und Dokumentart änderbar (leer = erbt); nach dem Speichern „Übernehmen“ benennt bestehende Dokumente um, von Hand geschriebene Namen (`title_manual`, `file_name_manual`) nie. Details: `docs/METADATA.md`.
 - Fotos (auch iPhone-HEIC) werden als PDF abgelegt, das Foto kommt nach „DMS Eingang/Originalfotos“.
 - Rechnungen (Immobilien, Arzt, Beitrag, Fahrzeug, Finanzen, Sonstiges) gehen zusätzlich an die Finanzen (Zahlungen); die Finanzen entscheiden selbst, ob noch zu zahlen ist.
 - Absender als Kontakt: Treffer über IBAN oder Namen in der Kontakte-App; fehlt er, legt „Absender als Kontakt anlegen“ ihn dort an.

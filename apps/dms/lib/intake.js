@@ -72,8 +72,8 @@ async function place(user, doc, { pdf = null, photo = false } = {}) {
     if (!d.folder_id || d.folder_id !== review) await gateway.callTool(user.email, 'google_drive_move_file', { fileId: d.drive_id, newParentId: review, oldParentId: d.folder_id || w.inbox_id });
     return documents.update(d.id, { status: 'review', problem: t.problem, folder_id: review, folder_path: 'DMS Eingang / Zu prüfen' });
   }
-  const name = filing.fileName(d);
   if (!pdf && imagePdf.isPhoto(d.mime)) { const l = await load(user, { id: d.drive_id, name: d.file_name }); pdf = l.pdf; photo = true; } // a photo is filed as the PDF it becomes, never renamed as it is
+  const name = d.file_name_manual && d.file_name ? filing.withExt(d.file_name, photo ? 'pdf' : /\.([A-Za-z0-9]{1,5})$/.exec(d.file_name)?.[1] || 'pdf') : filing.fileName(d); // a name a person wrote stays; a photo becomes „.pdf“
   if (pdf && photo) { // the PDF takes the photo's place, the photo itself is kept aside
     const up = JSON.parse(await gateway.callTool(user.email, 'google_drive_upload_file', { content: pdf.toString('base64'), contentEncoding: 'base64', fileName: name, parentId: t.id, mimeType: 'application/pdf', format: 'json' }));
     const photoId = d.drive_id;

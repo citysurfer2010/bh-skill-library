@@ -51,6 +51,9 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS document_links (id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
       kind TEXT NOT NULL CHECK (kind IN ('unit', 'building', 'contract', 'contact', 'payment', 'tax_year')), ref TEXT NOT NULL CHECK (ref <> ''), label TEXT NOT NULL DEFAULT '', UNIQUE (document_id, kind, ref));
     CREATE INDEX IF NOT EXISTS idx_links_ref ON document_links(kind, ref);
+    -- Vorlagen für Bezeichnung und Dateiname je Ebene (lib/name-templates.js); NULL = erben.
+    CREATE TABLE IF NOT EXISTS name_templates (scope TEXT NOT NULL CHECK (scope IN ('default', 'category', 'doc_type')), key TEXT NOT NULL, title_tpl TEXT, file_tpl TEXT,
+      updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (scope, key));
     -- Merker für einmalige Schritte (z. B. die Datenübernahme der ersten Version, lib/legacy-migrate.js).
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
@@ -61,7 +64,7 @@ function migrate(conn) {
   for (const [c, def] of [['parent_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['pages', "TEXT NOT NULL DEFAULT ''"], ['plan_name', "TEXT NOT NULL DEFAULT ''"],
     // docs/METADATA.md (21.12.2026)
     ['direction', "TEXT NOT NULL DEFAULT 'in'"], ['confidential', 'INTEGER NOT NULL DEFAULT 0'], ['period_from', 'TEXT'], ['period_to', 'TEXT'], ['tax_year', 'INTEGER'], ['tax_use', "TEXT NOT NULL DEFAULT ''"],
-    ['keep_until', 'TEXT'], ['content_hash', "TEXT NOT NULL DEFAULT ''"], ['sender_contact', "TEXT NOT NULL DEFAULT ''"], ['subject', "TEXT NOT NULL DEFAULT ''"], ['title_manual', 'INTEGER NOT NULL DEFAULT 0'], ['hints', "TEXT NOT NULL DEFAULT '[]'"],
+    ['keep_until', 'TEXT'], ['content_hash', "TEXT NOT NULL DEFAULT ''"], ['sender_contact', "TEXT NOT NULL DEFAULT ''"], ['subject', "TEXT NOT NULL DEFAULT ''"], ['title_manual', 'INTEGER NOT NULL DEFAULT 0'], ['file_name_manual', 'INTEGER NOT NULL DEFAULT 0'], ['hints', "TEXT NOT NULL DEFAULT '[]'"],
     ['finance_sent', 'INTEGER NOT NULL DEFAULT 0'], ['finance_tries', 'INTEGER NOT NULL DEFAULT 0'], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"],
     // mail channel (docs/METADATA.md): the Gmail message a document came with
     ['mail_url', "TEXT NOT NULL DEFAULT ''"], ['mail_subject', "TEXT NOT NULL DEFAULT ''"], ['mail_from', "TEXT NOT NULL DEFAULT ''"],
@@ -73,6 +76,7 @@ function migrate(conn) {
   conn.exec("CREATE INDEX IF NOT EXISTS idx_documents_mail ON documents(mail_id) WHERE mail_id <> ''");
   require('./categories').seed(conn);
   require('./doc-types').seed(conn);
+  require('./name-templates').seed(conn);
   require('./legacy-migrate').run(conn); // once; only then the categories of the first version go
   require('./categories').dropLegacy(conn);
 }

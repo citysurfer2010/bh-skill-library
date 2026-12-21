@@ -1,0 +1,18 @@
+/* Bezeichnungen (Einstellungen, 21.12.2026) */
+.nm-page { max-width: 860px; }
+.nm-tools { display: grid; gap: 8px; }
+.nm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nm-chip { padding: 2px 10px; font-size: 13px; border-radius: 999px; background: var(--bh-primary-soft); }
+.nm-level { display: grid; gap: 10px; padding: 10px 0; }
+.nm-input { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; min-height: 40px; line-height: 1.4; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.nm-ex { overflow-wrap: anywhere; }
+.nm-src { margin: -4px 0 0; }
+.nm-cat, .nm-type { border-bottom: 1px solid var(--bh-border-light); }
+.nm-cat > summary, .nm-type > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; cursor: pointer; padding: 10px 0; font-weight: 600; list-style: none; }
+.nm-cat > summary::-webkit-details-marker, .nm-type > summary::-webkit-details-marker { display: none; }
+.nm-chev { flex-shrink: 0; color: var(--bh-muted); transform: rotate(-90deg); transition: transform .15s; }
+details[open] > summary > .nm-chev { transform: none; }
+.nm-type { margin-left: 16px; } .nm-type > summary { font-weight: 400; }
+.nm-sub { margin: 8px 0 0; font-size: 12px; color: var(--bh-muted); text-transform: uppercase; letter-spacing: .04em; }
+.nm-note:empty { display: none; }
+@media (max-width: 720px) { .nm-page { padding: 0 12px 16px; } .nm-type { margin-left: 8px; } .nm-chip, .nm-level .bh-btn, .nm-note .bh-btn { min-height: 40px; } }

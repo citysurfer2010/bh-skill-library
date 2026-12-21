@@ -78,14 +78,14 @@ app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) 
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-app.get(['/', '/d/:number', '/review', '/c/:main', '/properties', '/p/:key', '/imports', '/settings'], (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/d/:number', '/review', '/c/:main', '/properties', '/p/:key', '/imports', '/settings', '/settings/names'], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;
   res.json({ id: email, email, name, role });
 });
 app.use('/api/me/api-keys', apiKeyRoutes.buildRouter());
-app.use(['/api/documents', '/api/imports', '/api/properties', '/api/dms-meta', '/api/watch', '/api/lookup'], documentRoutes.sameOrigin, requireRole('admin'));
+app.use(['/api/documents', '/api/imports', '/api/properties', '/api/dms-meta', '/api/watch', '/api/lookup', '/api/name-templates'], documentRoutes.sameOrigin, requireRole('admin'));
 app.use('/api', documentRoutes.buildRouter());
 
 app.use(errorPage.notFound);

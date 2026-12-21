@@ -16,6 +16,8 @@ const PROTECTED = [
   ['GET', '/api/properties', 'admin'],
   ['GET', '/api/documents?link=unit:U-1', 'admin'],
   ['GET', '/api/watch', 'admin'],
+  ['GET', '/api/name-templates', 'admin'],
+  ['GET', '/api/name-templates/impact?scope=default&key=', 'admin'],
   ['GET', '/api/me', 'user'],
   ['GET', '/api/me/api-keys', 'user'],
   ['GET', '/admin', 'admin'],
@@ -41,6 +43,17 @@ for (const [method, url, role] of PROTECTED) {
       assert.equal((await t.call(url, { method, as: 'u@beispiel.de', role: 'user' })).status, 200);
     });
   }
+}
+
+// changing name templates: admins only, from the own origin (the preview and apply also change nothing for others)
+for (const [method, url, body] of [['PUT', '/api/name-templates', { scope: 'default', key: '', title_tpl: '{Dokumentart}' }], ['POST', '/api/name-templates/preview', { scope: 'default', key: '' }], ['POST', '/api/name-templates/apply', { scope: 'default', key: '' }]]) {
+  test(`${method} ${url}: ohne Anmeldung 401, als user 403, als admin ok`, async () => {
+    assert.equal((await t.call(url, { method, body })).status, 401);
+    assert.equal((await t.call(url, { method, body, as: 'u@beispiel.de', role: 'user' })).status, 403);
+    assert.equal((await t.call(url, { method, body, as: 'a@beispiel.de', role: 'admin', headers: { origin: 'http://evil.example' } })).status, 403); // another origin is refused before anything happens
+    if (url.endsWith('/apply')) return; // would rename documents: the 403 is the point
+    assert.equal((await t.call(url, { method, body, as: 'a@beispiel.de', role: 'admin' })).status, 200);
+  });
 }
 
 test('ohne TRUST_PROXY_AUTH=1 werden die Kopfzeilen ignoriert', async () => {

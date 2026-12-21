@@ -5,6 +5,7 @@
  *   /d/<D000001>      the same list with the document in the side panel (Drive preview + metadata)
  *   /properties       every flat and building with its documents · /p/<kind:ref> everything about one flat or building (API ?link=unit:<unit_key>)
  *   /settings         inbox folder „DMS Eingang“, archive and property folders, run now
+ *   /settings/names   templates for title and file name (names-view.js)
  */
 (async () => {
   const esc = AppShell.esc;
@@ -30,6 +31,7 @@
       { id: 'properties', label: 'Nach Immobilie', href: `${BASE}/properties`, icon: 'list', count: props.length },
       ...meta.tree.filter((m) => counts.main[m.code]).map((m) => ({ id: m.code, label: m.label, href: `${BASE}/c/${m.code}`, icon: 'list', count: counts.main[m.code] })),
       { id: 'settings', label: 'Einstellungen', href: `${BASE}/settings`, icon: 'settings' },
+      { id: 'names', label: 'Bezeichnungen', href: `${BASE}/settings/names`, icon: 'settings' },
     ] });
   }
   const badge = (r) => `<span class="dm-badge is-${esc(r.status)}">${esc({ filed: 'Abgelegt', review: 'Zu prüfen', error: 'Fehler', new: 'Neu' }[r.status])}</span>`;
@@ -130,6 +132,12 @@
     host.querySelector('[data-run]').addEventListener('click', runNow);
   }
 
+  async function namesView() {
+    page = null; host.dataset.view = 'other'; sidebar('names'); AppShell.crumbs([['DMS', `${BASE}/`], ['Einstellungen', `${BASE}/settings`], ['Bezeichnungen']]);
+    AppShell.loading(host, 'Bezeichnungen', 'form');
+    await NamesView.render(host);
+  }
+
   async function route() {
     if (!me) AppShell.loading(host, 'DMS');
     me = me || await DmsApi.me();
@@ -138,6 +146,7 @@
     if (!route.counted) { route.counted = true; [counts, props] = await Promise.all([DmsApi.list().then((r) => r.counts), DmsApi.properties().then((r) => r.items)]); }
     const p = path().replace(/\/$/, '') || '/';
     if (p === '/settings') return settingsView();
+    if (p === '/settings/names') return namesView();
     if (p === '/properties') return propertiesView();
     const m = p.match(/^\/d\/(D\d{6})$/i);
     if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' || from === 'imports' ? `/${from}` : from.startsWith('p:') ? `/p/${encodeURIComponent(from.slice(2))}` : `/c/${from}`) : '/'), m[1].toUpperCase()); }
