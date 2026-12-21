@@ -1,0 +1,75 @@
+'use strict';
+/** /api/documents, /api/dms-meta, /api/watch, /api/lookup (21.12.2026). Admins only, same origin for changes (server.js). */
+const express = require('express');
+const fs = require('fs');
+const { getDb } = require('../lib/db');
+const documents = require('../lib/documents');
+const categories = require('../lib/categories');
+const intake = require('../lib/intake');
+const apps = require('../lib/apps');
+const gateway = require('../lib/gateway');
+
+function sameOrigin(req, res, next) {
+  if (req.method === 'GET') return next();
+  const origin = req.get('origin');
+  if (!origin) return process.env.NODE_ENV === 'production' ? res.status(403).json({ error: 'Herkunft fehlt' }) : next();
+  try { if (new URL(origin).host === req.get('host')) return next(); } catch { /* falls through */ }
+  return res.status(403).json({ error: 'Falsche Herkunft' });
+}
+const wrap = (fn) => async (req, res) => {
+  try { const out = await fn(req, res); if (!res.headersSent) res.json(out); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+};
+const user = (req) => ({ email: req.user.email, role: req.user.role });
+const folderIdOf = (v) => { const s = String(v || '').trim(); const m = /\/folders\/([\w-]{10,})/.exec(s) || /[?&]id=([\w-]{10,})/.exec(s); return m ? m[1] : /^[\w-]{10,}$/.test(s) ? s : null; };
+const PLACES = () => process.env.BH_ZOTTEL_PLACES || '/apps/zottel/data/drive-places.json';
+
+function settings(email) {
+  const w = intake.watchOf(email);
+  return { active: !!w?.active, inboxId: w?.inbox_id || null, inboxName: w?.inbox_name || null, archiveId: w?.archive_id || null,
+    propertyRoots: JSON.parse(w?.property_roots || '[]'), lastRun: w?.last_run || null, lastResult: w?.last_result ? JSON.parse(w.last_result) : null };
+}
+/** Property roots Zottel already knows for this person (server-only file), taken once as a start. */
+function zottelRoots(email) {
+  try { return JSON.parse(fs.readFileSync(PLACES(), 'utf8')).filter((r) => (r.users || []).map((u) => String(u).toLowerCase()).includes(email)).map((r) => ({ id: r.id, label: r.label || '' })); } catch { return []; }
+}
+
+async function checkFolder(email, ref) {
+  const id = folderIdOf(ref); if (!id) throw Object.assign(new Error('Bitte einen Drive-Ordner-Link oder eine Ordner-Id'), { status: 400 });
+  const meta = JSON.parse(await gateway.callTool(email, 'google_drive_get_file_metadata', { fileId: id, format: 'json' }));
+  if (meta.mimeType !== 'application/vnd.google-apps.folder') throw Object.assign(new Error('Das ist kein Ordner'), { status: 400 });
+  return { id, name: meta.name };
+}
+
+function buildRouter() {
+  const r = express.Router();
+  r.get('/dms-meta', (_req, res) => res.json({ tree: categories.tree(), types: categories.TYPES, channels: documents.CHANNELS }));
+  r.get('/documents', wrap((req) => documents.list({ q: req.query.q, main: req.query.main, status: req.query.status, creditor: req.query.creditor, contract: req.query.contract })));
+  r.get('/documents/:ref', wrap((req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; }));
+  r.patch('/documents/:ref', wrap((req) => { const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id']) delete b[k]; return documents.update(req.params.ref, b); }));
+  r.post('/documents/:ref/file', wrap(async (req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return intake.place(user(req), d); }));
+  r.post('/documents/:ref/creditor', wrap(async (req) => {
+    const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 });
+    if (!d.sender_name) throw Object.assign(new Error('Absender fehlt'), { status: 400 });
+    const c = await apps.createContact(user(req), { type: 'company', name: d.sender_name, iban: d.sender_iban, roles: ['creditor'] }).catch(async (e) => { if (/IBAN/.test(e.message)) return apps.createContact(user(req), { type: 'company', name: d.sender_name, roles: ['creditor'] }); throw e; });
+    return documents.update(d.id, { creditor: c.number });
+  }));
+  r.get('/lookup/contacts', wrap(async (req) => ({ items: await apps.contacts(user(req)) })));
+  r.get('/lookup/contracts', wrap(async (req) => ({ items: await apps.contracts(user(req)) })));
+  r.get('/watch', wrap((req) => settings(req.user.email)));
+  r.put('/watch', wrap(async (req) => {
+    const email = req.user.email; const b = req.body || {};
+    getDb().prepare('INSERT OR IGNORE INTO watch (user_email, role, property_roots) VALUES (?, ?, ?)').run(email, req.user.role, JSON.stringify(zottelRoots(email)));
+    if (b.inbox !== undefined) { const f = await checkFolder(email, b.inbox); getDb().prepare('UPDATE watch SET inbox_id = ?, inbox_name = ? WHERE user_email = ?').run(f.id, f.name, email); }
+    if (b.archive !== undefined) { const f = b.archive ? await checkFolder(email, b.archive) : { id: null }; getDb().prepare('UPDATE watch SET archive_id = ? WHERE user_email = ?').run(f.id, email); }
+    if (b.propertyRoots !== undefined) {
+      const roots = []; for (const x of [].concat(b.propertyRoots)) roots.push(await checkFolder(email, x.id || x));
+      getDb().prepare('UPDATE watch SET property_roots = ? WHERE user_email = ?').run(JSON.stringify(roots.map((f) => ({ id: f.id, label: f.name }))), email);
+    }
+    if (b.active !== undefined) getDb().prepare('UPDATE watch SET active = ?, role = ? WHERE user_email = ?').run(b.active ? 1 : 0, req.user.role, email);
+    return settings(email);
+  }));
+  r.post('/watch/run', wrap((req) => { if (!intake.watchOf(req.user.email)?.inbox_id) throw Object.assign(new Error('Erst den Eingangsordner wählen'), { status: 400 }); return intake.run(req.user.email); }));
+  return r;
+}
+
+module.exports = { buildRouter, sameOrigin, folderIdOf };

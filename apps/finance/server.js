@@ -70,6 +70,7 @@ app.get('/build-version-check.js', (_req, res) => {
 app.use('/api/external/finance', require('./routes/external-finance').buildRouter());
 app.use('/api/external/payments', require('./routes/external-payments').buildRouter());
 app.use('/api/external/counterparties', require('./routes/external-counterparties').buildRouter());
+app.use('/api/external/contracts', require('./routes/external-contracts').buildRouter());
 app.use('/api/external', externalRoutes.buildRouter());
 
 app.use(currentUser);

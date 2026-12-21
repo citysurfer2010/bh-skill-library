@@ -70,5 +70,11 @@ test('API: finance rights, same origin, partner taken from the contacts app with
     assert.equal((await t.call(`/api/contracts/${made.number}`, { ...A, method: 'PATCH', body: { note: 'x' }, headers: { origin: 'https://boese.beispiel.de' } })).status, 403);
     assert.equal((await t.call('/api/contracts', { as: 'gast@beispiel.de', role: 'user' })).status, 403);
     const list = await (await t.call('/api/contracts?view=all', A)).json(); assert.ok(list.kinds.insurance && list.intervals.yearly);
+    // for the DMS: the contract a document names by its number
+    await t.call(`/api/contracts/${made.number}`, { ...A, method: 'PATCH', body: { contract_no: 'SW 100-200' } });
+    const ext = { headers: { 'x-act-as-secret': 'k'.repeat(40), 'x-act-as-email': 'admin@beispiel.de', 'x-act-as-role': 'admin' } };
+    assert.equal((await (await t.call('/api/external/contracts/match?no=sw100200', ext)).json()).contract.number, made.number);
+    assert.equal((await (await t.call('/api/external/contracts/match?no=xyz', ext)).json()).contract, null);
+    assert.ok((await (await t.call('/api/external/contracts', ext)).json()).items.length >= 1);
   } finally { await t.close(); cs.close(); delete process.env.BH_ACT_AS_FILE; delete process.env.BH_CONTACTS_URL; }
 });

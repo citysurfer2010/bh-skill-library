@@ -1,0 +1,128 @@
+'use strict';
+/**
+ * DMS (21.12.2026)
+ *   /                 all documents · /review those waiting for a person · /c/<main> one main category
+ *   /d/<D000001>      the same list with the document in the side panel (Drive preview + metadata)
+ *   /settings         inbox folder „DMS Eingang“, archive and property folders, run now
+ */
+(async () => {
+  const esc = AppShell.esc;
+  const BASE = '/dms';
+  const host = document.getElementById('page-host');
+  const path = () => location.pathname.slice(BASE.length) || '/';
+  const { money, date } = DocForm;
+  let me = null; let meta = null; let page = null; let pageKey = ''; let rows = []; let counts = { main: {} };
+
+  const viewOf = (p) => (p === '/review' ? { key: 'review', title: 'Zu prüfen', filter: { status: 'review,error' } }
+    : p.startsWith('/c/') ? { key: p.slice(3), title: meta.tree.find((m) => m.code === p.slice(3))?.label || 'Kategorie', filter: { main: p.slice(3) } }
+      : { key: 'all', title: 'Alle Dokumente', filter: {} });
+  const hrefOf = (key) => (key === 'all' ? `${BASE}/` : key === 'review' ? `${BASE}/review` : `${BASE}/c/${key}`);
+
+  function sidebar(active) {
+    ModuleSidebar.show({ title: 'DMS', active, storageKey: 'dms-sidebar-collapsed', items: [
+      { id: 'all', label: 'Alle Dokumente', href: `${BASE}/`, icon: 'list', count: counts.all },
+      { id: 'review', label: 'Zu prüfen', href: `${BASE}/review`, icon: 'list', count: (counts.review || 0) + (counts.error || 0) },
+      ...meta.tree.filter((m) => counts.main[m.code]).map((m) => ({ id: m.code, label: m.label, href: `${BASE}/c/${m.code}`, icon: 'list', count: counts.main[m.code] })),
+      { id: 'settings', label: 'Einstellungen', href: `${BASE}/settings`, icon: 'settings' },
+    ] });
+  }
+  const badge = (r) => `<span class="dm-badge is-${esc(r.status)}">${esc({ filed: 'Abgelegt', review: 'Zu prüfen', error: 'Fehler', new: 'Neu' }[r.status])}</span>`;
+  const catText = (r) => [r.main_label, r.sub_label].filter(Boolean).join(' · ');
+
+  async function list(view, number) {
+    AppShell.crumbs([['DMS', `${BASE}/`]].concat(view.key !== 'all' ? [[view.title]] : []));
+    if (!page || pageKey !== view.key || !host.contains(page.root)) {
+      pageKey = view.key;
+      const kpis = () => [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }];
+      page = BHListPage.render(host, { kpis: kpis(), kpiActive: view.key, onKpi: (k) => go(hrefOf(k)), title: view.title,
+        sub: 'Jedes Dokument mit Nummer, Einordnung und Link in Drive. Neues kommt über den Ordner „DMS Eingang“.', search: { placeholder: 'Titel, Absender, Nummer, Text …' },
+        topActions: [{ label: 'Eingang jetzt prüfen', primary: true, onClick: runNow }], countLabel: ['Dokument', 'Dokumente'],
+        table: { storageKey: 'dms-list', rowHref: (r) => `${BASE}/d/${r.number}${view.key === 'all' ? '' : `?from=${view.key}`}`,
+          emptyMessage: view.key === 'review' ? 'Nichts zu prüfen.' : 'Noch keine Dokumente. Dateien in den Ordner „DMS Eingang“ legen.',
+          // Phone: components.css hides every column but 1 (Dokument) and 5 (Betrag); keep in step when columns change.
+          columns: [{ key: 'title', label: 'Dokument', width: 320, render: (r) => `<strong>${esc(r.title || r.file_name)}</strong><div class="dm-sub">${esc([r.number, r.doc_type].filter(Boolean).join(' · '))}</div><div class="dm-sub dm-phone">${esc([r.sender_name, date(r.doc_date || r.received_at)].filter(Boolean).join(' · '))}${r.status !== 'filed' ? ` ${badge(r)}` : ''}</div>`, sortValue: (r) => r.title || r.file_name },
+            { key: 'sender_name', label: 'Absender', width: 200 }, { key: 'category', label: 'Kategorie', width: 240, render: (r) => (catText(r) ? esc(catText(r)) : '<span class="dm-sub">Nicht eingeordnet</span>'), sortValue: catText },
+            { key: 'doc_date', label: 'Datum', width: 110, render: (r) => esc(date(r.doc_date || r.received_at)), sortValue: (r) => r.doc_date || r.received_at },
+            { key: 'gross_cents', label: 'Betrag', width: 120, align: 'right', render: (r) => (r.gross_cents == null ? '' : `${esc(money(r.gross_cents))} €`) },
+            { key: 'status', label: 'Stand', width: 120, render: badge }] } });
+      page.table.setLoading(true);
+      const data = await DmsApi.list(view.filter);
+      rows = data.items; counts = data.counts; page.table.setRows(rows); page.setKpis(kpis(), view.key);
+    }
+    sidebar(view.key);
+    if (number) return detail(number, view);
+    if (BHSideDrawer.isOpen()) BHSideDrawer.close({ silent: true });
+    return undefined;
+  }
+
+  async function detail(number, view) {
+    const d = await DmsApi.get(number);
+    const i = rows.findIndex((r) => r.number === d.number);
+    const from = view.key === 'all' ? '' : `?from=${view.key}`;
+    const stay = (n) => `${BASE}/d/${n}${from}`;
+    const o = { title: esc(d.title || d.file_name), storageKey: 'dms-detail', position: i >= 0 ? `${i + 1} von ${rows.length}` : '', body: DocForm.html(d, meta),
+      prev: i > 0 ? () => go(stay(rows[i - 1].number)) : null, next: i >= 0 && i < rows.length - 1 ? () => go(stay(rows[i + 1].number)) : null,
+      onClose: () => { if (path().startsWith('/d/')) go(hrefOf(view.key)); } };
+    if (BHSideDrawer.isOpen()) BHSideDrawer.update(o); else BHSideDrawer.open(o);
+    AppShell.crumbs([['DMS', hrefOf(view.key)], [d.number]]);
+    await DocForm.bind(document.querySelector('.bh-sd-body'), d, meta, (next, redraw) => {
+      const k = rows.findIndex((r) => r.id === next.id); if (k >= 0) { rows[k] = { ...rows[k], ...next }; page.table.setRows(rows); }
+      if (redraw) detail(next.number, view); else Object.assign(d, next);
+    });
+  }
+
+  async function runNow() {
+    try {
+      const r = await DmsApi.run();
+      const parts = [r.filed && `${r.filed} abgelegt`, r.review && `${r.review} zu prüfen`, r.error && `${r.error} mit Fehler`].filter(Boolean);
+      if (r.problem && !parts.length) Toast.error(r.problem); else Toast.success(parts.join(', ') || 'Nichts Neues im Eingang');
+      page = null; await route();
+    } catch (e) { Toast.error(e.message); }
+  }
+
+  async function settingsView() {
+    page = null; sidebar('settings'); AppShell.crumbs([['DMS', `${BASE}/`], ['Einstellungen']]);
+    const w = await DmsApi.watch();
+    const last = w.lastRun ? `Zuletzt geprüft ${new Date(w.lastRun).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'Noch nicht geprüft';
+    const link = (id) => (id ? `<a href="https://drive.google.com/drive/folders/${esc(id)}" target="_blank" rel="noopener">In Drive öffnen</a>` : '');
+    AppShell.render(host, `<header class="app-topbar"><div><h1>Einstellungen</h1><div class="sub">Wo neue Dokumente ankommen und wohin sie abgelegt werden.</div></div></header>
+      <div class="dm-settings">
+        <section class="dm-group"><h3 class="dm-group-title">Eingang</h3>
+          <div class="dm-field"><label class="bh-label" for="dm-inbox">Ordner „DMS Eingang“ (Link oder ID)</label><input id="dm-inbox" class="bh-input" value="${esc(w.inboxId || '')}" autocomplete="off"></div>
+          <p class="dm-hint">${w.inboxName ? `${esc(w.inboxName)} · ${link(w.inboxId)} · ` : ''}${esc(last)}</p>
+          <div class="dm-field"><span class="bh-label">Automatisch prüfen</span><div id="dm-active" data-bh-select data-label="Automatisch prüfen" data-value="${w.active ? 'on' : 'off'}"
+            data-options="${esc(JSON.stringify([{ value: 'on', label: 'Alle 10 Minuten (06 bis 23 Uhr)' }, { value: 'off', label: 'Aus, nur „Jetzt prüfen“' }]))}"></div></div></section>
+        <section class="dm-group"><h3 class="dm-group-title">Ablage</h3>
+          <div class="dm-field"><label class="bh-label" for="dm-archive">Ordner für „DMS Ablage“ (leer = Hauptordner in Drive)</label><input id="dm-archive" class="bh-input" value="${esc(w.archiveId || '')}" autocomplete="off"></div>
+          <p class="dm-hint">Immobilien-Dokumente gehen in den Ordner der Immobilie. Wurzelordner: ${w.propertyRoots.length ? w.propertyRoots.map((r) => esc(r.label || r.id)).join(', ') : 'keine'}.</p></section>
+        <div class="dm-actions"><button type="button" class="bh-btn" data-run>Eingang jetzt prüfen</button><button type="button" class="bh-btn bh-btn-primary" data-save>Speichern</button></div>
+      </div>`);
+    BHSelectCore.mountAll(host);
+    host.querySelector('[data-save]').addEventListener('click', async () => {
+      try { await DmsApi.setWatch({ inbox: host.querySelector('#dm-inbox').value, archive: host.querySelector('#dm-archive').value, active: host.querySelector('#dm-active').value === 'on' }); Toast.success('Gespeichert'); settingsView(); } catch (e) { Toast.error(e.message); }
+    });
+    host.querySelector('[data-run]').addEventListener('click', runNow);
+  }
+
+  async function route() {
+    if (!me) AppShell.loading(host, 'DMS');
+    me = me || await DmsApi.me();
+    if (me.role !== 'admin') { AppShell.render(host, '<header class="app-topbar"><div><h1>Kein Zugang</h1><div class="sub">Das DMS ist nur für Admins.</div></div></header>'); return undefined; }
+    meta = meta || await DmsApi.meta();
+    if (!route.counted) { route.counted = true; counts = (await DmsApi.list()).counts; }
+    const p = path().replace(/\/$/, '') || '/';
+    if (p === '/settings') return settingsView();
+    const m = p.match(/^\/d\/(D\d{6})$/i);
+    if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' ? '/review' : `/c/${from}`) : '/'), m[1].toUpperCase()); }
+    return list(viewOf(p));
+  }
+  const go = (href) => { history.pushState(null, '', href); route().catch((e) => Toast.error(e.message || 'Fehler beim Laden')); };
+  AppShell.links(`${BASE}/`, go);
+  window.addEventListener('popstate', () => route().catch((e) => Toast.error(e.message || 'Fehler beim Laden')));
+  try {
+    Navbar.render('home', null);
+    const pending = route();
+    Navbar.render('home', await DmsApi.me());
+    await pending;
+  } catch (e) { Toast.error(e.message || 'Fehler beim Laden'); }
+})();
