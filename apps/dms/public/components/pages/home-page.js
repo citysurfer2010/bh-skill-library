@@ -13,7 +13,7 @@
   const host = document.getElementById('page-host');
   const path = () => location.pathname.slice(BASE.length) || '/';
   const { money, date } = DocForm;
-  let me = null; let meta = null; let page = null; let pageKey = ''; let rows = []; let counts = { main: {} };
+  let me = null; let meta = null; let page = null; let pageKey = ''; let rows = []; let counts = { main: {} }; let loaded = false;
 
   let props = [];
   const viewOf = (p) => (p === '/imports' ? { key: 'imports', title: 'Übernahme', filter: { status: 'new' }, imports: true }
@@ -34,32 +34,36 @@
       { id: 'names', label: 'Bezeichnungen', href: `${BASE}/settings/names`, icon: 'settings' },
     ] });
   }
-  const badge = (r) => `<span class="dm-badge is-${esc(r.status)}">${esc({ filed: 'Abgelegt', review: 'Zu prüfen', error: 'Fehler', new: 'Neu' }[r.status])}</span>`;
+  const badge = (r) => (r.in_progress ? '<span class="dm-badge is-new">In Arbeit</span>' : `<span class="dm-badge is-${esc(r.status)}">${esc({ filed: 'Abgelegt', review: 'Zu prüfen', error: 'Fehler', new: 'Neu' }[r.status])}</span>`);
   const catText = (r) => [r.main_label, r.type_label].filter(Boolean).join(' · ');
   const lock = (r) => (r.confidential ? ' <span class="dm-badge">Vertraulich</span>' : '');
+
+  // tiles follow the filter: on the page of one flat or category they count its documents, not all of them
+  function kpisOf(view) {
+    const open = (r) => r.status === 'review' || r.status === 'error';
+    return view.filter.link || view.filter.main ? [{ key: 'all', label: 'Dokumente', value: loaded ? rows.length : '–' }, { key: 'review', label: 'Zu prüfen', value: loaded ? rows.filter(open).length : '–' }]
+      : [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }];
+  }
 
   async function list(view, number) {
     AppShell.crumbs([['DMS', `${BASE}/`]].concat(view.property ? [['Nach Immobilie', `${BASE}/properties`]] : []).concat(view.key !== 'all' ? [[view.title]] : []));
     host.dataset.view = view.imports ? 'imports' : 'list'; // phone columns differ (components.css)
     if (!page || pageKey !== view.key || !host.contains(page.root)) {
       pageKey = view.key;
-      // tiles follow the filter: on the page of one flat or category they count its documents, not all of them
-      const scoped = Boolean(view.filter.link || view.filter.main); let loaded = false;
-      const open = (r) => r.status === 'review' || r.status === 'error';
-      const kpis = () => (scoped ? [{ key: 'all', label: 'Dokumente', value: loaded ? rows.length : '–' }, { key: 'review', label: 'Zu prüfen', value: loaded ? rows.filter(open).length : '–' }]
-        : [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }]);
+      loaded = false; const kpis = () => kpisOf(view);
       const reload = () => { page = null; route().catch((e) => Toast.error(e.message)); };
       page = BHListPage.render(host, view.imports ? DmsImports.options({ base: BASE, catText, reload, job: (await DmsApi.req('GET', '/api/imports')).job }) : { kpis: kpis(), kpiActive: view.key, onKpi: (k) => go(hrefOf(k)), title: view.title,
-        sub: 'Jedes Dokument mit Nummer, Dokumentart, Bezügen und Link in Drive. Neues kommt über den Ordner „DMS Eingang“.', search: { placeholder: 'Titel, Absender, Nummer, Text …' },
-        topActions: [{ label: 'Eingang jetzt prüfen', primary: true, onClick: runNow }], countLabel: ['Dokument', 'Dokumente'],
+        sub: 'Jedes Dokument mit Nummer, Dokumentart, Bezügen und Link in Drive. Neues kommt per Upload oder über den Ordner „DMS Eingang“.', search: { placeholder: 'Titel, Absender, Nummer, Text …' },
+        topActions: [{ label: 'Hochladen', primary: true, onClick: () => DmsUpload.pick(false) }, { label: 'Eingang jetzt prüfen', onClick: runNow }], countLabel: ['Dokument', 'Dokumente'],
         table: { storageKey: 'dms-list', rowHref: (r) => `${BASE}/d/${r.number}${view.key === 'all' ? '' : `?from=${encodeURIComponent(view.key)}`}`,
-          emptyMessage: view.key === 'review' ? 'Nichts zu prüfen.' : 'Noch keine Dokumente. Dateien in den Ordner „DMS Eingang“ legen.',
+          emptyMessage: view.key === 'review' ? 'Nichts zu prüfen.' : 'Noch keine Dokumente. Dateien hochladen oder in den Ordner „DMS Eingang“ legen.',
           // Phone: components.css hides every column but 1 (Dokument) and 5 (Betrag); keep in step when columns change.
-          columns: [{ key: 'title', label: 'Dokument', width: 320, render: (r) => `<strong>${esc(r.title || r.file_name)}</strong>${lock(r)}<div class="dm-sub">${esc([r.number, r.place_labels, r.channel === 'mail' && 'E-Mail'].filter(Boolean).join(' · '))}</div><div class="dm-sub dm-phone">${esc([r.type_label, r.sender_name, date(r.doc_date || r.received_at)].filter(Boolean).join(' · '))}${r.status !== 'filed' ? ` ${badge(r)}` : ''}</div>`, sortValue: (r) => r.title || r.file_name },
+          columns: [{ key: 'title', label: 'Dokument', width: 320, render: (r) => `<strong>${esc(r.title || r.file_name)}</strong>${lock(r)}<div class="dm-sub">${esc([r.number, r.place_labels, ['mail', 'upload'].includes(r.channel) && r.channel_label].filter(Boolean).join(' · '))}</div><div class="dm-sub dm-phone">${esc([r.type_label, r.sender_name, date(r.doc_date || r.received_at)].filter(Boolean).join(' · '))}${r.status !== 'filed' ? ` ${badge(r)}` : ''}</div>`, sortValue: (r) => r.title || r.file_name },
             { key: 'sender_name', label: 'Absender', width: 200 }, { key: 'type_label', label: 'Dokumentart', width: 240, render: (r) => (catText(r) ? `${esc(r.type_label || 'Art offen')}<div class="dm-sub">${esc(r.main_label)}</div>` : '<span class="dm-sub">Nicht eingeordnet</span>'), sortValue: catText },
             { key: 'doc_date', label: 'Datum', width: 110, render: (r) => esc(date(r.doc_date || r.received_at)), sortValue: (r) => r.doc_date || r.received_at },
             { key: 'gross_cents', label: 'Betrag', width: 120, align: 'right', render: (r) => (r.gross_cents == null ? '' : `${esc(money(r.gross_cents))} €`) },
             { key: 'status', label: 'Stand', width: 120, render: badge }] } });
+      if (!view.imports) DmsUpload.mount(page.root, { onChange: () => refreshRows(view) });
       page.table.setLoading(true);
       const data = await DmsApi.list(view.filter);
       rows = view.imports ? data.items.filter((r) => r.channel === 'import') : data.items; counts = data.counts; loaded = true; page.table.setRows(rows); if (!view.imports) page.setKpis(kpis(), view.key);
@@ -84,6 +88,13 @@
       const k = rows.findIndex((r) => r.id === next.id); if (k >= 0) { rows[k] = { ...rows[k], ...next }; page.table.setRows(rows); }
       if (redraw) { refreshProps(view); detail(next.number, view); } else Object.assign(d, next);
     });
+  }
+
+  /** A file arrived or was filed in the background (upload): the rows and counts of the open list follow, an open panel stays */
+  async function refreshRows(view) {
+    if (!page || view.imports || pageKey !== view.key || !host.contains(page.root)) return;
+    const data = await DmsApi.list(view.filter).catch(() => null); if (!data || !page) return;
+    rows = data.items; counts = data.counts; loaded = true; page.table.setRows(rows); page.setKpis(kpisOf(view), view.key); sidebar(view.property ? 'properties' : view.key);
   }
 
   /** The flats and buildings change with references: list and sidebar count follow */

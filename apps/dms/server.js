@@ -16,6 +16,7 @@ const appDocuments = require('./routes/app-documents');
 const externalRoutes = require('./routes/external');
 const apiKeyRoutes = require('./routes/api-keys');
 const documentRoutes = require('./routes/documents');
+const uploadRoutes = require('./routes/upload');
 
 const APP_BASE = '/dms';
 const APP_ID = 'dms';
@@ -86,6 +87,7 @@ app.get('/api/me', (req, res) => {
 });
 app.use('/api/me/api-keys', apiKeyRoutes.buildRouter());
 app.use(['/api/documents', '/api/imports', '/api/properties', '/api/dms-meta', '/api/watch', '/api/lookup', '/api/name-templates'], documentRoutes.sameOrigin, requireRole('admin'));
+app.use('/api/documents/upload', uploadRoutes.buildRouter()); // one file per request as raw body, before the JSON routes
 app.use('/api', documentRoutes.buildRouter());
 
 app.use(errorPage.notFound);

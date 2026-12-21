@@ -22,7 +22,7 @@ window.DocForm = (() => {
   const group = (title, inner) => `<section class="dm-group"><h3 class="dm-group-title">${esc(title)}</h3><div class="dm-grid">${inner}</div></section>`;
 
   function html(d) {
-    const state = { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
+    const state = { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: d.in_progress ? 'In Arbeit: wird gelesen und abgelegt' : `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
     const ext = [d.drive_url && `<a href="${esc(d.drive_url)}" target="_blank" rel="noopener">In Drive öffnen</a>`, d.mail_url && `<a href="${esc(d.mail_url)}" target="_blank" rel="noopener">In Gmail öffnen</a>`, d.sender_contact && `<span><a href="/contacts/c/${esc(d.sender_contact)}">Absender: ${esc(d.sender_name || d.sender_contact)}</a> <span class="dm-sub">${esc(d.sender_contact)}</span></span>`].filter(Boolean).join('');
     return `<div class="dm-form">
       <p class="dm-state is-${esc(d.status)}">${esc(d.number)} · ${state}${d.confidential ? ' · Vertraulich' : ''}</p>

@@ -17,7 +17,7 @@ const TEXT = { title: 200, subject: 160, summary: 1000, sender_name: 160, sender
 const CENTS = ['net_cents', 'tax_cents', 'gross_cents', 'labor_cents'];
 const DATES = ['doc_date', 'due_on', 'period_from', 'period_to'];
 const TITLE_KEYS = ['doc_type', 'main_cat', 'subject', 'invoice_no', 'contract_no', 'sender_name', 'period_from', 'period_to', 'tax_year'];
-const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual', 'file_name_manual', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part'];
+const COPY = ['status', 'finance_sent', 'finance_tries', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'plan_name', 'plan_path', 'plan_problem', 'content_hash', 'title_manual', 'file_name_manual', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part', 'origin_key'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const numberOf = (id) => `D${String(id).padStart(6, '0')}`;
@@ -137,15 +137,25 @@ const discardError = (driveId) => getDb().prepare("DELETE FROM documents WHERE d
 const byDrive = (driveId) => row(getDb().prepare('SELECT * FROM documents WHERE drive_id = ? OR original_id = ?').get(String(driveId), String(driveId)));
 /** The document of this owner that has the file; two people filing the same file each get their own */
 const byHash = (hash, owner) => (hash ? row(getDb().prepare("SELECT * FROM documents WHERE content_hash = ? AND content_hash <> '' AND owner = ? ORDER BY id LIMIT 1").get(String(hash), String(owner))) : null);
+/** Any document of this owner made from the file with this content key (16 hex of its sha256): the file itself or a part of it, the original row may be gone (split) */
+const byOriginKey = (owner, key) => (/^[0-9a-f]{16}$/.test(String(key)) ? row(getDb().prepare("SELECT * FROM documents WHERE owner = ? AND origin_key = ? ORDER BY id LIMIT 1").get(String(owner), String(key))) : null);
+/** A row of a file that is gone and never got read: error (or given up), no category, no text, no part of a split, not waiting for a file, not a mail document.
+ *  The same file put in again (new Drive id) takes this row over instead of being a duplicate of an empty shell. */
+const HUSK = " status IN ('error', 'review') AND main_cat IS NULL AND text_excerpt = '' AND mail_id = '' AND drive_id NOT LIKE 'pending:%' AND COALESCE(source_ref, '') NOT LIKE 'split:%' AND problem NOT IN ('Noch nicht hochgeladen', 'Noch nicht gelesen')";
+const huskOf = (owner, hash, key) => row(getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND (content_hash = ? OR origin_key = ?) AND content_hash <> '' AND${HUSK} ORDER BY id LIMIT 1`).get(String(owner), String(hash), String(key)));
+/** put the row on the new file / state and count the tries from zero */
+function takeOver(id, input) { const d = update(id, input); getDb().prepare('UPDATE documents SET tries = 0 WHERE id = ?').run(id); return get(d.id); }
 const bySourcePrefix = (prefix) => getDb().prepare('SELECT * FROM documents WHERE substr(source_ref, 1, length(?)) = ? ORDER BY id').all(String(prefix), String(prefix)).map(row);
 const bySourceRef = (ref, owner) => row(getDb().prepare('SELECT * FROM documents WHERE source_ref = ? AND owner = ? ORDER BY id LIMIT 1').get(String(ref), String(owner)));
 /** The document of this owner made from this mail attachment (ref = its source_ref): the document itself or a part of it */
 const byMailPart = (ref, owner) => row(getDb().prepare('SELECT * FROM documents WHERE owner = ? AND (source_ref = ? OR mail_part = ?) ORDER BY id LIMIT 1').get(String(owner), String(ref), String(ref)));
 /** A mail attachment whose file is not (known to be) in Drive yet: drive_id is „pending:<source_ref>“ and means just that */
 const isPending = (d) => !!d && String(d.drive_id).startsWith('pending:');
-/** The oldest placeholder of this owner for the attachment with this content key (16 hex, the file name prefix in the mail folder) */
 /** Any document of this owner that came by mail with this content key (a real one or a placeholder) */
 const byContentKey = (owner, key) => row(getDb().prepare("SELECT * FROM documents WHERE owner = ? AND mail_id <> '' AND substr(mail_part, -16) = ? ORDER BY id LIMIT 1").get(String(owner), String(key)));
-const pendingByKey = (owner, key) => row(getDb().prepare("SELECT * FROM documents WHERE owner = ? AND mail_id <> '' AND drive_id LIKE 'pending:%' AND substr(mail_part, -16) = ? ORDER BY id LIMIT 1").get(String(owner), String(key)));
+/** The oldest placeholder of this owner (mail attachment or upload: drive_id „pending:<ref>“, the ref ends in the 16 hex content key) for a file named „<key>_…“ in a drop folder */
+const KIND_SQL = { mail: " AND mail_id <> ''", upload: " AND mail_id = '' AND channel = 'upload'", '': '' };
+/** kind = 'mail' | 'upload': the drop folder the file lies in only takes its own placeholders; without kind (the inbox itself) a mail placeholder wins over an upload one */
+const pendingByKey = (owner, key, kind = '') => row(getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND drive_id LIKE 'pending:%' AND substr(drive_id, -16) = ?${KIND_SQL[kind] ?? ''} ORDER BY (mail_id <> '') DESC, id LIMIT 1`).get(String(owner), String(key)));
 
-module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, byMailPart, isPending, byContentKey, pendingByKey, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields };
+module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, byMailPart, isPending, byContentKey, byOriginKey, huskOf, takeOver, pendingByKey, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields };

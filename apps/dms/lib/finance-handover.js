@@ -2,7 +2,7 @@
 /**
  * Invoices and reminders go to finance (Zahlungen); finance decides itself whether something is still to be paid. The state „handed over“
  * is kept on the document (finance_sent), so a failed hand-over is made up for in a later run (3 tries) and a handed one is never sent twice.
- * Documents that came by mail (channel mail, mail_id) are never handed over here, Zottel does that. The payload carries `confidential`; finance does not evaluate it yet (LIMITATIONS.md).
+ * Documents that came by mail (channel mail, mail_id) are never handed over here, Zottel does that. Uploads (channel upload) go like the inbox, once (finance_sent). The payload carries `confidential`; finance does not evaluate it yet (LIMITATIONS.md).
  */
 const { getDb } = require('./db');
 const apps = require('./apps');
@@ -36,7 +36,7 @@ async function send(user, d, pdf) {
 /** Filed documents of the inbox whose hand-over failed: try again (a few per run), file loaded with `load(user, { id, name })` */
 async function catchUp(user, load) {
   const types = docTypes.all().filter((t) => docTypes.isPayable(t.code)).map((t) => t.code);
-  const open = getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND status IN ('filed', 'review') AND channel = 'drive_inbox' AND mail_id = '' AND finance_sent = 0 AND finance_tries < ? AND doc_type IN (${[...new Set(types)].map(() => '?').join(', ')}) ORDER BY id LIMIT 5`).all(user.email, MAX_TRIES, ...new Set(types));
+  const open = getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND status IN ('filed', 'review') AND channel IN ('drive_inbox', 'upload') AND mail_id = '' AND finance_sent = 0 AND finance_tries < ? AND doc_type IN (${[...new Set(types)].map(() => '?').join(', ')}) ORDER BY id LIMIT 5`).all(user.email, MAX_TRIES, ...new Set(types));
   for (const d of open) { try { await send(user, d, (await load(user, { id: d.drive_id, name: d.file_name })).pdf); } catch (e) { failed(d, e); } }
 }
 

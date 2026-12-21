@@ -24,6 +24,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
   Wo nur ein Name bekannt ist, entsteht kein Bezug, sondern ein „bitte prüfen“. „Alles zu Wohnung X“: `?link=unit:<unit_key>`.
 - Kategorien und Dokumentarten sind Daten (Tabellen `categories`, `doc_types`), keine Code-Liste. Die frühere Unterkategorie ist keine Eingabe mehr; der Drive-Ordner wird aus Kategorie, Dokumentart und Bezug berechnet.
 - Vertraulich (Gesundheit, Steuer, Ausweise, Zeugnisse standardmäßig): nur Admins und der Eigentümer sehen das Dokument, sonst gibt es es nicht.
+- Hochladen im DMS (Matti, 22.12.2026): auf der Dokumentenliste Knopf „Hochladen“ (mehrere Dateien), Ziehen auf die Seite, auf dem Handy „Foto aufnehmen“ (Kamera) und „Datei wählen“. Je Datei ein `POST /api/documents/upload` (roher Body, Header `x-file-name` URL-kodiert, nur Admins, gleiche Herkunft; PDF, JPG, PNG, HEIC, WebP, TIFF bis 30 MB, Typ aus den ersten Bytes). Die Datei kommt nach „DMS Eingang/Upload“ (`<16 Zeichen sha256>_<Name>`), Kanal „Hochgeladen“ (`upload`), `source_ref` `upload:<Schlüssel>`; die Antwort kommt, sobald sie im Drive ist, die Verarbeitung (lesen, aufteilen, einordnen, ablegen, Finanz-Übergabe wie im Ordnerlauf, Fotos als PDF) läuft sofort im Hintergrund (Stand „In Arbeit“, die Liste aktualisiert sich). Gleicher Inhalt schon im DMS: keine zweite Zeile, Antwort `duplicate` mit Nummer. Anders als bei Mail übergibt das DMS Uploads selbst an die Finanzen (einmal, `finance_sent`).
 - Gmail-Rechnungen (Matti, 21.12.2026): Zottel gibt die Anhänge von Rechnungs-Mails (PDF, Foto) über `POST /api/external/documents` (App-Schlüssel, Nutzer, kein Bearer) ans DMS. Das DMS lädt die Datei in „DMS Eingang/Mail“ der Person (nie in den Eingang selbst) und verarbeitet sie sofort wie den Ordner-Eingang (lesen, aufteilen, einordnen, ablegen), Kanal „E-Mail“, `source_ref` `gmail:<Nachricht>:<Datei>`, Betreff, Absender und Link „In Gmail öffnen“ am Dokument. Für Mail-Dokumente übergibt NUR Zottel an die Finanzen, das DMS nie (auch nicht Teile, Pakete, Wiederholungen); eine mitgegebene `payment_id` wird nur der Bezug „Zahlung“. Schlüssel: `source_ref` = `gmail:<Nachricht>:<16 Zeichen sha256 des Inhalts>` (die Anhangs-Id von Gmail ist nicht stabil), auch auf Teilen über `mail_part`. Der Platzhalter ist der Zustand des Anhangs und wird nie gelöscht; Dublette nur, wenn der Anhang schon eine Datei hat.
 - Gleiche Datei zweimal (SHA-256): kein zweites Dokument, Hinweis am ersten, Kopie nach „DMS Eingang/Dubletten“.
 - Ablage: Immobilien-Dokumente in den Ordner der Wohnung (Regeln aus `skills/bh-google-workspace/BUSINESS_LOGIC.md`,
@@ -65,11 +66,12 @@ _(noch keine)_
 - Kein eigener Dateispeicher: Drive bleibt die Ablage, das DMS hält nur Metadaten und Links.
 
 ## 9. Kontext je Modul
-- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/apps.js` andere Apps · `lib/mail-intake.js` + `routes/app-documents.js` + `lib/app-caller.js` Übergabe von Zottel (Gmail).
+- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/apps.js` andere Apps · `lib/mail-intake.js` + `routes/app-documents.js` + `lib/app-caller.js` Übergabe von Zottel (Gmail) · `lib/upload-intake.js` + `routes/upload.js` + `lib/file-kinds.js` Hochladen · `lib/drop-folders.js` + `lib/mail-cleanup.js` Unterordner „Mail“/„Upload“ und Aufräumen.
 
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|
 | 21.12.2026 | App angelegt: Eingang, Metadaten, Ablage, Kreditor, Vertrag, Zahlung | Mattis Auftrag: alle Dokumente erfassen, mit Link in Drive |
+| 22.12.2026 | Hochladen im DMS (Kanal Hochgeladen, Unterordner Upload, Sofortverarbeitung) | Matti: Dokumente direkt in der App hochladen, auch per Handy-Kamera |
 | 21.12.2026 | Gmail-Anhänge ins DMS (Kanal E-Mail, Route für Plattform-Apps) | Matti: Gmail-Rechnungen auch ins DMS; die Dateien liegen ohnehin im Drive |
 | 21.12.2026 | Mehrteilige PDFs teilen, ETV-Pakete ganz behalten plus Auszüge, Ansicht je Immobilie | Matti: nachvollziehen, welche Dokumente zu WE 10 gehören |

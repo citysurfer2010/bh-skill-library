@@ -60,6 +60,7 @@ function migrate(conn) {
   // 21.12.2026: packages (an owners' meeting invitation with its statements); the property is a link now (document_links).
   // A database of the first version keeps the columns sub_cat, property, property_key, property_label, person, contract, creditor, payment_id (SQLite);
   // lib/legacy-migrate.js takes their content over once, after that they are neither read nor written. A new database does not get them.
+  const hadOrigin = conn.prepare('PRAGMA table_info(documents)').all().some((c) => c.name === 'origin_key');
   const cols = new Set(conn.prepare('PRAGMA table_info(documents)').all().map((c) => c.name));
   for (const [c, def] of [['parent_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['pages', "TEXT NOT NULL DEFAULT ''"], ['plan_name', "TEXT NOT NULL DEFAULT ''"],
     // docs/METADATA.md (21.12.2026)
@@ -68,9 +69,13 @@ function migrate(conn) {
     ['finance_sent', 'INTEGER NOT NULL DEFAULT 0'], ['finance_tries', 'INTEGER NOT NULL DEFAULT 0'], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"],
     // mail channel (docs/METADATA.md): the Gmail message a document came with
     ['mail_url', "TEXT NOT NULL DEFAULT ''"], ['mail_subject', "TEXT NOT NULL DEFAULT ''"], ['mail_from', "TEXT NOT NULL DEFAULT ''"],
-    ['mail_id', "TEXT NOT NULL DEFAULT ''"], ['mail_part', "TEXT NOT NULL DEFAULT ''"]]) {
+    ['mail_id', "TEXT NOT NULL DEFAULT ''"], ['mail_part', "TEXT NOT NULL DEFAULT ''"],
+    // first 16 hex of the sha256 of the FILE a document was made from (also on its parts and package): the same file again is found even when the original row is gone
+    ['origin_key', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);
   }
+  if (!hadOrigin) conn.exec("UPDATE documents SET origin_key = substr(content_hash, 1, 16) WHERE content_hash <> ''"); // earlier documents: their own file
+  conn.exec("CREATE INDEX IF NOT EXISTS idx_documents_origin ON documents(origin_key) WHERE origin_key <> ''");
   conn.exec('CREATE INDEX IF NOT EXISTS idx_documents_parent ON documents(parent_id); CREATE INDEX IF NOT EXISTS idx_documents_hash ON documents(content_hash) WHERE content_hash <> \'\';');
   conn.exec('DROP INDEX IF EXISTS idx_documents_property');
   conn.exec("CREATE INDEX IF NOT EXISTS idx_documents_mail ON documents(mail_id) WHERE mail_id <> ''");

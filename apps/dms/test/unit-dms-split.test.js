@@ -111,7 +111,7 @@ test('Zeitplan: nur 06 bis 23 Uhr Berlin, höchstens alle 10 Minuten', async () 
 });
 
 test('Aufteilen bricht ab: beim nächsten Lauf keine doppelten Teile', async () => {
-  const pdf = async (n) => { const d = await PDFDocument.create(); for (let i = 0; i < n; i += 1) d.addPage([200, 200]); return Buffer.from(await d.save()); };
+  const pdf = async (n) => { const d = await PDFDocument.create(); for (let i = 0; i < n; i += 1) d.addPage([201, 200]); return Buffer.from(await d.save()); }; // own page size: the same file as the stack above would now be a duplicate (a split file is remembered by its content)
   drive.s1 = { name: 'stapel2.pdf', parent: 'INBOX00001', pdf: await pdf(2), text: 'Seite 1:\nText von s1a\n\nSeite 2:\nText von s1b' };
   fx.ANSWERS.s1a = { category: 'sonstiges_main', doc_type: 'invoice', subject: 'Eins', sender: 'Absender Beispiel', date: '2026-12-08', gross: '10' };
   fx.ANSWERS.s1b = { category: 'sonstiges_main', doc_type: 'invoice', subject: 'Zwei', sender: 'Absender Beispiel', date: '2026-12-09', gross: '20' };

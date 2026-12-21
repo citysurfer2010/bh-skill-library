@@ -9,15 +9,13 @@
  * does for a mail document (mail-fields.js: finance_sent = 1 from the first write); payment_id only becomes the link „Zahlung“. Leftovers: mail-cleanup.js.
  */
 const crypto = require('crypto');
-const { getDb } = require('./db');
 const documents = require('./documents');
 const gateway = require('./gateway');
 const intake = require('./intake');
-const filing = require('./filing');
 const mailFields = require('./mail-fields');
+const drop = require('./drop-folders');
 
-const MAIL_FOLDER = 'Mail';
-const FOLDER = 'application/vnd.google-apps.folder';
+const { MAIL_FOLDER } = drop;
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAGIC = { 'application/pdf': (b) => b.subarray(0, 4).toString('latin1') === '%PDF', 'image/png': (b) => b.subarray(0, 4).toString('hex') === '89504e47', 'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8,
   'image/heic': (b) => b.subarray(4, 8).toString('latin1') === 'ftyp', 'image/heif': (b) => b.subarray(4, 8).toString('latin1') === 'ftyp' };
@@ -51,22 +49,6 @@ function check(body) {
   return { name: text(f.name, 150).replace(/[\\/]/g, '-') || 'Anhang', mime, bytes, ref, mail };
 }
 
-/** The file of this attachment in the mail folder (it arrived although the answer got lost), not yet someone's: { id, name, webViewLink } | null */
-async function arrived(email, folderId, key) {
-  const list = JSON.parse(await gateway.callTool(email, 'google_drive_list_folder', { folderId, pageSize: 200, format: 'json' }));
-  return (list.files || []).find((f) => f.mimeType !== FOLDER && f.name.startsWith(`${key}_`) && !documents.byDrive(f.id)) || null;
-}
-
-/** fn(folderId) in the mail folder; if Drive says the folder is gone (deleted by hand), the remembered id goes and the folder is made again, once. */
-async function inMailFolder(email, w, fn) {
-  const get = () => filing.ensure(email, w.inbox_id, [MAIL_FOLDER], `I:${w.inbox_id}`);
-  try { return await fn(await get()); } catch (e) {
-    if (!/404|not ?found|nicht gefunden/i.test(e.message)) throw e;
-    getDb().prepare('DELETE FROM folders WHERE user_email = ? AND path = ?').run(email, `I:${w.inbox_id}/${MAIL_FOLDER}`);
-    return fn(await get());
-  }
-}
-
 /** user = { email, role } → { number, status, duplicate }; duplicate only when the attachment has a file (done or in work) */
 async function ingest(user, body) {
   const { name, mime, bytes, ref, mail } = check(body);
@@ -75,22 +57,22 @@ async function ingest(user, body) {
   const known = documents.byMailPart(ref, user.email);
   if (known && !documents.isPending(known)) return summary(known, true);
   const hash = sha256(bytes); const key = ref.slice(-16);
-  const same = documents.byContentKey(user.email, key) || documents.byHash(hash, user.email); // also a part, also a placeholder still waiting for its file
+  const same = documents.byContentKey(user.email, key) || documents.byHash(hash, user.email) || documents.byOriginKey(user.email, key); // also a part, also a placeholder still waiting for its file
   if (same && same.mail_part !== ref) { documents.addHint(same.id, `Gleicher Anhang auch in Mail ${mail.subject || mail.id}`.slice(0, 300)); return summary(same, true); }
   if (intake.active.has(user.email)) throw fail('Es läuft schon ein Durchgang, später nochmals', 409); // not at the same time as the folder run
   intake.active.add(user.email);
   try {
     const fileName = `${key}_${name}`;
     // The placeholder comes first and stays: it is the state of the attachment (pending, then its file, then processed)
-    const ph = known || documents.create({ drive_id: `pending:${ref}`, file_name: name, mime, size_bytes: bytes.length, content_hash: hash, source_ref: ref, status: 'error', problem: 'Noch nicht hochgeladen', ...mailFields.base(mail) }, user.email);
-    const { folder, up } = await inMailFolder(user.email, w, async (id) => ({ folder: id, up: await arrived(user.email, id, key)
+    const ph = known || documents.create({ drive_id: `pending:${ref}`, file_name: name, mime, size_bytes: bytes.length, content_hash: hash, origin_key: key, source_ref: ref, status: 'error', problem: 'Noch nicht hochgeladen', ...mailFields.base(mail) }, user.email);
+    const { folder, up } = await drop.inSubfolder(user.email, w, MAIL_FOLDER, async (id) => ({ folder: id, up: await drop.arrived(user.email, id, key)
       || JSON.parse(await gateway.callTool(user.email, 'google_drive_upload_file', { content: bytes.toString('base64'), contentEncoding: 'base64', fileName, parentId: id, mimeType: mime, format: 'json' })) }));
     documents.update(ph.id, { drive_id: up.id, drive_url: up.webViewLink || `https://drive.google.com/file/d/${up.id}/view`, status: 'error', problem: 'Noch nicht gelesen' });
     await intake.handle({ email: user.email, role: w.role }, { ...w, inbox_id: folder }, { id: up.id, name: fileName, webViewLink: up.webViewLink }, {}, { sourceRef: ref, mail });
     const d = documents.byDrive(up.id) || documents.bySourcePrefix(`split:${up.id}:`)[0] || documents.byMailPart(ref, user.email);
     if (!d) throw fail('Die Datei ist im Mail-Ordner, aber noch kein Dokument', 502);
     return summary(d, false);
-  } finally { intake.active.delete(user.email); }
+  } finally { intake.active.delete(user.email); require('./upload-intake').kickIfOpen(user.email); }
 }
 
-module.exports = { check, ingest, arrived, inMailFolder, MAX_BYTES, MAIL_FOLDER };
+module.exports = { check, ingest, MAX_BYTES, MAIL_FOLDER };

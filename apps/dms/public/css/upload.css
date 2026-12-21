@@ -1,0 +1,28 @@
+/* DMS upload (22.12.2026): drop hint over the whole page, panel with the state of each file, bar for the phone. Tokens only. */
+.dm-up-inputs[hidden], .dm-drop[hidden], .dm-up[hidden] { display: none; }
+.dm-drop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bh-overlay); pointer-events: none; }
+.dm-drop-box { max-width: 420px; padding: 32px 24px; text-align: center; font-size: 16px; font-weight: 600; color: var(--bh-primary); background: var(--bh-surface); border: 2px dashed var(--bh-primary); border-radius: var(--bh-radius-lg); }
+.dm-up { position: fixed; right: 24px; bottom: 24px; z-index: 900; width: 380px; max-width: calc(100vw - 32px); max-height: 50vh; display: flex; flex-direction: column; background: var(--bh-surface); border: 1px solid var(--bh-border); border-radius: var(--bh-radius); box-shadow: var(--bh-shadow-md); }
+.dm-up-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--bh-border-light); font-size: 13px; }
+.dm-up-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.dm-up-item { display: grid; gap: 2px; padding: 10px 16px; border-bottom: 1px solid var(--bh-border-light); font-size: 13px; }
+.dm-up-name { font-weight: 600; overflow-wrap: anywhere; }
+.dm-up-state { color: var(--bh-muted); overflow-wrap: anywhere; }
+.dm-up-item.is-done .dm-up-state { color: var(--bh-ok); }
+.dm-up-item.is-review .dm-up-state, .dm-up-item.is-duplicate .dm-up-state { color: var(--bh-warn); }
+.dm-up-item.is-error .dm-up-state { color: var(--bh-danger); font-weight: 600; }
+.dm-up-bar { display: none; }
+@media (max-width: 720px) {
+  .dm-up-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 800; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); background: var(--bh-surface); border-top: 1px solid var(--bh-border); }
+  .dm-up-bar .bh-btn { min-height: 48px; }
+  .dm-up { left: 8px; right: 8px; bottom: 72px; width: auto; max-width: none; }
+  .dm-up-head .bh-btn { min-height: 44px; }
+  .dm-up-item a { display: inline-block; padding: 6px 0; }
+}
+@media (max-width: 720px) { #page-host[data-view="list"] .bhlp-content { padding-bottom: 72px; } }
+/* Page header of the list: heading shrinks, the actions (search, Hochladen, Eingang jetzt prüfen) stay in ONE row */
+#page-host[data-view="list"] .bhlp-heading { flex: 1 1 0; min-width: 0; }
+#page-host[data-view="list"] .bhlp-actions { flex-wrap: nowrap; flex: 0 0 auto; }
+@media (min-width: 721px) { #page-host[data-view="list"] .bhlp-actions .bhlp-search { flex: 0 1 260px; min-width: 120px; } }
+/* Phone upright (the bar below is there): no second „Hochladen“ at the top. Phone landscape (wider than 720 px) has no bar, so the top button stays. */
+@media (max-width: 720px) { #page-host[data-view="list"] .bhlp-actions [data-top="0"] { display: none; } #page-host[data-view="list"] .bhlp-actions { flex-wrap: wrap; } }

@@ -56,6 +56,17 @@ for (const [method, url, body] of [['PUT', '/api/name-templates', { scope: 'defa
   });
 }
 
+// upload: admins only, from the own origin; nothing is read before the checks pass
+test('POST /api/documents/upload: ohne Anmeldung 401, als user 403, fremde Herkunft 403, als admin geprüft (leer = 400)', async () => {
+  const up = ({ as, role, origin } = {}) => fetch(`${t.base}/api/documents/upload`, { method: 'POST', body: Buffer.from('%PDF-1.4 x'),
+    headers: { 'content-type': 'application/octet-stream', 'x-file-name': 'a.pdf', ...(as ? { 'x-user-email': as, 'x-user-role': role } : {}), ...(origin ? { origin } : {}) } });
+  assert.equal((await up({})).status, 401);
+  assert.equal((await up({ as: 'u@beispiel.de', role: 'user' })).status, 403);
+  assert.equal((await up({ as: 'a@beispiel.de', role: 'admin', origin: 'http://evil.example' })).status, 403);
+  const mine = await up({ as: 'a@beispiel.de', role: 'admin', origin: t.base });
+  assert.equal(mine.status, 409, 'admin gets through to the work (no inbox folder yet)');
+});
+
 test('ohne TRUST_PROXY_AUTH=1 werden die Kopfzeilen ignoriert', async () => {
   for (const flag of [undefined, '0', 'true', '']) {
     resetAuthEnv(flag === undefined ? {} : { TRUST_PROXY_AUTH: flag });

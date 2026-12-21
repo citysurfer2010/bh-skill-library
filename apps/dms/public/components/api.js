@@ -40,10 +40,18 @@ window.DmsApi = (() => {
     return fresh;
   }
 
+  /** One file as raw body (the name URL-encoded in a header); the answer says whether it is new or a duplicate and whether the work is still going. */
+  async function upload(file) {
+    const r = await fetch(`${BASE}/api/documents/upload`, { method: 'POST', credentials: 'same-origin', headers: { 'x-file-name': encodeURIComponent(file.name || 'Foto'), 'content-type': 'application/octet-stream' }, body: file });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw Object.assign(new Error((data && data.error) || `HTTP ${r.status}`), { status: r.status });
+    return data;
+  }
+
   const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')).toString();
   const enc = encodeURIComponent;
   return {
-    me, req,
+    me, req, upload,
     list: (o = {}) => req('GET', `/api/documents?${q(o)}`),
     get: (ref) => req('GET', `/api/documents/${enc(ref)}`),
     update: (ref, body) => req('PATCH', `/api/documents/${enc(ref)}`, body),

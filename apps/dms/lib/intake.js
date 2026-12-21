@@ -39,19 +39,19 @@ const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 /** The document of this person that already has this file, with a hint on it; null when the file is new. */
 function duplicateOf(f, hash, owner) {
-  const dup = documents.byHash(hash, owner);
+  const dup = documents.byHash(hash, owner) || documents.byOriginKey(owner, hash.slice(0, 16)); // also a part of this file when it was split and the original row is gone
   if (!dup || dup.drive_id === f.id || dup.original_id === f.id) return null;
   documents.addHint(dup.id, `Gleiche Datei nochmals eingegangen: ${f.name} (Drive ${f.id})`);
   return dup;
 }
 
 /** Metadata, references, sender contact, invoice to finance; → document. existing = the error row of this file (read again, not made twice) */
-async function record(user, f, { pdf, name, text, hash, mime = 'application/pdf', sourceRef = null, parent = null, pages = '', channel = 'drive_inbox', folderId = null, toFinance = true, status, existing = null, mail = null }) {
+async function record(user, f, { pdf, name, text, hash, mime = 'application/pdf', sourceRef = null, parent = null, pages = '', originKey = null, channel = 'drive_inbox', folderId = null, toFinance = true, status, existing = null, mail = null }) {
   const r = await extract.read({ email: user.email, name, base64: pdf.toString('base64'), text });
   const meta = { ...r.fields };
   const contact = await apps.matchContact(user, { name: meta.sender_name, iban: meta.sender_iban }).catch(() => null);
   if (contact) meta.sender_contact = contact.number;
-  const data = { ...meta, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, file_name: f.name, mime, size_bytes: pdf.length, content_hash: hash || sha256(pdf), text_excerpt: r.text.slice(0, 4000), problem: '', ...mailFields.base(mail) };
+  const data = { ...meta, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, file_name: f.name, mime, size_bytes: pdf.length, content_hash: hash || sha256(pdf), origin_key: originKey || (hash || sha256(pdf)).slice(0, 16), text_excerpt: r.text.slice(0, 4000), problem: '', ...mailFields.base(mail) };
   const made = existing ? documents.update(existing.id, { ...data, status: status || 'new', ...(channel !== 'drive_inbox' ? { channel } : {}), source_ref: sourceRef || existing.source_ref, parent_id: parent?.id ?? existing.parent_id, pages: pages || existing.pages, ...(folderId ? { folder_id: folderId } : {}) })
     : documents.create({ drive_id: f.id, channel, folder_id: folderId, ...data, ...(status ? { status } : {}), source_ref: sourceRef, parent_id: parent?.id ?? null, pages }, user.email);
   const d = await linkDetect.attach(user, made, r, { parent });
@@ -95,15 +95,19 @@ const active = new Set(); // people whose run is going on
 /** The mail of a document that came by mail (its own columns), null for any other */
 const mailOf = (d) => (d?.mail_id ? { id: d.mail_id, part: d.mail_part, url: d.mail_url, subject: d.mail_subject, from: d.mail_from } : null);
 
-/** One file of the inbox, from reading to filing; the outcome is counted in `result`. defaults = what the mail channel adds ({ sourceRef, mail }), see mail-intake.js.
- *  A mail document (also an error row or the placeholder of an upload; w is then the person's watch with the mail folder as inbox_id) keeps its mail data, its parts and package inherit it, and it never goes to finance from here. */
+/** One file of the inbox, from reading to filing; the outcome is counted in `result`. defaults = what a drop folder adds ({ sourceRef, mail, channel }), see mail-intake.js and upload-intake.js.
+ *  A mail document (also its error row or placeholder; w is then the person's watch with the „Mail“ folder as inbox_id) keeps its mail data, its parts and package inherit it, and it never goes to finance from here.
+ *  An upload (defaults.channel, or a placeholder of channel upload; w with the „Upload“ folder) is a normal document of channel upload: its parts and package inherit the channel and it goes to finance like the inbox.
+ *  Every document made from a file carries the key of that file (origin_key), so the same file again is found after it was split. */
 async function handle(user, w, f, result, defaults = {}) {
   const email = user.email; const { sourceRef } = defaults;
   let known = documents.byDrive(f.id);
-  const waiting = !known && documents.pendingByKey(email, /^([0-9a-f]{16})_/.exec(f.name)?.[1]); // a mail file by its name prefix, wherever it lies: it is that attachment, never finance
+  const waiting = !known && documents.pendingByKey(email, /^([0-9a-f]{16})_/.exec(f.name)?.[1], defaults.kind); // a file of a drop folder by its name prefix: it is the placeholder of that folder's channel (in the inbox itself a mail one wins, which never goes to finance)
   if (waiting) known = documents.update(waiting.id, { drive_id: f.id, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, status: 'error', problem: 'Noch nicht gelesen' });
   const mail = defaults.mail || mailOf(known);
-  const ctx = { record: (u, ff, o) => record(u, ff, { mail, ...o }), place, base: mailFields.base(mail) };
+  let channel = defaults.channel || (known?.channel === 'upload' ? 'upload' : null); // an upload: its parts and package are uploads too, and it goes to finance like the inbox
+  let origin = known?.origin_key || null; // the file this run is about: every part and the package carry its key (set once the file is read)
+  const ctx = { record: (u, ff, o) => record(u, ff, { mail, originKey: origin, ...(channel ? { channel } : {}), ...o }), place, base: { ...mailFields.base(mail), ...(channel ? { channel } : {}) } };
   if (known && known.status === 'error' && known.tries >= MAX_TRIES) { // given up: it waits for a person, no more calls
     documents.update(known.id, { status: 'review', problem: `Nach ${MAX_TRIES} Versuchen nicht lesbar: ${known.problem}`.slice(0, 500) });
     return tally(result, 'review');
@@ -113,6 +117,9 @@ async function handle(user, w, f, result, defaults = {}) {
     const isPackage = known?.source_ref?.startsWith('package:'); // a package whose filing broke off goes through the split step again
     if (known && !isPackage && (known.main_cat || known.text_excerpt)) return tally(result, (await place(user, { ...known, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
     const { pdf, photo, name, hash, mime } = await load(user, f);
+    origin = hash.slice(0, 16); ctx.base.origin_key = origin;
+    const husk = !known && documents.huskOf(email, hash, hash.slice(0, 16)); // an earlier try at this very file that never got read, its file gone: this file takes the row over
+    if (husk) { known = documents.takeOver(husk.id, { drive_id: f.id, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, status: 'error', problem: 'Noch nicht gelesen' }); if (known.channel === 'upload') { channel = 'upload'; ctx.base.channel = 'upload'; } }
     if (!known && duplicateOf(f, hash, email)) { // the same file is a document already: a hint there, the copy aside
       const aside = await filing.ensure(email, w.inbox_id, ['Dubletten'], `I:${w.inbox_id}`);
       await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: aside, oldParentId: w.inbox_id });
@@ -123,7 +130,7 @@ async function handle(user, w, f, result, defaults = {}) {
     const parts = photo || known?.source_ref?.startsWith('split:') ? null : prior.length ? split.fromRefs(text, prior.map((r) => r.source_ref), isPackage ? 'package' : 'separate', known?.subject)
       : await split.plan(text, await split.pageCount(pdf)).catch(() => null);
     if (parts) return await intakeSplit.splitFile(ctx, user, w, f, { pdf, name, text, hash, known }, parts, result);
-    const d = await record(user, f, { pdf, name, text, hash, mime, existing: known, mail, ...(sourceRef ? { sourceRef } : {}) });
+    const d = await record(user, f, { pdf, name, text, hash, mime, existing: known, mail, originKey: origin, ...(channel ? { channel } : {}), ...(sourceRef ? { sourceRef } : {}) });
     return tally(result, (await place(user, { ...d, folder_id: w.inbox_id }, { pdf, photo })).status === 'filed' ? 'filed' : 'review');
   } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(email, f, e.message, { ...ctx.base, ...(sourceRef ? { source_ref: sourceRef } : {}) }); }
   return null;
@@ -141,6 +148,7 @@ async function run(email) {
     for (const f of (list.files || []).filter((x) => x.mimeType !== FOLDER)) await handle(user, w, f, result);
     await financeHandover.catchUp(user, load);
   } catch (e) { result.problem = e.message; } finally { active.delete(email); }
+  require('./upload-intake').kickIfOpen(email); // uploads that waited for this run (required here: upload-intake needs this file)
   getDb().prepare('UPDATE watch SET last_result = ? WHERE user_email = ?').run(JSON.stringify(result), email);
   return result;
 }

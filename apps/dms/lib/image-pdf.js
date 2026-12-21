@@ -8,7 +8,7 @@ const sharp = require('sharp');
 const { PDFDocument } = require('pdf-lib');
 
 const HEIC = new Set(['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']);
-const PHOTO = new Set(['image/jpeg', 'image/png', 'image/webp', ...HEIC]);
+const PHOTO = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/tiff', ...HEIC]);
 const isPhoto = (mime) => PHOTO.has(String(mime || '').toLowerCase());
 const A4_WIDTH = 595.28;
 
