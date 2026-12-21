@@ -178,4 +178,4 @@ function buildRouter() {
   return r;
 }
 
-module.exports = { buildRouter };
+module.exports = { sameOrigin, buildRouter };

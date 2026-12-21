@@ -82,6 +82,7 @@ app.get('/api/me', (req, res) => {
   res.json({ id: email, email, name, role });
 });
 app.use('/api/me/api-keys', apiKeyRoutes.buildRouter());
+app.use('/api/invoices', require('./routes/invoices').buildRouter());
 app.use('/api', chatRoutes.buildRouter());
 
 app.use(errorPage.notFound);
@@ -92,6 +93,8 @@ if (require.main === module) {
   require('./lib/recover').recoverInterrupted();
   // Routines: one look per minute is precise enough and costs nothing when none is due.
   setInterval(() => require('./lib/agent').runRoutines().catch((e) => console.error(`[zottel] ${e.message}`)), 60_000).unref();
+  // Invoices to pay: due users every 30 minutes, 07 to 22 o'clock Berlin.
+  setInterval(() => require('./lib/invoices').tick().catch((e) => console.error(`[zottel] invoices: ${e.message}`)), 60_000).unref();
   setInterval(() => { try { require('./lib/watch').tick(); } catch (e) { console.error(`[zottel] watch: ${e.message}`); } }, 60_000).unref();
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });

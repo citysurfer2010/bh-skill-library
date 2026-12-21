@@ -74,6 +74,8 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS queries (id INTEGER PRIMARY KEY AUTOINCREMENT, user_email TEXT NOT NULL, title TEXT NOT NULL, prompt TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, last_used TEXT, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_queries_user ON queries(user_email);
     CREATE TABLE IF NOT EXISTS profiles (user_email TEXT PRIMARY KEY, setup_chat_id TEXT, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS invoice_watch (user_email TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL DEFAULT 'user', folder_id TEXT, folder_name TEXT, done_id TEXT, skip_id TEXT, last_run TEXT, last_result TEXT);
+    CREATE TABLE IF NOT EXISTS invoice_seen (user_email TEXT NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL, outcome TEXT NOT NULL, payment_id INTEGER, tries INTEGER NOT NULL DEFAULT 1, at TEXT NOT NULL, PRIMARY KEY (user_email, source, ref));
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.
   const has = (table, column) => conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);

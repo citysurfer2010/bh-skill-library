@@ -31,6 +31,7 @@ _(Was wurde abgelehnt und warum, damit es nicht erneut vorgeschlagen wird.)_
 _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 
 ## 10. Changelog der Produkt-Entscheidungen
+<!-- 21.12.2026: Rechnungen erkennen (Posteingang + Drive-Ordner → Finanzen/Zahlungen), siehe skills/bh-zottel/BUSINESS_LOGIC.md -->
 | Datum | Was | Warum |
 |-------|-----|-------|
 |       |     |       |

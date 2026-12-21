@@ -90,6 +90,13 @@
 - Schreibt das Modell einen Werkzeugaufruf als Text statt als Aufruf (DeepSeek, 15.12.2026), wird er in einer normalen Runde ausgeführt und nie angezeigt; in der letzten Runde fällt er weg und Zottel antwortet mit dem Stand.
 - `find_tools` und `property_folder` laufen auch im Sammelaufruf (`use_tool.calls`). Eigene Werkzeuge, die das Modell über `use_tool` schickt (auch als einziger Eintrag in `calls`), laufen als direkter Aufruf; `find_tools` findet auch die eigenen Werkzeuge.
 
+## Rechnungen erkennen (21.12.2026)
+- Einschalten auf „Mein Zottel“, nur wer Zugang zu den Finanzen hat (die Finanz-App entscheidet). Alle 30 Minuten von 7 bis 22 Uhr (Berlin) schaut Zottel in den Posteingang der letzten 3 Tage nach Mails mit Rechnung, Mahnung, Zahlungserinnerung oder Zahlungsaufforderung.
+- Übergeben werden nur Verweis, Betreff und Text (Mailtext plus Text der PDF-Anhänge) an die Finanz-App, die daraus einen Zahlungsauftrag mit QR-Code macht. Mails werden nie verändert, markiert oder verschoben.
+- Rechnungsordner in Drive (frei wählbar, Link einfügen): Jede neue PDF-Datei geht mit Datei an die Finanzen und wandert danach in den Unterordner „Verarbeitet“ (Rechnung, auch schon bezahlt oder doppelt) oder „Keine Rechnung“. Fotos bleiben liegen (Drive gibt sie hier nicht als Datei heraus) und werden auf der Seite gezählt: in den Finanzen hochladen.
+- Jede Mail und Datei nur einmal; nach 3 Fehlversuchen nicht mehr. Schon bezahlte oder abgebuchte Rechnungen (Lastschrift, Kreditkarte, PayPal) und Werbung werden nicht angelegt.
+- Zottel spricht die Finanz-App im Namen des Nutzers an (gemeinsames App-Geheimnis wie beim MCP-Gateway, mit Adresse und Rolle); es gibt dafür keinen eigenen Schlüssel.
+
 ## Online-Formulare (20.12.2026)
 
 - Zottel nutzt den zentralen Browser (`skills/bh-browser`, Werkzeuge `browser_*`): erst die Seite mit `web_search` finden, dann `browser_open`, `browser_fill`, `browser_click` (Weiter), `browser_read`. Das alles läuft ohne Karte, auch im Hintergrund über `browser_job_start`. Die Adresse muss aus einer Suche oder vom User kommen (wie bei `web_fetch`).
