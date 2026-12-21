@@ -100,6 +100,10 @@ function refuseWrite() {
 
 const CHANGES = /speichern|einricht|erteil|schaden|ändern|aendern|aktivieren|entfernen|stornier|widerruf|beauftrag|anfordern|hinzufüg|annehmen|ablehnen|überweis|ueberweis|einwillig|save|update|remove|cancel|(^|[^a-z])add([^a-z]|$)/i;
 const changes = (d) => CHANGES.test([d.text, d.value, d.title, d.ariaLabel, d.name, d.id].filter(Boolean).join(' '));
+// Paging: a number or an arrow as the whole text.
+const PAGE_MARK = /^\s*(\d{1,4}|[«»‹›<>]{1,2}|weiter|zurück|nächste|vorherige)\s*$/i;
+const PER_PAGE = /^\s*(\d{1,4}\s*)?(einträge\s+)?(pro|je) seite\s*$/i;
+const scripted = (d) => d.tag === 'a' && (!/^https?:/.test(d.href) || d.href.endsWith('#'));
 const VIEW = /öffnen|oeffnen|ansehen|herunterladen|download|(^|[^a-zäöüß])(weiter|anzeigen)([^a-zäöüß]|$)|zurück|zurueck|nächste|naechste|vorherige|(^|[^a-z])(next|previous|back)([^a-z]|$)|^\s*(seite \d+|\d{1,4}|[«»‹›<>]{1,2})\s*$/i;
 
 /**
@@ -107,24 +111,35 @@ const VIEW = /öffnen|oeffnen|ansehen|herunterladen|download|(^|[^a-zäöüß])(
  * pressed, never a field or checkbox, and nothing that sends or changes.
  */
 function mayPress(d) {
+  // An element without any role: only what looks like a folder or something that unfolds.
+  if (d.clickable) return !!d.text && (/\(\s*\d{1,5}\s*\)\s*$/.test(d.text) || !!d.expandable) && !changes(d) && classify(d) !== 'submit';
   const button = d.tag === 'input' && ['button', 'submit', 'image'].includes(d.type);
   if (['select', 'textarea', 'label'].includes(d.tag) || (d.tag === 'input' && !button)) return false;
   if (classify(d) === 'submit' || changes(d)) return false;
-  // href="#" is a button in disguise.
-  if ((d.tag === 'a' && /^https?:/.test(d.href) && !d.href.endsWith('#')) || d.role === 'tab') return true;
+  // href="#" is a button in disguise. As a page number or arrow it counts only inside a page navigation.
+  if (scripted(d) && PAGE_MARK.test(d.text)) return !!d.pager;
+  if ((d.tag === 'a' && !scripted(d)) || d.role === 'tab' || (d.tag === 'a' && PER_PAGE.test(d.text))) return true;
   return [d.text, d.value, d.ariaLabel, d.title].some((label) => label && VIEW.test(label));
 }
 
+// A file name with an ending browser_download can deliver.
+const FILE_NAME = /[^\s./\\]\.(pdf|jpe?g|png|tiff?)(?![a-z0-9])/i;
+const FILE_ACTIONS = /lösch|loesch|hochladen|upload|unterschreib|signier|umbenenn|ersetzen|(^|[^a-zäöüß])(senden|versenden|absenden|teilen|freigeben|delete|send|sign)([^a-zäöüß]|$)/i;
+/** The file name a button shows ("Abrechnung 2025.pdf 14.10.2026 69.0 KB"), else ''. */
+const documentName = (text) => { const m = FILE_NAME.exec(text || ''); return m ? text.slice(0, m.index + m[0].length).replace(/["\\/]/g, '_').trim() : ''; };
+
 const FILE_BUTTON = /^\s*(herunterladen|download|pdf öffnen|pdf anzeigen)\s*$/i;
 /**
- * For browser_download only: also a form button, when its whole text asks for the file, the form has nothing to fill in
- * and neither its label nor its name says that it sends or changes something.
+ * For browser_download only: also a button that is named like a document, and a form button whose whole text asks for
+ * the file. Never in a form with something to fill in, never when a label or name says that it sends or changes.
  */
 function mayDownload(d) {
   if (mayPress(d)) return true;
   const button = d.tag === 'button' || (d.tag === 'input' && ['submit', 'image'].includes(d.type));
   const label = { text: d.text, value: d.value, title: d.title, ariaLabel: d.ariaLabel, name: d.name, id: d.id };
-  return button && FILE_BUTTON.test(d.text || d.value || '') && !d.formHasFields && !changes(d) && classify(label) !== 'submit';
+  if (d.formHasFields || changes(d) || classify(label) === 'submit') return false;
+  if ((button || d.role === 'button') && documentName(d.text)) return !FILE_ACTIONS.test(Object.values(label).join(' '));
+  return button && FILE_BUTTON.test(d.text || d.value || '');
 }
 
-module.exports = { netGuard, mayDownload, redact, refuseSecretScreen, refuseWrite, mayPress, changes, allower, canon, hostOf, forms };
+module.exports = { netGuard, mayDownload, documentName, redact, refuseSecretScreen, refuseWrite, mayPress, changes, allower, canon, hostOf, forms };

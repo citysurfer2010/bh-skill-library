@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const { unseal, parseKey } = require('../lib/seal');
 const testmode = require('../lib/testmode');
 const dbmod = require('../lib/db');
-const { netGuard, redact, changes, allower, mayPress, mayDownload } = require('../lib/signed-in');
+const { netGuard, redact, changes, allower, mayPress, mayDownload, documentName } = require('../lib/signed-in');
 const guard = require('../lib/guard');
 const { sniff, fileName } = require('../lib/file-type');
 const { KEY, seal, order } = require('./site/seal');
@@ -131,4 +131,21 @@ test('form buttons count for a download only with the whole text and without fie
   const d = (over) => ({ tag: 'button', type: 'submit', inForm: true, text: 'Herunterladen', ...over });
   for (const over of [{}, { text: ' Download ' }, { text: 'PDF öffnen' }, { tag: 'input', type: 'submit', text: 'PDF anzeigen' }]) assert.equal(mayDownload(d(over)), true, JSON.stringify(over));
   for (const over of [{ text: 'Jetzt herunterladen und senden' }, { formHasFields: true }, { name: 'delete' }, { id: 'save' }, { tag: 'input', type: 'checkbox' }]) assert.equal(mayDownload(d(over)), false, JSON.stringify(over));
+});
+
+test('document buttons and folder rows: the rules', () => {
+  const b = (text, over) => ({ tag: 'button', type: 'button', text, ...over });
+  for (const text of ['Jahresabrechnung 2025 WE 7.pdf 14.10.2026 69.0 KB', 'Foto.JPEG', 'Plan.tif 1 MB']) assert.equal(mayDownload(b(text)), true, text);
+  assert.equal(documentName('Jahresabrechnung 2025 WE 7.pdf 14.10.2026 69.0 KB'), 'Jahresabrechnung 2025 WE 7.pdf');
+  for (const d of [b('Datei.pdf löschen'), b('Datei.pdf senden'), b('Datei.pdfx'), b('Liste.xlsx'), b('.pdf'), b('Datei.pdf', { formHasFields: true }), b('Datei.pdf', { name: 'delete' }), b('Datei.pdf', { title: 'Datei hochladen' })]) assert.equal(mayDownload(d), false, d.text);
+  const row = (text, over) => ({ tag: 'div', clickable: true, text, ...over });
+  for (const d of [row('Abrechnungen (7)'), row('Sonstiges', { expandable: true })]) assert.equal(mayPress(d), true, d.text);
+  for (const d of [row('Einstellungen'), row('Herunterladen'), row(''), row('Speichern (2)'), row('', { expandable: true })]) assert.equal(mayPress(d), false, d.text);
+});
+
+test('paging links count only inside a page navigation', () => {
+  const a = (text, over) => ({ tag: 'a', text, href: 'https://beispiel.de/liste#', ...over });
+  for (const text of ['2', '›', '»', 'Weiter', 'Nächste']) assert.equal(mayPress(a(text, { pager: true })), true, text);
+  for (const text of ['2', '»', 'Weiter']) assert.equal(mayPress(a(text)), false, text);
+  assert.equal(mayPress(a('Einträge pro Seite')), true); assert.equal(mayPress(a('Mandat', { pager: true })), false);
 });

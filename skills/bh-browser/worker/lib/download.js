@@ -7,7 +7,8 @@ const { describe } = require('./page-model');
 const { fetchFile, send, cookieHeader, TIMEOUT_MS } = require('./fetch-file');
 const guard = require('./guard');
 const { sniff, fileName } = require('./file-type');
-const { mayDownload } = require('./signed-in');
+const { mayDownload, documentName } = require('./signed-in');
+const { watch, awaitFile } = require('./preview');
 const { Fail } = require('./errors');
 
 const MAX_BYTES = () => Number(process.env.MAX_DOWNLOAD || 10 * 1024 * 1024);
@@ -55,19 +56,22 @@ function catcher(max, pageMax) {
   return { wants, take, result, pages: [] };
 }
 
-async function clickForFile(h, ref, max, userAgent) {
+async function clickForFile(h, ref, { max, userAgent, name }) {
+  await h.page.evaluate(watch);
   const capture = catcher(max, MAX_BYTES_PAGE); h.capture = capture;
-  let timer;
   try {
     await h.page.locator(`[data-zref="${ref}"]`).evaluate((el) => el.click());
-    const got = await Promise.race([capture.result, new Promise((r) => { timer = setTimeout(() => r(null), CLICK_WAIT_MS()); })]);
+    const got = await awaitFile(h, capture, { max, image: /\.(jpe?g|png|tiff?)$/i.test(name), waitMs: CLICK_WAIT_MS() });
     if (!got) throw new Fail('state', 'Nach dem Klick kam keine Datei.');
     if (got.error) throw got.error;
-    if (got.redirect) return fetchFile(h.context, got.redirect, { max, userAgent });
-    return got;
+    if (got.tooLarge) throw tooLarge();
+    const file = got.redirect || got.href ? await fetchFile(h.context, got.redirect || got.href, { max, userAgent }) : got;
+    // A blob has no name of its own: the one on the button is it.
+    return { ...file, url: file.url || h.page.url(), disposition: file.disposition || (name ? `attachment; filename="${name}"` : '') };
   } finally {
-    clearTimeout(timer); h.capture = null;
+    h.capture = null;
     await Promise.all(capture.pages.map((p) => p.close().catch(() => {})));
+    await h.page.keyboard.press('Escape').catch(() => {}); // closes a preview dialog
   }
 }
 
@@ -86,7 +90,7 @@ async function download(h, { ref, url }, userAgent) {
     if (!d) throw new Fail('ref', 'Das Element gibt es auf dieser Seite nicht mehr. Seite neu lesen.');
     if (!mayDownload(d)) throw new Fail('submit', 'Im angemeldeten Portal nur Links und Knöpfe zum Ansehen und Herunterladen, dieser bleibt gesperrt.');
     const link = d.tag === 'a' && /^https?:/.test(d.href) && d.href.split('#')[0] !== h.page.url().split('#')[0] && !d.href.endsWith('#');
-    got = link ? await fetchFile(h.context, d.href, { max, userAgent }) : await clickForFile(h, String(ref).replace(/[^a-z0-9]/gi, ''), max, userAgent);
+    got = link ? await fetchFile(h.context, d.href, { max, userAgent }) : await clickForFile(h, String(ref).replace(/[^a-z0-9]/gi, ''), { max, userAgent, name: documentName(d.text) });
   }
   if (got.body.length > max) throw tooLarge();
   const kind = sniff(got.body);

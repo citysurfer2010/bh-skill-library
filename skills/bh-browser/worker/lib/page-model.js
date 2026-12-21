@@ -46,14 +46,43 @@ function collect({ maxText, links: withLinks, hidden }) {
     else if (type === 'file') fields.push({ ...base, value: [...(el.files || [])].map((f) => f.name).join(', '), ...(el.accept ? { accept: el.accept } : {}) });
     else fields.push({ ...base, value: clean(el.value, 500), ...(el.placeholder ? { placeholder: clean(el.placeholder, 80) } : {}) });
   }
-  const buttons = [...document.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], [role=tab], a[href]')].filter(shown).filter((el) => el.tagName !== 'A' || /^(weiter|zurück|next|back|continue|fortfahren)/i.test(clean(el.innerText))).slice(0, 40).map((el) => ({
-    ref: ref(el), text: clean(el.innerText || el.value || el.getAttribute('aria-label') || el.title, 80), tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: el.name || '', id: el.id || '', inForm: !!el.form,
+  // In a signed-in portal also page numbers and arrows written as links.
+  const isPageMark = (el) => !!withLinks && el.tagName === 'A' && /^(\d{1,4}|[«»‹›<>]{1,2}|nächste|vorherige|(\d{1,4} )?(einträge )?(pro|je) seite)$/i.test(clean(el.innerText));
+  const buttons = [...document.querySelectorAll('button, input[type=submit], input[type=button], input[type=image], [role=button], [role=tab], a[href]')].filter(shown).filter((el) => el.tagName !== 'A' || /^(weiter|zurück|next|back|continue|fortfahren)/i.test(clean(el.innerText)) || isPageMark(el))
+    // Paging sits below long lists: it is never cut off.
+    .filter((el, i) => i < (withLinks ? 150 : 40) || isPageMark(el)).map((el) => ({
+    ref: ref(el), text: clean(el.innerText || el.value || el.getAttribute('aria-label') || el.title, 200), tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: el.name || '', id: el.id || '', inForm: !!el.form,
   }));
-  // In a signed-in portal the links are needed too: that is where the documents are.
-  const links = withLinks ? [...document.querySelectorAll('a[href]')].filter((a) => shown(a) && /^https?:/.test(a.href)).slice(0, 80).map((a) => ({ ref: ref(a), text: clean(a.innerText || a.getAttribute('aria-label') || a.title, 120), href: hide(a.href) })) : null;
+  // Things one can click that say nothing about themselves (folder rows in many portals). Only labelled ones, the
+  // innermost that makes sense: an inherited pointer cursor does not count, neither does a box around another hit.
+  const SEMANTIC = 'a[href], button, input, select, textarea, label, [role=button], [role=tab]';
+  const textOf = (el) => clean(el.innerText || el.getAttribute('aria-label') || el.title, 300);
+  const pointer = (el) => !!el && getComputedStyle(el).cursor === 'pointer';
+  const found = [...document.querySelectorAll('body *')].slice(0, 4000).filter((el) => {
+    el.removeAttribute('data-zclick');
+    const marked = el.hasAttribute('onclick') || el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY' || el.tabIndex >= 0 && el.hasAttribute('tabindex') || (pointer(el) && !pointer(el.parentElement));
+    if (!marked || el.closest(SEMANTIC) || el.querySelector('input, select, textarea') || !shown(el)) return false;
+    const text = textOf(el); return !!text && text.length <= 200;
+  });
+  const clickables = found.filter((el) => !found.some((other) => other !== el && el.contains(other))).slice(0, 60);
+  for (const el of clickables) {
+    el.dataset.zclick = '1';
+    buttons.push({ ref: ref(el), text: textOf(el), tag: el.tagName.toLowerCase(), type: '', value: '', title: clean(el.title, 80), ariaLabel: clean(el.getAttribute('aria-label'), 80), name: '', id: el.id || '', inForm: false });
+  }
+  // In a signed-in portal the links are needed too: that is where the documents are. Several links per document are
+  // usual: an unlabeled one (icon) is left out when a labelled one goes to the same address.
+  let links = null; let linksTotal = 0;
+  if (withLinks) {
+    const all = [...document.querySelectorAll('a[href]')].filter((a) => shown(a) && /^https?:/.test(a.href)).map((a) => ({ a, text: clean(a.innerText || a.getAttribute('aria-label') || a.title, 120), href: a.href }));
+    const named = new Set(all.filter((l) => l.text).map((l) => l.href)); const unnamed = new Set();
+    const kept = all.filter((l) => l.text || (!named.has(l.href) && !unnamed.has(l.href) && unnamed.add(l.href)));
+    // A very long address (tokens) is left out to keep the answer small; the ref still works.
+    links = kept.slice(0, 500).map((l) => ({ ref: ref(l.a), text: l.text, ...(l.href.length <= 500 ? { href: hide(l.href) } : {}) }));
+    if (kept.length > links.length) linksTotal = kept.length;
+  }
   const text = hide(document.body?.innerText).replace(/\n{3,}/g, '\n\n').trim();
   const captcha = !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], iframe[src*="captcha"], .g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey]');
-  return { title: hide(document.title), url: hide(location.href), text: text.slice(0, maxText), textLength: text.length, fields, buttons, ...(links ? { links } : {}), signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
+  return { title: hide(document.title), url: hide(location.href), text: text.slice(0, maxText), textLength: text.length, fields, buttons, ...(links ? { links } : {}), ...(linksTotal ? { linksTotal } : {}), signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
 }
 
 /** Describes one element (by ref) for the checks before clicking and filling. */
@@ -61,9 +90,13 @@ function describe(ref) {
   const el = document.querySelector(`[data-zref="${ref}"]`);
   if (!el) return null;
   const clean = (s, n = 80) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const clickable = el.hasAttribute('data-zclick');
+  // Inside a page navigation: marked as one, or a neighbour (also over the list item) is a page number too.
+  const item = el.closest('li') || el;
+  const pager = !!el.closest('nav, .pagination, [role=navigation]') || [...(item.parentElement?.children || [])].some((x) => x !== item && /^\d{1,4}$/.test((x.textContent || '').trim()));
   const visible = (x) => { const s = getComputedStyle(x); const r = x.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && (r.width > 0 || r.height > 0); };
   const formHasFields = !!el.form && [...el.form.elements].some((x) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(x.tagName) && !['hidden', 'submit', 'button', 'image', 'reset'].includes(x.type) && (visible(x) || [...(x.labels || [])].some(visible)));
-  return { formHasFields, tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(el.innerText || el.value), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
+  return { formHasFields, pager, clickable, expandable: el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY', tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(el.innerText || el.value || (clickable ? el.getAttribute('aria-label') || el.title : ''), 300), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
 }
 
 /** The radio buttons that share the group of the given radio: ref, value and label each. */

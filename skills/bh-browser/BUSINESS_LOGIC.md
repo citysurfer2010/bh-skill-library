@@ -31,6 +31,9 @@ Antwort: `{state, reason?, sent, session?, blockedHost?}`. `sent`: Das Passwort 
 
 - Getrennt von der Formular-Sitzung (ein wartendes Formular bleibt offen), je Nutzer eine. `browser_read`, `click`, `open`, `screenshot`, `close` und `download` erreichen sie nur mit `session`; ohne `session` wirken sie auf die Formular-Sitzung.
 - Nur ansehen: Links, Reiter, Seitenwahl und Knöpfe zum Öffnen, Anzeigen, Herunterladen, Weiter, Zurück. „Weiter“ und „anzeigen“ nur als ganzes Wort. Nie Felder oder Checkboxen, nichts Absendendes oder Änderndes (auch „einrichten“, „erteilen“, „Schaden“); PUT, PATCH und DELETE sind gesperrt. `browser_open` geht nur auf Adressen des Portals. `browser_read` liefert zusätzlich `links`.
+- Klickbare Elemente ohne Rolle (Zeigefinger-Cursor, `onclick`, `tabindex`, `aria-expanded`, `summary`) stehen mit Beschriftung bis 200 Zeichen bei `buttons` (höchstens 60, nur das innerste). Im Portal öffnet `browser_click` sie nur, wenn sie wie ein Ordner oder Aufklapper aussehen: Text endet auf „(Zahl)“, `aria-expanded` oder `summary`, und nichts deutet auf Ändern.
+- Blättern: Seitenzahlen, „‹“, „›“, „«“, „»“, „Weiter“, „Nächste“ als Link mit `#` oder Skript sind klickbar, wenn sie in einer Seitennavigation stehen (`nav`, `.pagination`, `role=navigation` oder Nachbarn sind Zahlen); ebenso ein reiner Link „Einträge pro Seite“. Sie stehen mit `ref` bei `links`/`buttons`.
+- `links`: bis 500, ein Symbol-Link entfällt, wenn ein beschrifteter auf dieselbe Adresse zeigt; `linksTotal` nennt die Gesamtzahl, wenn gekappt wurde. Adressen über 500 Zeichen fehlen (`ref` geht trotzdem).
 - Das Passwort steht in keiner Antwort, keinem Protokoll und keiner Datei; zeigt das Portal es an, wird es vor dem Kürzen geschwärzt und es gibt kein Bildschirmfoto. Protokolliert wird nur `login <id> <state> <reason>`.
 - **Pflicht des Aufrufers:** nach der Arbeit `browser_close {session}` aufrufen. Ohne das endet die Portalsitzung nach 3 Minuten Leerlauf (Formular-Sitzungen: 15 Minuten). Keine dauerhaften Cookies; eine neue Anmeldung ersetzt die Sitzung.
 
@@ -38,6 +41,7 @@ Antwort: `{state, reason?, sent, session?, blockedHost?}`. `sent`: Das Passwort 
 
 - Nur mit `session`, solange die Seite auf dem Portal ist. `url`: nur Portal-Origins. `ref`: Link oder erlaubter Knopf der Portalseite, darf auf den Datei-Host führen.
 - Nur für `browser_download` auch Formularknöpfe, deren ganzer Text „Herunterladen“, „Download“, „PDF öffnen“ oder „PDF anzeigen“ ist, wenn das Formular keine sichtbaren Eingabefelder hat und nichts auf Ändern oder Absenden deutet.
+- Für `browser_download` auch Knöpfe, deren Text einen Dateinamen mit Endung pdf, jpg, jpeg, png, tif oder tiff enthält („Abrechnung.pdf 14.10.2026 69 KB“), wenn nichts auf Ändern, Senden, Unterschreiben oder Hochladen deutet und kein Formular mit Eingabefeldern dazugehört. Öffnet der Klick statt eines Downloads eine Vorschau (blob:, neuer Tab, eingebettetes PDF, Dialog mit eigenem Herunterladen-Knopf), kommt die Datei von dort; der Dialog wird mit Escape geschlossen.
 - Nur PDF und Bilder (PNG, JPEG, GIF, TIFF, WEBP, HEIC), nach Inhalt geprüft, bis 10 MB (im Strom begrenzt, auch bei POST), nur https zu öffentlichen Adressen.
 
 ## Beispiel für eine andere App (Aufruf über das Gateway)

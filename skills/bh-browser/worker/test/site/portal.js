@@ -2,6 +2,7 @@
 /** A local test portal with its login variants and documents, and a second "foreign" host. Test data only. */
 const http = require('http');
 const spa = require('./spa');
+const docs = require('./docs');
 
 const USER = 'erika@beispiel.de';
 const SECRET = 'Geh3im!Muster &3a';
@@ -48,6 +49,7 @@ function handler(state) {
       const signedIn = /(^|; )sid=ok/.test(req.headers.cookie || '');
       const good = () => { const p = new URLSearchParams(body); return p.get('username') === USER && p.get('password') === SECRET; };
       const enter = () => (good() ? go('/home', 303, { 'set-cookie': 'sid=ok; Path=/; HttpOnly' }) : html(page('Anmelden', `<p>Passwort oder E-Mail falsch.</p>${form(path)}`)));
+      if (docs.handle({ req, res, path, html, page, pdf: PDF, png: PNG })) return undefined;
       if (spa.handle({ req, res, url, body, state, good: (u, p) => u === USER && p === SECRET, html, page, signedIn })) return undefined;
       if (path === '/doc/post' && req.method === 'POST') return file(PDF, 'application/pdf');
       if (path === '/doc/endless' && req.method === 'POST') {
