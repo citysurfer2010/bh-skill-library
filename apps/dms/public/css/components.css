@@ -47,12 +47,16 @@
 .dm-hint { margin: 0; color: var(--bh-muted); font-size: 13px; }
 .dm-sub { color: var(--bh-muted); font-size: 13px; }
 .dm-phone { display: none; }
+.dm-warn { color: var(--bh-warn); font-weight: 600; }
 .dm-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--bh-bg-subtle); color: var(--bh-muted); }
 .dm-badge.is-review, .dm-badge.is-error { color: var(--bh-warn); font-weight: 600; }
 @media (max-width: 720px) { .dm-grid { grid-template-columns: 1fr; } .dm-preview { height: 45vh; } .dm-actions .bh-btn { min-height: 44px; }
   .dm-settings { padding: 0 16px 16px; } .dm-phone { display: block; }
   #page-host th:first-child, #page-host td:first-child { padding-left: 16px; } #page-host .bhdt-resize { display: none; }
-  #page-host th:nth-child(n+2):not(:nth-child(5)), #page-host td:nth-child(n+2):not(:nth-child(5)) { display: none; } }
+  #page-host[data-view="list"] th:nth-child(n+2):not(:nth-child(5)), #page-host[data-view="list"] td:nth-child(n+2):not(:nth-child(5)) { display: none; }
+  #page-host[data-view="imports"] th:nth-child(n+3), #page-host[data-view="imports"] td:nth-child(n+3) { display: none; }
+  #page-host[data-view="imports"] table { width: 100% !important; } #page-host[data-view="imports"] th:nth-child(2) { width: auto !important; }
+  .dm-wrap { white-space: normal; overflow-wrap: anywhere; } }
 .dm-related { margin: 0; font-size: 14px; }
 .dm-children { list-style: none; margin: 0; padding: 0; display: grid; }
 .dm-children li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--bh-border-light); }

@@ -8,6 +8,7 @@ const categories = require('../lib/categories');
 const intake = require('../lib/intake');
 const apps = require('../lib/apps');
 const gateway = require('../lib/gateway');
+const imports = require('../lib/imports');
 
 function sameOrigin(req, res, next) {
   if (req.method === 'GET') return next();
@@ -46,7 +47,11 @@ function buildRouter() {
   r.get('/documents', wrap((req) => documents.list({ q: req.query.q, main: req.query.main, status: req.query.status, creditor: req.query.creditor, contract: req.query.contract, property: req.query.property })));
   r.get('/properties', wrap(() => ({ items: documents.properties() })));
   r.get('/documents/:ref', wrap((req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; }));
-  r.patch('/documents/:ref', wrap((req) => { const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'property_key', 'property_label', 'source_ref']) delete b[k]; return documents.update(req.params.ref, b); }));
+  r.patch('/documents/:ref', wrap(async (req) => {
+    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'property_key', 'property_label', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel']) delete b[k];
+    const d = documents.update(req.params.ref, b);
+    return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; // a waiting takeover shows its new plan
+  }));
   r.post('/documents/:ref/file', wrap(async (req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return intake.place(user(req), d); }));
   r.post('/documents/:ref/creditor', wrap(async (req) => {
     const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 });
@@ -56,6 +61,10 @@ function buildRouter() {
   }));
   r.get('/lookup/contacts', wrap(async (req) => ({ items: await apps.contacts(user(req)) })));
   r.get('/lookup/contracts', wrap(async (req) => ({ items: await apps.contracts(user(req)) })));
+  r.get('/imports', wrap((req) => ({ items: imports.pending(), job: imports.job(req.user.email) })));
+  r.post('/imports/scan', wrap(async (req) => { const f = await checkFolder(req.user.email, req.body?.folder); return { job: await imports.scan(req.user.email, f.id), folder: f.name }; }));
+  r.post('/imports/apply', wrap((req) => ({ job: imports.apply(req.user.email, [].concat(req.body?.numbers || [])) })));
+  r.post('/imports/skip', wrap((req) => ({ skipped: imports.skip([].concat(req.body?.numbers || [])) })));
   r.get('/watch', wrap((req) => settings(req.user.email)));
   r.put('/watch', wrap(async (req) => {
     const email = req.user.email; const b = req.body || {};

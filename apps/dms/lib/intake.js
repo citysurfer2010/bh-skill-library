@@ -28,7 +28,7 @@ async function load(user, f) {
 }
 
 /** Metadata, creditor, contract, invoice to finance; → document */
-async function record(user, f, { pdf, name, text, sourceRef = null, parent = null, pages = '' }) {
+async function record(user, f, { pdf, name, text, sourceRef = null, parent = null, pages = '', channel = 'drive_inbox', folderId = null, toFinance = true, status }) {
   const r = await extract.read({ email: user.email, name, base64: pdf.toString('base64'), text });
   const meta = { ...r.fields };
   if (parent) { // a statement taken from a package belongs to the same property
@@ -40,8 +40,8 @@ async function record(user, f, { pdf, name, text, sourceRef = null, parent = nul
   const contract = await apps.matchContract(user, meta.contract_no).catch(() => null);
   if (contract) meta.contract = contract.number;
   const d = documents.create({ ...meta, drive_id: f.id, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, file_name: f.name, mime: 'application/pdf',
-    size_bytes: pdf.length, channel: 'drive_inbox', source_ref: sourceRef, parent_id: parent?.id ?? null, pages, text_excerpt: r.text.slice(0, 4000) }, user.email);
-  if (['Rechnung', 'Mahnung'].includes(d.doc_type)) { // finance decides itself whether it is still to be paid
+    size_bytes: pdf.length, channel, folder_id: folderId, ...(status ? { status } : {}), source_ref: sourceRef, parent_id: parent?.id ?? null, pages, text_excerpt: r.text.slice(0, 4000) }, user.email);
+  if (toFinance && ['Rechnung', 'Mahnung'].includes(d.doc_type)) { // finance decides itself whether it is still to be paid
     const out = await apps.handInvoice(user, { source: 'drive', source_ref: f.id, source_title: d.title || f.name, source_url: d.drive_url, file: { name: filing.fileName(d), mime: 'application/pdf', base64: pdf.toString('base64') } }).catch((e) => ({ error: e.message }));
     if (out.id || out.payment?.id) documents.update(d.id, { payment_id: out.id || out.payment.id });
   }
@@ -147,4 +147,4 @@ async function tick(at = new Date()) {
   } finally { running = false; }
 }
 
-module.exports = { run, tick, place, watchOf, berlinHour };
+module.exports = { run, tick, place, load, record, watchOf, berlinHour };

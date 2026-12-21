@@ -35,7 +35,7 @@ async function ensure(email, parentId, names, cachePrefix) {
 }
 
 /** → { id, path } | { problem } */
-async function target(email, watch, d) {
+async function target(email, watch, d, { dry = false } = {}) {
   if (!d.main_cat) return { problem: 'Kategorie fehlt' };
   const year = (d.doc_date || d.received_at || '').slice(0, 4);
   if (d.main_cat === 'immobilien') {
@@ -43,6 +43,7 @@ async function target(email, watch, d) {
     return propertyFolders.find(email, roots, { property: d.property || d.property_label, kind: d.sub_cat || 'sonstiges', year });
   }
   const main = categories.labelOf(d.main_cat);
+  if (dry) return { id: null, path: [ARCHIVE, main, year].join(' / ') }; // folders are made only when it is carried out
   const id = await ensure(email, watch.archive_id || 'root', watch.archive_id ? [main, year] : [ARCHIVE, main, year], watch.archive_id ? 'A' : 'R');
   return { id, path: [ARCHIVE, main, year].join(' / ') };
 }

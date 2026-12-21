@@ -48,6 +48,8 @@ const ANSWERS = {
   f1: { doc_type: 'Rechnung', category: 'immobilien/rechnung', title: 'Rechnung Heizungswartung', sender: 'Muster Heizung GmbH', sender_iban: 'DE02 1203 0000 0000 2020 51', date: '2026-11-03', invoice_no: 'R-77', gross: '119,00', tax: '19,00', tax_rate: '19', labor: '80.00', property: 'Musterstraße 1, Wohnung 10' },
   f2: { doc_type: 'Rechnung', category: 'gesundheit/g_arzt', title: 'Arztrechnung', sender: 'Praxis Beispiel', date: '2026-12-01', gross: '1.234,56', person: 'Erika Mustermann', contract_no: 'KV 4711' },
   f3: { doc_type: 'Brief', title: 'Schreiben' },
+  g1: { doc_type: 'Rechnung', category: 'immobilien/rechnung', title: 'Rechnung Schornsteinfeger', sender: 'Schornsteinfeger Muster', date: '2026-10-01', gross: '55', property: 'Musterstraße 1, WE 10' },
+  g2: { doc_type: 'Rechnung', category: 'haushalt/h_rechnung', title: 'Rechnung Möbel', sender: 'Möbel Beispiel', date: '2026-09-15', gross: '300' },
   f4: { doc_type: 'Brief', category: 'immobilien/etv_protokoll', title: 'Einladung Eigentümerversammlung 2026', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', property: 'Musterstraße 1, Wohnung 10' },
   f4b: { doc_type: 'Abrechnung', category: 'immobilien/hausgeld', title: 'Hausgeldabrechnung 2025', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', gross: '412,50' },
   f4c: { doc_type: 'Abrechnung', category: 'immobilien/wirtschaftsplan', title: 'Wirtschaftsplan 2027', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20' },
@@ -173,6 +175,39 @@ test('Aufteilung: Antworten des Modells werden streng geprüft', () => {
   assert.equal(split.ranges('{"kind":"one"}', 3), null); assert.equal(split.ranges('Unsinn', 3), null);
   assert.deepEqual(split.ranges('{"kind":"package","what":"ETV","extracts":[{"pages":"2-3","what":"WP"}]}', 4), { mode: 'package', what: 'ETV', parts: [[2, 3, 'WP']] });
   assert.deepEqual(split.pagesOf('Seite 1:\na\n\nSeite 2:\nb'), [{ page: 1, text: 'a' }, { page: 2, text: 'b' }]);
+});
+
+test('Übernahme: erst planen, nichts verschieben, nach Freigabe ablegen', async () => {
+  const imports = require('../lib/imports');
+  drive.DONE000001 = { name: 'Verarbeitet', folder: true };
+  drive.g1 = { name: 'alt1.pdf', parent: 'DONE000001' }; drive.g2 = { name: 'alt2.pdf', parent: 'DONE000001' };
+  const finance = seen.finance.length;
+  const s = await json('/api/imports/scan', { method: 'POST', body: { folder: 'DONE000001' } });
+  assert.equal(s.job.total, 2); assert.equal(s.folder, 'Verarbeitet');
+  await imports.wait('admin@beispiel.de');
+  const { items, job } = await json('/api/imports');
+  assert.equal(job.done, 2); assert.equal(job.failed, 0); assert.equal(items.length, 2);
+  assert.equal(drive.g1.parent, 'DONE000001'); assert.equal(drive.g1.name, 'alt1.pdf'); // nothing moved yet
+  assert.equal(seen.finance.length, finance); // Zottel handed these invoices already
+  const g1 = items.find((d) => d.title === 'Rechnung Schornsteinfeger');
+  assert.equal(g1.plan_path, '01 Musterstraße 1 WE 10 / 07_Buchhaltung / 01_Rechnungen / 2026'); assert.match(g1.plan_name, /^261001_Schornsteinfeger Muster_Rechnung/);
+  const all = await json('/api/documents');
+  assert.ok(!all.items.some((d) => d.channel === 'import')); assert.equal(all.counts.pending, 2);
+  // a correction changes the plan
+  const g2 = items.find((d) => d.title === 'Rechnung Möbel');
+  const fixed = await json(`/api/documents/${g2.number}`, { method: 'PATCH', body: { sub_cat: 'k_rechnung' } });
+  assert.equal(fixed.plan_path, 'DMS Ablage / Fahrzeuge / 2026');
+  // approve one, skip the other
+  await json('/api/imports/apply', { method: 'POST', body: { numbers: [g1.number] } });
+  const done = await imports.wait('admin@beispiel.de');
+  assert.equal(done.filed, 1);
+  assert.notEqual(drive.g1.parent, 'DONE000001'); assert.match(drive.g1.name, /^261001_/);
+  assert.equal((await json(`/api/documents/${g1.number}`)).status, 'filed');
+  assert.equal((await json('/api/imports/skip', { method: 'POST', body: { numbers: [g2.number] } })).skipped, 1);
+  assert.equal(drive.g2.parent, 'DONE000001'); assert.equal((await json('/api/imports')).items.length, 0);
+  // a second scan leaves known files alone
+  assert.equal((await json('/api/imports/scan', { method: 'POST', body: { folder: 'DONE000001' } })).job.total, 1); // g2 was skipped, so it is offered again
+  await imports.wait('admin@beispiel.de');
 });
 
 test('Zweiter Lauf: nichts doppelt, Kategorien und Nachschlagen', async () => {

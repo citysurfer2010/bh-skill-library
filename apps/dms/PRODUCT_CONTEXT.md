@@ -37,6 +37,10 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
   - **Prüfung:** Die Seitenbereiche aus der Antwort des Modells werden streng geprüft: keine Lücken, keine Überschneidungen, nicht die ganze Datei als Auszug.
 - Immobilie: Beim Ablegen in den Ordner einer Immobilie merkt sich das Dokument diesen Ordner (`property_key` = Drive-Ordner-ID, `property_label` = Ordnername).
   „Nach Immobilie“ zeigt je Immobilie alle Dokumente, wie die Objektakte in d.velop.
+- Übernahme schon abgelegter Dokumente (`lib/imports.js`, Kontrollseite „Übernahme“, Matti 21.12.2026). Nichts wird ohne Freigabe verschoben:
+  1. **Einlesen:** Jede Datei wird gelesen und eingeordnet. Geplant werden neuer Name und Zielordner, Drive wird dabei nur gelesen. Die Finanzen werden nicht erneut gefragt.
+  2. **Prüfen:** Die Seite zeigt alt, neu und Ziel. Korrekturen im Panel ändern den Plan.
+  3. **Freigeben:** Erst dann wird umbenannt und verschoben. „Nicht übernehmen“ lässt die Datei, wo sie ist.
 - Nie löschen: das DMS verschiebt und benennt um, mehr nicht.
 
 ## 5. Integrationen

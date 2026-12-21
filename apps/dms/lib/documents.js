@@ -10,7 +10,7 @@ const categories = require('./categories');
 const TEXT = { title: 200, summary: 1000, sender_name: 160, sender_iban: 34, creditor: 7, invoice_no: 80, property: 200, contract: 7, contract_no: 80, person: 120, doc_type: 40, currency: 3, problem: 500 };
 const CENTS = ['net_cents', 'tax_cents', 'gross_cents', 'labor_cents'];
 const DATES = ['doc_date', 'due_on'];
-const CHANNELS = { drive_inbox: 'Drive-Eingang', mail: 'E-Mail', upload: 'Hochgeladen', scan: 'Scan', app: 'Andere App' };
+const CHANNELS = { drive_inbox: 'Drive-Eingang', import: 'Übernahme', mail: 'E-Mail', upload: 'Hochgeladen', scan: 'Scan', app: 'Andere App' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const numberOf = (id) => `D${String(id).padStart(6, '0')}`;
@@ -35,7 +35,7 @@ function fields(input) {
     if (v) { const parent = categories.parentOf(v); if (!parent) throw fail('Unterkategorie unbekannt'); out.sub_cat = v; if (out.main_cat === undefined) out.main_cat = parent; else if (out.main_cat !== parent) throw fail('Unterkategorie passt nicht zur Hauptkategorie'); } else out.sub_cat = null;
   }
   if (input.uncertain !== undefined) out.uncertain = JSON.stringify(input.uncertain || []);
-  for (const k of ['status', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'property_key', 'property_label']) if (input[k] !== undefined) out[k] = input[k];
+  for (const k of ['status', 'drive_id', 'drive_url', 'original_id', 'file_name', 'mime', 'folder_id', 'folder_path', 'text_excerpt', 'channel', 'source_ref', 'pages', 'property_key', 'property_label', 'plan_name', 'plan_path', 'plan_problem']) if (input[k] !== undefined) out[k] = input[k];
   if (input.parent_id !== undefined) out.parent_id = input.parent_id == null ? null : Number(input.parent_id);
   if (input.size_bytes !== undefined) out.size_bytes = input.size_bytes == null ? null : Number(input.size_bytes);
   if (input.payment_id !== undefined) out.payment_id = input.payment_id == null ? null : Number(input.payment_id);
@@ -80,6 +80,8 @@ const byDrive = (driveId) => row(getDb().prepare('SELECT * FROM documents WHERE 
 function list({ q = '', main = '', status = '', creditor = '', contract = '', property = '' } = {}) {
   const where = ['1 = 1']; const args = [];
   if (main) { where.push('main_cat = ?'); args.push(main); }
+  // documents of a takeover waiting for approval only show on the control page
+  if (!status) where.push("NOT (status = 'new' AND channel = 'import')");
   if (status) { const st = String(status).split(',').filter(Boolean); where.push(`status IN (${st.map(() => '?').join(', ')})`); args.push(...st); }
   if (creditor) { where.push('creditor = ?'); args.push(creditor); }
   if (contract) { where.push('contract = ?'); args.push(contract); }
@@ -88,11 +90,11 @@ function list({ q = '', main = '', status = '', creditor = '', contract = '', pr
     where.push('(title LIKE ? OR sender_name LIKE ? OR number LIKE ? OR invoice_no LIKE ? OR file_name LIKE ? OR text_excerpt LIKE ? OR property LIKE ?)');
     for (let i = 0; i < 7; i += 1) args.push(`%${w}%`);
   }
-  const cols = 'id, number, status, main_cat, sub_cat, doc_type, title, sender_name, creditor, doc_date, received_at, gross_cents, property, property_key, property_label, parent_id, pages, contract, payment_id, file_name, channel, size_bytes, drive_url, uncertain, problem';
+  const cols = 'id, number, status, main_cat, sub_cat, doc_type, title, sender_name, creditor, doc_date, received_at, gross_cents, property, property_key, plan_name, plan_path, plan_problem, property_label, parent_id, pages, contract, payment_id, file_name, channel, size_bytes, drive_url, uncertain, problem';
   const items = getDb().prepare(`SELECT ${cols} FROM documents WHERE ${where.join(' AND ')} ORDER BY coalesce(doc_date, substr(received_at, 1, 10)) DESC, id DESC LIMIT 3000`).all(...args).map(row);
-  const c = getDb().prepare("SELECT count(*) AS n, sum(status = 'review') AS review, sum(status = 'error') AS error FROM documents").get();
-  const perMain = Object.fromEntries(getDb().prepare('SELECT main_cat, count(*) AS n FROM documents GROUP BY main_cat').all().map((r) => [r.main_cat || '', r.n]));
-  return { items, counts: { all: c.n, review: c.review || 0, error: c.error || 0, main: perMain } };
+  const c = getDb().prepare("SELECT sum(NOT (status = 'new' AND channel = 'import')) AS n, sum(status = 'review') AS review, sum(status = 'error') AS error, sum(status = 'new' AND channel = 'import') AS pending FROM documents").get();
+  const perMain = Object.fromEntries(getDb().prepare("SELECT main_cat, count(*) AS n FROM documents WHERE NOT (status = 'new' AND channel = 'import') GROUP BY main_cat").all().map((r) => [r.main_cat || '', r.n]));
+  return { items, counts: { all: c.n || 0, review: c.review || 0, error: c.error || 0, pending: c.pending || 0, main: perMain } };
 }
 
 module.exports = { create, update, get, byDrive, list, properties, numberOf, CHANNELS, fields };
