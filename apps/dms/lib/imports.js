@@ -36,10 +36,12 @@ async function scan(email, folderId) {
   (async () => {
     for (const f of files) {
       try {
-        const { pdf, name } = await intake.load(user, f);
-        const text = await extract.textOf({ email, name, base64: pdf.toString('base64') });
-        const d = await intake.record(user, f, { pdf, name, text, channel: 'import', folderId, toFinance: false, status: 'new' });
-        await plan(email, d);
+        const { pdf, name, hash } = await intake.load(user, f);
+        if (intake.duplicateOf(f, hash)) j.duplicates = (j.duplicates || 0) + 1; // a document has this file already: a hint there, nothing new
+        else {
+          const text = await extract.textOf({ email, name, base64: pdf.toString('base64') });
+          await plan(email, await intake.record(user, f, { pdf, name, text, hash, channel: 'import', folderId, toFinance: false, status: 'new' }));
+        }
       } catch (e) { j.failed += 1; j.problem = `${f.name}: ${e.message}`; }
       j.done += 1;
     }
@@ -49,12 +51,12 @@ async function scan(email, folderId) {
 }
 
 /** Waiting documents with their plan */
-const pending = () => documents.list({ status: 'new' }).items.filter((d) => d.channel === 'import');
+const pending = (viewer) => documents.list({ status: 'new' }, viewer).items.filter((d) => d.channel === 'import');
 
-function apply(email, numbers) {
+function apply(email, numbers, viewer) {
   if (job(email)?.running) throw Object.assign(new Error('Es läuft schon ein Durchgang'), { status: 409 });
   const w = intake.watchOf(email);
-  const todo = numbers.map((n) => documents.get(n)).filter((d) => d && d.status === 'new' && d.channel === 'import');
+  const todo = numbers.map((n) => documents.get(n, viewer)).filter((d) => d && d.status === 'new' && d.channel === 'import');
   const j = { kind: 'apply', total: todo.length, done: 0, failed: 0, filed: 0, review: 0, problem: '', running: true };
   jobs.set(email, j);
   (async () => {
@@ -68,9 +70,9 @@ function apply(email, numbers) {
 }
 
 /** Not taken over: the document leaves the DMS again, the file stays where it is. */
-function skip(numbers) {
-  const del = getDb().prepare("DELETE FROM documents WHERE number = ? AND status = 'new' AND channel = 'import'");
-  return numbers.reduce((n, x) => n + Number(del.run(String(x)).changes), 0);
+function skip(numbers, viewer) {
+  const del = getDb().prepare("DELETE FROM documents WHERE id = ? AND status = 'new' AND channel = 'import'");
+  return numbers.reduce((n, x) => { const d = documents.get(x, viewer); return n + (d ? Number(del.run(d.id).changes) : 0); }, 0);
 }
 
 const wait = async (email) => { while (job(email)?.running) await new Promise((r) => setTimeout(r, 20)); return job(email); };

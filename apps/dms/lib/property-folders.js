@@ -2,7 +2,7 @@
 /**
  * The folder inside a property folder (21.12.2026). Same rules as Zottel's lib/property-folder.js and
  * skills/bh-google-workspace/BUSINESS_LOGIC.md („Immobilienordner in Drive“): levels found by keywords, the property by
- * street, number and flat (WE). Keep the KINDS in sync with Zottel; the sub categories under „Immobilien“ use the same keys.
+ * street, number and flat (WE). Keep the KINDS in sync with Zottel; DOC_KIND says which kind a document type of „Immobilien“ goes to.
  */
 const gateway = require('./gateway');
 
@@ -15,6 +15,12 @@ const KINDS = {
   grundriss: [['objektunterlagen'], ['grundriss']], grundsteuer: [['objektunterlagen'], ['grundsteuer']], bilder: [['objektunterlagen'], ['bilder']],
   bewertung: [['objektunterlagen'], ['bewertung', 'marktwert']], mieter: [['vermietung']], nebenkosten: [['vermietung']], sanierung: [['sanierung']], sonstiges: [['sonstiges']],
 };
+
+/** document type (doc-types.js, Immobilien) → kind of folder inside the property folder */
+const DOC_KIND = { purchase_contract: 'notar', land_register: 'grundbuch', declaration_of_division: 'teilungserklaerung', rental_agreement: 'mieter', rental_amendment: 'mieter', rent_adjustment: 'mieter',
+  termination: 'mieter', handover_protocol: 'mieter', meeting_invitation: 'etv_protokoll', meeting_minutes: 'etv_protokoll', hoa_statement: 'hausgeld', business_plan: 'wirtschaftsplan',
+  operating_costs: 'betriebskosten', property_tax_notice: 'grundsteuer', invoice: 'rechnung', quote: 'rechnung', correspondence: 'sonstiges' };
+const kindOf = (docType) => DOC_KIND[docType] || 'sonstiges';
 
 const plain = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/ß/g, 'ss').replace(/str\.(?=\s|,|$)/g, 'strasse').replace(/straße/g, 'strasse')
   .replace(/\b(wohnung|whg\.?|wohneinheit)\s*(nr\.?)?\s*(?=\d)/g, 'we ');
@@ -41,7 +47,7 @@ function bestProperty(folders, query) {
   return { folder: scored[0].f };
 }
 
-/** → { id, path } | { problem } ; roots = [{ id }] of the person, kind = sub category, year = "2026". */
+/** → { id, path } | { problem } ; roots = [{ id }] of the person, kind = kindOf(doc_type), year = "2026". */
 async function find(email, roots, { property, kind, year }) {
   if (!roots.length) return { problem: 'Keine Immobilien-Wurzelordner hinterlegt' };
   if (!property) return { problem: 'Immobilie fehlt' };
@@ -59,4 +65,4 @@ async function find(email, roots, { property, kind, year }) {
   return { id: trail.at(-1).id, path: trail.map((f) => f.name).join(' / '), property: { key: hit.folder.id, label: hit.folder.name } };
 }
 
-module.exports = { find, bestProperty, weOf, KINDS };
+module.exports = { find, bestProperty, weOf, kindOf, KINDS };

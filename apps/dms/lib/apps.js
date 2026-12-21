@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The other apps of the platform, called for the user (act-as secret shared in the container, 21.12.2026):
- * finance takes invoices to pay (Zahlungen) and knows contracts; contacts finds the creditor (C000001).
+ * finance takes invoices to pay (Zahlungen) and knows contracts (V000001) and flats (unit_key); contacts finds contacts (C000001).
+ * Flats: /api/external/units (list) and /units/match?place=… (the flat a written address names, only if exactly one) in the finance app.
  */
 const fs = require('fs');
 
@@ -34,4 +35,12 @@ async function matchContract(user, no) {
 }
 const contracts = (user) => call('finance', 'GET', '/contracts', user).then((r) => r.items);
 
-module.exports = { handInvoice, matchContact, createContact, contacts, matchContract, contracts };
+/** Flats of the finance app → [{ unit_key, label }] */
+const units = (user) => call('finance', 'GET', '/units', user).then((r) => r.items);
+/** The flat a written place names ("Musterstraße 3a, Wohnung 27") → { unit_key, label } | null; only when it is unambiguous */
+async function matchUnit(user, place) {
+  if (!String(place || '').trim()) return null;
+  return (await call('finance', 'GET', `/units/match?place=${encodeURIComponent(place)}`, user)).unit;
+}
+
+module.exports = { handInvoice, matchContact, createContact, contacts, matchContract, contracts, units, matchUnit };

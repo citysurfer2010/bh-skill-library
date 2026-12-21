@@ -17,16 +17,19 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Unklares bleibt nicht liegen, sondern steht unter „Zu prüfen“ mit Grund; nach dem Korrigieren „Ablegen“.
 
 ## 4. Fachregeln
-- Metadaten: Hauptkategorie, Unterkategorie, Dokumentart, Titel, Datum, Absender, Kreditor (Kontakt C000001 aus der Kontakte-App),
-  Immobilie, Person, Vertrag (V000001 aus der Finanz-App), Vertrags-/Kundennummer, Rechnungsnummer, Brutto, Netto, Steuer, Steuersatz,
-  Lohnanteil (§ 35a EStG), fällig am, Eingangskanal, Dateigröße, Drive-Link.
-- Kategorien sind Daten (Tabelle `categories`), keine Code-Liste. Die Unterkategorien unter „Immobilien“ sind die Ablage-Arten
-  im Immobilienordner, gleiche Schlüssel wie in Zottel (`lib/property-folder.js`).
-- Ablage: Immobilien-Dokumente in den Ordner der Immobilie (Regeln aus `skills/bh-google-workspace/BUSINESS_LOGIC.md`,
-  „Immobilienordner in Drive“), alles andere nach „DMS Ablage/<Hauptkategorie>/<Jahr>“. Dateiname `JJMMTT_Absender_Art Nummer_Objekt.pdf`.
+- Metadaten (Festlegung und Codes: `docs/METADATA.md`): Hauptkategorie, Dokumentart (feste Liste je Kategorie, Tabelle `doc_types`), Bezeichnung nach Regel
+  `<Dokumentart> [<Nummer>] – <Bezug>` (`lib/title.js`), Richtung (Eingang, Ausgang, Intern), Datum, Zeitraum, Steuerjahr und -verwendung, vertraulich, Aufbewahrung bis,
+  Absender (Name + Kontakt C000001 der Kontakte-App), Vertrags-/Kundennummer, Rechnungsnummer, Beträge (Brutto, Netto, Steuer, Satz, Lohnanteil § 35a), fällig am, Eingangskanal, Dateigröße, Drive-Link.
+- Bezüge (Tabelle `document_links`, mehrere je Dokument, nur feste Kennungen): Wohnung (`unit_key` der Finanzen), Gebäude, Vertrag (V000001), Kontakt (C000001), Zahlung, Steuerjahr.
+  Wo nur ein Name bekannt ist, entsteht kein Bezug, sondern ein „bitte prüfen“. „Alles zu Wohnung X“: `?link=unit:<unit_key>`.
+- Kategorien und Dokumentarten sind Daten (Tabellen `categories`, `doc_types`), keine Code-Liste. Die frühere Unterkategorie ist keine Eingabe mehr; der Drive-Ordner wird aus Kategorie, Dokumentart und Bezug berechnet.
+- Vertraulich (Gesundheit, Steuer, Ausweise, Zeugnisse standardmäßig): nur Admins und der Eigentümer sehen das Dokument, sonst gibt es es nicht.
+- Gleiche Datei zweimal (SHA-256): kein zweites Dokument, Hinweis am ersten, Kopie nach „DMS Eingang/Dubletten“.
+- Ablage: Immobilien-Dokumente in den Ordner der Wohnung (Regeln aus `skills/bh-google-workspace/BUSINESS_LOGIC.md`,
+  „Immobilienordner in Drive“; die Dokumentart wählt den Unterordner), alles andere nach „DMS Ablage/<Hauptkategorie>/<Dokumentart>/<Jahr>“. Dateiname `JJMMTT_Absender_Art Nummer_Objekt.pdf`.
 - Fotos (auch iPhone-HEIC) werden als PDF abgelegt, das Foto kommt nach „DMS Eingang/Originalfotos“.
-- Rechnungen und Mahnungen gehen zusätzlich an die Finanzen (Zahlungen); die Finanzen entscheiden selbst, ob noch zu zahlen ist.
-- Kreditor: Treffer über IBAN oder Namen in der Kontakte-App; fehlt er, legt „Als Kreditor anlegen“ ihn dort an.
+- Rechnungen (Immobilien, Arzt, Beitrag, Fahrzeug, Finanzen, Sonstiges) gehen zusätzlich an die Finanzen (Zahlungen); die Finanzen entscheiden selbst, ob noch zu zahlen ist.
+- Absender als Kontakt: Treffer über IBAN oder Namen in der Kontakte-App; fehlt er, legt „Absender als Kontakt anlegen“ ihn dort an.
 - Mehrere Dokumente in einer Datei (`lib/split.js`, Matti 21.12.2026). Grundlage sind die Seitenmarken „Seite N:“ aus `files.text`.
   - **Getrennte Dokumente** (Stapel-Scan, zwei Rechnungen): Jeder Teil wird ein eigenes Dokument. Das Original kommt nach „DMS Eingang/Originale (aufgeteilt)“.
   - **Paket**, vor allem die Einladung zur Eigentümerversammlung mit Hausgeldabrechnung, Wirtschaftsplan und Betriebskostenabrechnung:
@@ -35,8 +38,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
     - Jeder Auszug gehört zur selben Immobilie wie das Paket.
   - **Im Zweifel:** ein Dokument.
   - **Prüfung:** Die Seitenbereiche aus der Antwort des Modells werden streng geprüft: keine Lücken, keine Überschneidungen, nicht die ganze Datei als Auszug.
-- Immobilie: Beim Ablegen in den Ordner einer Immobilie merkt sich das Dokument diesen Ordner (`property_key` = Drive-Ordner-ID, `property_label` = Ordnername).
-  „Nach Immobilie“ zeigt je Immobilie alle Dokumente, wie die Objektakte in d.velop.
+- Immobilie: Die erkannte Wohnung wird ein Bezug (`unit`). „Nach Immobilie“ zeigt je Wohnung und Gebäude alle Dokumente, wie die Objektakte in d.velop. Ein Auszug aus einem Paket erbt die Bezüge zur Immobilie.
 - Übernahme schon abgelegter Dokumente (`lib/imports.js`, Kontrollseite „Übernahme“, Matti 21.12.2026). Nichts wird ohne Freigabe verschoben:
   1. **Einlesen:** Jede Datei wird gelesen und eingeordnet. Geplant werden neuer Name und Zielordner, Drive wird dabei nur gelesen. Die Finanzen werden nicht erneut gefragt.
   2. **Prüfen:** Die Seite zeigt alt, neu und Ziel. Korrekturen im Panel ändern den Plan.
@@ -46,7 +48,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 ## 5. Integrationen
 - Google Drive über das MCP-Gateway, immer im Namen der Person (lesen, Text mit OCR, umbenennen, verschieben, Ordner anlegen).
 - LLM-Gateway (`tier:balanced`) für die Metadaten.
-- Kontakte-App (`/api/external/contacts`) und Finanz-App (`/api/external/payments`, `/api/external/contracts`) mit act-as.
+- Kontakte-App (`/api/external/contacts`) und Finanz-App (`/api/external/payments`, `/api/external/contracts`, `/api/external/units`) mit act-as.
 - Immobilien-Wurzelordner: beim ersten Speichern aus Zottels `drive-places.json` (nur auf dem Server).
 
 ## 6. Architektur-Entscheidungen

@@ -65,6 +65,23 @@ async function plan(text, pageCount) {
   return { mode: r.mode, what: r.what || '', parts: r.parts.map(([from, to, what]) => ({ from, to, what, text: pages.filter((p) => p.page >= from && p.page <= to).map((p) => `Seite ${p.page - from + 1}:\n${p.text}`).join('\n\n') })) };
 }
 
+/**
+ * A repeated run keeps the ranges of the rows a broken run left (source_ref „split:<id>:<pages>“) instead of asking the model again,
+ * which might cut differently. Separate: pages nobody has a row for become parts of their own. → same shape as plan()
+ */
+function fromRefs(text, refs, mode, what = '') {
+  const pages = pagesOf(text);
+  let have = refs.map((r) => /(\d+)(?:-(\d+))?$/.exec(r)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2] || m[1])]).sort((a, b) => a[0] - b[0]);
+  if (!have.length || !pages.length) return null;
+  if (mode === 'separate') {
+    const all = []; let next = 1;
+    for (const [from, to] of have) { if (from > next) all.push([next, from - 1]); all.push([from, to]); next = to + 1; }
+    if (next <= pages.length) all.push([next, pages.length]);
+    have = all;
+  }
+  return { mode, what, parts: have.map(([from, to]) => ({ from, to, what: '', text: pages.filter((p) => p.page >= from && p.page <= to).map((p) => `Seite ${p.page - from + 1}:\n${p.text}`).join('\n\n') })) };
+}
+
 async function pageCount(pdf) { try { return (await PDFDocument.load(pdf, { ignoreEncryption: true })).getPageCount(); } catch { return 0; } }
 
 /** PDF bytes → one PDF per part */
@@ -84,4 +101,4 @@ const pagesText = (p) => (p.from === p.to ? `${p.from}` : `${p.from}-${p.to}`);
 const partName = (name, i, n, p) => `${String(name).replace(/\.pdf$/i, '')} (Teil ${i + 1} von ${n}, Seite ${pagesText(p)}).pdf`;
 const extractName = (name, p) => `${String(name).replace(/\.pdf$/i, '')} (Auszug Seite ${pagesText(p)}).pdf`;
 
-module.exports = { plan, cut, pageCount, pagesOf, ranges, partName, extractName, pagesText, setChat };
+module.exports = { fromRefs, plan, cut, pageCount, pagesOf, ranges, partName, extractName, pagesText, setChat };

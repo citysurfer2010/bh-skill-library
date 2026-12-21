@@ -13,6 +13,8 @@ const PROTECTED = [
   ['GET', '/review', 'user'],
   ['GET', '/api/documents', 'admin'],
   ['GET', '/api/dms-meta', 'admin'],
+  ['GET', '/api/properties', 'admin'],
+  ['GET', '/api/documents?link=unit:U-1', 'admin'],
   ['GET', '/api/watch', 'admin'],
   ['GET', '/api/me', 'user'],
   ['GET', '/api/me/api-keys', 'user'],
@@ -77,6 +79,26 @@ test('ungültige E-Mail in der Kopfzeile bleibt draußen', async () => {
   for (const as of ['keine-mail', '@', 'a@', '@b']) {
     assert.equal((await t.call('/api/me', { as, role: 'admin' })).status, 401, as);
   }
+});
+
+test('Vertrauliche Dokumente: nur Admins, in Liste und Detail; Bezüge ändern nur Admins', async () => {
+  const documents = require('../lib/documents');
+  const secret = documents.create({ drive_id: `rbac-secret-${process.pid}-${Date.now()}`, main_cat: 'gesundheit', doc_type: 'medical_report', confidential: true }, 'owner@beispiel.de');
+  const open = documents.create({ drive_id: `rbac-open-${process.pid}-${Date.now()}`, main_cat: 'immobilien', doc_type: 'invoice' }, 'owner@beispiel.de');
+  const admin = { as: 'a@beispiel.de', role: 'admin' };
+  const ids = async (o) => (await (await t.call('/api/documents', o)).json()).items.map((d) => d.number);
+  const seen = await ids(admin); assert.ok(seen.includes(secret.number) && seen.includes(open.number)); // other runs may share the database
+  assert.equal((await t.call(`/api/documents/${secret.number}`, admin)).status, 200);
+  for (const o of [{ as: 'u@beispiel.de', role: 'user' }, { as: 'owner@beispiel.de', role: 'user' }]) { // the route itself is for admins only, the owner too
+    assert.equal((await t.call('/api/documents', o)).status, 403); assert.equal((await t.call(`/api/documents/${secret.number}`, o)).status, 403);
+    assert.equal((await t.call(`/api/documents/${open.number}/links`, { ...o, method: 'POST', body: { kind: 'unit', ref: 'U-1' } })).status, 403);
+    assert.equal((await t.call(`/api/documents/${open.number}/links/unit/U-1`, { ...o, method: 'DELETE' })).status, 403);
+  }
+  const ref = `U-${process.pid}`;
+  assert.equal((await t.call(`/api/documents/${open.number}/links`, { ...admin, method: 'POST', body: { kind: 'unit', ref, label: 'Musterstraße 3a WE 27' } })).status, 200);
+  assert.equal((await t.call(`/api/documents?link=unit:${ref}`, admin).then((r) => r.json())).items.length, 1);
+  assert.equal((await t.call('/api/documents/D999999/links', { ...admin, method: 'POST', body: { kind: 'unit', ref: 'U-1' } })).status, 404);
+  assert.equal((await t.call(`/api/documents/${open.number}/links/unit/${ref}`, { ...admin, method: 'DELETE' })).status, 200);
 });
 
 test('API-Keys sind pro Benutzer getrennt', async () => {

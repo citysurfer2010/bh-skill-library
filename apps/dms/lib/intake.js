@@ -1,8 +1,10 @@
 'use strict';
 /**
  * The inbox (21.12.2026): every 10 minutes from 06 to 23 o'clock (Berlin) the DMS looks into the person's folder
- * „DMS Eingang“. Each file is read (photos, also iPhone HEIC, become a PDF), gets its metadata, creditor and contract,
- * invoices to pay go to finance (Zahlungen), then the file is renamed and moved to where it belongs (filing.js).
+ * „DMS Eingang“. Each file is read (photos, also iPhone HEIC, become a PDF), gets its metadata, references (flat, contact, contract)
+ * and sender contact, invoices to pay go to finance (Zahlungen), then the file is renamed and moved to where it belongs (filing.js).
+ * The same file twice (content hash, per owner) makes no second document: a hint on the first, the copy goes to „DMS Eingang/Dubletten“.
+ * A file that fails is tried 3 times (error rows keep their try count), then it waits under „Zu prüfen“ without further calls. One run per person at a time.
  * Unclear ones (no category, property not found) go to „DMS Eingang/Zu prüfen“ and wait on the page.
  */
 const { getDb, nowIso } = require('./db');
@@ -11,8 +13,13 @@ const documents = require('./documents');
 const extract = require('./extract');
 const filing = require('./filing');
 const apps = require('./apps');
+const financeHandover = require('./finance-handover');
+const intakeSplit = require('./intake-split');
 const imagePdf = require('./image-pdf');
 const split = require('./split');
+const links = require('./links');
+const linkDetect = require('./link-detect');
+const crypto = require('crypto');
 
 const FOLDER = 'application/vnd.google-apps.folder';
 const MAX_TRIES = 3;
@@ -23,68 +30,37 @@ const tally = (r, k) => { r[k] = (r[k] || 0) + 1; };
 async function load(user, f) {
   const raw = JSON.parse(await gateway.callTool(user.email, 'google_drive_pdfBytes', { fileId: f.id, images: true }));
   const photo = imagePdf.isPhoto(raw.mimeType);
-  const pdf = photo ? await imagePdf.toPdf(Buffer.from(raw.base64, 'base64'), raw.mimeType) : Buffer.from(raw.base64, 'base64');
-  return { pdf, photo, name: photo ? imagePdf.pdfName(f.name) : f.name };
+  const bytes = Buffer.from(raw.base64, 'base64');
+  const pdf = photo ? await imagePdf.toPdf(bytes, raw.mimeType) : bytes;
+  return { pdf, photo, name: photo ? imagePdf.pdfName(f.name) : f.name, hash: sha256(bytes), mime: raw.mimeType };
+}
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+
+/** The document of this person that already has this file, with a hint on it; null when the file is new. */
+function duplicateOf(f, hash, owner) {
+  const dup = documents.byHash(hash, owner);
+  if (!dup || dup.drive_id === f.id || dup.original_id === f.id) return null;
+  documents.addHint(dup.id, `Gleiche Datei nochmals eingegangen: ${f.name} (Drive ${f.id})`);
+  return dup;
 }
 
-/** Metadata, creditor, contract, invoice to finance; → document */
-async function record(user, f, { pdf, name, text, sourceRef = null, parent = null, pages = '', channel = 'drive_inbox', folderId = null, toFinance = true, status }) {
+/** Metadata, references, sender contact, invoice to finance; → document. existing = the error row of this file (read again, not made twice) */
+async function record(user, f, { pdf, name, text, hash, mime = 'application/pdf', sourceRef = null, parent = null, pages = '', channel = 'drive_inbox', folderId = null, toFinance = true, status, existing = null }) {
   const r = await extract.read({ email: user.email, name, base64: pdf.toString('base64'), text });
   const meta = { ...r.fields };
-  if (parent) { // a statement taken from a package belongs to the same property
-    if (!meta.property) meta.property = parent.property_label || parent.property;
-    meta.uncertain = meta.uncertain.filter((k) => k !== 'property');
-  }
   const contact = await apps.matchContact(user, { name: meta.sender_name, iban: meta.sender_iban }).catch(() => null);
-  if (contact) meta.creditor = contact.number;
-  const contract = await apps.matchContract(user, meta.contract_no).catch(() => null);
-  if (contract) meta.contract = contract.number;
-  const d = documents.create({ ...meta, drive_id: f.id, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, file_name: f.name, mime: 'application/pdf',
-    size_bytes: pdf.length, channel, folder_id: folderId, ...(status ? { status } : {}), source_ref: sourceRef, parent_id: parent?.id ?? null, pages, text_excerpt: r.text.slice(0, 4000) }, user.email);
-  if (toFinance && ['Rechnung', 'Mahnung'].includes(d.doc_type)) { // finance decides itself whether it is still to be paid
-    const out = await apps.handInvoice(user, { source: 'drive', source_ref: f.id, source_title: d.title || f.name, source_url: d.drive_url, file: { name: filing.fileName(d), mime: 'application/pdf', base64: pdf.toString('base64') } }).catch((e) => ({ error: e.message }));
-    if (out.id || out.payment?.id) documents.update(d.id, { payment_id: out.id || out.payment.id });
-  }
+  if (contact) meta.sender_contact = contact.number;
+  const data = { ...meta, drive_url: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, file_name: f.name, mime, size_bytes: pdf.length, content_hash: hash || sha256(pdf), text_excerpt: r.text.slice(0, 4000), problem: '' };
+  const made = existing ? documents.update(existing.id, { ...data, status: status || 'new', source_ref: sourceRef || existing.source_ref, parent_id: parent?.id ?? existing.parent_id, pages: pages || existing.pages, ...(folderId ? { folder_id: folderId } : {}) })
+    : documents.create({ ...data, drive_id: f.id, channel, folder_id: folderId, ...(status ? { status } : {}), source_ref: sourceRef, parent_id: parent?.id ?? null, pages }, user.email);
+  const d = await linkDetect.attach(user, made, r, { parent });
+  if (toFinance) await financeHandover.send(user, d, pdf);
   return documents.get(d.id);
 }
 
-/**
- * One file, several documents (split.js). The parts are uploaded into the inbox first.
- *  separate: the original goes to „DMS Eingang/Originale (aufgeteilt)“, each part becomes a document.
- *  package:  the whole file is filed as one document (e.g. the owners' meeting invitation), each extract additionally,
- *            linked to it (parent) and to the same property.
- * A part that fails stays in the inbox for the next run.
- */
-async function splitFile(user, w, f, { pdf, name, text }, plan, result) {
-  const bufs = await split.cut(pdf, plan.parts);
-  const made = [];
-  for (const [i, p] of plan.parts.entries()) {
-    const partName = plan.mode === 'package' ? split.extractName(f.name, p) : split.partName(f.name, i, plan.parts.length, p);
-    const up = JSON.parse(await gateway.callTool(user.email, 'google_drive_upload_file', { content: bufs[i].toString('base64'), contentEncoding: 'base64', fileName: partName, parentId: w.inbox_id, mimeType: 'application/pdf', format: 'json' }));
-    made.push({ f: { id: up.id, name: partName, webViewLink: up.webViewLink }, pdf: bufs[i], text: p.text, pages: split.pagesText(p), sourceRef: `split:${f.id}:${split.pagesText(p)}` });
-  }
-  let parent = null;
-  if (plan.mode === 'package') {
-    const whole = await record(user, f, { pdf, name, text });
-    parent = await place(user, { ...(whole.title ? whole : documents.update(whole.id, { title: plan.what })), folder_id: w.inbox_id });
-    tally(result, 'package'); tally(result, parent.status === 'filed' ? 'filed' : 'review');
-  } else {
-    const originals = await filing.ensure(user.email, w.inbox_id, ['Originale (aufgeteilt)'], `I:${w.inbox_id}`);
-    await gateway.callTool(user.email, 'google_drive_move_file', { fileId: f.id, newParentId: originals, oldParentId: w.inbox_id });
-    tally(result, 'split');
-  }
-  for (const m of made) {
-    try {
-      const d = await record(user, m.f, { pdf: m.pdf, name: m.f.name, text: m.text, sourceRef: m.sourceRef, parent, pages: m.pages });
-      tally(result, (await place(user, { ...d, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
-    } catch (e) { tally(result, 'error'); result.problem = e.message; }
-  }
-}
-
-const propertyOf = (t) => (t.property ? { property_key: t.property.key, property_label: t.property.label } : {});
-
 /** Put the file where it belongs (also used after a person fixed the metadata on the page). */
-async function place(user, d, { pdf = null, photo = false } = {}) {
+async function place(user, doc, { pdf = null, photo = false } = {}) {
+  const d = { ...doc, links: links.list(doc.id) };
   const w = watchOf(user.email);
   const t = await filing.target(user.email, w, d);
   if (t.problem) {
@@ -93,43 +69,62 @@ async function place(user, d, { pdf = null, photo = false } = {}) {
     return documents.update(d.id, { status: 'review', problem: t.problem, folder_id: review, folder_path: 'DMS Eingang / Zu prüfen' });
   }
   const name = filing.fileName(d);
+  if (!pdf && imagePdf.isPhoto(d.mime)) { const l = await load(user, { id: d.drive_id, name: d.file_name }); pdf = l.pdf; photo = true; } // a photo is filed as the PDF it becomes, never renamed as it is
   if (pdf && photo) { // the PDF takes the photo's place, the photo itself is kept aside
     const up = JSON.parse(await gateway.callTool(user.email, 'google_drive_upload_file', { content: pdf.toString('base64'), contentEncoding: 'base64', fileName: name, parentId: t.id, mimeType: 'application/pdf', format: 'json' }));
-    const originals = await filing.ensure(user.email, w.inbox_id, ['Originalfotos'], `I:${w.inbox_id}`);
-    await gateway.callTool(user.email, 'google_drive_move_file', { fileId: d.drive_id, newParentId: originals, oldParentId: d.folder_id || w.inbox_id });
-    return documents.update(d.id, { status: 'filed', problem: '', ...propertyOf(t), original_id: d.drive_id, drive_id: up.id, drive_url: up.webViewLink || `https://drive.google.com/file/d/${up.id}/view`, file_name: name, folder_id: t.id, folder_path: t.path });
+    const photoId = d.drive_id;
+    // the new file is remembered at once: if something fails below, the next run knows the PDF and does not make it again
+    const filed = documents.update(d.id, { status: 'filed', problem: '', original_id: photoId, drive_id: up.id, drive_url: up.webViewLink || `https://drive.google.com/file/d/${up.id}/view`, mime: 'application/pdf', size_bytes: pdf.length, file_name: name, folder_id: t.id, folder_path: t.path });
+    try {
+      const originals = await filing.ensure(user.email, w.inbox_id, ['Originalfotos'], `I:${w.inbox_id}`);
+      await gateway.callTool(user.email, 'google_drive_move_file', { fileId: photoId, newParentId: originals, oldParentId: d.folder_id || w.inbox_id });
+    } catch (e) { documents.addHint(d.id, `Originalfoto blieb im Eingang: ${e.message}`.slice(0, 300)); }
+    return documents.get(filed.id);
   }
   await gateway.callTool(user.email, 'google_drive_rename_file', { fileId: d.drive_id, name });
   await gateway.callTool(user.email, 'google_drive_move_file', { fileId: d.drive_id, newParentId: t.id, oldParentId: d.folder_id || w.inbox_id });
-  return documents.update(d.id, { status: 'filed', problem: '', file_name: name, folder_id: t.id, folder_path: t.path, ...propertyOf(t) });
+  return documents.update(d.id, { status: 'filed', problem: '', file_name: name, folder_id: t.id, folder_path: t.path });
 }
+
+const active = new Set(); // people whose run is going on
 
 async function run(email) {
   const w = watchOf(email); const result = {};
   if (!w?.inbox_id) return result;
+  if (active.has(email)) throw Object.assign(new Error('Es läuft schon ein Durchgang'), { status: 409 });
   const user = { email, role: w.role };
-  getDb().prepare('UPDATE watch SET last_run = ? WHERE user_email = ?').run(nowIso(), email);
+  const ctx = { record, place };
+  active.add(email);
   try {
+    getDb().prepare('UPDATE watch SET last_run = ? WHERE user_email = ?').run(nowIso(), email);
     const list = JSON.parse(await gateway.callTool(email, 'google_drive_list_folder', { folderId: w.inbox_id, pageSize: 50, format: 'json' }));
     for (const f of (list.files || []).filter((x) => x.mimeType !== FOLDER)) {
-      let known = documents.byDrive(f.id);
-      if (known && (known.status !== 'error' || known.tries >= MAX_TRIES)) continue;
-      if (known && !known.text_excerpt && !known.main_cat) { getDb().prepare('DELETE FROM documents WHERE id = ?').run(known.id); known = null; } // never read: read again
-      try {
-        if (known) { tally(result, (await place(user, { ...known, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review'); continue; }
-        const { pdf, photo, name } = await load(user, f);
-        const text = await extract.textOf({ email, name, base64: pdf.toString('base64') });
-        const parts = photo ? null : await split.plan(text, await split.pageCount(pdf)).catch(() => null);
-        if (parts) { await splitFile(user, w, f, { pdf, name, text }, parts, result); continue; }
-        const d = await record(user, f, { pdf, name, text });
-        tally(result, (await place(user, { ...d, folder_id: w.inbox_id }, { pdf, photo })).status === 'filed' ? 'filed' : 'review');
-      } catch (e) {
-        tally(result, 'error'); result.problem = e.message;
-        const row = documents.byDrive(f.id) || documents.create({ drive_id: f.id, file_name: f.name, channel: 'drive_inbox' }, email);
-        getDb().prepare("UPDATE documents SET status = 'error', problem = ?, tries = tries + 1 WHERE id = ?").run(e.message.slice(0, 500), row.id);
+      const known = documents.byDrive(f.id);
+      if (known && known.status === 'error' && known.tries >= MAX_TRIES) { // given up: it waits for a person, no more calls
+        documents.update(known.id, { status: 'review', problem: `Nach ${MAX_TRIES} Versuchen nicht lesbar: ${known.problem}`.slice(0, 500) });
+        tally(result, 'review'); continue;
       }
+      if (known && known.status !== 'error') continue;
+      try {
+        const isPackage = known?.source_ref?.startsWith('package:'); // a package whose filing broke off goes through the split step again
+        if (known && !isPackage && (known.main_cat || known.text_excerpt)) { tally(result, (await place(user, { ...known, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review'); continue; }
+        const { pdf, photo, name, hash, mime } = await load(user, f);
+        if (!known && duplicateOf(f, hash, email)) { // the same file is a document already: a hint there, the copy aside
+          const aside = await filing.ensure(email, w.inbox_id, ['Dubletten'], `I:${w.inbox_id}`);
+          await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: aside, oldParentId: w.inbox_id });
+          tally(result, 'duplicate'); continue;
+        }
+        const text = await extract.textOf({ email, name, base64: pdf.toString('base64') });
+        const prior = documents.bySourcePrefix(`split:${f.id}:`); // what a broken run left: its ranges count, the model is not asked again
+        const parts = photo || known?.source_ref?.startsWith('split:') ? null : prior.length ? split.fromRefs(text, prior.map((r) => r.source_ref), isPackage ? 'package' : 'separate', known?.subject)
+          : await split.plan(text, await split.pageCount(pdf)).catch(() => null);
+        if (parts) { await intakeSplit.splitFile(ctx, user, w, f, { pdf, name, text, hash, known }, parts, result); continue; }
+        const d = await record(user, f, { pdf, name, text, hash, mime, existing: known });
+        tally(result, (await place(user, { ...d, folder_id: w.inbox_id }, { pdf, photo })).status === 'filed' ? 'filed' : 'review');
+      } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(email, f, e.message); }
     }
-  } catch (e) { result.problem = e.message; }
+    await financeHandover.catchUp(user, load);
+  } catch (e) { result.problem = e.message; } finally { active.delete(email); }
   getDb().prepare('UPDATE watch SET last_result = ? WHERE user_email = ?').run(JSON.stringify(result), email);
   return result;
 }
@@ -141,10 +136,10 @@ async function tick(at = new Date()) {
   running = true;
   try {
     for (const w of getDb().prepare('SELECT * FROM watch WHERE active = 1 AND inbox_id IS NOT NULL').all()) {
-      if (w.last_run && at - new Date(w.last_run) < 10 * 60_000) continue;
-      await run(w.user_email);
+      if (active.has(w.user_email) || (w.last_run && at - new Date(w.last_run) < 10 * 60_000)) continue;
+      await run(w.user_email).catch(() => null);
     }
   } finally { running = false; }
 }
 
-module.exports = { run, tick, place, load, record, watchOf, berlinHour };
+module.exports = { run, tick, place, load, record, duplicateOf, watchOf, berlinHour };

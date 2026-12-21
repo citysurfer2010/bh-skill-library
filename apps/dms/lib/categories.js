@@ -1,42 +1,34 @@
 'use strict';
 /**
- * Categories of the DMS (21.12.2026): main category → sub category, as data. The sub categories under „Immobilien“ are
- * the filing kinds inside a property folder (same keys as Zottel's property-folder.js); the rest is filed under
- * „DMS Ablage/<Hauptkategorie>/<Jahr>“. A new category is a row, not code.
+ * Main categories of the DMS (21.12.2026, docs/METADATA.md): as data (table categories). The document types per category
+ * are in doc-types.js. The Drive folder is computed from category + type + reference (filing.js), no longer a sub category.
  */
-const SEED = [
-  ['immobilien', 'Immobilien', [['rechnung', 'Rechnungen'], ['vertrag', 'Verträge (Strom, Internet, Versicherung)'], ['weg', 'WEG-Verwaltung (Schreiben, Rundschreiben)'], ['etv_protokoll', 'Eigentümerversammlung (Einladung, Protokoll)'],
-    ['hausgeld', 'Hausgeldabrechnung'], ['wirtschaftsplan', 'Wirtschaftsplan'], ['betriebskosten', 'Betriebskostenabrechnung (WEG)'], ['nebenkosten', 'Nebenkostenabrechnung an Mieter'], ['mieter', 'Vermietung / Mieter'], ['sanierung', 'Sanierung / Instandhaltung'], ['steuer', 'Finanzamt / Steuer'], ['grundsteuer', 'Grundsteuer'],
-    ['darlehen', 'Finanzierung / Darlehen'], ['kontoauszug', 'Kontoauszüge Mietkonto'], ['notar', 'Notar / Kaufvertrag'], ['teilungserklaerung', 'Teilungserklärung'], ['energieausweis', 'Energieausweis'],
-    ['grundbuch', 'Grundbuch'], ['grundriss', 'Grundriss'], ['bewertung', 'Bewertung / Gutachten'], ['bilder', 'Bilder'], ['sonstiges', 'Sonstiges']]],
-  ['gesundheit', 'Gesundheit', [['g_arzt', 'Arzt- und Zahnarztrechnungen'], ['g_rezept', 'Rezepte / Apotheke'], ['g_bescheid', 'Erstattungen / Bescheide PKV und Beihilfe'], ['g_befund', 'Befunde / Atteste']]],
-  ['versicherung', 'Versicherungen', [['v_police', 'Policen / Verträge'], ['v_beitrag', 'Beitragsrechnungen'], ['v_schaden', 'Schadensfälle'], ['v_post', 'Schreiben']]],
-  ['steuern', 'Steuern', [['s_bescheid', 'Steuerbescheide'], ['s_erklaerung', 'Steuererklärungen'], ['s_beleg', 'Belege / Bescheinigungen']]],
-  ['finanzen', 'Bank und Finanzen', [['f_konto', 'Kontoauszüge'], ['f_kredit', 'Kredite'], ['f_depot', 'Depot / Anlagen'], ['f_post', 'Schreiben der Bank']]],
-  ['haushalt', 'Haushalt und Verträge', [['h_energie', 'Strom / Gas / Wasser'], ['h_telekom', 'Telefon / Internet / Rundfunk'], ['h_abo', 'Abos / Mitgliedschaften'], ['h_rechnung', 'Rechnungen / Käufe'], ['h_garantie', 'Garantien / Anleitungen']]],
-  ['fahrzeug', 'Fahrzeuge', [['k_rechnung', 'Werkstatt / Rechnungen'], ['k_papiere', 'Fahrzeugpapiere / Zulassung'], ['k_versicherung', 'Kfz-Versicherung / Steuer']]],
-  ['familie', 'Familie und Schule', [['fa_schule', 'Schule / Kita'], ['fa_urkunde', 'Urkunden / Ausweise'], ['fa_post', 'Schreiben']]],
-  ['arbeit', 'Arbeit', [['a_gehalt', 'Gehaltsabrechnungen'], ['a_vertrag', 'Arbeitsverträge'], ['a_bescheinigung', 'Bescheinigungen']]],
-  ['behoerden', 'Behörden', [['b_bescheid', 'Bescheide'], ['b_post', 'Schreiben']]],
-  ['sonstiges_main', 'Sonstiges', [['x_sonstiges', 'Sonstiges']]],
-];
-const TYPES = ['Rechnung', 'Gutschrift', 'Mahnung', 'Vertrag', 'Police', 'Bescheid', 'Kontoauszug', 'Abrechnung', 'Angebot', 'Brief', 'Protokoll', 'Quittung / Beleg', 'Bescheinigung', 'Urkunde', 'Foto', 'Sonstiges'];
+const SEED = [['immobilien', 'Immobilien'], ['gesundheit', 'Gesundheit'], ['steuern', 'Steuer'], ['versicherung', 'Versicherung'], ['fahrzeug', 'Fahrzeug'], ['familie', 'Familie'], ['finanzen', 'Finanzen'], ['sonstiges_main', 'Sonstiges']];
+// Codes of the first version (main and sub categories); gone with the METADATA.md decision. Categories added by hand are not in this list and stay.
+const LEGACY = ['haushalt', 'arbeit', 'behoerden', 'rechnung', 'vertrag', 'weg', 'etv_protokoll', 'hausgeld', 'wirtschaftsplan', 'betriebskosten', 'nebenkosten', 'mieter', 'sanierung', 'steuer', 'grundsteuer', 'darlehen', 'kontoauszug', 'notar',
+  'teilungserklaerung', 'energieausweis', 'grundbuch', 'grundriss', 'bewertung', 'bilder', 'sonstiges', 'g_arzt', 'g_rezept', 'g_bescheid', 'g_befund', 'v_police', 'v_beitrag', 'v_schaden', 'v_post', 's_bescheid', 's_erklaerung', 's_beleg',
+  'f_konto', 'f_kredit', 'f_depot', 'f_post', 'h_energie', 'h_telekom', 'h_abo', 'h_rechnung', 'h_garantie', 'k_rechnung', 'k_papiere', 'k_versicherung', 'fa_schule', 'fa_urkunde', 'fa_post', 'a_gehalt', 'a_vertrag', 'a_bescheinigung', 'b_bescheid', 'b_post', 'x_sonstiges'];
 
 function seed(conn) {
   // labels and order follow the code; a category added by hand in the database stays
-  const ins = conn.prepare('INSERT INTO categories (code, label, parent, sort) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET label = excluded.label, parent = excluded.parent, sort = excluded.sort');
-  SEED.forEach(([code, label, subs], i) => { ins.run(code, label, null, i); subs.forEach(([c, l], j) => ins.run(c, l, code, j)); });
+  const ins = conn.prepare('INSERT INTO categories (code, label, parent, sort) VALUES (?, ?, NULL, ?) ON CONFLICT(code) DO UPDATE SET label = excluded.label, parent = NULL, sort = excluded.sort');
+  SEED.forEach(([code, label], i) => ins.run(code, label, i));
+}
+/** After the takeover of old documents (legacy-migrate.js): the former sub categories are document types now. */
+function dropLegacy(conn) {
+  // what a person made by hand under an old main category does not go with it: it becomes a main category of its own
+  const old = LEGACY.map(() => '?').join(', ');
+  conn.prepare(`UPDATE categories SET parent = NULL WHERE parent IN (${old}) AND code NOT IN (${old})`).run(...LEGACY, ...LEGACY);
+  const del = conn.prepare('DELETE FROM categories WHERE code = ?');
+  for (const code of LEGACY) del.run(code);
 }
 
-/** [{ code, label, subs: [{ code, label }] }] */
+/** [{ code, label, types: [{ code, label, … }] }] */
 function tree(conn = require('./db').getDb()) {
-  const rows = conn.prepare('SELECT code, label, parent FROM categories ORDER BY sort, label').all();
-  return rows.filter((r) => !r.parent).map((m) => ({ code: m.code, label: m.label, subs: rows.filter((r) => r.parent === m.code).map(({ code, label }) => ({ code, label })) }));
+  const docTypes = require('./doc-types');
+  return conn.prepare('SELECT code, label FROM categories WHERE parent IS NULL ORDER BY sort, label').all().map((m) => ({ ...m, types: docTypes.forCategory(m.code) }));
 }
-const parentOf = (code, conn = require('./db').getDb()) => conn.prepare('SELECT parent FROM categories WHERE code = ?').get(String(code || ''))?.parent;
+const exists = (code, conn = require('./db').getDb()) => !!conn.prepare('SELECT 1 FROM categories WHERE code = ? AND parent IS NULL').get(String(code || ''));
 const labelOf = (code, conn = require('./db').getDb()) => conn.prepare('SELECT label FROM categories WHERE code = ?').get(String(code || ''))?.label || '';
 
-/** Lines for the model: "immobilien/rechnung = Immobilien: Rechnungen" */
-const promptLines = () => tree().flatMap((m) => m.subs.map((s) => `${m.code}/${s.code} = ${m.label}: ${s.label}`)).join('\n');
-
-module.exports = { seed, tree, parentOf, labelOf, promptLines, TYPES, SEED };
+module.exports = { seed, dropLegacy, tree, exists, labelOf, SEED, LEGACY };

@@ -3,7 +3,7 @@
  * DMS (21.12.2026)
  *   /                 all documents · /review those waiting for a person · /c/<main> one main category
  *   /d/<D000001>      the same list with the document in the side panel (Drive preview + metadata)
- *   /properties       every property with its documents · /p/<key> the documents of one property (Drive folder of the property)
+ *   /properties       every flat and building with its documents · /p/<kind:ref> everything about one flat or building (API ?link=unit:<unit_key>)
  *   /settings         inbox folder „DMS Eingang“, archive and property folders, run now
  */
 (async () => {
@@ -17,10 +17,10 @@
   let props = [];
   const viewOf = (p) => (p === '/imports' ? { key: 'imports', title: 'Übernahme', filter: { status: 'new' }, imports: true }
     : p === '/review' ? { key: 'review', title: 'Zu prüfen', filter: { status: 'review,error' } }
-    : p.startsWith('/p/') ? { key: `p:${p.slice(3)}`, title: props.find((x) => x.key === p.slice(3))?.label || 'Immobilie', filter: { property: p.slice(3) }, property: true }
+    : p.startsWith('/p/') ? (() => { const k = decodeURIComponent(p.slice(3)); return { key: `p:${k}`, title: props.find((x) => x.key === k)?.label || 'Wohnung', filter: { link: k }, property: true }; })()
     : p.startsWith('/c/') ? { key: p.slice(3), title: meta.tree.find((m) => m.code === p.slice(3))?.label || 'Kategorie', filter: { main: p.slice(3) } }
       : { key: 'all', title: 'Alle Dokumente', filter: {} });
-  const hrefOf = (key) => (key === 'all' ? `${BASE}/` : key === 'review' || key === 'imports' ? `${BASE}/${key}` : key.startsWith('p:') ? `${BASE}/p/${key.slice(2)}` : `${BASE}/c/${key}`);
+  const hrefOf = (key) => (key === 'all' ? `${BASE}/` : key === 'review' || key === 'imports' ? `${BASE}/${key}` : key.startsWith('p:') ? `${BASE}/p/${encodeURIComponent(key.slice(2))}` : `${BASE}/c/${key}`);
 
   function sidebar(active) {
     ModuleSidebar.show({ title: 'DMS', active, storageKey: 'dms-sidebar-collapsed', items: [
@@ -33,29 +33,34 @@
     ] });
   }
   const badge = (r) => `<span class="dm-badge is-${esc(r.status)}">${esc({ filed: 'Abgelegt', review: 'Zu prüfen', error: 'Fehler', new: 'Neu' }[r.status])}</span>`;
-  const catText = (r) => [r.main_label, r.sub_label].filter(Boolean).join(' · ');
+  const catText = (r) => [r.main_label, r.type_label].filter(Boolean).join(' · ');
+  const lock = (r) => (r.confidential ? ' <span class="dm-badge">Vertraulich</span>' : '');
 
   async function list(view, number) {
     AppShell.crumbs([['DMS', `${BASE}/`]].concat(view.property ? [['Nach Immobilie', `${BASE}/properties`]] : []).concat(view.key !== 'all' ? [[view.title]] : []));
     host.dataset.view = view.imports ? 'imports' : 'list'; // phone columns differ (components.css)
     if (!page || pageKey !== view.key || !host.contains(page.root)) {
       pageKey = view.key;
-      const kpis = () => [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }];
+      // tiles follow the filter: on the page of one flat or category they count its documents, not all of them
+      const scoped = Boolean(view.filter.link || view.filter.main); let loaded = false;
+      const open = (r) => r.status === 'review' || r.status === 'error';
+      const kpis = () => (scoped ? [{ key: 'all', label: 'Dokumente', value: loaded ? rows.length : '–' }, { key: 'review', label: 'Zu prüfen', value: loaded ? rows.filter(open).length : '–' }]
+        : [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }]);
       const reload = () => { page = null; route().catch((e) => Toast.error(e.message)); };
       page = BHListPage.render(host, view.imports ? DmsImports.options({ base: BASE, catText, reload, job: (await DmsApi.req('GET', '/api/imports')).job }) : { kpis: kpis(), kpiActive: view.key, onKpi: (k) => go(hrefOf(k)), title: view.title,
-        sub: 'Jedes Dokument mit Nummer, Einordnung und Link in Drive. Neues kommt über den Ordner „DMS Eingang“.', search: { placeholder: 'Titel, Absender, Nummer, Text …' },
+        sub: 'Jedes Dokument mit Nummer, Dokumentart, Bezügen und Link in Drive. Neues kommt über den Ordner „DMS Eingang“.', search: { placeholder: 'Titel, Absender, Nummer, Text …' },
         topActions: [{ label: 'Eingang jetzt prüfen', primary: true, onClick: runNow }], countLabel: ['Dokument', 'Dokumente'],
-        table: { storageKey: 'dms-list', rowHref: (r) => `${BASE}/d/${r.number}${view.key === 'all' ? '' : `?from=${view.key}`}`,
+        table: { storageKey: 'dms-list', rowHref: (r) => `${BASE}/d/${r.number}${view.key === 'all' ? '' : `?from=${encodeURIComponent(view.key)}`}`,
           emptyMessage: view.key === 'review' ? 'Nichts zu prüfen.' : 'Noch keine Dokumente. Dateien in den Ordner „DMS Eingang“ legen.',
           // Phone: components.css hides every column but 1 (Dokument) and 5 (Betrag); keep in step when columns change.
-          columns: [{ key: 'title', label: 'Dokument', width: 320, render: (r) => `<strong>${esc(r.title || r.file_name)}</strong><div class="dm-sub">${esc([r.number, r.doc_type].filter(Boolean).join(' · '))}</div><div class="dm-sub dm-phone">${esc([r.sender_name, date(r.doc_date || r.received_at)].filter(Boolean).join(' · '))}${r.status !== 'filed' ? ` ${badge(r)}` : ''}</div>`, sortValue: (r) => r.title || r.file_name },
-            { key: 'sender_name', label: 'Absender', width: 200 }, { key: 'category', label: 'Kategorie', width: 240, render: (r) => (catText(r) ? esc(catText(r)) : '<span class="dm-sub">Nicht eingeordnet</span>'), sortValue: catText },
+          columns: [{ key: 'title', label: 'Dokument', width: 320, render: (r) => `<strong>${esc(r.title || r.file_name)}</strong>${lock(r)}<div class="dm-sub">${esc([r.number, r.place_labels].filter(Boolean).join(' · '))}</div><div class="dm-sub dm-phone">${esc([r.type_label, r.sender_name, date(r.doc_date || r.received_at)].filter(Boolean).join(' · '))}${r.status !== 'filed' ? ` ${badge(r)}` : ''}</div>`, sortValue: (r) => r.title || r.file_name },
+            { key: 'sender_name', label: 'Absender', width: 200 }, { key: 'type_label', label: 'Dokumentart', width: 240, render: (r) => (catText(r) ? `${esc(r.type_label || 'Art offen')}<div class="dm-sub">${esc(r.main_label)}</div>` : '<span class="dm-sub">Nicht eingeordnet</span>'), sortValue: catText },
             { key: 'doc_date', label: 'Datum', width: 110, render: (r) => esc(date(r.doc_date || r.received_at)), sortValue: (r) => r.doc_date || r.received_at },
             { key: 'gross_cents', label: 'Betrag', width: 120, align: 'right', render: (r) => (r.gross_cents == null ? '' : `${esc(money(r.gross_cents))} €`) },
             { key: 'status', label: 'Stand', width: 120, render: badge }] } });
       page.table.setLoading(true);
       const data = await DmsApi.list(view.filter);
-      rows = view.imports ? data.items.filter((r) => r.channel === 'import') : data.items; counts = data.counts; page.table.setRows(rows); if (!view.imports) page.setKpis(kpis(), view.key);
+      rows = view.imports ? data.items.filter((r) => r.channel === 'import') : data.items; counts = data.counts; loaded = true; page.table.setRows(rows); if (!view.imports) page.setKpis(kpis(), view.key);
     }
     sidebar(view.property ? 'properties' : view.key);
     if (number) return detail(number, view);
@@ -66,7 +71,7 @@
   async function detail(number, view) {
     const d = await DmsApi.get(number);
     const i = rows.findIndex((r) => r.number === d.number);
-    const from = view.key === 'all' ? '' : `?from=${view.key}`;
+    const from = view.key === 'all' ? '' : `?from=${encodeURIComponent(view.key)}`;
     const stay = (n) => `${BASE}/d/${n}${from}`;
     const o = { title: esc(d.title || d.file_name), storageKey: 'dms-detail', position: i >= 0 ? `${i + 1} von ${rows.length}` : '', body: DocForm.html(d, meta),
       prev: i > 0 ? () => go(stay(rows[i - 1].number)) : null, next: i >= 0 && i < rows.length - 1 ? () => go(stay(rows[i + 1].number)) : null,
@@ -75,24 +80,27 @@
     AppShell.crumbs([['DMS', hrefOf(view.key)], [d.number]]);
     await DocForm.bind(document.querySelector('.bh-sd-body'), d, meta, (next, redraw) => {
       const k = rows.findIndex((r) => r.id === next.id); if (k >= 0) { rows[k] = { ...rows[k], ...next }; page.table.setRows(rows); }
-      if (redraw) detail(next.number, view); else Object.assign(d, next);
+      if (redraw) { refreshProps(view); detail(next.number, view); } else Object.assign(d, next);
     });
   }
+
+  /** The flats and buildings change with references: list and sidebar count follow */
+  async function refreshProps(view) { props = (await DmsApi.properties()).items; sidebar(view.property ? 'properties' : view.key); }
 
   async function runNow() {
     try {
       const r = await DmsApi.run();
       const parts = [r.filed && `${r.filed} abgelegt`, r.review && `${r.review} zu prüfen`, r.error && `${r.error} mit Fehler`].filter(Boolean);
       if (r.problem && !parts.length) Toast.error(r.problem); else Toast.success(parts.join(', ') || 'Nichts Neues im Eingang');
-      page = null; await route();
+      page = null; route.counted = false; await route();
     } catch (e) { Toast.error(e.message); }
   }
 
   async function propertiesView() {
     page = null; host.dataset.view = 'other'; sidebar('properties'); AppShell.crumbs([['DMS', `${BASE}/`], ['Nach Immobilie']]);
-    const pp = BHListPage.render(host, { title: 'Nach Immobilie', sub: 'Jede Immobilie mit ihren Dokumenten. Zugeordnet wird beim Ablegen in den Ordner der Immobilie.',
+    const pp = BHListPage.render(host, { title: 'Nach Immobilie', sub: 'Jede Wohnung und jedes Gebäude mit allen Dokumenten dazu. Der Bezug kommt aus dem Dokument oder wird im Panel gesetzt.',
       search: { placeholder: 'Immobilie suchen …' }, countLabel: ['Immobilie', 'Immobilien'],
-      table: { storageKey: 'dms-properties', rowHref: (r) => `${BASE}/p/${r.key}`, emptyMessage: 'Noch keine Dokumente einer Immobilie zugeordnet.',
+      table: { storageKey: 'dms-properties', rowHref: (r) => `${BASE}/p/${encodeURIComponent(r.key)}`, emptyMessage: 'Noch keine Dokumente einer Wohnung zugeordnet.',
         columns: [{ key: 'label', label: 'Immobilie', width: 420 }, { key: 'n', label: 'Dokumente', width: 120, align: 'right' },
           { key: 'last', label: 'Zuletzt', width: 130, render: (r) => esc(date(r.last)) }] } });
     pp.table.setLoading(true); props = (await DmsApi.properties()).items; pp.table.setRows(props); sidebar('properties');
@@ -132,7 +140,7 @@
     if (p === '/settings') return settingsView();
     if (p === '/properties') return propertiesView();
     const m = p.match(/^\/d\/(D\d{6})$/i);
-    if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' || from === 'imports' ? `/${from}` : from.startsWith('p:') ? `/p/${from.slice(2)}` : `/c/${from}`) : '/'), m[1].toUpperCase()); }
+    if (m) { const from = new URLSearchParams(location.search).get('from'); return list(viewOf(from ? (from === 'review' || from === 'imports' ? `/${from}` : from.startsWith('p:') ? `/p/${encodeURIComponent(from.slice(2))}` : `/c/${from}`) : '/'), m[1].toUpperCase()); }
     return list(viewOf(p));
   }
   const go = (href) => { history.pushState(null, '', href); route().catch((e) => Toast.error(e.message || 'Fehler beim Laden')); };

@@ -5,6 +5,7 @@ const fs = require('fs');
 const { getDb } = require('../lib/db');
 const documents = require('../lib/documents');
 const categories = require('../lib/categories');
+const links = require('../lib/links');
 const intake = require('../lib/intake');
 const apps = require('../lib/apps');
 const gateway = require('../lib/gateway');
@@ -43,28 +44,36 @@ async function checkFolder(email, ref) {
 
 function buildRouter() {
   const r = express.Router();
-  r.get('/dms-meta', (_req, res) => res.json({ tree: categories.tree(), types: categories.TYPES, channels: documents.CHANNELS }));
-  r.get('/documents', wrap((req) => documents.list({ q: req.query.q, main: req.query.main, status: req.query.status, creditor: req.query.creditor, contract: req.query.contract, property: req.query.property })));
-  r.get('/properties', wrap(() => ({ items: documents.properties() })));
-  r.get('/documents/:ref', wrap((req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; }));
+  r.get('/dms-meta', (_req, res) => res.json({ tree: categories.tree(), channels: documents.CHANNELS, directions: documents.DIRECTIONS, taxUses: documents.TAX_USES, linkKinds: links.KINDS }));
+  // a filter given twice (?q=a&q=b) takes the first value; nothing but text reaches the query
+  const one = (v) => (v === undefined ? undefined : String(Array.isArray(v) ? v[0] : v));
+  r.get('/documents', wrap((req) => documents.list(Object.fromEntries(['q', 'main', 'status', 'type', 'sender', 'link'].map((k) => [k, one(req.query[k])])), user(req))));
+  r.get('/properties', wrap((req) => ({ items: documents.properties(user(req)) })));
+  // a document the person may not see does not exist for them (confidential: admins and the owner)
+  const visible = (req) => { const d = documents.get(req.params.ref, user(req)); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; };
+  r.get('/documents/:ref', wrap((req) => visible(req)));
   r.patch('/documents/:ref', wrap(async (req) => {
-    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'property_key', 'property_label', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel']) delete b[k];
-    const d = documents.update(req.params.ref, b);
+    visible(req);
+    const b = { ...(req.body || {}) }; for (const k of ['status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries']) delete b[k];
+    const d = documents.update(req.params.ref, b, user(req));
     return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; // a waiting takeover shows its new plan
   }));
-  r.post('/documents/:ref/file', wrap(async (req) => { const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return intake.place(user(req), d); }));
-  r.post('/documents/:ref/creditor', wrap(async (req) => {
-    const d = documents.get(req.params.ref); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 });
+  r.post('/documents/:ref/links', wrap(async (req) => { visible(req); const d = documents.addLink(req.params.ref, { kind: req.body?.kind, ref: req.body?.ref, label: req.body?.label }, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
+  r.delete('/documents/:ref/links/:kind/:linkRef', wrap(async (req) => { visible(req); const d = documents.removeLink(req.params.ref, req.params.kind, req.params.linkRef, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
+  r.post('/documents/:ref/file', wrap(async (req) => { const d = await intake.place(user(req), visible(req)); return documents.get(d.id, user(req)); }));
+  r.post('/documents/:ref/sender-contact', wrap(async (req) => {
+    const d = visible(req);
     if (!d.sender_name) throw Object.assign(new Error('Absender fehlt'), { status: 400 });
     const c = await apps.createContact(user(req), { type: 'company', name: d.sender_name, iban: d.sender_iban, roles: ['creditor'] }).catch(async (e) => { if (/IBAN/.test(e.message)) return apps.createContact(user(req), { type: 'company', name: d.sender_name, roles: ['creditor'] }); throw e; });
-    return documents.update(d.id, { creditor: c.number });
+    return documents.update(d.id, { sender_contact: c.number }, user(req));
   }));
   r.get('/lookup/contacts', wrap(async (req) => ({ items: await apps.contacts(user(req)) })));
+  r.get('/lookup/units', wrap(async (req) => ({ items: await apps.units(user(req)) })));
   r.get('/lookup/contracts', wrap(async (req) => ({ items: await apps.contracts(user(req)) })));
-  r.get('/imports', wrap((req) => ({ items: imports.pending(), job: imports.job(req.user.email) })));
+  r.get('/imports', wrap((req) => ({ items: imports.pending(user(req)), job: imports.job(req.user.email) })));
   r.post('/imports/scan', wrap(async (req) => { const f = await checkFolder(req.user.email, req.body?.folder); return { job: await imports.scan(req.user.email, f.id), folder: f.name }; }));
-  r.post('/imports/apply', wrap((req) => ({ job: imports.apply(req.user.email, [].concat(req.body?.numbers || [])) })));
-  r.post('/imports/skip', wrap((req) => ({ skipped: imports.skip([].concat(req.body?.numbers || [])) })));
+  r.post('/imports/apply', wrap((req) => ({ job: imports.apply(req.user.email, [].concat(req.body?.numbers || []), user(req)) })));
+  r.post('/imports/skip', wrap((req) => ({ skipped: imports.skip([].concat(req.body?.numbers || []), user(req)) })));
   r.get('/watch', wrap((req) => settings(req.user.email)));
   r.put('/watch', wrap(async (req) => {
     const email = req.user.email; const b = req.body || {};

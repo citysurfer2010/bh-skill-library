@@ -1,0 +1,21 @@
+'use strict';
+/** A documents row as the API shows it, and who may see which row (confidential, 21.12.2026). */
+const categories = require('./categories');
+const docTypes = require('./doc-types');
+
+const CHANNELS = { drive_inbox: 'Drive-Eingang', import: 'Übernahme', mail: 'E-Mail', upload: 'Hochgeladen', scan: 'Scan', app: 'Andere App' };
+const DIRECTIONS = { in: 'Eingang', out: 'Ausgang', internal: 'Intern' };
+const TAX_USES = { anlage_v: 'Anlage V (Vermietung)', krankheit: 'Krankheitskosten', haushaltsnah_35a: 'Haushaltsnahe Leistungen (§ 35a)', vorsorge: 'Vorsorge', werbungskosten: 'Werbungskosten' };
+
+// columns of the first version that stay in an old database but are not part of a document any more
+const GONE = ['sub_cat', 'property', 'property_key', 'property_label', 'person', 'contract', 'creditor', 'payment_id'];
+const clean = (r) => { const o = { ...r }; for (const k of GONE) delete o[k]; return o; };
+const row = (r) => (r ? { ...clean(r), uncertain: JSON.parse(r.uncertain || '[]'), hints: JSON.parse(r.hints || '[]'), confidential: !!r.confidential, channel_label: CHANNELS[r.channel] || r.channel,
+  main_label: categories.labelOf(r.main_cat), type_label: docTypes.labelOf(r.main_cat, r.doc_type), preview_url: r.drive_id ? `https://drive.google.com/file/d/${r.drive_id}/preview` : '' } : null);
+
+/** viewer { email, role }: confidential documents only for admins and their owner. No viewer = the system itself (intake). */
+const canSee = (d, viewer) => !viewer || !d.confidential || viewer.role === 'admin' || d.owner === viewer.email;
+/** SQL part and arguments for the same rule in lists */
+const visibleSql = (viewer, alias = '') => (!viewer || viewer.role === 'admin' ? { sql: '1 = 1', args: [] } : { sql: `(${alias}confidential = 0 OR ${alias}owner = ?)`, args: [viewer.email] });
+
+module.exports = { row, canSee, visibleSql, CHANNELS, DIRECTIONS, TAX_USES };

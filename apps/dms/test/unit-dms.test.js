@@ -1,93 +1,25 @@
 'use strict';
 /**
- * DMS (21.12.2026): inbox run with a fake Drive, a fake model and fake contacts/finance apps. Data made up.
+ * DMS (21.12.2026): inbox run with a fake Drive, a fake model and fake contacts/finance apps (test/dms-fixture.js). Data made up.
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const http = require('http');
-
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-'));
-process.env.DATA_DIR = dir;
-fs.writeFileSync(path.join(dir, 'secret'), 'k'.repeat(40));
-process.env.BH_ACT_AS_FILE = path.join(dir, 'secret');
-fs.writeFileSync(path.join(dir, 'places.json'), JSON.stringify([{ id: 'R1', label: 'Wohnungen', users: ['admin@beispiel.de'] }, { id: 'RX', users: ['other@beispiel.de'] }]));
-process.env.BH_ZOTTEL_PLACES = path.join(dir, 'places.json');
-const { startApp } = require('./helpers');
-const gateway = require('../lib/gateway');
+const fx = require('./dms-fixture');
 const extract = require('../lib/extract');
 const filing = require('../lib/filing');
-const split = require('../lib/split');
-const { PDFDocument } = require('pdf-lib');
 
-const F = 'application/vnd.google-apps.folder';
-const drive = { // id → { name, parent, folder }
-  R1: { name: 'Wohnungen', folder: true }, P1: { name: '01 Musterstraße 1 WE 10', parent: 'R1', folder: true }, P2: { name: '02 Beispielweg 2', parent: 'R1', folder: true },
-  B1: { name: '07_Buchhaltung', parent: 'P1', folder: true }, O1: { name: '01_Objektunterlagen', parent: 'P1', folder: true },
-  O2: { name: '02_Eigentümerversammlungsprotokolle', parent: 'O1', folder: true }, O3: { name: '03_Hausgeldabrechnungen, Wirtschaftspläne', parent: 'O1', folder: true }, RE: { name: '01_Rechnungen', parent: 'B1', folder: true }, Y26: { name: '2026', parent: 'RE', folder: true },
-  INBOX00001: { name: 'DMS Eingang', folder: true }, LOOSE00001: { name: 'lose.pdf' }, root: { name: 'Meine Ablage', folder: true },
-  f1: { name: 'scan1.pdf', parent: 'INBOX00001' }, f2: { name: 'arzt.pdf', parent: 'INBOX00001' }, f3: { name: 'unklar.pdf', parent: 'INBOX00001' },
-};
-const calls = []; let seq = 0;
-gateway.setRpc(async (_email, _m, { name, arguments: a }) => {
-  calls.push([name, a]);
-  const out = (v) => ({ content: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] });
-  if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
-  if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
-  if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
-  if (name === 'google_drive_pdfBytes') return out({ base64: (drive[a.fileId].pdf || Buffer.from(`%PDF-1.4 ${a.fileId}`)).toString('base64'), mimeType: 'application/pdf' });
-  if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64') }; return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
-  if (name === 'google_files_text') { const f = Object.values(drive).find((x) => x.pdf && x.pdf.toString('base64') === a.base64); return out(f?.text || `Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`); }
-  if (name === 'google_drive_move_file') { drive[a.fileId].parent = a.newParentId; return out('ok'); }
-  if (name === 'google_drive_rename_file') { drive[a.fileId].name = a.name; return out('ok'); }
-  throw new Error(`unbekannt ${name}`);
-});
-const ANSWERS = {
-  f1: { doc_type: 'Rechnung', category: 'immobilien/rechnung', title: 'Rechnung Heizungswartung', sender: 'Muster Heizung GmbH', sender_iban: 'DE02 1203 0000 0000 2020 51', date: '2026-11-03', invoice_no: 'R-77', gross: '119,00', tax: '19,00', tax_rate: '19', labor: '80.00', property: 'Musterstraße 1, Wohnung 10' },
-  f2: { doc_type: 'Rechnung', category: 'gesundheit/g_arzt', title: 'Arztrechnung', sender: 'Praxis Beispiel', date: '2026-12-01', gross: '1.234,56', person: 'Erika Mustermann', contract_no: 'KV 4711' },
-  f3: { doc_type: 'Brief', title: 'Schreiben' },
-  g1: { doc_type: 'Rechnung', category: 'immobilien/rechnung', title: 'Rechnung Schornsteinfeger', sender: 'Schornsteinfeger Muster', date: '2026-10-01', gross: '55', property: 'Musterstraße 1, WE 10' },
-  g2: { doc_type: 'Rechnung', category: 'haushalt/h_rechnung', title: 'Rechnung Möbel', sender: 'Möbel Beispiel', date: '2026-09-15', gross: '300' },
-  f4: { doc_type: 'Brief', category: 'immobilien/etv_protokoll', title: 'Einladung Eigentümerversammlung 2026', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', property: 'Musterstraße 1, Wohnung 10' },
-  f4b: { doc_type: 'Abrechnung', category: 'immobilien/hausgeld', title: 'Hausgeldabrechnung 2025', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', gross: '412,50' },
-  f4c: { doc_type: 'Abrechnung', category: 'immobilien/wirtschaftsplan', title: 'Wirtschaftsplan 2027', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20' },
-  f5a: { doc_type: 'Quittung / Beleg', category: 'haushalt/h_rechnung', title: 'Quittung Baumarkt', sender: 'Baumarkt Beispiel', date: '2026-12-02', gross: '23,10' },
-  f5b: { doc_type: 'Quittung / Beleg', category: 'fahrzeug/k_rechnung', title: 'Quittung Werkstatt', sender: 'Werkstatt Muster', date: '2026-12-03', gross: '80' },
-};
-extract.setChat(async ({ messages }) => JSON.stringify(ANSWERS[/Text von (\w+)/.exec(messages[1].content)[1]]));
-
-const seen = { finance: [], contacts: [] }; let other;
-let t; const A = { as: 'admin@beispiel.de', role: 'admin', headers: { origin: 'http://x' } };
-before(async () => {
-  other = http.createServer((req, res) => {
-    let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => {
-      res.setHeader('content-type', 'application/json');
-      assert.equal(req.headers['x-act-as-secret'], 'k'.repeat(40));
-      if (req.url.startsWith('/api/external/payments')) { seen.finance.push(JSON.parse(body)); return res.end(JSON.stringify({ id: 42 })); }
-      if (req.url.startsWith('/api/external/contracts/match')) return res.end(JSON.stringify({ contract: req.url.includes('KV%204711') ? { number: 'V000003', title: 'Krankenversicherung' } : null }));
-      if (req.url.startsWith('/api/external/contracts')) return res.end(JSON.stringify({ items: [{ number: 'V000003', title: 'Krankenversicherung' }] }));
-      if (req.url.startsWith('/api/external/contacts/match')) return res.end(JSON.stringify({ contact: req.url.includes('DE02120300000000202051') ? { number: 'C000007', name: 'Muster Heizung GmbH' } : null }));
-      if (req.method === 'POST' && req.url === '/api/external/contacts') { seen.contacts.push(JSON.parse(body)); return res.end(JSON.stringify({ number: 'C000009' })); }
-      if (req.url.startsWith('/api/external/contacts')) return res.end(JSON.stringify({ items: [{ number: 'C000007', name: 'Muster Heizung GmbH' }] }));
-      res.statusCode = 404; return res.end('{}');
-    });
-  });
-  await new Promise((r) => other.listen(0, '127.0.0.1', r));
-  process.env.BH_FINANCE_URL = process.env.BH_CONTACTS_URL = `http://127.0.0.1:${other.address().port}`;
-  t = await startApp(); A.headers.origin = t.base;
-});
-after(async () => { await t.close(); other.close(); });
-const json = async (url, o = {}) => { const r = await t.call(url, { ...A, ...o }); const b = await r.json(); if (!r.ok) throw Object.assign(new Error(b.error), { status: r.status }); return b; };
+const { drive, seen, calls, json, A } = fx;
+before(fx.setup); after(fx.teardown);
 
 test('Beträge und Antworten des Modells werden geprüft', () => {
   assert.equal(extract.cents('1.234,56'), 123456); assert.equal(extract.cents('1,234.56'), 123456); assert.equal(extract.cents('80'), 8000); assert.equal(extract.cents(''), null);
-  const n = extract.normalize(JSON.stringify({ doc_type: 'Quatsch', category: 'gesundheit/v_police', net: '100', tax: '19' }));
-  assert.equal(n.fields.doc_type, ''); assert.equal(n.fields.main_cat, 'gesundheit'); assert.equal(n.fields.sub_cat, null); assert.equal(n.fields.gross_cents, 11900);
-  assert.ok(n.fields.uncertain.includes('sub_cat'));
-  assert.equal(extract.normalize('kein JSON').fields.title, '');
-  assert.equal(filing.fileName({ doc_date: '2026-11-03', sender_name: 'A/B GmbH', doc_type: 'Rechnung', invoice_no: 'R-77', property: 'WE 10' }), '261103_A B GmbH_Rechnung R-77_WE 10.pdf');
+  const n = extract.normalize(JSON.stringify({ doc_type: 'Quatsch', category: 'gesundheit/policy', net: '100', tax: '19', direction: 'sideways', tax_use: 'erfunden' }));
+  assert.equal(n.fields.doc_type, ''); assert.equal(n.fields.main_cat, 'gesundheit'); assert.equal(n.fields.gross_cents, 11900); assert.equal(n.fields.direction, 'in');
+  assert.deepEqual(n.fields.uncertain.filter((k) => ['doc_type', 'tax_use', 'direction'].includes(k)), ['doc_type', 'tax_use', 'direction']);
+  assert.equal(extract.normalize(JSON.stringify({ category: 'versicherung', doc_type: 'policy' })).fields.doc_type, 'policy'); // type of its own category
+  assert.equal(extract.normalize(JSON.stringify({ category: 'gesundheit', doc_type: 'policy' })).fields.doc_type, ''); // type of another category
+  assert.equal(extract.normalize('kein JSON').fields.subject, '');
+  assert.equal(filing.fileName({ doc_date: '2026-11-03', sender_name: 'A/B GmbH', main_cat: 'immobilien', doc_type: 'invoice', invoice_no: 'R-77', links: [{ kind: 'unit', label: 'WE 10' }] }), '261103_A B GmbH_Rechnung R-77_WE 10.pdf');
 });
 
 test('Einstellungen: Eingang nur ein Ordner, Immobilien-Wurzeln von Zottel', async () => {
@@ -97,7 +29,7 @@ test('Einstellungen: Eingang nur ein Ordner, Immobilien-Wurzeln von Zottel', asy
   const w = await json('/api/watch', { method: 'PUT', body: { inbox: 'https://drive.google.com/drive/folders/INBOX00001?usp=sharing', active: true } });
   assert.equal(w.inboxId, 'INBOX00001'); assert.equal(w.inboxName, 'DMS Eingang'); assert.equal(w.active, true);
   assert.deepEqual(w.propertyRoots, [{ id: 'R1', label: 'Wohnungen' }]);
-  assert.equal((await t.call('/api/watch', { ...A, method: 'PUT', body: { active: false }, headers: { origin: 'http://evil.example' } })).status, 403);
+  assert.equal((await fx.t.call('/api/watch', { ...A, method: 'PUT', body: { active: false }, headers: { origin: 'http://evil.example' } })).status, 403);
 });
 
 test('Eingang: lesen, Kreditor und Vertrag finden, Rechnung an die Finanzen, umbenennen und ablegen', async () => {
@@ -108,16 +40,30 @@ test('Eingang: lesen, Kreditor und Vertrag finden, Rechnung an die Finanzen, umb
   const heat = (await json('/api/documents?q=Heizung')).items[0];
   const d = await json(`/api/documents/${heat.number}`);
   assert.match(d.number, /^D\d{6}$/);
-  assert.equal(d.creditor, 'C000007'); assert.equal(d.gross_cents, 11900); assert.equal(d.net_cents, 10000); assert.equal(d.labor_cents, 8000); assert.equal(d.payment_id, 42);
+  assert.equal(d.sender_contact, 'C000007'); assert.equal(d.gross_cents, 11900); assert.equal(d.net_cents, 10000); assert.equal(d.labor_cents, 8000); assert.equal(d.title, 'Heizungswartung');
+  assert.deepEqual(d.links, [{ kind: 'unit', ref: 'U-10', label: 'Musterstraße 1 WE 10' }, { kind: 'payment', ref: '42', label: 'Zahlung 42' }]); assert.equal(d.content_hash.length, 64); assert.equal(d.keep_until, '2036-12-31');
   assert.equal(d.status, 'filed'); assert.equal(d.folder_id, 'Y26'); assert.equal(d.folder_path, '01 Musterstraße 1 WE 10 / 07_Buchhaltung / 01_Rechnungen / 2026');
-  assert.equal(drive.f1.parent, 'Y26'); assert.equal(drive.f1.name, '261103_Muster Heizung GmbH_Rechnung R-77_Musterstraße 1, Wohnung 10.pdf');
+  assert.equal(drive.f1.parent, 'Y26'); assert.equal(drive.f1.name, '261103_Muster Heizung GmbH_Rechnung R-77_Musterstraße 1 WE 10.pdf');
   assert.equal(d.preview_url, 'https://drive.google.com/file/d/f1/preview');
   // health: no property, own archive „DMS Ablage/Gesundheit/2026“, contract by its number
   const doc = (await json('/api/documents?main=gesundheit')).items[0];
-  assert.equal(doc.contract, 'V000003'); assert.equal(doc.gross_cents, 123456);
+  const health = await json(`/api/documents/${doc.number}`);
+  assert.deepEqual(health.links.map((l) => [l.kind, l.ref]), [['contact', 'C000008'], ['contract', 'V000003'], ['payment', '42']]); assert.equal(health.gross_cents, 123456);
+  assert.equal(health.confidential, true); assert.equal(health.title, 'Behandlung');
   const path2 = [drive.f2.parent]; while (drive[path2[0]]?.parent) path2.unshift(drive[path2[0]].parent);
-  assert.deepEqual(path2.map((id) => drive[id].name), ['Meine Ablage', 'DMS Ablage', 'Gesundheit', '2026']);
-  assert.equal(seen.finance.length, 2); assert.equal(seen.finance[0].source_ref, 'f1'); assert.ok(seen.finance[0].file.base64);
+  assert.deepEqual(path2.map((id) => drive[id].name), ['Meine Ablage', 'DMS Ablage', 'Gesundheit', 'Arztrechnung', '2026']);
+  assert.equal(seen.finance.length, 2); assert.equal(seen.finance[0].source_ref, 'f1'); assert.deepEqual(seen.finance.map((p) => p.confidential), [false, true]); // finance gets the flag assert.ok(seen.finance[0].file.base64);
+});
+
+test('Gleiche Datei zweimal: kein zweites Dokument, Hinweis am ersten, Kopie nach „Dubletten“', async () => {
+  drive.f6 = { name: 'scan1-kopie.pdf', parent: 'INBOX00001', pdf: Buffer.from('%PDF-1.4 f1') }; // the bytes of f1
+  const before = (await json('/api/documents')).counts.all;
+  const r = await json('/api/watch/run', { method: 'POST' });
+  assert.equal(r.duplicate, 1); assert.equal(r.filed, undefined); assert.equal((await json('/api/documents')).counts.all, before);
+  assert.equal(drive[drive.f6.parent].name, 'Dubletten');
+  const first = await json(`/api/documents/${(await json('/api/documents?q=Heizung')).items[0].number}`);
+  assert.deepEqual(first.hints, ['Gleiche Datei nochmals eingegangen: scan1-kopie.pdf (Drive f6)']);
+  assert.deepEqual(await json('/api/watch/run', { method: 'POST' }), {}); // and nothing again
 });
 
 test('Zu prüfen: unklares Dokument wartet, nach Einordnung ablegen', async () => {
@@ -125,108 +71,69 @@ test('Zu prüfen: unklares Dokument wartet, nach Einordnung ablegen', async () =
   const [u] = (await json('/api/documents?status=review')).items;
   assert.equal(u.problem, 'Kategorie fehlt'); assert.equal(drive[drive.f3.parent].name, 'Zu prüfen');
   assert.ok(u.uncertain.includes('main_cat'));
-  await assert.rejects(json(`/api/documents/${u.number}`, { method: 'PATCH', body: { main_cat: 'steuern', sub_cat: 'g_arzt' } }), /passt nicht/);
-  await assert.rejects(json(`/api/documents/${u.number}`, { method: 'PATCH', body: { creditor: 'X1' } }), /Kontaktnummer/);
-  const next = await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { sub_cat: 'b_bescheid', gross_cents: 500, status: 'filed' } });
-  assert.equal(next.main_cat, 'behoerden'); assert.equal(next.status, 'review'); assert.ok(!next.uncertain.includes('sub_cat'));
+  await assert.rejects(json(`/api/documents/${u.number}`, { method: 'PATCH', body: { main_cat: 'steuern', doc_type: 'doctor_invoice' } }), /passt nicht/);
+  await assert.rejects(json(`/api/documents/${u.number}`, { method: 'PATCH', body: { sender_contact: 'X1' } }), /Kontaktnummer/);
+  const next = await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { main_cat: 'familie', doc_type: 'correspondence', gross_cents: 500, status: 'filed' } });
+  assert.equal(next.main_cat, 'familie'); assert.equal(next.status, 'review'); assert.ok(!next.uncertain.includes('doc_type')); assert.equal(next.title, 'Schriftverkehr – Schreiben');
   const filed = await json(`/api/documents/${u.number}/file`, { method: 'POST' });
-  assert.equal(filed.status, 'filed'); assert.equal(filed.folder_path, 'DMS Ablage / Behörden / 2026');
-  // a property document without a matching property waits again
-  const again = await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { sub_cat: 'rechnung', property: 'Nirgendwo 9' } });
+  assert.equal(filed.status, 'filed'); assert.equal(filed.folder_path, 'DMS Ablage / Familie / Schriftverkehr / 2026');
+  // a property document without a flat or with a flat the folders do not know waits again
+  const again = await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { main_cat: 'immobilien', doc_type: 'invoice' } });
+  assert.equal((await json(`/api/documents/${again.number}/file`, { method: 'POST' })).problem, 'Immobilie fehlt');
+  await json(`/api/documents/${u.number}/links`, { method: 'POST', body: { kind: 'building', ref: 'X1', label: 'Nirgendwo 9' } });
   assert.equal((await json(`/api/documents/${again.number}/file`, { method: 'POST' })).problem, 'Keine Immobilie passt zu „Nirgendwo 9“');
+  await assert.rejects(json(`/api/documents/${u.number}/links`, { method: 'POST', body: { kind: 'contract', ref: 'Vertrag' } }), /Format/);
+  await assert.rejects(json(`/api/documents/${u.number}/links`, { method: 'POST', body: { kind: 'unit', ref: '' } }), /ohne Kennung/);
   // the sender as a new creditor in the contacts app
   await json(`/api/documents/${u.number}`, { method: 'PATCH', body: { sender_name: 'Stadt Musterstadt' } });
-  assert.equal((await json(`/api/documents/${u.number}/creditor`, { method: 'POST' })).creditor, 'C000009');
+  assert.equal((await json(`/api/documents/${u.number}/sender-contact`, { method: 'POST' })).sender_contact, 'C000009');
   assert.deepEqual(seen.contacts[0], { type: 'company', name: 'Stadt Musterstadt', iban: '', roles: ['creditor'] });
 });
 
-test('Mehrere Dokumente in einer Datei: Paket bleibt ganz mit Auszügen, Stapel wird geteilt', async () => {
-  const pdf = async (n) => { const d = await PDFDocument.create(); for (let i = 0; i < n; i += 1) d.addPage([200, 200]); return Buffer.from(await d.save()); };
-  drive.f4 = { name: 'etv.pdf', parent: 'INBOX00001', pdf: await pdf(4), text: 'Seite 1:\nText von f4 Einladung\n\nSeite 2:\nTagesordnung\n\nSeite 3:\nText von f4b Abrechnung\n\nSeite 4:\nText von f4c Plan' };
-  drive.f5 = { name: 'stapel.pdf', parent: 'INBOX00001', pdf: await pdf(2), text: 'Seite 1:\nText von f5a\n\nSeite 2:\nText von f5b' };
-  split.setChat(async ({ messages }) => (messages[1].content.includes('f4 Einladung')
-    ? JSON.stringify({ kind: 'package', what: 'Einladung ETV', extracts: [{ pages: '4', what: 'Wirtschaftsplan' }, { pages: '3', what: 'Hausgeldabrechnung' }] })
-    : JSON.stringify({ kind: 'separate', documents: [{ pages: '1', what: 'Baumarkt' }, { pages: '2', what: 'Werkstatt' }] })));
+
+test('Fehler: drei Versuche zählen, dann „Zu prüfen“ ohne weitere Aufrufe; die Zeile bleibt, wird nicht gelöscht', async () => {
+  drive.e1 = { name: 'kaputt.pdf', parent: 'INBOX00001' }; fx.ANSWERS.e1 = { category: 'sonstiges_main', doc_type: 'correspondence', subject: 'Brief', sender: 'Absender Beispiel', date: '2026-12-05' };
+  fx.chatFail.add('e1');
+  for (let i = 1; i <= 3; i += 1) {
+    assert.equal((await json('/api/watch/run', { method: 'POST' })).error, 1);
+    const row = (await json('/api/documents?status=error')).items.find((d) => d.file_name === 'kaputt.pdf'); assert.equal(row.status, 'error');
+    assert.equal((await json(`/api/documents/${row.number}`)).tries, i);
+  }
+  const loads = () => calls.filter(([n, a]) => n === 'google_drive_pdfBytes' && a.fileId === 'e1').length; const before = loads(); const chats = fx.chatCalls.length;
   const r = await json('/api/watch/run', { method: 'POST' });
-  assert.equal(r.package, 1); assert.equal(r.split, 1); assert.equal(r.filed, 5); assert.equal(r.error, undefined);
-  // the package: the whole invitation in the owners' meeting folder, both statements in the Hausgeld folder, all on WE 10
-  const etv = (await json('/api/documents?q=Einladung')).items[0];
-  const whole = await json(`/api/documents/${etv.number}`);
-  assert.equal(drive.f4.parent, 'O2'); assert.equal(whole.property_key, 'P1');
-  assert.deepEqual(whole.children.map((c) => [c.title, c.pages, c.sub_label]), [['Hausgeldabrechnung 2025', '3', 'Hausgeldabrechnung'], ['Wirtschaftsplan 2027', '4', 'Wirtschaftsplan']]);
-  const plan = await json(`/api/documents/${whole.children[1].number}`); // sorted by page
-  assert.equal(plan.parent.number, whole.number); assert.equal(plan.property, '01 Musterstraße 1 WE 10'); // the property folder of the package assert.equal(plan.folder_id, 'O3'); assert.equal(plan.property_key, 'P1');
-  assert.match(plan.file_name, /^261120_Muster Hausverwaltung GmbH_Abrechnung_/);
-  // the stack: two documents, the original kept aside
-  assert.equal(drive[drive.f5.parent].name, 'Originale (aufgeteilt)');
-  const shop = (await json('/api/documents?q=Baumarkt')).items[0];
-  assert.equal(shop.pages, '1'); assert.equal(shop.parent_id, null); assert.equal(shop.main_cat, 'haushalt');
-  // per property: everything of WE 10 together
-  const props = (await json('/api/properties')).items;
-  assert.deepEqual(props.map((p) => [p.key, p.n]), [['P1', 4]]);
-  assert.equal((await json('/api/documents?property=P1')).items.length, 4);
+  assert.equal(r.review, 1); assert.equal(loads(), before); assert.equal(fx.chatCalls.length, chats); // no more calls
+  const row = (await json('/api/documents?status=review')).items.find((d) => d.file_name === 'kaputt.pdf');
+  assert.match((await json(`/api/documents/${row.number}`)).problem, /Nach 3 Versuchen nicht lesbar: Modell nicht erreichbar/);
+  assert.deepEqual(await json('/api/watch/run', { method: 'POST' }), {}); // and it stays quiet
 });
 
-test('Aufteilung: Antworten des Modells werden streng geprüft', () => {
-  assert.equal(split.ranges('{"kind":"separate","documents":[{"pages":"1"},{"pages":"3"}]}', 3), null); // gap
-  assert.equal(split.ranges('{"kind":"separate","documents":[{"pages":"1-2"}]}', 2), null);
-  assert.equal(split.ranges('{"kind":"package","extracts":[{"pages":"1-3"}]}', 3), null); // the whole file is no extract
-  assert.equal(split.ranges('{"kind":"package","extracts":[{"pages":"2-3"},{"pages":"3"}]}', 3), null); // overlap
-  assert.equal(split.ranges('{"kind":"one"}', 3), null); assert.equal(split.ranges('Unsinn', 3), null);
-  assert.deepEqual(split.ranges('{"kind":"package","what":"ETV","extracts":[{"pages":"2-3","what":"WP"}]}', 4), { mode: 'package', what: 'ETV', parts: [[2, 3, 'WP']] });
-  assert.deepEqual(split.pagesOf('Seite 1:\na\n\nSeite 2:\nb'), [{ page: 1, text: 'a' }, { page: 2, text: 'b' }]);
+test('Finanzen nicht erreichbar: Übergabe wird nachgeholt, nie doppelt', async () => {
+  drive.e3 = { name: 'rechnung-spaeter.pdf', parent: 'INBOX00001' };
+  fx.ANSWERS.e3 = { category: 'immobilien', doc_type: 'invoice', subject: 'Winterdienst', sender: 'Dienst Beispiel', date: '2026-12-06', gross: '50', units: ['Musterstraße 1, Wohnung 10'], to_pay: true };
+  const handed = seen.finance.length; fx.financeDown = true;
+  assert.equal((await json('/api/watch/run', { method: 'POST' })).filed, 1);
+  const doc = () => json('/api/documents?q=Winterdienst').then((l) => json(`/api/documents/${l.items[0].number}`));
+  assert.equal((await doc()).finance_sent, 0); assert.equal(seen.finance.length, handed);
+  fx.financeDown = false; await json('/api/watch/run', { method: 'POST' });
+  const d = await doc(); assert.equal(d.finance_sent, 1); assert.equal(seen.finance.length, handed + 1); assert.ok(d.links.some((l) => l.kind === 'payment'));
+  await json('/api/watch/run', { method: 'POST' }); assert.equal(seen.finance.length, handed + 1);
 });
 
-test('Übernahme: erst planen, nichts verschieben, nach Freigabe ablegen', async () => {
-  const imports = require('../lib/imports');
-  drive.DONE000001 = { name: 'Verarbeitet', folder: true };
-  drive.g1 = { name: 'alt1.pdf', parent: 'DONE000001' }; drive.g2 = { name: 'alt2.pdf', parent: 'DONE000001' };
-  const finance = seen.finance.length;
-  const s = await json('/api/imports/scan', { method: 'POST', body: { folder: 'DONE000001' } });
-  assert.equal(s.job.total, 2); assert.equal(s.folder, 'Verarbeitet');
-  await imports.wait('admin@beispiel.de');
-  const { items, job } = await json('/api/imports');
-  assert.equal(job.done, 2); assert.equal(job.failed, 0); assert.equal(items.length, 2);
-  assert.equal(drive.g1.parent, 'DONE000001'); assert.equal(drive.g1.name, 'alt1.pdf'); // nothing moved yet
-  assert.equal(seen.finance.length, finance); // Zottel handed these invoices already
-  const g1 = items.find((d) => d.title === 'Rechnung Schornsteinfeger');
-  assert.equal(g1.plan_path, '01 Musterstraße 1 WE 10 / 07_Buchhaltung / 01_Rechnungen / 2026'); assert.match(g1.plan_name, /^261001_Schornsteinfeger Muster_Rechnung/);
-  const all = await json('/api/documents');
-  assert.ok(!all.items.some((d) => d.channel === 'import')); assert.equal(all.counts.pending, 2);
-  // a correction changes the plan
-  const g2 = items.find((d) => d.title === 'Rechnung Möbel');
-  const fixed = await json(`/api/documents/${g2.number}`, { method: 'PATCH', body: { sub_cat: 'k_rechnung' } });
-  assert.equal(fixed.plan_path, 'DMS Ablage / Fahrzeuge / 2026');
-  // approve one, skip the other
-  await json('/api/imports/apply', { method: 'POST', body: { numbers: [g1.number] } });
-  const done = await imports.wait('admin@beispiel.de');
-  assert.equal(done.filed, 1);
-  assert.notEqual(drive.g1.parent, 'DONE000001'); assert.match(drive.g1.name, /^261001_/);
-  assert.equal((await json(`/api/documents/${g1.number}`)).status, 'filed');
-  assert.equal((await json('/api/imports/skip', { method: 'POST', body: { numbers: [g2.number] } })).skipped, 1);
-  assert.equal(drive.g2.parent, 'DONE000001'); assert.equal((await json('/api/imports')).items.length, 0);
-  // a second scan leaves known files alone
-  assert.equal((await json('/api/imports/scan', { method: 'POST', body: { folder: 'DONE000001' } })).job.total, 1); // g2 was skipped, so it is offered again
-  await imports.wait('admin@beispiel.de');
+test('Ein Durchgang je Person: der zweite meldet sofort „läuft schon“', async () => {
+  drive.e2 = { name: 'langsam.pdf', parent: 'INBOX00001' }; fx.ANSWERS.e2 = { category: 'sonstiges_main', doc_type: 'correspondence', subject: 'Langsam', sender: 'Absender Beispiel', date: '2026-12-07' };
+  fx.chatDelay = 150;
+  const first = json('/api/watch/run', { method: 'POST' });
+  await new Promise((r) => setTimeout(r, 30));
+  await assert.rejects(json('/api/watch/run', { method: 'POST' }), /läuft schon/);
+  assert.equal((await first).filed, 1); fx.chatDelay = 0;
+  assert.deepEqual(await json('/api/watch/run', { method: 'POST' }), {}); // free again
 });
 
-test('Zweiter Lauf: nichts doppelt, Kategorien und Nachschlagen', async () => {
-  const before = seen.finance.length;
-  assert.deepEqual(await json('/api/watch/run', { method: 'POST' }), {});
-  assert.equal(seen.finance.length, before);
-  const meta = await json('/api/dms-meta');
-  assert.ok(meta.tree.find((m) => m.code === 'immobilien').subs.length > 10); assert.ok(meta.types.includes('Rechnung'));
-  assert.equal((await json('/api/lookup/contacts')).items[0].number, 'C000007');
-  assert.equal((await json('/api/lookup/contracts')).items[0].number, 'V000003');
-  assert.equal((await t.call('/api/documents/D999999', A)).status, 404);
-  assert.equal((await t.call('/api/documents', { as: 'u@beispiel.de', role: 'user' })).status, 403);
-});
-
-test('Zeitplan: nur 06 bis 23 Uhr Berlin, höchstens alle 10 Minuten', async () => {
-  const intake = require('../lib/intake');
-  assert.equal(intake.berlinHour(new Date('2026-12-21T05:30:00Z')), 6);
-  const n = calls.length;
-  await intake.tick(new Date('2026-12-21T02:00:00Z')); assert.equal(calls.length, n);
-  await json('/api/watch', { method: 'PUT', body: { active: true } });
-  await intake.tick(new Date('2030-01-01T10:00:00Z')); assert.ok(calls.length > n);
+test('Finanzen dauerhaft nicht erreichbar: nach dem letzten Versuch steht ein Hinweis am Dokument', async () => {
+  drive.e4 = { name: 'rechnung-nie.pdf', parent: 'INBOX00001' };
+  fx.ANSWERS.e4 = { category: 'sonstiges_main', doc_type: 'invoice', subject: 'Reparatur Nie', sender: 'Dienst Beispiel', date: '2026-12-10', gross: '30', to_pay: true };
+  fx.financeDown = true; await json('/api/watch/run', { method: 'POST' }); await json('/api/watch/run', { method: 'POST' });
+  const d = await json(`/api/documents/${(await json('/api/documents?q=Nie')).items[0].number}`);
+  assert.equal(d.finance_sent, 0); assert.equal(d.finance_tries, 3); assert.match(d.hints[0], /^Übergabe an Finanzen fehlgeschlagen: /);
+  fx.financeDown = false;
 });

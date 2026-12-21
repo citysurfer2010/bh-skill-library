@@ -1,0 +1,93 @@
+'use strict';
+/**
+ * Fixture of the DMS tests (21.12.2026): a fake Drive, a fake model and fake contacts/finance apps. Data made up.
+ * require() sets the environment up; setup() starts the app (before), teardown() stops it (after). fx.t is the running app.
+ */
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-'));
+process.env.DATA_DIR = dir;
+fs.writeFileSync(path.join(dir, 'secret'), 'k'.repeat(40));
+process.env.BH_ACT_AS_FILE = path.join(dir, 'secret');
+fs.writeFileSync(path.join(dir, 'places.json'), JSON.stringify([{ id: 'R1', label: 'Wohnungen', users: ['admin@beispiel.de'] }, { id: 'RX', users: ['other@beispiel.de'] }]));
+process.env.BH_ZOTTEL_PLACES = path.join(dir, 'places.json');
+const { startApp } = require('./helpers');
+const gateway = require('../lib/gateway');
+const extract = require('../lib/extract');
+
+const F = 'application/vnd.google-apps.folder';
+const drive = { // id → { name, parent, folder }
+  R1: { name: 'Wohnungen', folder: true }, P1: { name: '01 Musterstraße 1 WE 10', parent: 'R1', folder: true }, P2: { name: '02 Beispielweg 2', parent: 'R1', folder: true },
+  B1: { name: '07_Buchhaltung', parent: 'P1', folder: true }, O1: { name: '01_Objektunterlagen', parent: 'P1', folder: true },
+  O2: { name: '02_Eigentümerversammlungsprotokolle', parent: 'O1', folder: true }, O3: { name: '03_Hausgeldabrechnungen, Wirtschaftspläne', parent: 'O1', folder: true }, RE: { name: '01_Rechnungen', parent: 'B1', folder: true }, Y26: { name: '2026', parent: 'RE', folder: true },
+  INBOX00001: { name: 'DMS Eingang', folder: true }, LOOSE00001: { name: 'lose.pdf' }, root: { name: 'Meine Ablage', folder: true },
+  f1: { name: 'scan1.pdf', parent: 'INBOX00001' }, f2: { name: 'arzt.pdf', parent: 'INBOX00001' }, f3: { name: 'unklar.pdf', parent: 'INBOX00001' },
+};
+const calls = []; let seq = 0;
+gateway.setRpc(async (_email, _m, { name, arguments: a }) => {
+  calls.push([name, a]);
+  if (fx.failOnce === name) { fx.failOnce = null; throw new Error('Drive hakt'); } // one call of this tool fails
+  if (name === 'google_drive_upload_file' && fx.failAfter !== null) { if (fx.failAfter === 0) { fx.failAfter = null; throw new Error('Drive nicht erreichbar'); } fx.failAfter -= 1; } // breaks off the nth upload once
+  const out = (v) => ({ content: [{ text: typeof v === 'string' ? v : JSON.stringify(v) }] });
+  if (name === 'google_drive_get_file_metadata') return out({ id: a.fileId, name: drive[a.fileId]?.name, mimeType: drive[a.fileId]?.folder ? F : 'application/pdf' });
+  if (name === 'google_drive_list_folder') return out({ files: Object.entries(drive).filter(([, f]) => f.parent === a.folderId).map(([id, f]) => ({ id, name: f.name, mimeType: f.folder ? F : 'application/pdf', webViewLink: `https://drive.google.com/file/d/${id}/view` })) });
+  if (name === 'google_drive_create_folder') { const id = `N${seq += 1}`; drive[id] = { name: a.name, parent: a.parentId, folder: true }; return out({ id }); }
+  if (name === 'google_drive_pdfBytes') return out({ base64: (drive[a.fileId].pdf || Buffer.from(`%PDF-1.4 ${a.fileId}`)).toString('base64'), mimeType: 'application/pdf' });
+  if (name === 'google_drive_upload_file') { const id = `U${seq += 1}`; drive[id] = { name: a.fileName, parent: a.parentId, pdf: Buffer.from(a.content, 'base64') }; return out({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
+  if (name === 'google_files_text') { const f = Object.values(drive).find((x) => x.pdf && x.pdf.toString('base64') === a.base64); return out(f?.text || `Text von ${Buffer.from(a.base64, 'base64').toString().slice(9)}`); }
+  if (name === 'google_drive_move_file') { drive[a.fileId].parent = a.newParentId; return out('ok'); }
+  if (name === 'google_drive_rename_file') { drive[a.fileId].name = a.name; return out('ok'); }
+  throw new Error(`unbekannt ${name}`);
+});
+const ANSWERS = {
+  f1: { category: 'immobilien', doc_type: 'invoice', subject: 'Heizungswartung', sender: 'Muster Heizung GmbH', sender_iban: 'DE02 1203 0000 0000 2020 51', date: '2026-11-03', invoice_no: 'R-77', gross: '119,00', tax: '19,00', tax_rate: '19', labor: '80.00', units: ['Musterstraße 1, Wohnung 10'], to_pay: true },
+  f2: { category: 'gesundheit', doc_type: 'doctor_invoice', subject: 'Behandlung', sender: 'Praxis Beispiel', date: '2026-12-01', gross: '1.234,56', persons: ['Erika Mustermann'], contract_no: 'KV 4711', to_pay: true },
+  f3: { subject: 'Schreiben' },
+  g1: { category: 'immobilien', doc_type: 'invoice', subject: 'Schornsteinfeger', sender: 'Schornsteinfeger Muster', date: '2026-10-01', gross: '55', units: ['Musterstraße 1, WE 10'] },
+  g2: { category: 'sonstiges_main', doc_type: 'invoice', subject: 'Möbel', sender: 'Möbel Beispiel', date: '2026-09-15', gross: '300' },
+  f4: { category: 'immobilien', doc_type: 'meeting_invitation', subject: 'Eigentümerversammlung 2026', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', units: ['Musterstraße 1, Wohnung 10'] },
+  f4b: { category: 'immobilien', doc_type: 'hoa_statement', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', period_from: '2025-01-01', period_to: '2025-12-31', gross: '412,50' },
+  f4c: { category: 'immobilien', doc_type: 'business_plan', sender: 'Muster Hausverwaltung GmbH', date: '2026-11-20', period_from: '2027-01-01', period_to: '2027-12-31' },
+  f5a: { category: 'sonstiges_main', doc_type: 'invoice', subject: 'Baumarkt', sender: 'Baumarkt Beispiel', date: '2026-12-02', gross: '23,10' },
+  f5b: { category: 'fahrzeug', doc_type: 'invoice', subject: 'Werkstatt', sender: 'Werkstatt Muster', date: '2026-12-03', gross: '80' },
+};
+extract.setChat(async ({ messages }) => {
+  const id = /Text von (\w+)/.exec(messages[1].content)[1];
+  fx.chatCalls.push(id);
+  if (fx.chatDelay) await new Promise((r) => setTimeout(r, fx.chatDelay));
+  if (fx.chatFail.has(id)) throw new Error('Modell nicht erreichbar');
+  return JSON.stringify(ANSWERS[id]);
+});
+
+const seen = { finance: [], contacts: [] }; let other;
+const fx = { drive, calls, seen, ANSWERS, t: null, A: { as: 'admin@beispiel.de', role: 'admin', headers: { origin: 'http://x' } } };
+const A = fx.A; Object.assign(fx, { financeDown: false, failAfter: null, failOnce: null, chatDelay: 0, chatFail: new Set(), chatCalls: [] });
+fx.setup = async () => {
+  other = http.createServer((req, res) => {
+    let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      assert.equal(req.headers['x-act-as-secret'], 'k'.repeat(40));
+      if (fx.financeDown && req.url.startsWith('/api/external/payments')) { res.statusCode = 500; return res.end('{"error":"down"}'); }
+      if (req.url.startsWith('/api/external/payments')) { seen.finance.push(JSON.parse(body)); return res.end(JSON.stringify({ id: 42 })); }
+      if (req.url.startsWith('/api/external/contracts/match')) return res.end(JSON.stringify({ contract: req.url.includes('KV%204711') ? { number: 'V000003', title: 'Krankenversicherung' } : null }));
+      if (req.url.startsWith('/api/external/contracts')) return res.end(JSON.stringify({ items: [{ number: 'V000003', title: 'Krankenversicherung' }] }));
+      if (req.url.startsWith('/api/external/units/match')) return res.end(JSON.stringify({ unit: req.url.includes('Musterstra') ? { unit_key: 'U-10', label: 'Musterstraße 1 WE 10' } : null }));
+      if (req.url.startsWith('/api/external/units')) return res.end(JSON.stringify({ items: [{ unit_key: 'U-10', label: 'Musterstraße 1 WE 10' }] }));
+      if (req.url.startsWith('/api/external/contacts/match')) return res.end(JSON.stringify({ contact: req.url.includes('DE02120300000000202051') ? { number: 'C000007', name: 'Muster Heizung GmbH' } : req.url.includes('Erika') ? { number: 'C000008', name: 'Erika Mustermann' } : null }));
+      if (req.method === 'POST' && req.url === '/api/external/contacts') { seen.contacts.push(JSON.parse(body)); return res.end(JSON.stringify({ number: 'C000009' })); }
+      if (req.url.startsWith('/api/external/contacts')) return res.end(JSON.stringify({ items: [{ number: 'C000007', name: 'Muster Heizung GmbH' }] }));
+      res.statusCode = 404; return res.end('{}');
+    });
+  });
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  process.env.BH_FINANCE_URL = process.env.BH_CONTACTS_URL = `http://127.0.0.1:${other.address().port}`;
+  fx.t = await startApp(); A.headers.origin = fx.t.base;
+};
+fx.teardown = async () => { await fx.t.close(); other.close(); };
+fx.json = async (url, o = {}) => { const r = await fx.t.call(url, { ...A, ...o }); const b = await r.json(); if (!r.ok) throw Object.assign(new Error(b.error), { status: r.status }); return b; };
+
+module.exports = fx;

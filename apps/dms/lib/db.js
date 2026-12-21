@@ -23,7 +23,7 @@ function migrate(conn) {
     );
     CREATE INDEX IF NOT EXISTS idx_api_keys_owner ON api_keys(owner_id) WHERE revoked_at IS NULL;
 
-    -- Kategorien (21.12.2026): Haupt- und Unterkategorie, als Daten. Unterkategorien unter „Immobilien“ tragen die Ablage-Art im Immobilienordner.
+    -- Hauptkategorien (21.12.2026) als Daten; die Spalte parent bleibt im Schema, wird aber nicht mehr gefüllt.
     CREATE TABLE IF NOT EXISTS categories (code TEXT PRIMARY KEY, label TEXT NOT NULL, parent TEXT REFERENCES categories(code) ON DELETE CASCADE, sort INTEGER NOT NULL DEFAULT 0, hint TEXT NOT NULL DEFAULT '');
     -- Dokumente: Nummer D + 6 Ziffern, Datei bleibt in Drive (Link), hier die Metadaten.
     CREATE TABLE IF NOT EXISTS documents (
@@ -31,11 +31,11 @@ function migrate(conn) {
       drive_id TEXT NOT NULL UNIQUE, drive_url TEXT NOT NULL DEFAULT '', original_id TEXT, file_name TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL DEFAULT '', size_bytes INTEGER,
       folder_id TEXT, folder_path TEXT NOT NULL DEFAULT '', channel TEXT NOT NULL DEFAULT 'drive_inbox', source_ref TEXT,
       status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'filed', 'review', 'error')), problem TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0,
-      main_cat TEXT REFERENCES categories(code) ON DELETE SET NULL, sub_cat TEXT REFERENCES categories(code) ON DELETE SET NULL, doc_type TEXT NOT NULL DEFAULT '',
-      title TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '', sender_name TEXT NOT NULL DEFAULT '', sender_iban TEXT NOT NULL DEFAULT '', creditor TEXT NOT NULL DEFAULT '',
+      main_cat TEXT REFERENCES categories(code) ON DELETE SET NULL, doc_type TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '', sender_name TEXT NOT NULL DEFAULT '', sender_iban TEXT NOT NULL DEFAULT '',
       doc_date TEXT, received_at TEXT NOT NULL, due_on TEXT, invoice_no TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT 'EUR',
       net_cents INTEGER, tax_cents INTEGER, gross_cents INTEGER, tax_rate REAL, labor_cents INTEGER,
-      property TEXT NOT NULL DEFAULT '', contract TEXT NOT NULL DEFAULT '', contract_no TEXT NOT NULL DEFAULT '', payment_id INTEGER, person TEXT NOT NULL DEFAULT '',
+      contract_no TEXT NOT NULL DEFAULT '',
       text_excerpt TEXT NOT NULL DEFAULT '', uncertain TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
@@ -44,14 +44,33 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS watch (user_email TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL DEFAULT 'admin', inbox_id TEXT, inbox_name TEXT,
       archive_id TEXT, property_roots TEXT NOT NULL DEFAULT '[]', last_run TEXT, last_result TEXT);
     CREATE TABLE IF NOT EXISTS folders (user_email TEXT NOT NULL, path TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (user_email, path));
+    -- Dokumentarten je Hauptkategorie (docs/METADATA.md): Daten, Startliste in lib/doc-types.js.
+    CREATE TABLE IF NOT EXISTS doc_types (category TEXT NOT NULL, code TEXT NOT NULL, label TEXT NOT NULL, keep_years INTEGER, confidential_default INTEGER NOT NULL DEFAULT 0,
+      period_kind TEXT NOT NULL DEFAULT 'none' CHECK (period_kind IN ('none', 'year', 'range', 'term')), sort INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (category, code));
+    -- Bezüge eines Dokuments, mehrere je Dokument, nur feste Kennungen (lib/links.js).
+    CREATE TABLE IF NOT EXISTS document_links (id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('unit', 'building', 'contract', 'contact', 'payment', 'tax_year')), ref TEXT NOT NULL CHECK (ref <> ''), label TEXT NOT NULL DEFAULT '', UNIQUE (document_id, kind, ref));
+    CREATE INDEX IF NOT EXISTS idx_links_ref ON document_links(kind, ref);
+    -- Merker für einmalige Schritte (z. B. die Datenübernahme der ersten Version, lib/legacy-migrate.js).
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
-  // 21.12.2026: packages (an owners' meeting invitation with its statements) and the property a document belongs to
+  // 21.12.2026: packages (an owners' meeting invitation with its statements); the property is a link now (document_links).
+  // A database of the first version keeps the columns sub_cat, property, property_key, property_label, person, contract, creditor, payment_id (SQLite);
+  // lib/legacy-migrate.js takes their content over once, after that they are neither read nor written. A new database does not get them.
   const cols = new Set(conn.prepare('PRAGMA table_info(documents)').all().map((c) => c.name));
-  for (const [c, def] of [['parent_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['pages', "TEXT NOT NULL DEFAULT ''"], ['property_key', "TEXT NOT NULL DEFAULT ''"], ['property_label', "TEXT NOT NULL DEFAULT ''"], ['plan_name', "TEXT NOT NULL DEFAULT ''"], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"]]) {
+  for (const [c, def] of [['parent_id', 'INTEGER REFERENCES documents(id) ON DELETE SET NULL'], ['pages', "TEXT NOT NULL DEFAULT ''"], ['plan_name', "TEXT NOT NULL DEFAULT ''"],
+    // docs/METADATA.md (21.12.2026)
+    ['direction', "TEXT NOT NULL DEFAULT 'in'"], ['confidential', 'INTEGER NOT NULL DEFAULT 0'], ['period_from', 'TEXT'], ['period_to', 'TEXT'], ['tax_year', 'INTEGER'], ['tax_use', "TEXT NOT NULL DEFAULT ''"],
+    ['keep_until', 'TEXT'], ['content_hash', "TEXT NOT NULL DEFAULT ''"], ['sender_contact', "TEXT NOT NULL DEFAULT ''"], ['subject', "TEXT NOT NULL DEFAULT ''"], ['title_manual', 'INTEGER NOT NULL DEFAULT 0'], ['hints', "TEXT NOT NULL DEFAULT '[]'"],
+    ['finance_sent', 'INTEGER NOT NULL DEFAULT 0'], ['finance_tries', 'INTEGER NOT NULL DEFAULT 0'], ['plan_path', "TEXT NOT NULL DEFAULT ''"], ['plan_problem', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);
   }
-  conn.exec('CREATE INDEX IF NOT EXISTS idx_documents_property ON documents(property_key); CREATE INDEX IF NOT EXISTS idx_documents_parent ON documents(parent_id);');
+  conn.exec('CREATE INDEX IF NOT EXISTS idx_documents_parent ON documents(parent_id); CREATE INDEX IF NOT EXISTS idx_documents_hash ON documents(content_hash) WHERE content_hash <> \'\';');
+  conn.exec('DROP INDEX IF EXISTS idx_documents_property');
   require('./categories').seed(conn);
+  require('./doc-types').seed(conn);
+  require('./legacy-migrate').run(conn); // once; only then the categories of the first version go
+  require('./categories').dropLegacy(conn);
 }
 
 function getDb() {
