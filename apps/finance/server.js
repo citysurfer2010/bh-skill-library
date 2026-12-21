@@ -48,6 +48,8 @@ const worksWithoutUser = (p) => p === '/favicon.svg' || p === '/manifest.webmani
 
 const app = express();
 app.disable('x-powered-by');
+// Invoices from Drive come with their file (up to 15 MB, base64); everything else stays at 2 MB.
+app.use('/api/external/payments', express.json({ limit: '22mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', skill: APP_ID, version: require('./package.json').version }));

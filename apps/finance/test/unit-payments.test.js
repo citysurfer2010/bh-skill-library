@@ -112,3 +112,20 @@ test('API for Zottel: scope payments, mail text read into a draft, adverts and d
     assert.ok(list.items.some((p) => p.source_ref === 'mail-1'));
   } finally { await t.close(); }
 });
+
+test('app call for a user: act-as secret, finance access of that user, Drive file stored with the order', async () => {
+  const secretFile = path.join(process.env.DATA_DIR, 'act-as'); fs.writeFileSync(secretFile, 'x'.repeat(40)); process.env.BH_ACT_AS_FILE = secretFile;
+  const t = await startApp();
+  const call = (body, h = {}) => t.call('/api/external/payments' + (body ? '' : '/may'), { method: body ? 'POST' : 'GET', body, headers: { 'x-act-as-secret': 'x'.repeat(40), 'x-act-as-email': 'admin@beispiel.de', 'x-act-as-role': 'admin', ...h } });
+  try {
+    assert.deepEqual(await (await call()).json(), { may: true, as: 'admin@beispiel.de' });
+    assert.equal((await call(null, { 'x-act-as-secret': 'y'.repeat(40) })).status, 401);
+    assert.equal((await call(null, { 'x-act-as-role': 'user', 'x-act-as-email': 'gast@beispiel.de' })).status, 403, 'no finance access, no orders');
+    assert.equal((await call(null, { 'x-act-as-email': 'kein' })).status, 400);
+    answer = JSON.stringify({ is_invoice: true, payee: 'Praxis Beispiel', iban: IBAN, amount: '120,50' });
+    const r = await call({ source: 'drive', source_ref: 'file-9', source_title: 'Rechnung.png', file: { name: 'Rechnung.png', mime: 'image/png', base64: Buffer.from('png').toString('base64') } });
+    assert.equal(r.status, 201); const { payment } = await r.json();
+    assert.equal(payment.has_file, true); assert.equal(payment.amount_cents, 12050); assert.equal(payments.get(payment.id).created_by, 'admin@beispiel.de');
+    assert.equal((await call({ source: 'drive', source_ref: 'file-10', file: { name: 'a.exe', mime: 'application/x-msdownload', base64: 'AA==' } })).status, 415);
+  } finally { await t.close(); delete process.env.BH_ACT_AS_FILE; }
+});

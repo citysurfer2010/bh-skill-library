@@ -1,6 +1,6 @@
 {
   "name": "finance",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "private": true,
   "description": "Einnahmen, Ausgaben und Investments",
   "main": "server.js",
