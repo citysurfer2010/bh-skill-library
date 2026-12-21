@@ -1,6 +1,6 @@
 {
   "name": "zottel",
-  "version": "26.12.40",
+  "version": "26.12.41",
   "private": true,
   "description": "Zottel",
   "main": "server.js",
@@ -15,7 +15,8 @@
     "express": "^4.21.2",
     "multer": "^2.0.2",
     "pdf-lib": "^1.17.1",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "heic-decode": "^2.1.0"
   },
   "devDependencies": {
     "c8": "^10.1.3"

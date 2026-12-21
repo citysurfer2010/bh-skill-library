@@ -34,6 +34,8 @@ test.before(() => new Promise((r) => finance.listen(0, '127.0.0.1', () => { proc
 test.after(() => finance.close());
 
 const calls = [];
+const HEIC = require('fs').readFileSync(require('path').join(__dirname, 'fixtures/rechnung.heic')).toString('base64'); // invented invoice, iPhone format
+let JPG = '';
 function drive(files) {
   gateway.setRpc(async (_e, method, p) => {
     if (method === 'tools/list') return { tools: [] };
@@ -44,7 +46,8 @@ function drive(files) {
       case 'google_gmail_get': return text(p.arguments.messageId === 'm2' ? 'Newsletter' : 'Rechnung 61,00 EUR');
       case 'google_gmail_attachmentText': return text('## rechnung.pdf (PDF-Text)\nBetrag 61,00');
       case 'google_drive_list_folder': return text({ folderId: 'folder-1', files });
-      case 'google_drive_pdfBytes': if (p.arguments.fileId === 'heic-1') throw new Error('weder PDF noch Foto'); return text(p.arguments.fileId === 'img-1' ? { filename: 'Foto.jpg', mimeType: 'image/jpeg', base64: Buffer.from('jpg').toString('base64') } : { filename: 'rechnung.pdf', mimeType: 'application/pdf', base64: Buffer.from('%PDF').toString('base64') });
+      case 'google_drive_pdfBytes': if (p.arguments.fileId === 'doc-1') throw new Error('weder PDF noch Foto'); return text(p.arguments.fileId === 'heic-1' ? { filename: 'IMG_1.HEIC', mimeType: 'image/heic', base64: HEIC } : p.arguments.fileId === 'img-1' ? { filename: 'Foto.jpg', mimeType: 'image/jpeg', base64: JPG } : { filename: 'rechnung.pdf', mimeType: 'application/pdf', base64: Buffer.from('%PDF').toString('base64') });
+      case 'google_drive_upload_file': return text({ id: `up-${p.arguments.fileName}` });
       case 'google_drive_create_folder': return text({ id: `new-${p.arguments.name}` });
       case 'google_drive_get_file_metadata': return text(p.arguments.fileId === 'notafolder123' ? { mimeType: 'application/pdf' } : { mimeType: 'application/vnd.google-apps.folder', name: 'Rechnungen' });
       default: return text('ok');
@@ -59,20 +62,25 @@ test('folder links: the id from a Drive link or the bare id, nothing else', () =
   assert.deepEqual(invoices.mailsOf('x\nID: a1 | Von: A | Betreff: B | d | Thread: a1').map((m) => m.subject), ['B']);
 });
 
-test('a run: mails as reference + text, Drive PDFs with the file and moved, photos left, each only once', async () => {
-  drive([{ id: 'pdf-1', name: 'Rechnung.pdf', mimeType: 'application/pdf' }, { id: 'img-1', name: 'Foto.jpg', mimeType: 'image/jpeg' }, { id: 'heic-1', name: 'IMG_1.HEIC', mimeType: 'image/heic' }, { id: 'sub', name: 'Verarbeitet', mimeType: 'application/vnd.google-apps.folder' }]);
+test('a run: mails as reference + text, Drive PDFs with the file and moved, photos as PDF, each only once', async () => {
+  JPG = (await require('sharp')({ create: { width: 40, height: 60, channels: 3, background: '#ffffff' } }).jpeg().toBuffer()).toString('base64');
+  drive([{ id: 'pdf-1', name: 'Rechnung.pdf', mimeType: 'application/pdf' }, { id: 'img-1', name: 'Foto.jpg', mimeType: 'image/jpeg' }, { id: 'heic-1', name: 'IMG_1.HEIC', mimeType: 'image/heic' }, { id: 'doc-1', name: 'Angebot.docx', mimeType: 'application/msword' }, { id: 'sub', name: 'Verarbeitet', mimeType: 'application/vnd.google-apps.folder' }]);
   invoices.save(ME, { active: true, role: 'admin', folderId: 'folder-1', folderName: 'Rechnungen' });
   const r = await invoices.run(ME);
-  assert.deepEqual(r, { created: 3, not_invoice: 1, unreadable: 1 });
-  assert.equal(got.find((g) => g.body?.source_ref === 'img-1').body.file.mime, 'image/jpeg', 'a photo goes with its own type');
+  assert.deepEqual(r, { created: 4, not_invoice: 1, unreadable: 1 });
+  const img = got.find((g) => g.body?.source_ref === 'img-1').body.file;
+  assert.deepEqual([img.mime, img.name, Buffer.from(img.base64, 'base64').subarray(0, 5).toString()], ['application/pdf', 'Foto.pdf', '%PDF-'], 'a photo goes on as PDF');
   assert.ok(calls.some(([n, a]) => n === 'google_drive_pdfBytes' && a.images === true));
   const mail = got.find((g) => g.body?.source_ref === 'm1');
   assert.equal(mail.headers['x-act-as-email'], ME); assert.equal(mail.headers['x-act-as-role'], 'admin'); assert.equal(mail.headers['x-act-as-secret'], 's'.repeat(40));
   assert.match(mail.body.text, /Rechnung 61,00 EUR[\s\S]*rechnung\.pdf/); assert.equal(mail.body.file, undefined, 'no file travels for a mail');
   const file = got.find((g) => g.body?.source_ref === 'pdf-1'); assert.equal(file.body.file.mime, 'application/pdf');
   assert.deepEqual(calls.find(([n]) => n === 'google_drive_move_file')[1], { fileId: 'pdf-1', newParentId: 'new-Verarbeitet', oldParentId: 'folder-1' });
-  assert.ok(calls.some(([n, a]) => n === 'google_drive_move_file' && a.fileId === 'img-1'), 'a photo is processed and moved');
-  assert.ok(!calls.some(([n, a]) => n === 'google_drive_move_file' && a.fileId === 'heic-1'), 'an unreadable file stays where it is');
+  const ups = calls.filter(([n]) => n === 'google_drive_upload_file').map(([, a]) => [a.fileName, a.parentId, Buffer.from(a.content, 'base64').subarray(0, 5).toString()]);
+  assert.deepEqual(ups, [['Foto.pdf', 'new-Verarbeitet', '%PDF-'], ['IMG_1.pdf', 'new-Verarbeitet', '%PDF-']], 'photos, iPhone HEIC too, become PDFs in "Verarbeitet"');
+  assert.ok(calls.some(([n, a]) => n === 'google_drive_move_file' && a.fileId === 'heic-1' && a.newParentId === 'new-Originalfotos'), 'the photo itself is kept aside');
+  assert.ok(calls.some(([n, a]) => n === 'google_drive_create_folder' && a.name === 'Originalfotos' && a.parentId === 'new-Verarbeitet'));
+  assert.ok(!calls.some(([n, a]) => n === 'google_drive_move_file' && a.fileId === 'doc-1'), 'an unreadable file stays where it is');
   assert.ok(!calls.some(([n]) => /gmail_(modify|trash|delete|send|label)/.test(n)), 'mails are never changed');
   const before = got.length; calls.length = 0;
   assert.deepEqual(await invoices.run(ME), {}, 'nothing twice'); assert.equal(got.length, before);

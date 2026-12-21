@@ -14,5 +14,6 @@ test('a PDF comes with its type, a photo only with images: true, HEIC never', as
   assert.match((await out({ fileId: 'JPG0000001' })).error, /kein PDF/);
   const photo = await out({ fileId: 'JPG0000001', images: true });
   assert.deepEqual([photo.mimeType, photo.filename, photo.base64], ['image/jpeg', 'foto.jpg', Buffer.from('x').toString('base64')]);
-  assert.match((await out({ fileId: 'HEIC000001', images: true })).error, /weder PDF noch Foto/);
+  assert.equal((await out({ fileId: 'HEIC000001', images: true })).mimeType, 'image/heic', 'iPhone photos too; the app makes a PDF of them');
+  assert.match((await out({ fileId: 'HEIC000001' })).error, /kein PDF/);
 });

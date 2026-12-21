@@ -79,6 +79,7 @@ function migrate(conn) {
   `);
   // Columns added after the first release; ALTER TABLE has no IF NOT EXISTS.
   const has = (table, column) => conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!has('invoice_watch', 'photos_id')) conn.exec('ALTER TABLE invoice_watch ADD COLUMN photos_id TEXT');
   if (!has('chats', 'kind')) conn.exec("ALTER TABLE chats ADD COLUMN kind TEXT NOT NULL DEFAULT 'chat'");
   if (!has('chats', 'unread')) conn.exec('ALTER TABLE chats ADD COLUMN unread INTEGER NOT NULL DEFAULT 0');
   if (!has('cards', 'hint')) conn.exec('ALTER TABLE cards ADD COLUMN hint TEXT');

@@ -3,18 +3,20 @@
  * Invoices to pay (21.12.2026): every 30 minutes from 07 to 22 o'clock (Berlin) Zottel looks into the inbox and, if set,
  * into a Drive folder of the user, and hands what looks like an invoice to the finance app (Zahlungen), which reads it
  * into a payment order with a QR code. Mails are only read, never changed. A Drive file moves to "Verarbeitet" or
- * "Keine Rechnung" afterwards. Each mail and file is handed over once; finance also refuses duplicates itself.
+ * "Keine Rechnung" afterwards. Photos (also iPhone HEIC) go on as PDF: the PDF lands next to the others, the photo in
+ * "Verarbeitet/Originalfotos". Each mail and file is handed over once; finance also refuses duplicates itself.
  */
 const { getDb } = require('./db');
 const gateway = require('./gateway');
 const finance = require('./finance-client');
+const imagePdf = require('./image-pdf');
 
 const EVERY_MS = 30 * 60_000;
 const HOURS = [7, 22];
 const MAX_TRIES = 3;
 const MAX_TEXT = 14_000;
 const QUERY = 'in:inbox newer_than:3d -in:sent (rechnung OR invoice OR zahlungserinnerung OR mahnung OR zahlbar OR überweisen OR "zu zahlen")';
-const FOLDERS = { done: 'Verarbeitet', skip: 'Keine Rechnung' };
+const FOLDERS = { done: 'Verarbeitet', skip: 'Keine Rechnung', photos: 'Originalfotos' };
 const now = () => new Date().toISOString();
 const db = () => getDb();
 
@@ -24,7 +26,7 @@ const settings = (email) => {
 };
 function save(email, patch) {
   db().prepare('INSERT OR IGNORE INTO invoice_watch (user_email) VALUES (?)').run(email);
-  const cols = { active: 'active', role: 'role', folderId: 'folder_id', folderName: 'folder_name', doneId: 'done_id', skipId: 'skip_id', lastRun: 'last_run', lastResult: 'last_result' };
+  const cols = { active: 'active', role: 'role', folderId: 'folder_id', folderName: 'folder_name', doneId: 'done_id', skipId: 'skip_id', photosId: 'photos_id', lastRun: 'last_run', lastResult: 'last_result' };
   for (const [k, c] of Object.entries(cols)) if (patch[k] !== undefined) db().prepare(`UPDATE invoice_watch SET ${c} = ? WHERE user_email = ?`).run(k === 'active' ? (patch[k] ? 1 : 0) : k === 'lastResult' ? JSON.stringify(patch[k]) : patch[k], email);
   return settings(email);
 }
@@ -63,11 +65,15 @@ async function scanMail(email, role, result) {
   }
 }
 
-async function folderId(email, w, kind) {
-  const have = kind === 'done' ? w.done_id : w.skip_id;
-  if (have) return have;
-  const made = JSON.parse(await gateway.callTool(email, 'google_drive_create_folder', { name: FOLDERS[kind], parentId: w.folder_id, format: 'json' }));
-  save(email, kind === 'done' ? { doneId: made.id } : { skipId: made.id });
+const COLUMN = { done: ['done_id', 'doneId'], skip: ['skip_id', 'skipId'], photos: ['photos_id', 'photosId'] };
+/** Sub folder of the watched one ("Originalfotos" inside "Verarbeitet"), made once and remembered. */
+async function folderId(email, kind) {
+  const w = db().prepare('SELECT * FROM invoice_watch WHERE user_email = ?').get(email);
+  const [col, key] = COLUMN[kind];
+  if (w[col]) return w[col];
+  const parentId = kind === 'photos' ? await folderId(email, 'done') : w.folder_id;
+  const made = JSON.parse(await gateway.callTool(email, 'google_drive_create_folder', { name: FOLDERS[kind], parentId, format: 'json' }));
+  save(email, { [key]: made.id });
   return made.id;
 }
 
@@ -79,13 +85,20 @@ async function scanFolder(email, role, result) {
     if (done(seen(email, 'drive', f.id))) continue;
     let file;
     try { file = JSON.parse(await gateway.callTool(email, 'google_drive_pdfBytes', { fileId: f.id, images: true })); } catch { file = null; }
-    if (!file?.base64) { mark(email, 'drive', f.id, 'unreadable'); tally(result, 'unreadable'); continue; } // e.g. HEIC from an iPhone or an Office file
+    if (!file?.base64) { mark(email, 'drive', f.id, 'unreadable'); tally(result, 'unreadable'); continue; } // e.g. an Office file
     try {
-      const out = await finance.hand(email, role, { source: 'drive', source_ref: f.id, source_title: f.name, source_url: `https://drive.google.com/file/d/${f.id}/view`, file: { name: file.filename || f.name, mime: file.mimeType || 'application/pdf', base64: file.base64 } });
+      const photo = imagePdf.isPhoto(file.mimeType);
+      const pdf = photo ? await imagePdf.toPdf(Buffer.from(file.base64, 'base64'), file.mimeType) : null;
+      const name = photo ? imagePdf.pdfName(f.name) : file.filename || f.name;
+      const out = await finance.hand(email, role, { source: 'drive', source_ref: f.id, source_title: name, source_url: `https://drive.google.com/file/d/${f.id}/view`, file: { name, mime: 'application/pdf', base64: pdf ? pdf.toString('base64') : file.base64 } });
       const outcome = out.skipped || (out.duplicate ? 'duplicate' : 'created');
       mark(email, 'drive', f.id, outcome, out.id || null); tally(result, outcome);
-      const target = await folderId(email, db().prepare('SELECT * FROM invoice_watch WHERE user_email = ?').get(email), outcome === 'not_invoice' ? 'skip' : 'done');
-      await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: target, oldParentId: w.folder_id });
+      const target = await folderId(email, outcome === 'not_invoice' ? 'skip' : 'done');
+      if (!pdf) await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: target, oldParentId: w.folder_id });
+      else { // the PDF takes the photo's place, the photo itself is kept aside
+        await gateway.callTool(email, 'google_drive_upload_file', { content: pdf.toString('base64'), contentEncoding: 'base64', fileName: name, parentId: target, mimeType: 'application/pdf', format: 'json' });
+        await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: await folderId(email, 'photos'), oldParentId: w.folder_id });
+      }
     } catch (e) {
       mark(email, 'drive', f.id, 'error'); tally(result, 'error'); result.problem = e.message;
       if (e.status === 401 || e.status === 403) throw e;
