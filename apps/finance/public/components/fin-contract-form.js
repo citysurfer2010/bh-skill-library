@@ -17,7 +17,8 @@ window.FinContractForm = (() => {
     const tx = c.transactions.length ? `<ul class="fin-ct-tx">${c.transactions.map((t) => `<li><span class="fin-ct-tx-left"><a href="${BASE}/transactions/${t.id}">${esc(date(t.booked_on))}</a> <span class="fin-hint">${esc(cut(what(t)))}</span></span>
       <span class="fin-ct-tx-right">${Fin.amount(t.amount_cents)}<button type="button" class="bh-btn bh-btn-sm" data-untx="${t.id}" aria-label="Buchung vom ${esc(date(t.booked_on))} lösen">Lösen</button></span></li>`).join('')}</ul>`
       : '<p class="fin-hint">Noch keine Buchung zugeordnet. Zugeordnet wird, wenn Empfänger oder Text den Vertragspartner oder die Vertragsnummer nennen und der Betrag passt.</p>';
-    return `<div class="fin-ct-form">
+    const gaps = [!c.end_on && 'Laufzeit', !c.notice && 'Kündigungsfrist'].filter(Boolean);
+    return `<div class="fin-ct-form">${c.status === 'active' && gaps.length ? `<p class="fin-hint fin-ct-missing">Fehlt: ${esc(gaps.join(', '))}</p>` : ''}
       <p class="fin-hint">${esc(c.number)} · ${esc(c.status_label)}${c.monthly_cents ? ` · ${esc(euro(c.monthly_cents))} im Monat` : ''}${c.paid_this_year_cents ? ` · ${new Date().getFullYear()} bezahlt ${esc(euro(c.paid_this_year_cents))}` : ''}</p>
       <div class="fin-ct-grid">${field(c, 'title', 'Bezeichnung', 'text', true)}${pick('fc-kind', 'Art')}${pick('fc-status', 'Stand')}
         <div class="fin-pay-field fin-ct-wide"><span class="bh-label">Vertragspartner</span><div id="fc-partner"></div>

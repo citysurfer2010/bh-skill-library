@@ -31,4 +31,4 @@ function buildRouter() {
   return r;
 }
 
-module.exports = { buildRouter };
+module.exports = { buildRouter, withPartner };

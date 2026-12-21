@@ -95,6 +95,7 @@ app.use('/api/amazon', amazonRoutes.buildRouter(financeRoutes));
 app.use('/api/payments', financeRoutes.sameOrigin, financeRoutes.requireFinance);
 app.use(['/api/invoice-kinds', '/api/claims', '/api/claim-people'], financeRoutes.sameOrigin, financeRoutes.requireFinance);
 app.use(['/api/contracts', '/api/contract-partners', '/api/contract-transactions'], financeRoutes.sameOrigin, financeRoutes.requireFinance);
+app.use('/api', require('./routes/contract-suggestions').buildRouter());
 app.use('/api', require('./routes/contracts').buildRouter());
 app.use('/api', require('./routes/payments').buildRouter());
 app.use('/api', require('./routes/claims').buildRouter());

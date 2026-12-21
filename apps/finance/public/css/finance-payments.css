@@ -81,3 +81,11 @@
 /* Contract open on a desktop: the list keeps contract, partner and per month */
 @media (min-width: 721px) { body.bh-sd-open .fin-ct-list th:nth-child(3), body.bh-sd-open .fin-ct-list td:nth-child(3), body.bh-sd-open .fin-ct-list th:nth-child(4), body.bh-sd-open .fin-ct-list td:nth-child(4), body.bh-sd-open .fin-ct-list th:nth-child(6), body.bh-sd-open .fin-ct-list td:nth-child(6) { display: none; } }
 .fin-pay-account.is-set .bhs__btn { border-color: var(--bh-ok); background: var(--bh-ok-bg); color: var(--bh-ok); font-weight: 600; }
+/* Contract suggestions (26.12.11) */
+.fin-ct-missing { color: var(--bh-warn); }
+.fin-sg-phone { display: none; }
+@media (max-width: 720px) {
+  .fin-sg-phone { display: block; } .fin-sg-desk { display: none; } .fin-sg .fin-pay-src { white-space: normal; }
+  .fin-sg .bhdt th, .fin-sg .bhdt col { width: auto !important; } /* phone: inline desktop widths would push the amount out */
+  .fin-sg .bhdt th:nth-child(3), .fin-sg .bhdt td:nth-child(3), .fin-sg .bhdt th:nth-child(n+5), .fin-sg .bhdt td:nth-child(n+5) { display: none; }
+}

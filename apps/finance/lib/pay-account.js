@@ -39,4 +39,4 @@ function fill() {
 
 const exists = (name) => !!getDb().prepare('SELECT 1 FROM accounts WHERE name = ?').get(String(name));
 
-module.exports = { defaultFor, forUnit, privateMain, fill, exists, streetOf };
+module.exports = { norm, defaultFor, forUnit, privateMain, fill, exists, streetOf };
