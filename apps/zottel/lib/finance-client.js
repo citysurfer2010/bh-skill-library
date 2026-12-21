@@ -5,7 +5,7 @@
  */
 const fs = require('fs');
 
-const BASE = () => process.env.BH_FINANCE_URL || 'http://127.0.0.1:3302/finance';
+const BASE = () => process.env.BH_FINANCE_URL || 'http://127.0.0.1:3302' // inside the container the app has no /finance prefix (the proxy strips it);
 const secret = () => fs.readFileSync(process.env.BH_ACT_AS_FILE || '/etc/devbox/llm/act-as-secret', 'utf8').trim();
 
 async function call(method, path, email, role, body) {
