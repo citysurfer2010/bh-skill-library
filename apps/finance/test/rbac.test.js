@@ -15,6 +15,8 @@ const PROTECTED = [
   ['GET', '/api/payments', 'admin'],
   ['GET', '/api/claims?kind=medical', 'admin'],
   ['GET', '/api/claim-people', 'admin'],
+  ['GET', '/api/contracts', 'admin'],
+  ['GET', '/contracts', 'user'],
   ['GET', '/payments/kind/medical', 'user'],
   ['GET', '/payments', 'user'],
   ['GET', '/api/transactions', 'admin'],

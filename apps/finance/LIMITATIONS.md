@@ -18,6 +18,7 @@
 | Zahlungen | `lib/payment-extract.js`, `lib/pdf-scan.js`, `lib/payment-match.js` | Scans: gelesen wird das größte Bild der ersten 2 Seiten (bis 12 MB); Scans aus Vektorgrafik oder sehr kleinen Kacheln haben kein solches Bild, dann Felder von Hand. HEIC-Fotos vom iPhone werden nicht angenommen (JPG, PNG, WebP, PDF bis 15 MB). Kontoabgleich nur für Konten, die hier Buchungen haben; Teilzahlungen und Sammelüberweisungen werden nicht erkannt. Nur Euro, nur SEPA. |
 
 | Rechnungsarten/Anträge | `lib/claims.js`, `lib/invoice-kinds.js` | Einreichen selbst ist noch Handarbeit (PKV-App, Beihilfe-Portal); Erstattungen werden noch nicht aus Bescheiden oder Kontobuchungen erkannt, Betrag und Tag trägt man ein. Neue Arten nur per Datenbank/`SEED`, noch keine Oberfläche dafür. Person über Name oder „auch“-Schreibweise, ohne Treffer keine Erwartung. |
+| Verträge | `lib/contracts.js` | Zuordnung nur über Namen/Vertragsnummer und Betrag, keine Lernregel; Beitragsänderungen über 15 % fallen heraus. Noch keine Erinnerung vor „Kündigen bis“, keine Verknüpfung zu Dokumenten (kommt mit der DMS-App). Partnerwahl braucht die Kontakte-App (nur Admins). |
 ## Steuern (22.11.2026)
 
 - Noch keine Steuer-Zuordnung je Kategorie, keine Anlage-V-Vorlage je Wohnung und Jahr, kein Export für die Steuerberatung, keine Fristenübersicht. Vorgehen und Ziel: [TAX.md](TAX.md), Abschnitt 5.

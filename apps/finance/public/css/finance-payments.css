@@ -60,3 +60,23 @@
 @media (min-width: 721px) { body.bh-sd-open .fin-claim-list th:nth-child(2), body.bh-sd-open .fin-claim-list td:nth-child(2), body.bh-sd-open .fin-claim-list th:nth-child(3), body.bh-sd-open .fin-claim-list td:nth-child(3), body.bh-sd-open .fin-claim-list th:last-child, body.bh-sd-open .fin-claim-list td:last-child { display: none; } body.bh-sd-open .fin-claim-phone { display: block; } body.bh-sd-open .fin-claim-state { white-space: normal; } }
 .fin-person-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .fin-person-picks:empty { display: none; }
+/* Verträge (21.12.2026) */
+.fin-ct-form { display: grid; gap: 18px; }
+.fin-ct-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-items: start; }
+.fin-ct-wide { grid-column: 1 / -1; }
+.fin-ct-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fin-ct-tx { list-style: none; margin: 0; padding: 0; display: grid; }
+.fin-ct-tx li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bh-border-light); }
+.fin-ct-tx-right { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.fin-ct-head .app-list-title { margin: 0; padding: 0; }
+.fin-ct-list .fin-pay-src { overflow-wrap: normal; white-space: nowrap; }
+.fin-ct-phone { display: none; }
+.fin-ct-soon { color: var(--bh-warn); font-weight: 600; }
+.fin-ct-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--bh-bg-subtle); color: var(--bh-muted); }
+.fin-ct-link { font-size: 13px; color: var(--bh-primary); text-decoration: none; }
+.fin-ct-tx-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .fin-ct-grid { grid-template-columns: 1fr; } .fin-ct-tx .bh-btn, .fin-ct-head .bh-btn { min-height: 44px; }
+  .fin-ct-phone { display: block; } .fin-ct-list .fin-ct-phone { white-space: normal; }
+  .fin-ct-list th:nth-child(n+2):not(:nth-child(5)), .fin-ct-list td:nth-child(n+2):not(:nth-child(5)) { display: none; } }
+/* Contract open on a desktop: the list keeps contract, partner and per month */
+@media (min-width: 721px) { body.bh-sd-open .fin-ct-list th:nth-child(3), body.bh-sd-open .fin-ct-list td:nth-child(3), body.bh-sd-open .fin-ct-list th:nth-child(4), body.bh-sd-open .fin-ct-list td:nth-child(4), body.bh-sd-open .fin-ct-list th:nth-child(6), body.bh-sd-open .fin-ct-list td:nth-child(6) { display: none; } }

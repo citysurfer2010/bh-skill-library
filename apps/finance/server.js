@@ -82,7 +82,7 @@ app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) 
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-app.get(['/', '/transactions', '/transactions/:id', '/investments', '/accounts', '/import', '/categories', '/loans', '/estate', '/amazon', '/housing', '/wealth', '/tax', '/tax/:year', '/payments', '/payments/:id', '/payments/kind/:kind', '/payments/kind/:kind/:id', /^\/(\d{4}|all)\/?$/, /^\/(\d{4}|all)\/(transactions|investments)\/?$/], (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/transactions', '/transactions/:id', '/investments', '/accounts', '/import', '/categories', '/loans', '/estate', '/amazon', '/housing', '/wealth', '/tax', '/tax/:year', '/payments', '/payments/:id', '/contracts', '/contracts/:number', '/payments/kind/:kind', '/payments/kind/:kind/:id', /^\/(\d{4}|all)\/?$/, /^\/(\d{4}|all)\/(transactions|investments)\/?$/], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;
@@ -93,6 +93,8 @@ app.use('/api/bank', bankRoutes.buildRouter(financeRoutes));
 app.use('/api/amazon', amazonRoutes.buildRouter(financeRoutes));
 app.use('/api/payments', financeRoutes.sameOrigin, financeRoutes.requireFinance);
 app.use(['/api/invoice-kinds', '/api/claims', '/api/claim-people'], financeRoutes.sameOrigin, financeRoutes.requireFinance);
+app.use(['/api/contracts', '/api/contract-partners', '/api/contract-transactions'], financeRoutes.sameOrigin, financeRoutes.requireFinance);
+app.use('/api', require('./routes/contracts').buildRouter());
 app.use('/api', require('./routes/payments').buildRouter());
 app.use('/api', require('./routes/claims').buildRouter());
 app.use('/api', financeRoutes.buildRouter());

@@ -27,6 +27,8 @@
   const PAY = /^\/payments(?:\/(paid|cancelled|\d+))?\/?$/;
   // Invoice kinds with claims (21.12.2026): /payments/kind/medical[/<id>]?view=todo|waiting|done|all
   const KIND = /^\/payments\/kind\/([a-z_]+)(?:\/(\d+))?\/?$/;
+  // Module Verträge (21.12.2026): /contracts[/V000001]?view=active|ending|ended|all
+  const CONTRACT = /^\/contracts(?:\/(V\d{6}))?\/?$/i;
   let me = null;
 
   /** Old links with ?year=2026 become /finance/2026/… (other query parameters stay). */
@@ -76,10 +78,21 @@
     return FinPayments.render(host, view, id);
   }
 
+  async function contractRoute() {
+    const number = CONTRACT.exec(path())[1]?.toUpperCase(); const view = new URLSearchParams(location.search).get('view') || 'active';
+    Navbar.render('contracts', me); AppShell.crumbs([['Verträge', `${BASE}/contracts`]]);
+    if (FinContracts.isOpen(host, view)) return FinContracts.show(number);
+    AppShell.loading(host, 'Verträge', 'table');
+    me = me || await FinanceApi.me();
+    if (!me.finance) { AppShell.render(host, '<header class="app-topbar"><div><h1>Kein Zugang</h1></div></header>'); return undefined; }
+    return FinContracts.render(host, view, number);
+  }
+
   async function route() {
     yearQueryToPath();
     if (TAX.match.test(path())) return taxRoute();
     if (PAY.test(path()) || KIND.test(path())) return payRoute();
+    if (CONTRACT.test(path())) return contractRoute();
     const estate = ESTATE.find((x) => x.match.test(path()));
     const p = estate || PAGES.find((x) => x.match.test(path())) || PAGES[0];
     const id = p.match.exec(path())?.[1];
@@ -111,9 +124,9 @@
   AppShell.links(`${BASE}/`, go);
   window.addEventListener('popstate', () => route().catch(fail));
   try {
-    Navbar.render(/^\/estate/.test(path()) ? 'estate' : /^\/tax/.test(path()) ? 'tax' : /^\/payments/.test(path()) ? 'payments' : 'home', null);
+    Navbar.render(/^\/estate/.test(path()) ? 'estate' : /^\/tax/.test(path()) ? 'tax' : /^\/payments/.test(path()) ? 'payments' : /^\/contracts/.test(path()) ? 'contracts' : 'home', null);
     const pending = route();
-    Navbar.render(/^\/estate/.test(path()) ? 'estate' : /^\/tax/.test(path()) ? 'tax' : /^\/payments/.test(path()) ? 'payments' : 'home', await FinanceApi.me());
+    Navbar.render(/^\/estate/.test(path()) ? 'estate' : /^\/tax/.test(path()) ? 'tax' : /^\/payments/.test(path()) ? 'payments' : /^\/contracts/.test(path()) ? 'contracts' : 'home', await FinanceApi.me());
     await pending;
   } catch (e) { fail(e); }
 })();
