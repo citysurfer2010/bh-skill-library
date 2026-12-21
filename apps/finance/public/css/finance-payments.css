@@ -80,3 +80,4 @@
   .fin-ct-list th:nth-child(n+2):not(:nth-child(5)), .fin-ct-list td:nth-child(n+2):not(:nth-child(5)) { display: none; } }
 /* Contract open on a desktop: the list keeps contract, partner and per month */
 @media (min-width: 721px) { body.bh-sd-open .fin-ct-list th:nth-child(3), body.bh-sd-open .fin-ct-list td:nth-child(3), body.bh-sd-open .fin-ct-list th:nth-child(4), body.bh-sd-open .fin-ct-list td:nth-child(4), body.bh-sd-open .fin-ct-list th:nth-child(6), body.bh-sd-open .fin-ct-list td:nth-child(6) { display: none; } }
+.fin-pay-account.is-set .bhs__btn { border-color: var(--bh-ok); background: var(--bh-ok-bg); color: var(--bh-ok); font-weight: 600; }

@@ -36,12 +36,13 @@ Nie Farben fest in den Code schreiben, immer die Tokens. Dunkel gilt automatisch
 | Akzent aktiver Tab | `--bh-navbar-accent` | `#bfdbfe` | `#bfdbfe` |
 | Seitenhintergrund | `--bh-bg` | `#f5f8fe` | `#0b1730` |
 | Karten, Panels, Seitenkopf | `--bh-surface` | `#ffffff` | `#12233f` |
+| Seitenpanel rechts (BHSideDrawer) | `--bh-panel-bg` | `#f0f2f5` | `#0b1730` |
 | Hover, Zebra, Brotkrumen dunkel | `--bh-bg-subtle` | `#ecf2fc` | `#172c4d` |
 | Text | `--bh-text` | `#0f1f3d` | `#e6eefc` |
 | Nebentext | `--bh-muted` | `#566583` | `#9fb2d1` |
 | Platzhalter | `--bh-placeholder` | `#7a88a3` | `#7f94b8` |
 | Linien | `--bh-border` | `#d6e0f2` | `#27406a` |
-| Feldrahmen, Kachelrahmen | `--bh-input-border` | `#b4c3de` | `#3b5a8d` |
+| Feldrahmen, Kachelrahmen | `--bh-input-border` | `#7d91b6` | `#5677ad` |
 | Gefahr | `--bh-danger` / `-bg` | `#b91c1c` / `#fef2f2` | `#fca5a5` / `#3a1a22` |
 | Warnung | `--bh-warn` / `-bg` | `#92590a` / `#fff8e6` | `#fcd34d` / `#33290f` |
 | Information | `--bh-info` / `-bg` | `#1d4ed8` / `#eff5ff` | `#93c5fd` / `#16305c` |
@@ -104,7 +105,7 @@ Je Bereich höchstens ein Hauptknopf. Seitenknöpfe gehören in den Seitenkopf, 
 <div class="bh-form-actions">…</div>
 ```
 
-Feldrahmen immer aus `--bh-input-border`, nie aus `--bh-border`, sonst ist nicht zu erkennen, wo man schreiben kann. Auf dem Handy Felder mit 16 px, damit iOS beim Fokus nicht zoomt.
+Feldrahmen immer aus `--bh-input-border`, nie aus `--bh-border`, sonst ist nicht zu erkennen, wo man schreiben kann. Der Rahmen hat mindestens 3:1 Kontrast zur Fläche (Matti 21.12.2026: weiße Felder auf Weiß brauchen einen klaren Rahmen). Das Seitenpanel rechts ist grau (`--bh-panel-bg`), damit weiße Felder und Boxen sich abheben; Felder und Boxen darin bleiben `--bh-surface`. Auf dem Handy Felder mit 16 px, damit iOS beim Fokus nicht zoomt.
 
 ### Dropdowns
 

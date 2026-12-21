@@ -10,7 +10,7 @@
 var BHSideDrawerModul = (typeof window !== 'undefined' && window.BHSideDrawer) ? window.BHSideDrawer : (() => {
   const CSS = `
 .bh-sd-panel { position: fixed; top: var(--bh-sd-top); right: 0; bottom: 0; z-index: 800; width: min(var(--bh-sd-width), 100%); box-sizing: border-box;
-  display: flex; flex-direction: column; background: var(--bh-surface); border-left: 1px solid var(--bh-border); box-shadow: -12px 0 32px rgba(15, 23, 42, .12); }
+  display: flex; flex-direction: column; background: var(--bh-panel-bg, var(--bh-surface)); border-left: 1px solid var(--bh-border); box-shadow: -12px 0 32px rgba(15, 23, 42, .12); }
 @media (min-width: 1100px) { body.bh-sd-open #bhs-main { padding-right: min(var(--bh-sd-width), 60vw); } }
 .bh-sd-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px 22px; border-bottom: 1px solid var(--bh-border); }
 .bh-sd-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; color: var(--bh-text); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }

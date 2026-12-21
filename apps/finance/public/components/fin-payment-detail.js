@@ -50,13 +50,12 @@ window.FinPaymentDetail = (() => {
 
   function statusBlock(p) {
     if (p.status === 'paid') {
-      const from = p.paid_from ? ` von ${esc(p.paid_from)}${p.paid_from_scope ? ` (${esc(p.paid_from_scope)})` : ''}` : '';
+      const from = p.tx_id && p.paid_from ? ` von ${esc(p.paid_from)}` : ''; // chosen account: in the Bezahlkonto field
       const proof = p.tx_id ? `<p class="fin-hint">Im Konto erkannt: <a href="${BASE}/transactions/${Number(p.tx_id)}">Buchung ansehen</a></p>` : '';
       return `<div class="fin-pay-state is-paid" role="status">Bezahlt am ${esc(date(p.paid_on))}${from}</div>${proof}<div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="open">Wieder offen</button></div>`;
     }
     if (p.status === 'cancelled') return '<div class="fin-pay-state" role="status">Wird nicht bezahlt</div><div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="open">Wieder offen</button></div>';
     return `<p class="fin-hint">Sobald die Überweisung im Konto auftaucht, wird sie hier von selbst als bezahlt markiert.</p>
-      <div class="fin-pay-field"><span class="bh-label" id="fin-pay-from-l">Bezahlt von (Konto)</span><div id="fin-pay-from" aria-labelledby="fin-pay-from-l"></div></div>
       <div class="fin-pay-paid"><label class="bh-label" for="fin-pay-on">Bezahlt am</label><input id="fin-pay-on" class="bh-input" type="date" value="${today()}">
       <button type="button" class="bh-btn bh-btn-primary" data-status="paid">Als bezahlt markieren</button></div>
       <div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="cancelled">Nicht zahlen</button><button type="button" class="bh-btn" data-delete>Löschen</button></div>`;
@@ -71,10 +70,12 @@ window.FinPaymentDetail = (() => {
   }
 
   const top = (p) => `${warning(p)}${qrBlock(p)}${sourceLine(p)}${p.unit_key ? `<p class="fin-hint">Immobilie: ${esc(p.unit_key)}</p>` : ''}`;
+  // Bezahlkonto: always visible and saved at once, green when chosen (default: private main account, property account for a flat)
+  const accountField = (p) => `<div class="fin-pay-field fin-pay-account${p.paid_from ? ' is-set' : ''}" data-account><span class="bh-label" id="fin-pay-from-l">Bezahlkonto</span><div id="fin-pay-from" aria-labelledby="fin-pay-from-l"></div></div>`;
   // Work first when something is missing: the fields come right under the warning, paying comes after.
   const body = (p, claimsFirst) => (claimsFirst && p.claims
-    ? `${FinClaimBlock.html(p)}<div class="fin-pay-top" data-top>${top(p)}</div>${statusBlock(p)}${form(p)}` // opened from Krankenkasse: handing in comes first
-    : `<div class="fin-pay-top" data-top>${top(p)}</div>${needsWork(p) ? `${form(p)}${statusBlock(p)}` : `${statusBlock(p)}`}${FinClaimBlock.html(p)}${needsWork(p) ? '' : form(p)}`);
+    ? `${FinClaimBlock.html(p)}<div class="fin-pay-top" data-top>${top(p)}</div>${accountField(p)}${statusBlock(p)}${form(p)}` // opened from Krankenkasse: handing in comes first
+    : `<div class="fin-pay-top" data-top>${top(p)}</div>${needsWork(p) ? `${form(p)}${accountField(p)}${statusBlock(p)}` : `${accountField(p)}${statusBlock(p)}`}${FinClaimBlock.html(p)}${needsWork(p) ? '' : form(p)}`);
 
   function bindCopies(panel) {
     panel.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
@@ -96,10 +97,12 @@ window.FinPaymentDetail = (() => {
       prev: i > 0 ? () => onOpen(list[i - 1].id) : null, next: i >= 0 && i < list.length - 1 ? () => onOpen(list[i + 1].id) : null };
     if (BHSideDrawer.isOpen()) BHSideDrawer.update(o); else BHSideDrawer.open(o);
     const panel = document.querySelector('.bh-sd-panel');
-    let from = '';
     const pick = panel.querySelector('#fin-pay-from');
-    if (pick) accounts().then((list) => (!list.length ? pick.closest('.fin-pay-field').remove() : BHSelectCore.create(pick, { label: 'Bezahlt von', placeholder: 'Konto wählen (optional)', searchable: list.length > 8, value: '',
-      options: [{ value: '', label: 'Nicht angeben' }, ...list.map((a) => ({ value: a.name, label: `${a.name} (${a.scopeLabel})` }))], onChange: (v) => { from = v; } }))).catch(() => { pick.closest('.fin-pay-field').remove(); });
+    if (pick) accounts().then((list) => (!list.length ? pick.closest('.fin-pay-field').remove() : BHSelectCore.create(pick, { label: 'Bezahlkonto', placeholder: 'Konto wählen', searchable: list.length > 8, value: p.paid_from || '',
+      options: list.map((a) => ({ value: a.name, label: a.name, hint: a.scopeLabel })),
+      onChange: async (v) => {
+        try { Object.assign(p, await Fin.api('PATCH', `/payments/${p.id}`, { paid_from: v })); panel.querySelector('[data-account]').classList.toggle('is-set', !!v); Toast.success('Bezahlkonto gespeichert'); onChange(); } catch (e) { Toast.error(e.message); }
+      } }))).catch(() => { pick.closest('.fin-pay-field').remove(); });
     const again = async (next) => { await onChange(); open(next, { list, onChange, onClose, onOpen, claimsFirst }); };
     panel.querySelectorAll('[data-field]').forEach((input) => input.addEventListener('change', async () => {
       const k = input.dataset.field; let v = input.value.trim();
@@ -115,7 +118,7 @@ window.FinPaymentDetail = (() => {
     }));
     panel.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', async () => {
       try {
-        const next = await Fin.api('POST', `/payments/${p.id}/status`, { status: b.dataset.status, on: panel.querySelector('#fin-pay-on')?.value, from: from || undefined });
+        const next = await Fin.api('POST', `/payments/${p.id}/status`, { status: b.dataset.status, on: panel.querySelector('#fin-pay-on')?.value });
         Toast.success(next.status === 'paid' ? `Als bezahlt markiert (${date(next.paid_on)})` : next.status === 'cancelled' ? 'Wird nicht bezahlt' : 'Wieder offen'); await again(next);
       } catch (e) { Toast.error(e.message); }
     }));

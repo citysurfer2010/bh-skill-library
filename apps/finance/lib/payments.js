@@ -33,6 +33,11 @@ function fields(input, partial) {
     if (u && !getDb().prepare('SELECT 1 FROM estate_units WHERE unit_key = ?').get(u)) throw fail('Wohnung unbekannt');
     out.unit_key = u || null;
   }
+  if (input.paid_from !== undefined) { // Bezahlkonto, one of the bank accounts
+    const a = String(input.paid_from || '');
+    if (a && !require('./pay-account').exists(a)) throw fail('Konto unbekannt');
+    out.paid_from = a || null;
+  }
   if (input.kind !== undefined) {
     const k = String(input.kind || '');
     if (k && !require('./invoice-kinds').exists(k)) throw fail('Art unbekannt');
@@ -83,6 +88,7 @@ function create(input, by, file) {
   const dup = duplicateOf(base);
   if (dup) return { id: dup, duplicate: true };
   const stored = file ? saveFile(file.buffer, file.name, file.mime) : {};
+  if (!base.paid_from) base.paid_from = require('./pay-account').defaultFor(base);
   const all = { ...base, ...stored, created_by: String(by), created_at: nowIso(), updated_at: nowIso() };
   const keys = Object.keys(all);
   const info = getDb().prepare(`INSERT INTO payments (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => all[k]));
@@ -92,6 +98,7 @@ function create(input, by, file) {
 }
 
 function list(status) {
+  require('./pay-account').fill();
   require('./payment-match').matchBank(); // cheap: only open orders with an amount, one indexed query each
   const s = STATUS.includes(status) ? status : 'open';
   const order = s === 'paid' ? 'paid_on DESC, id DESC' : "coalesce(due_on, '9999') ASC, id DESC";
@@ -114,6 +121,11 @@ function update(id, input) {
     const before = get(id); const { purpose } = require('./payment-extract');
     if (before) { const base = before.person ? String(before.reference || '').replace(`, ${before.person}`, '').replace(before.person, '').trim() : before.reference; f.reference = purpose(base, f.person); }
   }
+  // a new flat brings its property account, unless the account is chosen in the same step or was changed by hand before
+  if ('unit_key' in f && !('paid_from' in f)) {
+    const before = get(id); const pa = require('./pay-account');
+    if (before && (!before.paid_from || before.paid_from === pa.defaultFor(before))) f.paid_from = pa.defaultFor({ unit_key: f.unit_key });
+  }
   const keys = Object.keys(f); if (!keys.length) return !!get(id);
   const ok = getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;
   if (ok && 'kind' in f) require('./claims').sync(id);
@@ -125,9 +137,10 @@ function setStatus(id, status, { on, by, from } = {}) {
   if (!STATUS.includes(status)) throw fail('Unbekannter Status');
   const day = status === 'paid' ? (on || new Date().toISOString().slice(0, 10)) : null;
   if (day && !DATE.test(day)) throw fail('Datum im Format JJJJ-MM-TT');
-  const account = day && from ? getDb().prepare('SELECT name FROM accounts WHERE name = ?').get(String(from))?.name : null;
-  if (day && from && !account) throw fail('Konto unbekannt');
-  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, paid_from = ?, tx_id = NULL, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, account, nowIso(), Number(id)).changes > 0;
+  const account = from ? getDb().prepare('SELECT name FROM accounts WHERE name = ?').get(String(from))?.name : null;
+  if (from && !account) throw fail('Konto unbekannt');
+  // the Bezahlkonto stays when nothing new is given (also when the order is opened again)
+  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, paid_from = coalesce(?, paid_from), tx_id = NULL, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, account, nowIso(), Number(id)).changes > 0;
 }
 
 function remove(id) {

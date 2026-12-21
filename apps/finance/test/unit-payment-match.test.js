@@ -54,12 +54,12 @@ test('other signs: invoice number in the text or the payee name; two candidates 
   assert.equal(payments.get(noSign).status, 'open', 'amount alone is not enough');
 });
 
-test('by hand: the account it was paid from; unknown accounts refused; reopening clears it', () => {
+test('by hand: the account it was paid from; unknown accounts refused; reopening keeps the Bezahlkonto (Matti 21.12.2026)', () => {
   const id = order({ amount_cents: 777, invoice_no: 'H-1' });
   payments.setStatus(id, 'paid', { on: '2026-12-21', by: 'erika@beispiel.de', from: 'Giro Holding' });
   assert.equal(payments.get(id).paid_from, 'Giro Holding');
   assert.throws(() => payments.setStatus(id, 'paid', { on: '2026-12-21', from: 'Gibt es nicht' }), /Konto unbekannt/);
-  payments.setStatus(id, 'open'); assert.equal(payments.get(id).paid_from, null);
+  payments.setStatus(id, 'open'); assert.equal(payments.get(id).paid_from, 'Giro Holding');
 });
 
 /** A PDF like a scanner makes it: no text, one grey picture per page. */

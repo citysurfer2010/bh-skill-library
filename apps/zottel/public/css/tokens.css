@@ -37,7 +37,8 @@
   --bh-border: #d6e0f2;
   --bh-border-light: #e7edf8;
   --bh-border-mid: #c2cfe6;
-  --bh-input-border: #b4c3de;
+  --bh-input-border: #7d91b6; /* 21.12.2026: white fields on white need a clear frame (contrast >= 3:1) */
+  --bh-panel-bg: #f0f2f5; /* side panel grey, so white fields and boxes stand out */
   --bh-magic: #6d28d9;
   --bh-magic-bg: #f3effe;
   --bh-danger: #b91c1c;
@@ -92,7 +93,8 @@ html[data-theme="dark"] {
   --bh-border: #27406a;
   --bh-border-light: #1d3357;
   --bh-border-mid: #33507f;
-  --bh-input-border: #3b5a8d;
+  --bh-input-border: #5677ad;
+  --bh-panel-bg: #0b1730;
   --bh-magic: #c4b5fd;
   --bh-magic-bg: #2a2150;
   --bh-danger: #fca5a5;
