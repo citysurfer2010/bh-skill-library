@@ -17,8 +17,8 @@ function flat({ start = '2020-01-01', end = null, draft = false, status = 'compl
   n += 1;
   const property = make('property', { name: `WEG Beispiel ${n}` }).number;
   const building = make('building', { property, street: 'Musterstraße', house_no: String(n), zip: '10115', city: 'Berlin' }).number;
-  const unit = make('unit', { building, unit_no: 'WE 1', kind: 'flat', usage: 'rented' }).number;
-  const agreement = make('agreement', { start_on: start, ...(end ? { end_on: end } : {}), draft, children: {
+  const unit = make('unit', { building, unit_no: 'WE 1', kind: 'flat' }).number;
+  const agreement = make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: start, ...(end ? { end_on: end } : {}), draft, children: {
     agreement_unit: [{ unit, role: 'main' }], agreement_party: [{ role: 'tenant_main', contact_ref: 'C000001', contact_label: 'Erika Mustermann' }],
     term: [{ kind: 'cold_rent', amount_cents: 70000, valid_from: start }, { kind: 'service_advance', amount_cents: advance, valid_from: start }] } }).number;
   make('tax_notice', { unit, annual_cents: 36500, valid_from: '2020-01-01' });
@@ -27,7 +27,7 @@ function flat({ start = '2020-01-01', end = null, draft = false, status = 'compl
   return { property, building, unit, agreement, statement };
 }
 const save = (f, more = {}) => utility.saveDraft(f.agreement, { year: 2025, ...more }, me);
-const release = (p, more = {}) => utility.release(p.statement.number, { version: p.statement.version, confirm_scheduled_prepayments: true, ...more }, me);
+const release = (p, more = {}) => utility.release(p.statement.number, { version: p.statement.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Testfall ohne Heizkosten', ...more }, me);
 const fails = (fn, status, pattern) => assert.throws(fn, (e) => e.status === status && pattern.test(e.message), `${status} ${pattern}`);
 const itemOf = (f) => records.list('cost_item', { cost_statement: f.statement }).items[0];
 

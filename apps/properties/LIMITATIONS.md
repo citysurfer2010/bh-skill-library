@@ -5,8 +5,43 @@
 - Posten werden je Einheit erfasst; die Verteilung eines Gesamtbetrags nach Schlüssel rechnet die App nicht (der Schlüssel ist Angabe).
 - Stammdatenlisten (Kostenarten, Einheitenarten, Rollen, Vertragsarten) sind fest und haben keine Einstellungsseite.
 - Die Ansicht Archiv zeigt je Objekt bis zu 200 Einträge: Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträge, Konten. Alles andere (z. B. Mietpositionen) nur über die Schnittstelle.
-- Gradtage gelten nur für Heizung; die Methode „Zwischenablesung“ ersetzt Heizung und Warmwasser gemeinsam, ein getrennter Ablesewert fürs Warmwasser ist nicht vorgesehen.
+- Gradtage gelten nur für Heizung. Der Kaltwasser-Ablesewert ersetzt Wasser und Entwässerung gemeinsam (auch Niederschlagswasser, wenn es als Entwässerung erfasst ist).
+- Pauschale und Inklusivmiete werden weder in der Vorschau noch in der Jahresliste nachberechnet; gespeicherte Abrechnungen bleiben sichtbar.
+- Zählerstände fließen nicht in die Nebenkosten-Rechnung ein; die Ablesewerte dort sind Beträge. Kein Haupt- und Unterzähler.
+- Der nächste Erhöhungstermin prüft weder Kappungsgrenze noch die Sperrfrist bei Staffel.
+- Der Vorschlag zum Nebenkosten-Einbehalt nutzt nur Abrechnungen desselben Mietverhältnisses.
+- Die Kautionsabrechnung hält den Stand beim Anlegen fest, nicht rückwirkend zum eingetragenen Datum.
 - Rundung je Position: Teilen sich zwei Mieter ein Jahr und fällt ein Betrag genau auf einen halben Cent, können beide Anteile zusammen 1 Cent über dem Posten liegen.
-- Ohne Hausgeldabrechnung ist die Freigabe nicht gesperrt, es gibt nur den Hinweis.
-- Verweise (`link`) zeigt die Oberfläche nur an der Einheit; an Liegenschaft und Mietverhältnis gibt es sie über die Schnittstelle.
+- Ohne Hausgeldabrechnung keine Freigabe bei Wohnung und Gewerbe. Fehlende umlagefähige Posten oder Heizkosten sperren dort ebenfalls (mit Grund übergehbar); bei Stellplatz und Keller wird das nicht geprüft.
+- Heizkosten aus zwei Quellen: es zählt genau eine für alle drei Arten (Heizung, Warmwasser, Sammelposten); sich ergänzende Posten beider Quellen müssen in einer erfasst werden.
+- Rückwirkende Differenz: gerechnet gegen die Daueraufträge, nicht gegen die Buchungen; ohne Auftrag gilt bis zum Beschluss der alte Betrag als bezahlt. Nach „Erledigt am“ werden ältere Beschlüsse nicht erneut gerechnet; ein späterer Beschluss über dieselben Monate zählt die Einmalzahlung nicht mit.
+- Das Ende des eigenen Auftragskontos wird drei Monate vorher gemeldet.
+- Ein WEG-Konto gilt als benutzt, wenn es bestätigt ist, referenziert wird, ein Hausgeldvertrag der WEG Zahlweise oder Zahlkonto nennt oder ein Auftrag dafür läuft.
 - Vorgänge und Dokumente erscheinen nur bei abgeglichener Finanz-Kennung.
+- Die Liste „Nebenkosten je Jahr“ rechnet jede offene Zeile bei jedem Aufruf neu.
+- Hausgeld und Grundsteuer sind eigene Objekte und stehen nicht in der Vertragsliste.
+- Ein Konto, das als Zahlkonto eingetragen ist, lässt sich erst nach Ändern oder Archivieren dieser Einträge archivieren.
+- Die Kautionsbewegungen buchen nichts in Finanzen; `payment_ref` ist nur ein Vermerk.
+- Ein Konto oder eine Kaution mit Bewegungen, die nicht storniert sind, lässt sich nicht archivieren (Konto schließen: „gültig bis“).
+- Verweise (`link`) zeigt die Oberfläche an Einheit und Mietverhältnis, an der Liegenschaft nur über die Schnittstelle.
+- Laufender Bestand und Buchungsreihenfolge der Kaution folgen dem Buchungsdatum; eine Stornobuchung trägt das Datum des Stornos.
+- Kontakte und Dokumente stehen als Nummer oder Name da, ohne Sprung in die Nachbar-App.
+- Unter 1100 px und neben dem offenen Seitenpanel zeigt eine Liste eine Spalte; sortiert wird dann nur nach ihr, am Handy gar nicht (keine Kopfzeile).
+- „Aus Finanzen übernehmen“ zählt nur, was die Vorschlagsliste liefert, beim Öffnen der App.
+- Der Umstieg auf 26.12.2 gelingt nur ohne alte Kautionsangaben am Mietverhältnis; sie werden nicht übernommen. Zurück auf 26.12.1 geht nur mit einer Sicherung der Datenbank von vorher.
+- Zeitliche Reihenfolge der Kaution: geprüft werden die wirksamen Buchungen; ein storniertes Paar zählt auch für die Zeit zwischen Buchung und Stornodatum nicht.
+- „Nebenkosten je Jahr“: ein offener Teil des Jahres wird als eigener Zeitraum geprüft; Hausgeldabrechnungen des ganzen Jahres zählen dafür nicht.
+
+## Stand Version 5
+
+- An BH Versand geht das freigegebene Brief-PDF (höchstens 4 MB mit Anlagen). BH Immobilien legt nichts selbst im DMS ab: BH Versand legt den verschickten Brief selbst ab.
+- Storno und Übergabe des Nachfolgers verwerfen die noch nicht versendete Sendung der früheren Fassung. Ist sie schon (vielleicht) versendet oder BH Versand nicht erreichbar, steht eine Meldung da („Achtung: …“); sie ist dann in BH Versand zu prüfen. Ein Nachfolger, der nie übergeben wird und ohne Storno entstand, lässt die alte Sendung bis dahin stehen.
+- Brief-Freigabe: Sie verlangt den Stand der Prüfung. Beginn, Ende und Art der Vereinbarung werden gegen den Stand bei der Freigabe der Abrechnung geprüft (Verlauf); andere Änderungen am Mietverhältnis fallen dabei nicht auf.
+- Ausgezogene Mieter: Ohne neue Anschrift geht der Brief nur bei festgelegtem Versandweg E-Mail raus; dann steht die Wohnung im Anschriftfeld.
+- Reparaturen um den Jahreswechsel: BH Vorgänge wird mit genau dem Abrechnungszeitraum nach dem Rechnungsdatum gefragt. Eine im Zeitraum ausgeführte, erst danach berechnete Arbeit fehlt, solange BH Vorgänge den Ausführungstag nicht nennt.
+- `GET /api/external/bookings` liefert nur Konten, die BH Finanzen selbst von der Bank abruft (CSV-Konten haben keine IBAN: „konnte nicht geprüft werden“).
+- BH Vorgänge nennt `work_kind`, `frequent_use`, `location` und den Ausführungstag (`done_on`) noch nicht: keine Reparatur ist „klar abrechenbar“, als Tag gilt das Rechnungsdatum.
+- Ist BH Vorgänge bei der Freigabe nicht erreichbar, werden übernommene Reparaturen nur mit Warnung, ohne Abgleich des Betrags, abgerechnet.
+- Sonderumlagen erscheinen nicht in den laufenden Zahlungen. Der Versandweg kommt vom Mietverhältnis und lässt sich in BH Versand ändern.
+- Die Oberfläche zeigt die neuen Ansichten und Schritte noch nicht vollständig.
+- Abrechnungsbrief: Inhalte außerhalb des sichtbaren Seitenbereichs oder auf ausgeblendeten Ebenen eines Anhangs lassen sich nicht entfernen; dafür die geschwärzte Fassung neu drucken und als eigenes Dokument ablegen. Schrift: Liberation Sans. Zusammenfassung ohne Trennung in Betriebs- und Heizkosten: dafür fehlt an der gespeicherten Zeile ein Feld für die Seite (`utility_line.side`: operating oder heating).

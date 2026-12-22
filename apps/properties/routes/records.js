@@ -1,7 +1,7 @@
 'use strict';
 /** The routes of routes/table.js with their guard: the same logic for the page and for apps and tools. */
 const express = require('express');
-const { ROUTES } = require('./table');
+const { ROUTES, PERSON_ROUTES } = require('./table');
 const { sendError } = require('../lib/error-page');
 const { callerOf } = require('../lib/app-caller');
 const { requireRole } = require('../lib/auth');
@@ -16,25 +16,26 @@ function sameOrigin(req, res, next) {
   return sendError(req, res, { status: 403, message: 'Falsche Herkunft' });
 }
 
-const CREATES = new Set(['create', 'take_over']);
+const CREATES = new Set(['create', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse']);
 const wrap = (handler, userOf, creates = false) => async (req, res, next) => {
   try {
     const out = await handler(req, userOf(req));
     res.status(creates && !out.duplicate ? 201 : 200).json(out);
   } catch (e) {
     if (!e.status) return next(e);
-    res.status(e.status).json({ error: e.message, ...(e.code ? { code: e.code } : {}) });
+    res.status(e.status).json({ error: e.message, ...(e.code ? { code: e.code } : {}), ...(e.field ? { field: e.field } : {}) });
   }
 };
 
-function mount(router, guards, userOf) {
-  for (const [method, path, tool, handler] of ROUTES) router[method](path, ...guards, wrap(handler, userOf, CREATES.has(tool)));
+function mount(router, guards, userOf, routes = ROUTES) {
+  for (const [method, path, tool, handler] of routes) router[method](path, ...guards, wrap(handler, userOf, CREATES.has(tool)));
   return router;
 }
 
 /** For the page: signed in admins. */
 function buildRouter() {
-  return mount(express.Router(), [admin, sameOrigin], (req) => ({ email: req.user.email, role: 'admin', via: 'web' }));
+  const r = mount(express.Router(), [admin, sameOrigin], (req) => ({ email: req.user.email, role: 'admin', via: 'web' }), [...ROUTES, ...PERSON_ROUTES]);
+  return require('./letter-routes').mountFiles(r, [admin, sameOrigin]);
 }
 
 /** For apps and tools: the act-as secret only. */

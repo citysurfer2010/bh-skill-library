@@ -24,7 +24,7 @@ window.CaseFields = (() => {
     el.dataset.k = spec.key;
     el.className = `bh-field${spec.half ? ' cs-half' : ''}`;
     if (spec.type === 'check') {
-      el.innerHTML = '<label class="cs-check"><input type="checkbox" data-private> <span></span></label>';
+      el.innerHTML = `<label class="cs-check"><input type="checkbox" data-private> <span></span></label>${spec.hint ? `<small class="cs-muted">${esc(spec.hint)}</small>` : ''}`;
       part.input = el.querySelector('input');
       part.input.addEventListener('change', () => part.spec.save(part.input.checked));
     } else if (spec.type === 'result') {
@@ -33,8 +33,9 @@ window.CaseFields = (() => {
     } else if (spec.type === 'pick' || spec.type === 'contact') {
       el.innerHTML = `${label(spec, 'span')}<div data-pick="${esc(spec.key)}"></div>`;
       const host = el.lastElementChild;
-      if (spec.type === 'pick') part.select = BHSelectCore.create(host, { value: spec.value, label: spec.label, placeholder: 'Wählen', options: spec.options, onChange: (v) => { part.select.update({ value: v }); part.spec.save(v); } });
+      if (spec.type === 'pick') part.select = BHSelectCore.create(host, { value: spec.value, label: spec.label, placeholder: 'Wählen', options: spec.options, onCreate: spec.create, onChange: (v) => { part.select.update({ value: v }); part.spec.save(v); } });
       else part.picker = CasePicker.mount(host, { kind: 'contact', label: spec.label, value: spec.value?.ref, currentLabel: spec.value?.label, none: 'Keine Angabe', onPick: (item) => part.spec.save(item ? { ref: item.ref, label: item.label } : '') });
+      if (spec.company) part.company = CaseCompany.mount(el, (value) => part.spec.save(value));
     } else {
       el.innerHTML = `${label(spec)}${spec.type === 'area' ? `<textarea id="cs-f-${esc(spec.key)}" class="bh-input cs-area" rows="4"></textarea>` : `<input id="cs-f-${esc(spec.key)}" class="bh-input" autocomplete="off" ${spec.attrs || ''}>`}`;
       part.input = el.lastElementChild;
@@ -60,7 +61,7 @@ window.CaseFields = (() => {
     if (title && title.textContent !== spec.label) title.textContent = spec.label;
     if (spec.type === 'check') { el.querySelector('span').textContent = spec.label; part.input.checked = !!spec.value; } else if (spec.type === 'result') el.lastElementChild.textContent = spec.value;
     else if (part.select) part.select.update({ value: spec.value, options: spec.options });
-    else if (part.picker) part.picker.set(spec.value?.ref || '', spec.value?.label);
+    else if (part.picker) { part.picker.set(spec.value?.ref || '', spec.value?.label); part.company?.show(spec.value?.ref || ''); }
     else {
       const value = spec.value || '';
       // untouched, or exactly what was sent: show what the server made of it

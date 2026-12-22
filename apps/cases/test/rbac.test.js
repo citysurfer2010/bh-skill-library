@@ -13,10 +13,10 @@ const SECRET = 'testschluessel-'.padEnd(48, 'x');
 process.env.DATA_DIR = tmpDir();
 process.env.BH_ACT_AS_FILE = path.join(process.env.DATA_DIR, 'act-as');
 fs.writeFileSync(process.env.BH_ACT_AS_FILE, SECRET);
-const { ROUTES } = require('../routes/table');
+const { ROUTES, PERSON } = require('../routes/table');
 
 const PAGES = ['/', '/board', '/list', '/mine', '/c/V000001', '/settings', '/app.html'];
-const API = [['GET', '/api/me'], ['PUT', '/api/case-types/other'], ...ROUTES.map(([m, p]) => [m.toUpperCase(), `/api${p.replace(':ref', 'V000001')}`])];
+const API = [['GET', '/api/me'], ['PUT', '/api/case-types/other'], ...[...ROUTES, ...PERSON].map(([m, p]) => [m.toUpperCase(), `/api${p.replace(':ref', 'V000001').replace(/:(id|sub)/, '1').replace(':key', 'other').replace(':contact', 'C000001')}`])];
 const admin = { as: 'a@beispiel.de', role: 'admin' };
 const other = { as: 'b@beispiel.de', role: 'admin' };
 const user = { as: 'u@beispiel.de', role: 'user' };
@@ -45,14 +45,14 @@ test('Privater Vorgang: für andere Admins nicht da, weder in der Liste noch ein
   const list = await (await t.call('/api/cases', other)).json();
   assert.ok(!list.items.some((c) => c.number === secretCase.number));
   for (const [method, , tool] of ROUTES.filter(([, p]) => p.includes(':ref'))) {
-    const url = `/api/cases/${secretCase.number}${{ createSub: '/subcases', comment: '/comments', document: '/documents', link: '/links', unlink: '/links' }[tool] || ''}`;
-    assert.equal((await t.call(url, { method: method.toUpperCase(), ...other, body: method === 'get' ? undefined : { title: 'x', version: 1, text: 'x', item: 'x', kind: 'url' } })).status, 404, tool);
+    const url = `/api${ROUTES.find((r) => r[2] === tool)[1].replace(':ref', secretCase.number).replace(':id', '1')}`;
+    assert.equal((await t.call(url, { method: method.toUpperCase(), ...other, body: method === 'get' ? undefined : { title: 'x', version: 1, text: 'x', item: 'x', kind: 'url', type: 'tax', description: 'x', amount_cents: 1 } })).status, 404, tool);
   }
 });
 
 test('außen: ohne Schlüssel 401, Rolle user 403, für jede Route', async () => {
   for (const [method, p] of ROUTES) {
-    const url = `/api/external${p.replace(':ref', secretCase.number)}`;
+    const url = `/api/external${p.replace(':ref', secretCase.number).replace(/:(id|sub)/, '1').replace(':key', 'other').replace(':contact', 'C000001')}`;
     const m = method.toUpperCase();
     assert.equal((await t.call(url, { method: m, headers: { 'x-user-email': 'a@beispiel.de', 'x-user-role': 'admin' } })).status, 401, url);
     assert.equal((await t.call(url, { method: m, headers: { 'x-act-as-secret': SECRET, 'x-act-as-email': 'u@beispiel.de', 'x-act-as-role': 'user' } })).status, 403, url);

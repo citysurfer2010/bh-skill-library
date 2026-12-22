@@ -7,6 +7,7 @@ const base = tool('list', 'GET', '/cases', 'Cases on the board, short form, at m
   who: oneOf(['me', 'zottel', 'agent', 'person', 'external']),
   due: oneOf(['overdue', 'week']),
   type: str('type key'),
+  subtype: str('type:subtype'),
   unit: str('flat key'),
   top: oneOf(['1'], 'main cases only'),
   phase: str('open,in_progress,waiting,done,cancelled'),

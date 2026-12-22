@@ -2,7 +2,7 @@
 /** The case number in the subject, ways chosen by hand when a draft is created, and the small interface for other apps. Fakes only. */
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { setup, teardown, web, app, make, review, run, get, sent, reset, PERSON } = require('./fixture');
+const { fx, SECRET, setup, teardown, web, app, make, review, run, get, sent, reset, PERSON } = require('./fixture');
 const rules = require('../lib/rules');
 
 before(setup); after(teardown); beforeEach(reset);
@@ -54,4 +54,16 @@ test('Entwurf aus einer anderen App: Empfänger, Betreff, Text, Vorgang, ohne An
   assert.deepEqual([r.data.title, r.data.subject, r.data.status, r.data.recipients[0].email], ['Rückfrage', 'Rückfrage [V000001]', 'Entwurf', 'erika@beispiel.de']);
   const again = await app('/shipments', 'POST', body);
   assert.deepEqual([again.data.number, again.data.duplicate], [r.data.number, true]);
+});
+
+// regression: a second admin handing the same statement over made a second shipment of the same letter
+test('Kennung aus BH Immobilien gilt für alle Admins, andere Kennungen je Person', async () => {
+  const other = { 'x-act-as-secret': SECRET, 'x-act-as-email': 'zweite@beispiel.de', 'x-act-as-role': 'admin' };
+  const as = async (body) => (await fx.t.call('/api/external/shipments', { method: 'POST', body, headers: other })).json();
+  const body = (key) => ({ subject: 'Abrechnung', body: 'Guten Tag', external_key: key, recipients: [{ contact: 'C000001' }] });
+  const statement = (await app('/shipments', 'POST', body('properties:NK-0001'))).data;
+  const again = await as(body('properties:NK-0001'));
+  assert.deepEqual([again.number, again.duplicate], [statement.number, true]);
+  const mine = (await app('/shipments', 'POST', body('cases:V000001:9'))).data;
+  assert.notEqual((await as(body('cases:V000001:9'))).number, mine.number);
 });

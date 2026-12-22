@@ -9,6 +9,7 @@ Eine Quelle für privat gehaltene, vermietete Wohnungen statt einer Tabelle, und
 - Struktur nach `docs/DATA_MODEL.md`: eigene Objekte, echte Fremdschlüssel, Sperren in der Datenbank, jede Angabe einmal.
 - Nur Admins. Andere Rollen bekommen 403, Seiten wie Daten.
 - Archivieren statt Löschen.
+- Die Kaution ist ein eigenes Objekt: Soll an der Kaution, Ist und Bestand nur aus Bewegungen, Bewegungen nur per Gegenbuchung korrigierbar.
 - Die Nebenkosten-Vorschau rechnet nur. Kein Brief, kein Versand.
 - Ein neuer Stand (Miete, Hausgeld, Grundsteuer) beendet den offenen davor am Vortag; andere Überschneidungen werden abgelehnt.
 - Finanzen bleibt unverändert; Übernahme nur nach Bestätigung mit fester Kennung.
@@ -16,3 +17,12 @@ Eine Quelle für privat gehaltene, vermietete Wohnungen statt einer Tabelle, und
 ## Nachbarn
 
 Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und Firmen), DMS (Dokumente), Vorgänge (offene Vorgänge), MCP-Gateway über den Skill `bh-properties`.
+
+## Änderungen
+
+- 26.12.2, Prüfung der Fachlogik: strengere Freigabe (fehlende Posten, Vorauszahlung, zwei Heizquellen), Versand nur der gültigen Fassung, eine Zahl für rückwirkende Beschlüsse, gemeinsamer Buchungsabgleich, Schutz der WEG-IBAN.
+- 26.12.2, Kosten, Verträge, Konten: Pauschale und Inklusivmiete werden nie nachberechnet; keine Freigabe ohne Hausgeldabrechnung; Gesamtkosten und Schlüssel je Posten. Versand, Zugang und Übergabe an BH Versand. Kleinreparaturen aus BH Vorgänge. Hausgeld als Vertrag mit beschlossenen Fassungen, WEG-Konto zum Stichtag, Daueraufträge und laufende Zahlungen. Entfallen: contract.allocatable, Kontozwecke Hausgeld/Rücklage, Kontoart Rücklage.
+- 26.12.2: Listenansichten je Objekt mit Zählern (`/api/lists/<liste>`), ein Datensatz mit allem Verwandten (`/api/dossiers/<objekt>/<nummer>`), neue Felder an Mietverhältnis, Vertrag, Hausgeld, Grundsteuer, Konto, Einheit und Gebäude, Kaution als eigenes Objekt mit Bewegungen und Einbehalten (ersetzt die Kautionsfelder am Mietverhältnis), berechnete Werte (Gesamtmiete, Vermieter, Konten, Vertragsstatus), Schwere der Nebenkosten-Hinweise, Grundsteuer-Lücke nur noch wo sie erwartet wird. Nach der Prüfung: Sperren der Kaution auch in zeitlicher Folge, Status „Aufzufüllen“, Bürgschaft in Anspruch nehmen, Frist je Abrechnungszeitraum, „Kündigung am“ am Vertrag, keine Übernahme alter Kautionsangaben. 
+- 26.12.2, Miete, Kaution, Objekt: Nebenkosten-Vereinbarung als Pflicht, Mietanpassung und nächster Erhöhungstermin, Positionen je Einheit und Mietminderung; Nachforderung nur aus festgestellten Einbehalten, Kautionsabrechnung als eigener Datensatz, Vorschlag für den Nebenkosten-Einbehalt; Zähler und Zählerstände; Ablesewerte getrennt für Heizung, Warmwasser, Kaltwasser; Rechtsform von Stellplatz und Keller, Grundbuch in drei Feldern, weitere Gebäudeangaben. Entfallen: Rollen Versorger und Bürge, Verweis-Art Kontakt, Ordner-Adresse am Gebäude, Nutzung „Vermietet“.
+- 26.12.2, Oberfläche: je Objekt eine Liste mit Ansichten als Auswahl mit Zählern (ein Griff; Ansicht, Suche und Jahr stehen in der Adresse), je Datensatz eine eigene Adresse mit demselben Aufbau (Kopf, Details, Verwandt, Nebenkosten, Verlauf) und Verweisen in beide Richtungen. Kautionen werden dort gebucht und storniert. Am Handy führt „Zurück“ den Weg zurück, am Desktop schließt das Panel zur Liste. „Aus Finanzen übernehmen“ zeigt einen Zähler nur, wenn etwas offen ist. Die früheren Reiter der Einheit und die Filter der Einheitenliste entfallen; alte Adressen öffnen den passenden Reiter.
+- 26.12.1: erste Fassung.

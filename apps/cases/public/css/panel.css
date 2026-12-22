@@ -31,3 +31,57 @@ textarea.cs-area { height: auto; min-height: 80px; padding: 8px 12px; line-heigh
 .cs-more[open] { display: grid; gap: 10px; }
 .bh-modal { overflow-y: auto; }
 @media (max-width: 420px) { .cs-fields > .cs-half { grid-column: 1 / -1; } }
+/* top bar, hints, costs, payment */
+.cs-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cs-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); overflow-wrap: anywhere; }
+.cs-notice.is-warn { background: var(--bh-warn-bg); color: var(--bh-warn); }
+.cs-notice > span { flex: 1 1 200px; min-width: 0; }
+.cs-sums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; }
+.cs-sums > .cs-muted { grid-column: 1 / -1; }
+.cs-sums small { display: block; color: var(--bh-muted); font-size: 12px; }
+.cs-sums strong { overflow-wrap: anywhere; }
+.cs-cost { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--bh-border-light); overflow-wrap: anywhere; }
+.cs-cost-head { display: flex; justify-content: space-between; gap: 8px; }
+.cs-cost-head strong { white-space: nowrap; }
+.cs-copy { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--bh-border-light); }
+.cs-copy > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.cs-qr { display: grid; justify-items: center; gap: 4px; }
+/* white behind the code also in the dark theme: scanners need it (the SVG brings its own white) */
+.cs-qr img { width: min(280px, 100%); aspect-ratio: 1; border-radius: var(--bh-radius-sm); }
+.cs-company { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bh-sd-body [data-r="costs"], .bh-sd-body [data-r="payment"] { scroll-margin-top: 8px; }
+@media (max-width: 420px) { .cs-sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+dialog .cs-qr img { width: min(360px, 100%, 70vh); }
+@media (pointer: coarse) { .bh-modal .bh-btn, .bh-modal .bh-input, .bh-sd-body .cs-box .bh-btn, .bh-sd-body .cs-bar .bh-btn, .cs-notice .bh-btn { min-height: 44px; } }
+@media (pointer: coarse) { .bh-modal .bh-modal-actions .bh-btn, .bhs__opt, .bhs__search { min-height: 44px; } }
+/* amount and account, equally large */
+.cs-pay { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cs-pay > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.cs-pay small { color: var(--bh-muted); font-size: 12px; }
+.cs-pay strong { font-size: 18px; line-height: 1.3; }
+.cs-pay.is-warn { padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-warn-bg); }
+.cs-pay.is-warn strong { color: var(--bh-warn); }
+.cs-bank { margin: 0; font-weight: 600; text-align: center; }
+/* phone held sideways: amount and account next to the code, both in view */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cs-qr-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+  dialog .cs-qr-head .cs-qr img { width: 160px; }
+  .cs-qr-hint { display: none; }
+}
+[data-account-choice] .bhs, [data-account-choice] .bhs__btn { width: 100%; }
+.bh-sd-body a { text-decoration: none; }
+/* no underlines, also on hover */
+.bhs-crumbs a:hover { text-decoration: none; }
+/* phone: one left edge (16 px) for head, list and panel */
+@media (max-width: 560px) {
+  .bhs-crumbs, .bhlp-top, .bhlp-toolbar { padding-left: 16px; padding-right: 16px; }
+  .bh-sd-panel .bh-sd-head { padding-left: 16px; padding-right: 16px; }
+}
+/* settings: one box per field, sub type or status */
+.cs-set-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); }
+.cs-set-row .bhs, .cs-set-row .bhs__btn { width: 100%; }
+.cs-set-row [hidden] { display: none; }
+.cs-bar .bh-btn[hidden] { display: none; }
+/* the buttons of a dialog stay in view */
+.bh-modal .bh-modal-actions { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px; background: var(--bh-surface); border-top: 1px solid var(--bh-border); }

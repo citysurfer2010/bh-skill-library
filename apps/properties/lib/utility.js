@@ -2,22 +2,22 @@
 /**
  * Service charge settlement of one agreement and period: preview, draft and release. A released version never changes;
  * a correction is a new version that points at it. Release computes again and takes only what the draft shows.
+ * Repair costs the landlord accepted (lib/repairs.js) are a section of their own after the result, never part of it.
  */
 const { one, run, nowIso } = require('./db');
 const { resolve, only, yes, validDay } = require('./values');
 const { present } = require('./present');
 const records = require('./records');
 const events = require('./events');
-const { calculate } = require('./utility-calc');
-const { gather, addressee, versions, linesOf } = require('./utility-data');
+const { compute, frozen, differs } = require('./utility-compute');
+const { versions, LINE } = require('./utility-data');
 const { addDays, addMonths } = require('./dates');
-const { OBJECTS } = require('./model');
-const { cancelled } = require('./model/schema-sql');
+const repairsOf = require('./repairs');
 const { TEXT_MAX } = require('./model/fields');
 const { fail } = require('./errors');
 
 const STALE = 'Entwurf veraltet, bitte neu speichern';
-const INPUTS = ['year', 'period_from', 'period_to', 'paid_override_cents', 'heating_override_cents', 'heating_method', 'heating_override_co2_deducted', 'correct'];
+const INPUTS = ['year', 'period_from', 'period_to', 'paid_override_cents', 'heating_override_cents', 'hot_water_override_cents', 'cold_water_override_cents', 'heating_method', 'heating_source', 'heating_override_co2_deducted', 'repairs_only', 'correct'];
 
 function periodOf(q) {
   let from = q.period_from; let to = q.period_to;
@@ -29,45 +29,6 @@ function periodOf(q) {
   return { from, to };
 }
 
-const amount = (v, label) => {
-  if (v === undefined || v === null || v === '') return null;
-  const n = Number(v);
-  if (!Number.isSafeInteger(n) || n < 0) throw fail(`${label}: Betrag in ganzen Cent`);
-  return n;
-};
-
-/** Everything computed anew; what the query does not say comes from the stored version `base`. */
-function compute(agreement, period, query, base) {
-  const given = (name) => query[name] !== undefined;
-  const paid = given('paid_override_cents') ? amount(query.paid_override_cents, 'Tatsächlich gezahlt') : base?.paid_override_cents ?? null;
-  const heating = given('heating_override_cents') ? amount(query.heating_override_cents, 'Heizkostenanteil') : base?.heating_override_cents ?? null;
-  const method = given('heating_method') ? query.heating_method || null : base?.heating_method ?? null;
-  if (method && !OBJECTS.utility_statement.fields.heating_method.values[method]) throw fail('Heizkosten-Methode ist reading, degree_days oder days');
-  const without = given('heating_override_co2_deducted') ? yes(query.heating_override_co2_deducted) : !!base?.heating_override_co2_deducted;
-  const data = gather(agreement, period);
-  const result = calculate({ period, agreement: { from: agreement.start_on, to: agreement.end_on }, ...data, paid_override: paid, heating_override: heating, heating_method: method, heating_override_co2_deducted: without });
-  if (data.skipped) result.warnings.push('Hausgeldabrechnungen mit anderem Zeitraum werden nicht mitgerechnet.');
-  if (agreement.draft) result.blockers.push('Das Mietverhältnis ist noch ein Entwurf.');
-  if (one(`SELECT 1 FROM utility_statement s WHERE agreement = ? AND archived_at IS NULL AND period_from <= ? AND period_to >= ? AND NOT (period_from = ? AND period_to = ?) AND NOT ${cancelled('s')}`, agreement.id, period.to, period.from, period.from, period.to)) {
-    result.blockers.push('Es gibt eine Abrechnung mit überschneidendem Zeitraum.');
-  }
-  return { ...result, ...addressee(agreement, period, data.units), paid_override_cents: paid, heating_override_cents: heating, heating_method: method, heating_override_co2_deducted: without };
-}
-
-/** Does the stored draft still say what the calculation says? */
-const SHOWN = ['position', 'kind', 'label', 'base_cents', 'numerator', 'denominator', 'amount_cents', 'way'];
-const picture = (lines, s) => JSON.stringify([lines.map((l) => SHOWN.map((k) => l[k] ?? '')), s.result_cents, s.tenant_names || '', s.address || '', s.heating_method || '']);
-const differs = (fresh, row) => picture(fresh.lines, fresh) !== picture(linesOf(row.id), row);
-
-/** The fixed state of a released version, read from what was stored then. */
-function frozen(row) {
-  const lines = linesOf(row.id);
-  const sum = (kinds) => lines.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + l.amount_cents, 0);
-  return { released: true, lines, costs_cents: sum(['cost', 'heating']), tax_cents: sum(['tax']), co2_cents: -sum(['co2']) || 0, prepayments_cents: -sum(['prepayment']) || 0, result_cents: row.result_cents,
-    tenant_names: row.tenant_names || '', address: row.address || '', heating_method: row.heating_method, warnings: [], blockers: [],
-    cancelled: !!row.cancel_reason, cancel_reason: row.cancel_reason, corrects: row.corrects ? one('SELECT number FROM utility_statement WHERE id = ?', row.corrects).number : null };
-}
-
 const headOf = (agreement, period, list) => ({ agreement: agreement.number, period_from: period.from, period_to: period.to,
   versions: list.map((v) => ({ number: v.number, revision: v.revision, status: v.status, result_cents: v.result_cents, cancelled: !!v.cancel_reason })) });
 
@@ -76,28 +37,32 @@ function fixedVersion(agreement, number) {
   const row = resolve('utility_statement', number);
   if (row.agreement !== agreement.id || row.archived_at || row.status !== 'released') throw fail('Diese freigegebene Fassung gibt es bei diesem Mietverhältnis nicht', 404);
   const period = { from: row.period_from, to: row.period_to };
-  return { ...headOf(agreement, period, versions(agreement.id, period)), ...frozen(row), statement: present('utility_statement', row) };
+  return { ...headOf(agreement, period, versions(agreement.id, period, row.repairs_only)), ...frozen(row), statement: present('utility_statement', row) };
 }
 
-/** query: year | period_from+period_to, the overrides and the method; correct=1 computes a correction; statement=NK-… reads a released version */
-function preview(ref, query = {}) {
+/**
+ * query: year | period_from+period_to, the overrides and the method; repairs_only=1 settles repair costs alone; correct=1 computes a
+ * correction; statement=NK-… reads a released version. repairs: what BH Vorgänge answered (lib/repairs.js), null: not asked.
+ */
+function preview(ref, query = {}, repairs = null) {
   only(query, [...INPUTS, 'statement']);
   const agreement = resolve('agreement', ref);
   if (query.statement) return fixedVersion(agreement, query.statement);
   const period = periodOf(query);
-  const all = versions(agreement.id, period);
+  const repairsOnly = yes(query.repairs_only);
+  const all = versions(agreement.id, period, repairsOnly);
   const latest = all[0];
-  const head = headOf(agreement, period, all);
+  const head = { ...headOf(agreement, period, all), repairs: repairs ? repairsOf.overview(agreement, period, repairs) : null };
   if (latest?.status === 'released' && !yes(query.correct)) return { ...head, ...frozen(latest), statement: present('utility_statement', latest) };
-  const fresh = compute(agreement, period, query, latest);
+  const fresh = compute(agreement, period, { ...query, repairs_only: repairsOnly }, latest, repairs);
   const draft = latest?.status === 'draft' ? latest : null;
   const corrected = draft ? all.find((v) => v.id === draft.corrects) : latest;
   return { ...head, released: false, ...fresh, statement: draft ? present('utility_statement', draft) : null, stale: !!draft && differs(fresh, draft),
     corrects: corrected?.number || null, corrected_result_cents: corrected?.result_cents ?? null };
 }
 
-const COLUMNS = ['paid_override_cents', 'heating_override_cents', 'heating_method', 'heating_override_co2_deducted', 'tenant_names', 'address', 'result_cents'];
-const stored = (p, name) => (name === 'heating_override_co2_deducted' ? Number(p[name]) : p[name]);
+const COLUMNS = ['paid_override_cents', 'heating_override_cents', 'hot_water_override_cents', 'cold_water_override_cents', 'heating_method', 'heating_source', 'heating_override_co2_deducted', 'repairs_only', 'tenant_names', 'address', 'result_cents'];
+const stored = (p, name) => (['heating_override_co2_deducted', 'repairs_only'].includes(name) ? Number(p[name]) : p[name]);
 
 function insertNumbered(table, prefix, row) {
   const keys = Object.keys(row);
@@ -107,17 +72,17 @@ function insertNumbered(table, prefix, row) {
 }
 
 /** Saves (or recomputes) the draft of a period with its lines. A new version of a released one only with correct. */
-function saveDraft(ref, input, actor) {
+function saveDraft(ref, input, actor, repairs = null) {
   only(input, [...INPUTS, 'version']);
   const { version, ...query } = input;
   return records.guarded(() => {
     const agreement = resolve('agreement', ref);
     const period = periodOf(query);
-    const latest = versions(agreement.id, period)[0];
+    const latest = versions(agreement.id, period, yes(query.repairs_only))[0];
     if (latest?.status === 'released' && !yes(query.correct)) throw fail('Die Abrechnung ist freigegeben und bleibt unverändert; für eine Änderung eine Korrektur erstellen', 409);
     const draft = latest?.status === 'draft' ? latest : null;
     if (draft && Number(version) !== draft.version) throw fail('Der Entwurf wurde inzwischen geändert oder version fehlt. Bitte neu laden.', 409, { code: 'version' });
-    const p = preview(ref, query);
+    const p = preview(ref, query, repairs);
     if (p.invalid.length) throw fail(p.invalid.join(' '));
     const at = nowIso(); const by = { updated_by: actor.email, updated_at: at };
     let id = draft?.id;
@@ -128,14 +93,14 @@ function saveDraft(ref, input, actor) {
     }
     events.add('utility_statement', id, actor, { kind: 'calculate', field: 'result_cents', next: p.result_cents });
     run('DELETE FROM utility_line WHERE utility_statement = ?', id);
-    for (const l of p.lines) insertNumbered('utility_line', 'NL', { utility_statement: id, ...Object.fromEntries(SHOWN.map((k) => [k, l[k]])), created_by: actor.email, created_at: at, ...by });
-    return preview(ref, { period_from: period.from, period_to: period.to });
+    for (const l of p.lines) insertNumbered('utility_line', 'NL', { utility_statement: id, ...Object.fromEntries(LINE.map((k) => [k, l[k] ?? null])), created_by: actor.email, created_at: at, ...by });
+    return preview(ref, { period_from: period.from, period_to: period.to, repairs_only: p.repairs_only }, repairs);
   });
 }
 
 /** The draft becomes the fixed state, computed again in the same transaction. Nothing is sent. */
-function release(ref, input, actor) {
-  only(input, ['version', 'confirm_scheduled_prepayments']);
+function release(ref, input, actor, repairs = null) {
+  only(input, ['version', 'confirm_scheduled_prepayments', 'confirm_co2_checked', 'confirm_missing_costs', 'missing_costs_reason']);
   return records.guarded(() => {
     const row = resolve('utility_statement', ref);
     if (row.status === 'released') throw fail('Die Abrechnung ist bereits freigegeben', 409);
@@ -143,13 +108,21 @@ function release(ref, input, actor) {
     if (Number(input?.version) !== row.version) throw fail('Die Abrechnung wurde inzwischen geändert. Bitte neu laden.', 409, { code: 'version' });
     const agreement = one('SELECT * FROM agreement WHERE id = ?', row.agreement);
     const period = { from: row.period_from, to: row.period_to };
-    const fresh = compute(agreement, period, {}, row);
+    const fresh = compute(agreement, period, {}, row, repairs);
     if (agreement.archived_at || differs(fresh, row)) throw fail(STALE, 409, { code: 'stale' });
-    if (fresh.blockers.length) throw fail(fresh.blockers.join(' '), 409, { code: 'blocked' });
+    const hard = fresh.blockers.filter((b) => !fresh.missing_costs.includes(b));
+    if (hard.length) throw fail(fresh.blockers.join(' '), 409, { code: 'blocked' });
+    const reason = fresh.missing_costs.length ? String(input.missing_costs_reason ?? '').trim().slice(0, TEXT_MAX) : '';
+    if (fresh.missing_costs.length && !(yes(input.confirm_missing_costs) && reason)) {
+      throw fail(`${fresh.missing_costs.join(' ')} Zum Freigeben trotzdem: bestätigen und den Grund angeben.`, 409, { code: 'confirm_missing_costs' });
+    }
     if (fresh.scheduled && !yes(input.confirm_scheduled_prepayments)) throw fail('Vorauszahlung nach Soll: bitte bestätigen, dass sie so abgerechnet werden soll', 409, { code: 'confirm' });
-    run("UPDATE utility_statement SET status = 'released', updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?", actor.email, nowIso(), row.id);
+    // an empty CO2 share must not count as zero without anybody having looked
+    if (fresh.needs_co2_check && !yes(input.confirm_co2_checked)) throw fail('Bitte bestätigen, dass der CO2-Anteil des Vermieters geprüft ist', 409, { code: 'confirm_co2' });
+    run("UPDATE utility_statement SET status = 'released', co2_checked = ?, missing_costs_reason = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?", fresh.needs_co2_check ? 1 : null, reason || null, actor.email, nowIso(), row.id);
     events.add('utility_statement', row.id, actor, { kind: 'change', field: 'status', old: 'draft', next: 'released' });
-    return preview(agreement.number, { period_from: period.from, period_to: period.to });
+    if (reason) events.add('utility_statement', row.id, actor, { kind: 'change', field: 'missing_costs_reason', next: reason });
+    return preview(agreement.number, { period_from: period.from, period_to: period.to, repairs_only: !!row.repairs_only }, repairs);
   });
 }
 
@@ -164,11 +137,11 @@ function cancel(ref, input, actor) {
     if (!reason) throw fail('Grund für das Storno fehlt');
     if (Number(input.version) !== row.version) throw fail('Die Abrechnung wurde inzwischen geändert. Bitte neu laden.', 409, { code: 'version' });
     const period = { from: row.period_from, to: row.period_to };
-    const latest = versions(row.agreement, period)[0];
+    const latest = versions(row.agreement, period, row.repairs_only)[0];
     if (latest.id !== row.id) throw fail(latest.status === 'draft' ? `Erst den Entwurf ${latest.number} verwerfen` : `Es gibt eine neuere Fassung: ${latest.number}`, 409);
     const at = nowIso();
     const id = insertNumbered('utility_statement', 'NK', { agreement: row.agreement, period_from: period.from, period_to: period.to, status: 'draft', revision: row.revision + 1, corrects: row.id,
-      cancel_reason: reason, tenant_names: row.tenant_names, address: row.address, result_cents: 0, created_by: actor.email, created_at: at, updated_by: actor.email, updated_at: at });
+      repairs_only: row.repairs_only, cancel_reason: reason, tenant_names: row.tenant_names, address: row.address, result_cents: 0, created_by: actor.email, created_at: at, updated_by: actor.email, updated_at: at });
     run("UPDATE utility_statement SET status = 'released', version = version + 1 WHERE id = ?", id);
     events.add('utility_statement', id, actor, { kind: 'change', field: 'cancel_reason', next: reason });
     const agreement = one('SELECT * FROM agreement WHERE id = ?', row.agreement);
@@ -176,4 +149,4 @@ function cancel(ref, input, actor) {
   });
 }
 
-module.exports = { preview, saveDraft, release, cancel };
+module.exports = { preview, saveDraft, release, cancel, periodOf };

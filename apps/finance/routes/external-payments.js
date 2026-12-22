@@ -37,8 +37,12 @@ function fileOf(f) {
 function buildRouter() {
   const r = express.Router();
   r.use(auth);
+  r.use(require('./external-orders').buildRouter());
   r.get('/may', (req, res) => res.json({ may: true, as: req.apiUserId }));
-  r.get('/', (req, res) => res.json({ ...payments.list(req.query.status), items: payments.list(req.query.status).items.map(({ note, ...p }) => p) }));
+  r.get('/', (req, res) => {
+    const out = payments.list(req.query.status, req.apiUserId);
+    res.json({ ...out, items: out.items.map(({ note, ...p }) => p) });
+  });
   r.post('/', async (req, res) => {
     const b = req.body || {};
     try {

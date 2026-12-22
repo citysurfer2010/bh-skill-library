@@ -2,7 +2,7 @@
 /** Archived entries, to bring back: a finance key stays taken, so a second entry is not the way. */
 window.PropArchive = (() => {
   // PropUI comes later in the bundle (files in alphabetical order): only used when the view is drawn
-  const OBJECTS = { property: 'Liegenschaften', building: 'Gebäude', unit: 'Einheiten', agreement: 'Mietverhältnisse', contract: 'Verträge', bank_account: 'Konten' };
+  const OBJECTS = { property: 'Liegenschaften', building: 'Gebäude', unit: 'Einheiten', agreement: 'Mietverhältnisse', deposit: 'Kautionen', meter: 'Zähler', contract: 'Verträge', bank_account: 'Konten' };
 
   const load = async () => Object.fromEntries(await Promise.all(Object.keys(OBJECTS).map(async (o) => [o, await PropApi.list(o, { archived: '1', limit: 200 })])));
 

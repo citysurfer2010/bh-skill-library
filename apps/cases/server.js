@@ -90,6 +90,7 @@ app.use(errorPage.errorHandler);
 
 if (require.main === module) {
   getDb();
+  require('./lib/jobs').start(); // new replies and recognised payments, every 15 minutes
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });
   process.on('SIGTERM', stop);

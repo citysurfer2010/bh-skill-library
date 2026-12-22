@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Related lists as in Salesforce: a titled block with rows and "Neu". A row opens its entry (or follows its link).
- *   const r = PropRelated(); r.block({ title, object, rows, main(row), sub(row), href(row)?, preset?, onAdd? }) → HTML; r.bind(root, reload)
+ * Related lists as in Salesforce: a titled block with its count, rows and "Neu". A row follows its link or opens its entry.
+ *   const r = PropRelated(); r.block({ title, object, rows, main(row), sub(row)?, href(row)?, preset? }) → HTML; r.bind(root, reload)
  * Clicks are delegated to the root, so a block that stayed on screen through a refresh still opens the current record.
  */
 window.PropRelated = () => {
@@ -9,18 +9,25 @@ window.PropRelated = () => {
   const blocks = [];
   const actions = [];
 
+  /** A row opens the page of its record (href) or the dialog of the entry; amounts stand at the right edge. */
   function row(b, i, r, j) {
-    const inner = `<span class="pr-row-text"><span>${esc(b.main(r))}</span><span class="pr-muted">${esc(b.sub ? b.sub(r) : '')}</span></span>`;
+    const amount = b.amount?.(r);
+    const inner = `<span class="pr-row-text"><span>${esc(b.main(r))}</span><span class="pr-muted">${esc(b.sub ? b.sub(r) : '')}</span></span>${amount ? `<span class="pr-num">${esc(amount)}</span>` : ''}`;
     const href = b.href?.(r);
-    const open = href ? `<a class="pr-row" href="${esc(href)}">${inner}</a>` : `<button type="button" class="pr-row" data-edit="${i}:${j}">${inner}</button>`;
-    return `<li>${open}${href && b.object ? `<button type="button" class="bh-btn" data-edit="${i}:${j}" aria-label="${esc(`${b.main(r)} bearbeiten`)}">Ändern</button>` : ''}</li>`;
+    const change = b.change ? `<button type="button" class="bh-btn" data-edit="${i}:${j}" aria-label="${esc(`${b.main(r)} bearbeiten`)}">Ändern</button>` : '';
+    if (href) return `<li><a class="pr-row" href="${esc(href)}">${inner}</a>${change}</li>`;
+    const open = b.open?.(r);
+    const outward = open ? `<a class="bh-btn" href="${esc(open)}" target="_blank" rel="noopener">Öffnen</a>` : '';
+    return b.object ? `<li><button type="button" class="pr-row" data-edit="${i}:${j}">${inner}</button>${outward}</li>` : `<li><span class="pr-row">${inner}</span>${outward}</li>`;
   }
 
+  /** { id?, title, object, rows, main, sub?, amount?, href?, open?(row) (an outside address), change? (an "Ändern" beside the link), preset?, onAdd?, add: false, empty? } */
   function block(b) {
     const i = blocks.push(b) - 1;
-    const add = b.onAdd ? button('Neu', b.onAdd) : b.object ? `<button type="button" class="bh-btn" data-add="${i}">Neu</button>` : '';
-    return `<section class="pr-box"><header class="pr-box-head"><h3>${esc(b.title)}</h3>${add}</header>
-      ${b.rows.length ? `<ul class="pr-list">${b.rows.map((r, j) => row(b, i, r, j)).join('')}</ul>` : '<p class="pr-muted">Noch keine.</p>'}</section>`;
+    const add = b.add === false ? '' : b.onAdd ? button('Neu', b.onAdd) : b.object ? `<button type="button" class="bh-btn" data-add="${i}">Neu</button>` : '';
+    const empty = b.empty || (add ? 'Noch keine. „Neu“ legt den ersten Eintrag an.' : 'Noch keine.');
+    return `<section class="pr-box" data-block="${esc(b.id || b.title)}"><header class="pr-box-head"><h3>${esc(b.title)} <span class="pr-count">${b.rows.length}</span></h3>${add}</header>
+      ${b.rows.length ? `<ul class="pr-list">${b.rows.map((r, j) => row(b, i, r, j)).join('')}</ul>` : `<p class="pr-muted">${esc(empty)}</p>`}</section>`;
   }
 
   /** A button with its own action inside any block. */

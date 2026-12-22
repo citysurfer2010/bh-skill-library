@@ -36,9 +36,10 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   assert.match(await dialog.textContent(), /Vorauszahlung nach Soll/);
   await dialog.locator('[type="submit"]').click();
   await dialog.getByRole('alert').filter({ hasText: 'bestätigen' }).waitFor();
-  assert.match(await dialog.textContent(), /Guthaben \d[\d.]*,\d\d\s€/);
+  assert.match(await dialog.textContent(), /Guthaben des Mieters \d[\d.]*,\d\d\s€/);
   assert.doesNotMatch(await dialog.textContent(), /-\d[\d.]*,\d\d\s€/);
   await dialog.locator('input[name="scheduled"]').check();
+  if (await dialog.locator('input[name="co2"]').count()) await dialog.locator('input[name="co2"]').check();
   await shot(page, 'desktop-freigabe');
   await dialog.locator('[type="submit"]').click();
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
@@ -75,7 +76,7 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
 test('Teiljahr: Methode wählen, Gradtage im Rechenweg', { skip }, async () => {
   const r = require('../lib/records');
   const flat = r.create('unit', { building: 'B-0001', unit_no: 'WE 4', kind: 'flat' }, me).number;
-  r.create('agreement', { start_on: `${lastYear}-01-01`, end_on: `${lastYear}-03-31`, children: { agreement_unit: [{ unit: flat }], term: [{ kind: 'heating_advance', amount_cents: 9000, valid_from: `${lastYear}-01-01` }] } }, me);
+  r.create('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: `${lastYear}-01-01`, end_on: `${lastYear}-03-31`, children: { agreement_unit: [{ unit: flat }], term: [{ kind: 'heating_advance', amount_cents: 9000, valid_from: `${lastYear}-01-01` }] } }, me);
   r.create('cost_statement', { unit: flat, period_from: `${lastYear}-01-01`, period_to: `${lastYear}-12-31`, source: 'meter', status: 'complete', children: { cost_item: [{ cost_type: 'heating', amount_cents: 100000 }] } }, me);
   for (const [device, width, height] of [['desktop', 1440, 900], ['handy', 390, 844]]) {
     const page = await visit(`/u/${flat}?tab=costs`, width, height);
@@ -93,11 +94,11 @@ test('Teiljahr: Methode wählen, Gradtage im Rechenweg', { skip }, async () => {
 test('Dialog Mietverhältnis: Mieter, Einheit, Beginn, Miete zuerst, Rest eingeklappt', { skip }, async () => {
   for (const [device, width, height] of [['desktop', 1440, 900], ['klein', 1280, 800], ['handy', 390, 844]]) {
     const page = await visit('/u/U-0003?tab=agreement', width, height);
-    await page.getByRole('button', { name: 'Neues Mietverhältnis' }).click();
+    await page.locator('[data-block="Mietverhältnisse"]').getByRole('button', { name: 'Neu' }).click();
     const dialog = page.locator('.bh-modal');
     await dialog.locator('input[name="cold"]').waitFor();
     const order = await dialog.locator('.bh-modal-body [data-field]').evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => e.dataset.field));
-    assert.deepEqual(order, ['contact_ref', 'unit', 'start_on', 'cold', 'service', 'heating']);
+    assert.deepEqual(order, ['contact_ref', 'unit', 'start_on', 'utility_arrangement', 'heating_arrangement', 'cold', 'service', 'heating']);
     assert.equal(await dialog.locator('details.pr-more').getAttribute('open'), null);
     assert.equal(await dialog.locator('details.pr-more > summary').evaluate((e) => getComputedStyle(e).display), 'list-item', 'Aufklapp-Zeichen sichtbar');
     assert.match(await dialog.locator('[data-pick="unit"] [data-current]').textContent(), /WE 2/);
@@ -109,11 +110,12 @@ test('Dialog Mietverhältnis: Mieter, Einheit, Beginn, Miete zuerst, Rest eingek
 
 test('Konto im selben Schritt zugeordnet; Archiv stellt wieder her; Abgleich verbindet', { skip }, async () => {
   const page = await visit('/u/U-0003?tab=accounts', 1440, 900);
-  await page.locator('.pr-box', { has: page.getByRole('heading', { name: 'Konten', exact: true }) }).getByRole('button', { name: 'Neu' }).click();
+  await page.locator('[data-block="Konten"]').getByRole('button', { name: 'Neu' }).click();
   const dialog = page.locator('.bh-modal');
   await dialog.locator('input[name="holder"]').fill('Erika Mustermann');
   await dialog.locator('input[name="label"]').fill('Zweitkonto');
   await dialog.locator('input[name="iban"]').fill('DE02120300000000202051');
+  await dialog.locator('input[name="valid_from"]').fill('01.01.2025');
   await dialog.locator('[type="submit"]').click();
   await page.getByText('Mieteingang: Zweitkonto').waitFor();
   await page.context().close();
@@ -143,7 +145,7 @@ test('Konto im selben Schritt zugeordnet; Archiv stellt wieder her; Abgleich ver
     assert.doesNotMatch(await view.locator('#page-host').textContent(), /0 von 0/);
     if (width > 500) {
       const icon = (label) => view.locator('.bhs-sb-label', { hasText: label }).first().locator('xpath=..').locator('.bhs-sb-icon').innerHTML();
-      assert.notEqual(await icon('Abgleich'), await icon('Gebäude'), 'Abgleich hat ein eigenes Symbol');
+      assert.notEqual(await icon('Aus Finanzen übernehmen'), await icon('Gebäude'), 'Die Übernahme hat ein eigenes Symbol');
     }
     assert.deepEqual(await overflow(view), []);
     const text = await view.locator('.pr-list .pr-row-text').first().boundingBox();

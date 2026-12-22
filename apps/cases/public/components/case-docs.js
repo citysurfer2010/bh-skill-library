@@ -8,8 +8,8 @@ window.CaseDocs = (() => {
     const rows = c.documents.map((d, i) => `<li class="cs-row"><label class="cs-tick"><input type="checkbox" data-doc="${i}" ${d.done ? 'checked' : ''} aria-label="${esc(`${d.item} liegt vor`)}"></label>
       <span class="cs-row-text"><span>${esc(d.item)}</span>${d.ref ? `<a href="${esc(d.url)}" ${d.kind === 'document' ? '' : 'target="_blank" rel="noopener noreferrer"'}>${esc(d.label || d.ref)}</a>` : ''}</span>
       <button type="button" class="bh-btn" data-proof="${i}">${d.ref ? 'Ändern' : 'Beleg'}</button></li>`).join('');
-    const hint = c.suggestion ? `<div class="cs-suggest"><span>Alle Unterlagen sind da.</span><button type="button" class="bh-btn bh-btn-primary" data-suggest>Status „${esc(c.suggestion.label)}“ setzen</button></div>` : '';
-    return `<section class="cs-box"><h3>Unterlagen <span class="cs-muted">${c.documents.filter((d) => d.done).length} von ${c.documents.length}</span></h3><ul class="cs-list">${rows}</ul>${hint}</section>`;
+    const hint = c.suggestion ? `<div class="cs-suggest"><span>Alle ${esc(c.documents_label)} ${c.documents_label === 'Schritte' ? 'sind erledigt' : 'sind da'}.</span><button type="button" class="bh-btn bh-btn-primary" data-suggest>Status „${esc(c.suggestion.label)}“ setzen</button></div>` : '';
+    return `<section class="cs-box"><h3>${esc(c.documents_label)} <span class="cs-muted">${c.documents.filter((d) => d.done).length} von ${c.documents.length}</span></h3><ul class="cs-list">${rows}</ul>${hint}</section>`;
   }
 
   function choose(c, doc, run) {

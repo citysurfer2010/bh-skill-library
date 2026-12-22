@@ -229,14 +229,26 @@ test('own Drive work runs without a card, deleting, sharing and mail keep it (20
   // BH Vorgänge: reading runs, adding to the board runs without a card, changing and removing keep the card
   const { isSafe } = require('../lib/tool-policy');
   for (const n of ['cases_list', 'cases_get', 'cases_types', 'cases_search_targets']) assert.equal(isSafe(n, {}), true, n);
-  for (const n of ['schema', 'overview', 'portfolio', 'unit', 'place', 'related', 'suggestions', 'list', 'get', 'preview', 'search_targets']) assert.equal(isSafe(`properties_${n}`, {}), true, n);
-  for (const n of ['create', 'update', 'archive', 'restore', 'statement_save', 'statement_release', 'take_over']) assert.equal(isSafe(`properties_${n}`, {}) || isOwnWork(`properties_${n}`, {}), false, n);
+  for (const n of ['schema', 'overview', 'portfolio', 'unit', 'place', 'related', 'suggestions', 'list', 'get', 'preview', 'search_targets', 'list_view', 'get_dossier']) assert.equal(isSafe(`properties_${n}`, {}), true, n);
+  for (const n of ['create', 'update', 'archive', 'restore', 'statement_save', 'statement_release', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse']) assert.equal(isSafe(`properties_${n}`, {}) || isOwnWork(`properties_${n}`, {}), false, n);
+  for (const n of ['statement_cancel', 'deposit_reverse', 'deposit_settlement_reverse']) assert.equal(require('../lib/tool-policy').ALWAYS_CARD.has(`properties_${n}`), true, n);
   for (const n of ['cases_create', 'cases_createSub', 'cases_comment']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, { assignee_kind: 'me' }), true, n); }
   assert.equal(isOwnWork('cases_create', { assignee_kind: 'agent' }), false);
   for (const n of ['cases_update', 'cases_document', 'cases_link', 'cases_unlink', 'cases_delete']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
   // BH Versand: reading runs, creating, changing and discarding a shipment show a card; there is no tool that sends
   for (const n of ['dispatch_list', 'dispatch_get', 'dispatch_balance']) assert.equal(isSafe(n, {}), true, n);
   for (const n of ['dispatch_create', 'dispatch_update', 'dispatch_discard']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
+});
+
+test('BH Immobilien: money, accounts and what leaves the house always show a card (22.12.2026)', () => {
+  const { ALWAYS_CARD, isSafe } = require('../lib/tool-policy');
+  for (const n of ['repair_decide', 'weg_change', 'statement_release', 'statement_dispatch']) assert.equal(ALWAYS_CARD.has(`properties_${n}`, {}), true, n);
+  for (const object of ['bank_account', 'account_assignment', 'charge', 'tax_notice', 'contract', 'standing_order', 'standing_order_item', 'term', 'deposit', 'deposit_movement', 'deposit_claim', 'deposit_settlement']) {
+    for (const n of ['properties_create', 'properties_update']) assert.equal(ALWAYS_CARD.has(n, { object }), true, `${n} ${object}`);
+  }
+  assert.equal(ALWAYS_CARD.has('properties_create', { object: 'agreement', children: { term: [] } }), true, 'money in the parts counts too');
+  assert.equal(ALWAYS_CARD.has('properties_create', { object: 'building' }), false);
+  assert.equal(isSafe('properties_weg_account', { suggest: true }), true);
 });
 
 test('BH Vorgänge: which calls need a card, by what was read before (22.12.2026)', async () => {

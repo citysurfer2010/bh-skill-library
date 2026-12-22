@@ -8,9 +8,12 @@ const tree = require('./tree');
 const rules = require('./rules');
 const events = require('./events');
 const view = require('./view');
-const { fields } = require('./case-fields');
+const parents = require('./parents');
+const { anyOpen } = require('./open-payments');
+const { fields, checkSubtype, raised } = require('./case-fields');
 
 const TRACKED = ['title', 'description', 'priority', 'waiting_for', 'next_step', 'topic', 'due_on', 'remind_on', 'private'];
+const subtypeName = (type, key) => type.subtypes.find((s) => s.key === key)?.label || key;
 const byId = (id) => getDb().prepare('SELECT * FROM cases WHERE id = ?').get(id);
 const closes = (phase) => phase === 'done' || phase === 'cancelled';
 
@@ -82,6 +85,7 @@ function log(c, set, from, type, actor) {
     const all = new Map([...from.fields, ...type.fields].map((x) => [x.key, x.label]));
     for (const [key, label] of all) if (text(before[key]) !== text(after[key])) change(label, text(before[key]), text(after[key]));
   }
+  if ('subtype' in set) change('subtype', subtypeName(from, c.subtype), subtypeName(type, set.subtype));
   if ('type' in set) change('type', c.type, set.type);
   if ('parent_id' in set) change('parent', c.parent_id ? byId(c.parent_id).number : '', set.parent_id ? byId(set.parent_id).number : '');
 }
@@ -99,9 +103,15 @@ function update(ref, input, actor) {
     if (type.key !== c.type) f.fields ??= JSON.stringify(kept);
     if (f.private !== undefined && f.private !== c.private && c.created_by !== actor.email) throw fail('Privat schalten kann nur, wer den Vorgang angelegt hat', 403);
     const set = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== c[k]));
-    if (type.key !== c.type) set.type = type.key;
+    if (type.key !== c.type) {
+      set.type = type.key;
+      if (set.subtype === undefined && c.subtype && !type.subtypes.some((s) => s.key === c.subtype)) set.subtype = '';
+    }
+    if (set.subtype) checkSubtype(type, set.subtype);
     const { status, restored } = targetStatus(type, c, input);
     const values = JSON.parse(set.fields ?? c.fields);
+    const priority = set.fields && input.priority === undefined ? raised(type, values, c.priority) : null;
+    if (priority) set.priority = priority;
     // preconditions of the status (e.g. "sent" only after approval, with method and date)
     if (status) rules.checkStatus(type, status, restored ? null : c.status, values);
     else if (set.fields) rules.checkStatus(type, types.statusOf(type, c.status), null, values);
@@ -111,17 +121,28 @@ function update(ref, input, actor) {
     const reason = String(input.close_reason || '').trim().slice(0, 500);
     if (status?.phase === 'cancelled' && !reason) throw fail('Abbrechen geht nur mit Grund', 400, { code: 'reason' });
     const parent = input.parent !== undefined ? (input.parent ? load(input.parent, actor) : null) : (c.parent_id ? byId(c.parent_id) : null);
+    const ownLife = !!type.extra.parent?.independent;
     if (input.parent !== undefined) {
-      if (parent) tree.checkParent(c, parent, { open: !closed });
+      if (parent) tree.checkParent(c, parent, { open: !closed && !ownLife });
       if ((parent?.id ?? null) !== c.parent_id) set.parent_id = parent?.id ?? null;
-    } else if (status && !closed && tree.isClosed(c) && parent) tree.checkParent(c, parent, { open: true });
+    } else if (status && !closed && tree.isClosed(c) && parent) tree.checkParent(c, parent, { open: !ownLife });
+    if (input.parent !== undefined || set.type) parents.require(type, parent);
+    if (!closed && (set.type || set.parent_id !== undefined || tree.isClosed(c)) && parents.openOne(type, parent, actor, c.id)) throw fail(`Dazu gibt es schon einen offenen Vorgang „${type.label}“`, 409);
     const hidden = privacy(c, f, set, parent, actor);
     // closing a main case takes its open sub cases along, only after the person agreed
-    const open = status && closed ? tree.descendants(c.id).filter((d) => !tree.isClosed(d)) : [];
+    const { along: open, stay } = status && closed ? parents.openBelow(c.id) : { along: [], stay: [] };
+    if (stay.length && input.keep_open_children !== true) {
+      const name = types.get(stay[0].type).label;
+      throw fail(`Es gibt noch offene Vorgänge „${name}“. Trotzdem abschließen? Sie bleiben offen.`, 409, { code: 'open_independent' });
+    }
     if (open.length && input.close_children !== true) {
       throw fail(open.length === 1 ? '1 Untervorgang ist noch offen. Mitschließen?' : `${open.length} Untervorgänge sind noch offen. Alle mitschließen?`, 409, { code: 'open_children', open: open.length });
     }
     if (open.some((d) => !canSee(d, actor))) throw fail('Darunter liegt ein privater Vorgang einer anderen Person, der noch offen ist', 409, { code: 'private_children' });
+    // closing with money still to pay only after the person said so, in the browser
+    if (status && closed && anyOpen([c, ...open]) && !(actor.via === 'web' && input.keep_open_payment === true)) {
+      throw fail(actor.via === 'web' ? 'Eine Zahlung ist noch offen. Trotzdem abschließen? Sie bleibt in BH Finanzen offen.' : 'Eine Zahlung ist noch offen. Abschließen geht nur im Browser nach Rückfrage.', 409, { code: 'open_payment' });
+    }
     if (status) rules.checkClose(type, status, c.status, reason);
     const along = open.map((d) => { const t = types.get(d.type); const next = types.firstOf(t, phase); rules.checkClose(t, next, d.status, reason); return [d.id, next]; });
     for (const [id, next] of along) moveTo(byId(id), next, reason, actor);

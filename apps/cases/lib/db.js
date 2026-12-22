@@ -15,7 +15,8 @@ function migrate(conn) {
       topic_label TEXT NOT NULL DEFAULT '', fields TEXT NOT NULL DEFAULT '[]', statuses TEXT NOT NULL DEFAULT '[]', checklist TEXT NOT NULL DEFAULT '[]',
       -- rules as data (lib/rules.js): type of new sub cases, title when none is given, required documents, automatic due date
       child_type TEXT NOT NULL DEFAULT '', title_template TEXT NOT NULL DEFAULT '', documents TEXT NOT NULL DEFAULT '[]',
-      documents_status TEXT NOT NULL DEFAULT '', due_rule TEXT NOT NULL DEFAULT 'null'
+      documents_status TEXT NOT NULL DEFAULT '', due_rule TEXT NOT NULL DEFAULT 'null',
+      grp TEXT NOT NULL DEFAULT '', subtypes TEXT NOT NULL DEFAULT '[]', extra TEXT NOT NULL DEFAULT '{}'
     );
     CREATE TABLE IF NOT EXISTS cases (
       id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT UNIQUE, type TEXT NOT NULL REFERENCES case_types(key),
@@ -26,7 +27,7 @@ function migrate(conn) {
       assignee_ref TEXT NOT NULL DEFAULT '', assignee_label TEXT NOT NULL DEFAULT '', waiting_for TEXT NOT NULL DEFAULT '',
       due_on TEXT, remind_on TEXT, next_step TEXT NOT NULL DEFAULT '', parent_id INTEGER REFERENCES cases(id),
       topic TEXT NOT NULL DEFAULT '', fields TEXT NOT NULL DEFAULT '{}', private INTEGER NOT NULL DEFAULT 0,
-      external_key TEXT, created_by TEXT NOT NULL, updated_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      external_key TEXT, subtype TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, updated_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       closed_at TEXT, close_reason TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS idx_cases_parent ON cases(parent_id);
@@ -42,6 +43,26 @@ function migrate(conn) {
       case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, item TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
       kind TEXT NOT NULL DEFAULT '', ref TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', PRIMARY KEY (case_id, item)
     );
+    -- Kosten je Vorgang (lib/costs.js): Betrag brutto in Cent, Erstattung negativ.
+    CREATE TABLE IF NOT EXISTS case_costs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, description TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+      invoice_no TEXT NOT NULL DEFAULT '', invoice_on TEXT, issuer_ref TEXT NOT NULL DEFAULT '', issuer_label TEXT NOT NULL DEFAULT '', document_ref TEXT NOT NULL DEFAULT '',
+      bearer TEXT NOT NULL DEFAULT '', paid_by TEXT NOT NULL DEFAULT '', paid_by_name TEXT NOT NULL DEFAULT '', paid_on TEXT, account TEXT NOT NULL DEFAULT '',
+      tx_id INTEGER, tx_cents INTEGER, payment_id INTEGER, allocate TEXT NOT NULL DEFAULT 'open', created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_case_costs_case ON case_costs(case_id);
+    CREATE INDEX IF NOT EXISTS idx_case_costs_tx ON case_costs(tx_id);
+    -- Zahlung eines Vorgangs: der Auftrag liegt in BH Finanzen, hier nur wer was bestätigt hat (lib/payment.js).
+    CREATE TABLE IF NOT EXISTS case_payments (
+      case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, finance_id INTEGER NOT NULL, payee_ref TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT 'other',
+      cost_id INTEGER, confirmed TEXT NOT NULL DEFAULT '', confirmed_by TEXT NOT NULL DEFAULT '', paid_on TEXT, updated_at TEXT NOT NULL,
+      PRIMARY KEY (case_id, finance_id)
+    );
+    -- Neue Antwort je Person (lib/mail.js): schon gesehene Nachrichten eines Vorgangs.
+    CREATE TABLE IF NOT EXISTS case_mail (
+      case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, email TEXT NOT NULL, seen TEXT NOT NULL DEFAULT '[]', fresh INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL, PRIMARY KEY (case_id, email)
+    );
     -- Verlauf und Kommentare: nur anhängen. Gelöscht wird nur mit dem (leeren) Vorgang selbst.
     CREATE TABLE IF NOT EXISTS case_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
@@ -55,6 +76,12 @@ function migrate(conn) {
     -- Wer die App schon benutzt hat: Auswahl „wer ist dran“ und Zuordnung der Werkzeug-Aufrufe (lib/people.js).
     CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, seen_at TEXT NOT NULL);
   `);
+  // columns added after 26.12.1
+  const add = (table, col, type) => { if (!conn.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) conn.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`); };
+  add('case_types', 'grp', "TEXT NOT NULL DEFAULT ''");
+  add('case_types', 'subtypes', "TEXT NOT NULL DEFAULT '[]'");
+  add('case_types', 'extra', "TEXT NOT NULL DEFAULT '{}'");
+  add('cases', 'subtype', "TEXT NOT NULL DEFAULT ''");
   require('./type-seed').seed(conn);
 }
 

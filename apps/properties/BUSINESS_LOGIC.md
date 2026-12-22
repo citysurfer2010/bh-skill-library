@@ -7,13 +7,16 @@
 - Kosten: umlagefähige Posten der Hausgeldabrechnungen mit genau dem Abrechnungszeitraum. Andere werden mit Hinweis ausgelassen. Steht dieselbe Kostenart in zwei Quellen, gibt es einen Hinweis.
 - Grundsteuer: je Kalenderjahr tagesgenau (365 oder 366 Tage).
 - Heizkosten im Teiljahr, Methode wählbar:
-  - Zwischenablesung: der eingetragene Anteil ersetzt die Posten für Heizung und Warmwasser.
+  - Zwischenablesung: je ein Wert für Heizung und Warmwasser; jeder ersetzt genau seinen Posten. Ein Sammelposten ohne Aufteilung wird vom Heizungswert (mit dem Warmwasserwert) ersetzt; Warmwasser allein braucht die Aufteilung.
+- Kaltwasser hat einen eigenen Ablesewert, unabhängig von der Methode; er ersetzt Wasserversorgung und Entwässerung. Kein Posten zählt doppelt; ein Wert ist nie größer als die Kosten, die er ersetzt.
+- Teiljahr: Heizposten ohne Ablesewert sind im Rechenweg als „Schätzung nach Tagen“ bzw. „nach Gradtagen“ gekennzeichnet, mit Hinweis. Wasserkosten nach Verbrauch ohne Ablesewert für Kaltwasser: Hinweis.
   - Gradtage: Heizung nach der Gradtagstabelle (tagesgenau je Monatsblock), Warm- und Kaltwasser nach Tagen. Ein Sammelposten „Heizung und Warmwasser“ braucht die Aufteilung „davon Heizung“.
   - Tage: alles nach Tagen.
 - CO2-Anteil Vermieter: im selben Verhältnis wie die zugehörigen Heizkosten; nicht, wenn Posten oder Ablesewert bereits ohne CO2-Anteil sind.
 - Vorauszahlungen: Betriebskosten und Heizkosten aus den Vertragspositionen, volle Monate einmal, angefangene nach Tagen; der tatsächlich gezahlte Betrag kann sie ersetzen. Pauschalen werden nicht abgerechnet. Lücken in Kaltmiete oder Vorauszahlungen werden gemeldet.
-- Heizungsteil eines Sammelpostens zwischen 0 und dem Betrag (Gutschrift: gleiches Vorzeichen), CO2-Anteil nie größer als der Betrag, Ablesewert nie größer als die erfassten Heizkosten.
+- Heizungsteil eines Sammelpostens zwischen 0 und dem Betrag (Gutschrift: gleiches Vorzeichen), CO2-Anteil nie größer als der Betrag, Ablesewert nie größer als die ersetzten Kosten.
 - Rundung kaufmännisch in Cent, je Position. Was dadurch oder durch Zeiten ohne Mietverhältnis nicht verteilt wird, trägt der Vermieter; ein Rest wird keinem Mieter nachbelastet.
+- Hinweise haben eine Schwere (`notices`): `blocking` sperrt die Freigabe, `warning` ist zu prüfen, `info` verlangt nichts (Vorauszahlung nach Soll, Pauschale, Heizkosten vorläufig nach Tagen, fehlende Hausgeldabrechnung eines Stellplatzes oder Kellers, für den nie eine geführt wurde).
 - Ergebnis = Kosten + Grundsteuer − CO2 − Vorauszahlungen. Positiv: Nachzahlung, negativ: Guthaben.
 
 ## Entwurf, Freigabe, Korrektur
@@ -21,10 +24,44 @@
 - Als Entwurf speichern (ein vorhandener Entwurf nur mit seiner Version), dann freigeben.
 - Die Freigabe rechnet in derselben Transaktion neu. Weichen Positionen, Ergebnis, Mieter, Anschrift oder Methode ab: „Entwurf veraltet, bitte neu speichern“.
 - Gesperrt: Mietverhältnis im Entwurf, Hausgeldabrechnung nicht vollständig (Offen oder Teilweise), Teiljahr ohne gewählte Methode, Zwischenablesung ohne Wert, Sammelposten ohne Aufteilung (Gradtage), überschneidender Zeitraum.
+- Vereinbarte Vorauszahlung ohne Position und ohne gezahlten Betrag: keine Freigabe (0 ist eine gültige Angabe).
+- Eine vollständige Hausgeldabrechnung ohne umlagefähigen Posten oder vereinbarte Heizkosten ohne Heizposten (Wohnung, Gewerbe): Freigabe nur mit Bestätigung und Grund (`missing_costs_reason`).
+- Heizung, Warmwasser und Sammelposten sind eine Gruppe: aus zwei Quellen erst nach Wahl einer (`heating_source`).
+- Versand, Zugang und Übergabe nur für die jüngste freigegebene, nicht stornierte Fassung.
 - Vorauszahlungen „nach Soll“ (kein gezahlter Betrag eingetragen) müssen vor der Freigabe bestätigt werden.
 - Die freigegebene Fassung samt Mietername, Anschrift, Methode und Rechenweg ändert sich nie. Eine Korrektur ist eine neue Fassung mit Verweis auf die bisherige.
 - Ein Entwurf lässt sich verwerfen; bei einer Korrektur bleibt die gültige Fassung.
 - Storno: eine eigene Fassung mit Pflichtgrund, ohne Positionen. Der alte Stand bleibt lesbar; der Zeitraum sperrt keine anderen mehr. Solange ein Korrekturentwurf offen ist, gibt es kein Storno. Über Zottel immer mit Freigabekarte.
+
+## Was abgerechnet wird und was die Freigabe verlangt
+
+- Betriebskosten (`utility_arrangement`) und Heizkosten (`heating_arrangement`) werden getrennt vereinbart. Nur eine Vorauszahlung wird abgerechnet. Pauschale und Inklusivmiete: keine Zeile, kein Ergebnis. Ohne Angabe zu den Heizkosten ist gesperrt.
+- Wohnung und Gewerbe: ohne Hausgeldabrechnung keine Freigabe. Stellplatz oder Keller ohne Vorauszahlung: keine Zeile in der Jahresliste.
+- Je Kostenposten Gesamtkosten, Anteil und Schlüssel gesamt; fehlen sie, steht ein Hinweis in Vorschau und Abrechnung. Ausgeschlossene Kostenarten (`cost_exclusion`, mit Grund) werden nicht gerechnet. „Betriebskosten laut WEG-Abrechnung“ (`weg_operating`) ist die Summe der Hausgeldabrechnung: ohne diesen Hinweis, im Brief „siehe Anlage“; ohne Anlage mahnt die Brief-Freigabe die Aufstellung an.
+- Zwischenablesung Kaltwasser ersetzt nur Wasser und Entwässerung, die nach Verbrauch verteilt werden.
+- Vor der Freigabe mit Heizkosten: „CO2-Anteil geprüft“. Ein leerer Anteil zählt nicht still als 0.
+- Versand und Zugang: `sent_on`, `sent_via`, `received_on`, Beleg. Erledigt erst mit Zugang; Einwendungsfrist = Zugang + 12 Monate. Nachzahlung nach Fristablauf: Warnung, ein Guthaben bleibt geschuldet.
+- „An BH Versand übergeben“ geht nur mit freigegebenem Brief (siehe unten), legt dort eine Sendung an (`external_key properties:NK-…`), versendet nichts und geht nur einmal.
+
+## Brief zur Abrechnung (PDF)
+
+- Nur zur freigegebenen, neuesten, nicht stornierten Fassung. Inhalt ausschließlich aus Abrechnung, Zeilen, Mietverhältnis, Konto und Kontakten; nichts wird neu gerechnet.
+- „Brief freigeben“ (nur Mensch im Browser) erzeugt das PDF einmal (`utility_letter`, SHA-256, Datei `DATA_DIR/letters/<sha>.pdf`, die benutzten Texte mit dabei). Es wird nie neu erzeugt; Änderung = neue Brieffassung. Vorschau mit „ENTWURF“ speichert nichts. Die Freigabe verlangt den Stand der Prüfung (Hash über Inhalt, Anlagen, Seiten und Datei-SHA) und sperrt, wenn Beginn, Ende oder Vereinbarungsart seit der Freigabe der Abrechnung anders sind. Ausgezogene Mieter: neue Anschrift nur, wenn sie sich von der Wohnung unterscheidet; ohne oder bei verschiedenen Anschriften gesperrt, außer beim reinen E-Mail-Versand.
+- Anschrift: Nachsendeanschrift, nach Auszug sonst die neue Anschrift aus den Kontakten, sonst gesperrt. Zahlungsziel: Ende des Folgemonats. Mietkonto der Wohnung am Zahlungsziel, GiroCode wie in BH Finanzen.
+- Anlagen: DMS-Dokument, Seiten, Bezeichnung, Reihenfolge; kopierte Seiten ohne Links und ohne Reste anderer Seiten; Seiten mit Anmerkungen werden abgelehnt. Höchstens 4 MB.
+- Übergabe an BH Versand: genau die gespeicherte Datei, `external_key` `properties:NK-…`, Versandweg vom Mietverhältnis („E-Mail“ = nur E-Mail, über 250 € mit Hinweis; „Post“ = Einwurf-Einschreiben, E-Mail bleibt nach Regel von BH Versand; leer = Regel von BH Versand); zweite Übergabe legt nichts an, neue Brieffassung ändert dieselbe Sendung, eine verworfene wird neu angelegt. Storno und Übergabe des Nachfolgers verwerfen die frühere, noch nicht versendete Sendung. Die Kennung `properties:` gilt für alle Admins. Versendet wird dort. „Alle offenen Briefe übergeben“ fragt nach und nennt das Ergebnis je Mieter.
+
+## Kleinreparaturen
+
+Quelle der Kosten ist BH Vorgänge (`GET /api/external/costs?unit=&from=&to=&type=damage`); hier liegt nur die Entscheidung (`repair_decision`). Bewertung: Klar abrechenbar, Mit Risiko, Nicht vorgeschlagen. Die Person entscheidet, die Klausel sperrt nie. Harte Sperren: keine Rechnung, Zahlung durch uns nicht belegt, außerhalb der Mietzeit, schon abgerechnet, schon erstattet. Jahresgrenze: Prozent der im Bezugsjahr geschuldeten Nettokaltmiete bzw. Betrag nach Zeit, der niedrigere gilt. In der Abrechnung eigener Abschnitt nach dem Ergebnis, Gesamtbetrag daneben; der Hinweis zur Bewertung, Klausel und Jahresgrenze stehen nie in Abrechnung oder Brief (intern an der Entscheidung). Geänderter Betrag oder verschwundene Kostenzeile sperren die Freigabe, bis neu entschieden ist. Auch ohne Nebenkosten abrechenbar (`repairs_only`). Ist BH Vorgänge nicht erreichbar: „Reparaturen konnten nicht geprüft werden“, nie „keine Reparaturen“.
+
+## Hausgeld, WEG-Konto, laufende Zahlungen
+
+- Hausgeld ist ein Dienstleistungsvertrag (Unterart Hausgeld) je Wohnung; die Fassungen (`charge`) hängen daran, die erste legt ihn an. Zahlweise und Zahlkonto stehen am Vertrag, das Empfängerkonto ist das WEG-Konto zum Stichtag. Grundsteuer bleibt ein eigenes Objekt.
+- Fassung: Vorlage oder Beschlossen (Datum und Protokoll Pflicht). Nur Beschlossenes zählt; eine Vorlage zeigt „voraussichtlich … Beschluss fehlt“. Rückwirkend: EINE Zahl je Vertrag, Monat für Monat geschuldet minus laut Dauerauftrag bezahlt bis heute. Ist davon eine Zahlung laut Buchungen ausgeblieben, zeigt „Laufende Zahlungen“ EINE Endsumme „Jetzt zu überweisen“ (Erhöhung + ausgebliebene Zahlung); „Erledigt am“ (`retro_settled_on`) setzt nur ein Mensch im Browser. Beschlussdatum nie in der Zukunft. Vertrag läuft ohne gültige Fassung: Hinweis. Aufträge an dieselbe Empfänger-IBAN werden gemeinsam gegen die Buchungen geprüft, jede Buchung zählt einmal; ein Rückgang ohne IBAN ist „möglicherweise zurück“.
+- Hausgeldabrechnung: Spitze, Zahlungsdifferenz, Saldo (= Summe); gezahlt wird der Saldo, erwartet erst nach Beschluss.
+- Konten haben immer „Gültig ab“ (unbekannt: geschätzt und so markiert). Je WEG und Zweck höchstens ein Konto je Tag, Lücke als Hinweis. Gewählt wird nach dem Zahlungstag, nie nach dem Abrechnungsjahr; ein beendetes Konto nicht für neue Zahlungen. Wechsel von Verwaltung oder Konto als ein Schritt, der Verlauf bleibt. Neue IBAN: „telefonisch bestätigen“; die Übernahme eines Vorschlags aus den Buchungen („Angerufen, neue IBAN übernehmen“) speichert Tag und Gesprächspartner am neuen Konto, nur im Browser; jede IBAN-Änderung löscht die Bestätigung. Die IBAN eines benutzten oder bestätigten WEG-Kontos wird nie überschrieben. Entschieden: Ein unbestätigtes, unbenutztes Konto bleibt korrigierbar, auch wenn für die Einheit schon Hausgeld beschlossen ist (kein Auftrag, keine Zahlweise, kein Zahlkonto am Vertrag). Die Seite zeigt `iban_locked` mit Grund nach derselben Bedingung wie die Sperre beim Speichern.
+- Daueraufträge: Änderung nur als neue Fassung. Verglichen werden die Summen der zusammengehörenden Verpflichtungen und Aufträge; „In der Bank geändert“ sagt nur ein Mensch im Browser. Buchungen aus BH Finanzen: andere, ausgebliebene, zurückgekommene Zahlung; wiederkehrende als Vorschlag. Die App ändert nichts bei der Bank.
 
 ## Stammdaten
 
@@ -33,13 +70,52 @@
 - Ein an der Einheit angelegtes Konto wird im selben Schritt zugeordnet.
 - Unbekannte Angaben werden abgelehnt.
 
+## Miete
+
+- Nebenkosten-Vereinbarung ist Pflicht. Nur „Vorauszahlung mit Abrechnung“ erzeugt eine Zeile in „Nebenkosten je Jahr“ samt Frist (bereits gespeicherte Abrechnungen bleiben sichtbar). Widerspruch zu den Positionen (Pauschale oder Inklusivmiete mit Vorauszahlung, Inklusivmiete mit Pauschale, Vorauszahlung mit nur einer Pauschale): Hinweis, keine Sperre.
+- Nächster möglicher Erhöhungstermin: 15 Monate nach der letzten Änderung der Kaltmiete, sonst nach Beginn (Modernisierung und Nebenkosten zählen nicht); Index 12 Monate; Staffel die nächste Stufe, sonst keiner. Ein Termin in der Vergangenheit heißt: ab sofort möglich. Keiner bei Entwurf, Kündigung oder Ende. Die Kappungsgrenze wird nicht geprüft.
+- Mietminderung wird als positiver Betrag erfasst und von der Gesamtmiete abgezogen.
+- Positionen dürfen eine Einheit nennen; je Art und Einheit keine Überschneidung (zwei Stellplätze gleichzeitig).
+
+## Kaution
+
+- Eigenes Objekt je Mietverhältnis, mehrere möglich. Geld bewegt sich nur durch Bewegungen; Ist und Bestand werden daraus berechnet.
+- Einzahlung und Zinsen brauchen das Auf-Konto (vorgegeben: das Konto der Kaution), Umbuchung Von und Auf, Verrechnung und Rückzahlung das Von-Konto. Bei Sparbuch und Verpfändung ist das Konto freiwillig (Sparbuch des Mieters); ohne Konto braucht die Kaution Beleg oder Notiz.
+- Die Kaution bestimmt, wo das Geld liegt. Eine Kontozuordnung für die Kaution füllt nur das Konto einer neuen Barkaution vor; weicht die Kaution von der Zuordnung am Mietverhältnis ab, gibt es einen Hinweis.
+- Verrechnung nur auf einen festgestellten Einbehalt; bei der Bürgschaft ebenso die Bewegung „Bürgschaft in Anspruch genommen“. Eine Bürgschaft zahlt nichts aus: sie ist „Zurückzugeben“, wenn das Mietverhältnis beendet und nichts einbehalten ist.
+- Buchungsdatum nie in der Zukunft. Zu keinem Buchungsdatum darf der Bestand negativ sein (keine Rückzahlung vor der Einzahlung). Falsch Gebuchtes wird storniert, nicht geändert; das Storno ist nicht vor der stornierten Buchung datiert, und das Paar zählt in der Reihenfolge nicht mehr mit.
+- Eine Kaution oder ein Mietverhältnis mit nicht stornierter Bewegung lässt sich nicht archivieren.
+- „Abgerechnet“ gibt es nur nach Ende des Mietverhältnisses. Läuft es und liegt nach Verrechnung oder Rückzahlung weniger als das Soll da: „Aufzufüllen“ mit offenem Betrag.
+- Hinweise, die nichts sperren: Soll der nicht abgerechneten Kautionen über drei Nettokaltmieten (Wohnung, erste Kaltmiete, § 551 BGB); Soll fehlt; Kaution überfällig (laufend, fällige Raten ab „Fällig am“ monatlich nicht eingegangen); Barkaution auf einem Konto, das weder Kontoart Kautionskonto noch eine Kautionszuordnung hat; Barkaution ohne bekanntes Konto; anderes Konto als zugeordnet; ausgezahlt oder zurückgegeben trotz offenem Einbehalt, so dass der Rest ihn nicht deckt; beendet seit über 6 Monaten und nicht abgerechnet.
+- Liste: „Soll nicht erreicht“ (auch „Aufzufüllen“ und „Soll fehlt“), „Vollständig“, „In Abrechnung“, „Mit Einbehalt“ (offener Betrag über 0), „Falsches Konto“, „Abgerechnet“. Summen Soll, Ist und Geldbestand über die Ansicht, Bürgschaften getrennt; je Konto zählen Soll und Ist beim Konto der Zeile, der Bestand dort, wo das Geld liegt.
+
+- Nachforderung nur aus festgestellten offenen Einbehalten minus Bestand.
+- Kautionsabrechnung (nicht bei Bürgschaft): hält beim Anlegen Bestand (mit Zinsen), offene Einbehalte je Grund, Auszahlung (Bestand minus alle offenen Einbehalte, nie unter 0) und Nachforderung (festgestellte über dem Bestand) fest. Bereits Verrechnetes ist im Bestand schon abgezogen. Mehrere je Kaution; unveränderlich, Storno mit Grund. Sie bucht kein Geld. Eine weitere erst, wenn die Auszahlung der vorigen gebucht oder diese storniert ist. Bewegungen nie auf ein am Buchungstag nicht gültiges Konto (geschätzter Beginn: nur Hinweis).
+- Vorschlag Nebenkosten-Einbehalt (Hausregel, keine gesetzliche Vorgabe, immer änderbar): nur bei bekanntem Ende, „Vorauszahlung mit Abrechnung“ und an der Geldkaution mit dem höchsten Bestand. Je Jahr des Mietverhältnisses ohne freigegebene Abrechnung, ohne vorhandenen Nebenkosten-Einbehalt und mit noch offener Abrechnungsfrist: höchste Nachzahlung der letzten drei freigegebenen Abrechnungen × Monate/12 (Auszugsmonat voll), auf 50 € aufgerundet, mindestens 150 €; ohne Nachzahlung 150 €. Zusammen höchstens die Hälfte der Kaution (Bestand samt Verrechnetem) und nie mehr als der Bestand nach festgestellten Forderungen.
+- Weitere Hinweise: „Abrechnung für das Jahr liegt vor, Einbehalt auflösen“, „Abrechnungsfrist vorbei, Einbehalt prüfen“ (12 Monate nach Jahresende). „Seit über 6 Monaten nicht abgerechnet“ nur, wenn etwas auszuzahlen oder zurückzugeben ist.
+
+## Zähler
+
+- Zähler an Einheit oder Gebäude; ein Stand wird nie geändert, eine Korrektur ersetzt ihn mit Grund (ohne Wert: zurückgenommen).
+- Nachfragen, nicht sperren: kleiner als der Vorstand, höher als der Folgestand, Mieterwechsel ohne Stand (±7 Tage, seit der ersten Ablesung), Eichung abgelaufen oder in 6 Monaten.
+- Verbrauch je Mietverhältnis: Stände am nächsten zum Beginn und Ende (±7 Tage; laufend: letzter Stand), über einen Tausch als Summe je Zähler. Fehlt ein Stand am Wechsel oder am Ein-/Ausbau dazwischen, gibt es keine Zahl.
+
 ## Lücken in der Einheitenliste
 
-Vorjahr: Grundsteuerbescheid fehlt; bei vermieteten Wohnungen Hausgeldabrechnung fehlt oder unvollständig. Außerdem: vermietet ohne Mietverhältnis oder ohne Miete, Lücke in der Kaltmiete.
+Vorjahr: Grundsteuerbescheid fehlt (Wohnung und Gewerbe; Stellplatz und Keller bei Teileigentum, nie bei Sondernutzungsrecht oder ohne eigenes Recht, ohne Angabe nur, wenn für sie schon ein Bescheid geführt wurde; gleich in der Nebenkosten-Vorschau); bei vermieteten Wohnungen und vermietetem Teileigentum Hausgeldabrechnung fehlt oder unvollständig. Außerdem: Mietverhältnis ohne Miete, Lücke in der Kaltmiete. „Vermietet“ ergibt sich nur aus Mietverhältnissen.
 
 ## Kündigungstermin eines Vertrags
 
-Letzter Tag zum Kündigen = Ende der Laufzeit minus Frist; bei Verlängerung rollt die Laufzeit weiter. Ohne festes Ende kein Termin.
+Letzter Tag zum Kündigen = Ende der Laufzeit minus Frist; bei Verlängerung rollt die Laufzeit weiter. Ohne festes Ende und nach einer Kündigung („Kündigung am“) kein Termin. „Gekündigt“ heißt ein Vertrag nur mit „Kündigung am“; ohne Kündigung läuft ein Vertrag mit Verlängerung auch nach dem ersten Ende weiter.
+
+## Listenansichten
+
+- Mietverhältnisse: Aktiv (begonnen, nicht beendet, auch gekündigt), Noch nicht begonnen, Gekündigt (noch nicht beendet), Befristet, Beendet, Alle. Entwürfe stehen nur unter Alle. „Letzte Mietänderung“ ist die jüngste Kaltmiete nach Vertragsbeginn.
+- Nebenkosten je Jahr: eine Zeile je Zeitraum. Jede gespeicherte Abrechnung, die in das Jahr reicht (Entwurf oder Freigegeben), und jeder davon nicht gedeckte Teil des Jahres im Mietverhältnis als eigene, als offen gekennzeichnete Zeile; ohne gespeicherte Abrechnung das Kalenderjahr. Offene Zeilen: „Unterlagen fehlen“ mit Gründen (keine Einheit, Hausgeldabrechnung, Grundsteuerbescheid, Heizungsaufteilung) oder „Bereit“; die Wahl der Heizkosten-Methode steht als Anmerkung. Ein Storno zählt nicht. Frist: Ende des Zeitraums plus 12 Monate (Monatsende bleibt Monatsende).
+- Verträge: „Kündigung in 90 Tagen“ nach dem nächsten Kündigungstermin; ein gekündigter Vertrag zählt nicht. „Prüfung fällig“: überfällig oder in 60 Tagen.
+- Konten: nach heute gültiger Zuordnung; Kaution und Rücklage auch nach Kontoart.
+- Gebäude: Verwaltung des Gebäudes, sonst der Liegenschaft; Soll-Kaltmiete = Kaltmiete und Stellplatzmiete der heute laufenden Mietverhältnisse, einmal am Gebäude der Haupteinheit.
+- Die Zähler aller Ansichten gelten innerhalb der Suche.
 
 ## Vorgänge und Dokumente
 

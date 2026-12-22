@@ -12,7 +12,7 @@ const { UPLOADS_DIR } = require('./config');
 const iban = require('./iban');
 
 const STATUS = ['open', 'paid', 'cancelled'];
-const SOURCES = ['upload', 'mail', 'drive', 'manual'];
+const SOURCES = ['upload', 'mail', 'drive', 'manual', 'case'];
 const TEXT = { payee: 140, bic: 11, reference: 140, invoice_no: 60, sender: 140, note: 1000, source_title: 300, person: 120 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -97,13 +97,16 @@ function create(input, by, file) {
   return { id, duplicate: false };
 }
 
-function list(status) {
+/** A payment of a private case is only there for who made the case. */
+const visible = (p, viewer) => !p.private_to || p.private_to === viewer;
+
+function list(status, viewer = '') {
   require('./pay-account').fill();
   require('./payment-match').matchBank(); // cheap: only open orders with an amount, one indexed query each
   const s = STATUS.includes(status) ? status : 'open';
   const order = s === 'paid' ? 'paid_on DESC, id DESC' : "coalesce(due_on, '9999') ASC, id DESC";
-  const rows = getDb().prepare(`SELECT * FROM payments WHERE status = ? ORDER BY ${order} LIMIT 500`).all(s).map(row);
-  const counts = Object.fromEntries(getDb().prepare('SELECT status, count(*) AS n, sum(amount_cents) AS cents FROM payments GROUP BY status').all().map((c) => [c.status, { n: c.n, cents: c.cents || 0 }]));
+  const rows = getDb().prepare(`SELECT * FROM payments WHERE status = ? AND (private_to IS NULL OR private_to = ?) ORDER BY ${order} LIMIT 500`).all(s, viewer).map(row);
+  const counts = Object.fromEntries(getDb().prepare('SELECT status, count(*) AS n, sum(amount_cents) AS cents FROM payments WHERE private_to IS NULL OR private_to = ? GROUP BY status').all(viewer).map((c) => [c.status, { n: c.n, cents: c.cents || 0 }]));
   return { status: s, items: rows, counts };
 }
 
@@ -111,6 +114,8 @@ const get = (id) => row(getDb().prepare('SELECT * FROM payments WHERE id = ?').g
 
 function update(id, input) {
   const f = fields(input, true);
+  // a person chose the account: no later preselection replaces it
+  if (input.paid_from !== undefined) f.paid_from_origin = null;
   if (f.uncertain === undefined && Object.keys(f).length) {
     // A field the person changed is no longer uncertain.
     const left = (get(id)?.uncertain || []).filter((k) => !(k in f));
@@ -126,6 +131,9 @@ function update(id, input) {
     const before = get(id); const pa = require('./pay-account');
     if (before && (!before.paid_from || before.paid_from === pa.defaultFor(before))) f.paid_from = pa.defaultFor({ unit_key: f.unit_key });
   }
+  // what a person confirmed in BH Vorgänge changes: confirm again
+  const now = get(id);
+  if (now && ['payee', 'iban', 'bic', 'amount_cents', 'reference', 'invoice_no'].some((k) => k in f && (f[k] ?? '') !== (now[k] ?? ''))) f.confirmed = 0;
   const keys = Object.keys(f); if (!keys.length) return !!get(id);
   const ok = getDb().prepare(`UPDATE payments SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), nowIso(), Number(id)).changes > 0;
   if (ok && 'kind' in f) require('./claims').sync(id);
@@ -140,7 +148,7 @@ function setStatus(id, status, { on, by, from } = {}) {
   const account = from ? getDb().prepare('SELECT name FROM accounts WHERE name = ?').get(String(from))?.name : null;
   if (from && !account) throw fail('Konto unbekannt');
   // the Bezahlkonto stays when nothing new is given (also when the order is opened again)
-  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, paid_from = coalesce(?, paid_from), tx_id = NULL, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, account, nowIso(), Number(id)).changes > 0;
+  return getDb().prepare('UPDATE payments SET status = ?, paid_on = ?, paid_by = ?, paid_from = coalesce(?, paid_from), paid_from_planned = NULL, tx_id = NULL, updated_at = ? WHERE id = ?').run(status, day, day ? String(by || '') : null, account, nowIso(), Number(id)).changes > 0;
 }
 
 function remove(id) {
@@ -157,4 +165,4 @@ function file(id) {
   return fs.existsSync(p) ? { path: p, name: r.file_name, mime: r.file_mime } : null;
 }
 
-module.exports = { create, list, get, update, setStatus, remove, file, duplicateOf, STATUS, SOURCES };
+module.exports = { visible, create, list, get, update, setStatus, remove, file, duplicateOf, STATUS, SOURCES };

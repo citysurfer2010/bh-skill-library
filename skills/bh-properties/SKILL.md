@@ -14,14 +14,29 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | Werkzeug | Zweck |
 |---|---|
 | `overview`, `portfolio`, `unit`, `place`, `related` | Lesen: Einheiten mit Lücken, Gebäude, alles zu einer Einheit, Vorgänge und Dokumente |
-| `schema`, `list`, `get` | Objekte und Felder, Listen, ein Eintrag mit Version |
+| `list_view` | Fertige Listen mit Ansichten und Zählern: Einheiten, Mietverhältnisse, Kautionen (mit Summen), Nebenkosten je Jahr, Verträge, Konten, laufende Zahlungen mit Daueraufträgen, Reparaturen |
+| `get_dossier` | Ein Datensatz mit allem Verwandten in beide Richtungen (Mietverhältnis, Kaution, Zähler, Vertrag, Konto, Liegenschaft, Gebäude, Einheit) |
+| `schema`, `list`, `get` | Objekte und Felder, Einträge eines Objekts, ein Eintrag mit Version |
 | `create`, `update`, `archive`, `restore` | Schreiben (archivieren statt löschen) |
+| `deposit_reverse`, `deposit_settlement_reverse` | Kautionsbewegung bzw. Kautionsabrechnung stornieren |
 | `preview`, `statement_save`, `statement_release`, `statement_cancel` | Nebenkosten: rechnen, als Entwurf speichern, festschreiben, stornieren |
+| `repair_decide` | Vorgeschlagene Kleinreparaturen übernehmen oder ablehnen |
+| `statement_delivery`, `statement_dispatch`, `statement_dispatch_year` | Versand und Zugang festhalten; freigegebenen Brief (PDF) einzeln oder je Jahr an BH Versand übergeben (versendet nichts) |
+| `statement_letter`, `statement_attachments` | Brief und Anlagen einer Abrechnung; Freigeben nur in der App |
+| `letter_template`, `letter_template_save` | feste Texte des Briefs |
+| `weg_account`, `weg_change` | WEG-Konto einer Wohnung zum heutigen Tag; Wechsel von Verwaltung oder Hausgeldkonto |
 | `search_targets` | Kontakte, Dokumente und Vorgänge suchen |
 | `suggestions`, `take_over` | Wohnungen und Verträge aus Finanzen übernehmen |
 
 ## Regeln für Agenten
 
+- Für „welche …?“ zuerst `list_view` mit der passenden Ansicht; Stand der Nebenkosten eines Jahres: `list_view` mit `list: statements`. Berechnete Werte (Gesamtmiete, Vermieter, Konten, Vertragsstatus, nächste Prüfung) nie selbst nachrechnen und nie schreiben.
+- Kaution: `deposit` (Soll, Art, Konto), Geld nur als `deposit_movement`, Einbehalt als `deposit_claim`. Ist, Bestand, Status, Auszahlbetrag, „Aufzufüllen“ und „Zurückzugeben“ sind berechnet. Bewegungen nie ändern oder archivieren, sondern `deposit_reverse` (immer mit Freigabekarte). `status: determined` eines Einbehalts und jede Verrechnung, Inanspruchnahme einer Bürgschaft (`guarantee_call`) oder Rückzahlung nur, wenn die Person es bestätigt hat. Buchungsdatum nie in der Zukunft. Gibt es keine Kaution: am Mietverhältnis `no_deposit`. Nachforderung entsteht nur aus festgestellten Einbehalten. `utility_suggestions` ist ein Vorschlag (Hausregel): Einbehalt nur anlegen, wenn die Person ihn bestätigt. `deposit_settlement` hält die Beträge selbst fest (nie mitgeben); Storno mit `deposit_settlement_reverse` (immer mit Freigabekarte).
+- Mietverhältnis anlegen: `utility_arrangement` ist Pflicht (`prepayment`, `flat_rate`, `inclusive`); nie raten, fragen. `terminated_on` ist der Eingang der Kündigung, `returned_on` die Rückgabe, nicht das Vertragsende.
+- Zähler: `meter`, Stände als `meter_reading`. Ein Stand wird nie geändert: neuer Stand mit `corrects` und `cancel_reason`. Hinweise (kleiner als Vorstand, höher als Folgestand) vor dem Weiterarbeiten nachfragen. Verbräuche sind personenbezogen: nicht an andere Mieter weitergeben.
+- Zwischenablesung: `heating_override_cents`, `hot_water_override_cents`, `cold_water_override_cents` nur mit Werten aus der Ablesung.
+- Vertrag gekündigt: `terminated_on` setzen; ein Ende allein ist keine Kündigung.
+- `preview` nennt `notices` mit Schwere `blocking`, `warning` oder `info`.
 - Vor dem Anlegen mit `list` oder `overview` prüfen, ob es den Eintrag schon gibt; wiederholbare Aufrufe mit `external_key`.
 - Beträge in Cent, Daten als JJJJ-MM-TT, Verweise als Nummern (U-0001). Nie eine Nummer oder einen Kontakt raten.
 - `take_over` und `statement_release` nur, wenn die Person Zuordnung oder Stand bestätigt hat.
@@ -30,6 +45,17 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 - `statement_cancel` nur auf ausdrücklichen Wunsch mit dem Grund der Person; Entwurf verwerfen: `archive` mit `utility_statement`.
 - Eine freigegebene Abrechnung bleibt; eine Änderung ist eine Korrektur (`correct: true`).
 - Unbekannte Angaben werden abgelehnt.
+- Fehlen umlagefähige Posten oder Heizkosten (`preview.missing_costs`), Posten nachtragen; `confirm_missing_costs` mit `missing_costs_reason` nur auf ausdrücklichen Wunsch mit dem Grund der Person. Heizkosten in zwei Quellen: die Person fragen, nie selbst `heating_source` wählen.
+- Verwaltungswechsel: erst `weg_change` mit `preview: true` und der Person `ends` und `starts` zeigen.
+- Die Vorschau nennt bei zwei Heizquellen `heating_sources` mit Betrag je Quelle; ein gesperrtes Konto hat `iban_locked` mit `iban_lock_reason`.
+- Versand, Zugang und Übergabe gehen nur mit der jüngsten freigegebenen, nicht stornierten Fassung.
+- „Erledigt am“ zu einer rückwirkenden Differenz (`retro_settled_on`) sagt nur ein Mensch im Browser.
+- Schreiben an Geld- und Kontoobjekten, `repair_decide`, `weg_change`, `statement_release` und `statement_dispatch` zeigen immer eine Freigabekarte.
+- Pauschale und Inklusivmiete werden nie abgerechnet. `confirm_co2_checked` nur, wenn die Person den CO2-Anteil geprüft hat.
+- Hausgeld: die Fassungen (`charge`) brauchen `status` (`draft` Vorlage, `resolved` Beschlossen mit `resolved_on` und Protokoll `document_ref`); nie „beschlossen“ raten. Zahlweise und Zahlkonto stehen am Hausgeldvertrag, das Empfängerkonto ist das WEG-Konto zum Stichtag.
+- Bankkonten haben immer `valid_from`; ist der Beginn unbekannt: Datum der ersten Buchung oder Quelle mit `valid_from_estimated`. Ein Wechsel ist ein neues Konto, nichts wird überschrieben.
+- Daueraufträge (`standing_order`): die App ändert nichts bei der Bank. „In der Bank geändert“ und „IBAN telefonisch bestätigt“ kann nur ein Mensch im Browser sagen. Vor jeder Änderung einer IBAN auf den Anruf hinweisen.
+- Reparaturen: „Reparaturen konnten nicht geprüft werden“ heißt nie „keine Reparaturen“. Die Person entscheidet.
 - Die Vorschau ist keine Abrechnung an Mieter: Es wird nichts versendet und kein Brief erzeugt.
 
 ## Einrichtung
@@ -38,4 +64,5 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
+26.12.2 (Listenansichten `list_view`, Datensätze `get_dossier`, neue Felder, Kaution als eigenes Objekt mit Abrechnung, Zähler)
 26.12.1 (erste Fassung)

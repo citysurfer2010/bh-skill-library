@@ -71,8 +71,23 @@ function fields(input, type, actor, current = {}) {
   }
   if (input.private !== undefined) out.private = input.private === true || input.private === 1 || input.private === 'true' ? 1 : 0;
   if (input.assignee_kind !== undefined) Object.assign(out, assignee(input, actor));
+  if (input.subtype !== undefined) out.subtype = String(input.subtype || '');
   if (input.fields !== undefined) out.fields = JSON.stringify(custom(type, input.fields, current));
   return out;
 }
 
-module.exports = { fields, PRIORITIES, ASSIGNEES };
+/** A newly chosen sub type must exist at the type and must not be hidden. */
+function checkSubtype(type, key) {
+  if (!key) return;
+  const s = type.subtypes.find((x) => x.key === key);
+  if (!s) throw fail('Diese Unterart gibt es bei der Vorgangsart nicht');
+  if (s.hidden) throw fail(`Die Unterart „${s.label}“ ist ausgeblendet`);
+}
+
+/** Some values raise the priority (extra.priority_when), never against a higher one. */
+function raised(type, values, current) {
+  const r = type.extra.priority_when;
+  return r && r.values.includes(values[r.field]) && ['low', 'normal'].includes(current) ? r.priority : null;
+}
+
+module.exports = { fields, checkSubtype, raised, PRIORITIES, ASSIGNEES };

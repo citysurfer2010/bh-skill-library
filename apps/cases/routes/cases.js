@@ -1,7 +1,7 @@
 'use strict';
 /** The routes of routes/table.js with their guard: the same logic for the page and for apps and tools. */
 const express = require('express');
-const { ROUTES } = require('./table');
+const { ROUTES, PERSON } = require('./table');
 const { sendError } = require('../lib/error-page');
 const { callerOf } = require('../lib/app-caller');
 const types = require('../lib/types');
@@ -17,7 +17,13 @@ function sameOrigin(req, res, next) {
   return sendError(req, res, { status: 403, message: 'Falsche Herkunft' });
 }
 
-const CREATES = new Set(['create', 'createSub']);
+/** A confirmation is a person's click: a request with an app key or a token is refused. */
+function personOnly(req, res, next) {
+  if (req.headers['x-act-as-secret'] !== undefined || req.headers.authorization !== undefined) return res.status(403).json({ error: 'Nur im Browser durch eine angemeldete Person' });
+  return next();
+}
+
+const CREATES = new Set(['create', 'createSub', 'followup', 'letter', 'createContact']);
 const wrap = (handler, userOf, creates = false) => async (req, res, next) => {
   try {
     const out = await handler(req, userOf(req));
@@ -35,7 +41,9 @@ function mount(router, guards, userOf) {
 
 /** For the page: signed in admins. Settings (case types) exist only here. */
 function buildRouter() {
-  const r = mount(express.Router(), [admin, sameOrigin], (req) => ({ email: req.user.email, role: 'admin', via: 'web' }));
+  const userOf = (req) => ({ email: req.user.email, role: 'admin', via: 'web' });
+  const r = mount(express.Router(), [admin, sameOrigin], userOf);
+  for (const [method, path, handler] of PERSON) r[method](path, admin, sameOrigin, personOnly, wrap(handler, userOf));
   r.put('/case-types/:key', admin, sameOrigin, wrap((req) => types.save(req.params.key, req.body), (req) => req.user));
   return r;
 }
@@ -47,6 +55,7 @@ function buildExternalRouter() {
     try { req.caller = callerOf(req); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
     return next();
   });
+  for (const [method, path] of PERSON) r[method](path, (_req, res) => res.status(403).json({ error: 'Bestätigen geht nur im Browser durch eine angemeldete Person' }));
   return mount(r, [], (req) => req.caller);
 }
 

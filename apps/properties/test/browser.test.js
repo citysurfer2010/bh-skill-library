@@ -18,7 +18,7 @@ test('nach dem Speichern bleiben Eingabe, Fokus und Panel stehen; nur Berechnete
   await page.getByRole('option', { name: 'Aufzug' }).click();
   await page.locator('.bh-modal input[name="amount_cents"]').fill('123,45');
   await page.locator('.bh-modal [type="submit"]').click();
-  await page.getByText('Aufzug 123,45 €').first().waitFor();
+  await page.locator('.pr-row', { hasText: 'Aufzug' }).filter({ hasText: '123,45 €' }).waitFor();
   await page.locator('.pr-calc').getByText('Aufzug').waitFor();
   assert.equal(await paid.inputValue(), '1.2');
   assert.equal(await page.evaluate(() => document.querySelector('input[name="paid"]').marker + document.querySelector('.bh-sd-body').firstElementChild.marker), 'samesame');
@@ -33,7 +33,7 @@ test('eine späte Antwort schreibt nicht in den nächsten Datensatz', { skip }, 
   await page.locator('.bhdt tbody tr a').first().waitFor();
   let release;
   const held = new Promise((r) => { release = r; });
-  await page.route('**/api/units/U-0001/dossier', async (route) => { await held; await route.continue({ url: route.request().url().replace('/properties', '') }); });
+  await page.route('**/api/dossiers/unit/U-0001', async (route) => { await held; await route.continue({ url: route.request().url().replace('/properties', '') }); });
   await page.locator('a[href="/properties/u/U-0001"]').click();
   await page.locator('a[href="/properties/u/U-0002"]').click();
   await page.locator('#bh-sd-title', { hasText: 'SP 3' }).waitFor();
@@ -45,8 +45,8 @@ test('eine späte Antwort schreibt nicht in den nächsten Datensatz', { skip }, 
 });
 
 test('Auswahl sucht am Server und zeigt den aktuellen Wert', { skip }, async () => {
-  const page = await visit('/u/U-0001', 1440, 900);
-  await page.locator('.pr-box', { hasText: 'Hausgeld' }).first().locator('button.pr-row').first().waitFor();
+  const page = await visit('/u/U-0001?tab=related', 1440, 900);
+  await page.locator('[data-block="Hausgeld"] button.pr-row').first().waitFor();
   await page.getByRole('button', { name: 'Ändern' }).first().click();
   const field = page.locator('.bh-modal [data-pick="building"]');
   assert.match(await field.locator('[data-current]').textContent(), /Musterstraße 3a/);
@@ -57,13 +57,15 @@ test('Auswahl sucht am Server und zeigt den aktuellen Wert', { skip }, async () 
   await page.context().close();
 });
 
-const VIEWS = [['liste', '/units'], ['einheit', '/u/U-0001'], ['mietverhaeltnis', '/u/U-0001?tab=agreement'], ['kosten', '/u/U-0001?tab=costs'], ['konten', '/u/U-0001?tab=accounts'],
-  ['vertraege', '/u/U-0001?tab=contracts'], ['verlauf', '/u/U-0001?tab=history'], ['gebaeude', '/buildings'], ['gebaeude-detail', '/p/B-0001']];
+const VIEWS = [['einheiten', '/units'], ['gebaeude', '/buildings'], ['mietverhaeltnisse', '/agreements'], ['kautionen', '/deposits'], ['nebenkosten', '/statements'], ['vertraege', '/contracts'], ['konten', '/accounts'],
+  ['einheit', '/u/U-0001'], ['einheit-verwandt', '/u/U-0001?tab=related'], ['kosten', '/u/U-0001?tab=costs'], ['verlauf', '/u/U-0001?tab=history'], ['gebaeude-detail', '/p/B-0001'], ['mietverhaeltnis', '/ra/RA-0001'],
+  ['kaution', '/kt/KT-0001'], ['vertrag', '/sc/SC-0001'], ['konto', '/ba/BA-0001']];
+const RECORD = /^\/(u|p|ra|kt|sc|ba)\//;
 for (const [device, width, height] of [['desktop', 1440, 900], ['klein', 1280, 800], ['handy', 390, 844]]) {
   test(`kein Überlauf bei ${width} px`, { skip }, async () => {
     for (const [name, url] of VIEWS) {
       const page = await visit(url, width, height);
-      await page.locator(url.startsWith('/u/') || url.startsWith('/p/') ? '.bh-sd-body .pr-box' : url === '/units' ? '.bhdt tbody tr a' : '.pr-grid').first().waitFor();
+      await page.locator(RECORD.test(url) ? '.bh-sd-body .pr-box' : url === '/buildings' ? '.pr-grid' : '.bhdt tbody tr a').first().waitFor();
       if (name === 'kosten') await page.locator('.pr-calc').waitFor();
       await page.waitForLoadState('networkidle');
       assert.deepEqual(await overflow(page), [], `${name} ${width}`);

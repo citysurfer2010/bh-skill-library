@@ -25,11 +25,14 @@
   }
 
   const columns = () => [
-    { key: 'title', label: 'Vorgang', width: 270, render: (c) => `<strong>${esc(c.title)}</strong><div class="cs-muted">${esc([c.number, c.type_label, c.private && 'Privat', CaseUI.progress(c)].filter(Boolean).join(' · '))}</div><div class="cs-muted cs-phone">${esc([c.status_label, c.assignee].join(' · '))} ${CaseUI.dueBadge(c)}</div>`, sortValue: (c) => c.title },
-    { key: 'status_label', label: 'Status', width: 180 },
+    { key: 'title', label: 'Vorgang', width: 270, render: (c) => `<strong>${esc(c.title)}</strong><div class="cs-muted">${esc([c.number, c.type_label, c.private && 'Privat', CaseUI.progress(c)].filter(Boolean).join(' · '))}</div>${c.new_reply ? '<span class="cs-due is-new">Neue Antwort</span>' : ''}<div class="cs-muted cs-phone">${esc([c.subtype_label, c.status_label, c.assignee, CaseUI.euro(c.cost_cents || NaN), c.pay_from && `Zahlen von: ${c.pay_from}`].filter(Boolean).join(' · '))} ${CaseUI.dueBadge(c)}</div>`, sortValue: (c) => c.title },
+    { key: 'status_label', label: 'Status', width: 160 },
+    { key: 'due_on', label: 'Frist', width: 220, render: (c) => CaseUI.dueBadge(c), sortValue: (c) => c.due_on || '9999' },
+    { key: 'cost_cents', label: 'Kosten', width: 140, align: 'right', render: (c) => esc(CaseUI.euro(c.cost_cents || NaN)), sortValue: (c) => c.cost_cents },
+    { key: 'pay_from', label: 'Zahlen von', width: 180, render: (c) => esc(c.pay_from || ''), sortValue: (c) => c.pay_from || '' },
+    { key: 'subtype_label', label: 'Unterart', width: 180 },
     { key: 'units', label: 'Wohnung', width: 180, render: (c) => esc(c.units.map((u) => u.label).join(', ')), sortValue: (c) => c.units[0]?.label || '' },
     { key: 'assignee', label: 'Wer ist dran', width: 180 },
-    { key: 'due_on', label: 'Frist', width: 220, render: (c) => CaseUI.dueBadge(c), sortValue: (c) => c.due_on || '9999' },
   ];
 
   function build(view) {
@@ -40,8 +43,9 @@
       topActions: [{ label: 'Neuer Vorgang', primary: true, onClick: () => CaseNew.open({ meta, me, onDone: (c) => go(`${BASE}/c/${c.number}?from=${view}`) }) }],
       chips: Object.entries(VIEWS).map(([key, label]) => ({ key, label, href: `${BASE}/${key}` })), chipActive: view,
       toolbarRight: '<div class="cs-filterbar"></div>',
-      table: view === 'list' ? { storageKey: 'cases-list', rowId: (c) => c.number, rowHref: (c) => `${BASE}/c/${c.number}?from=list`, emptyMessage: 'Keine Vorgänge für diese Auswahl.', columns: columns() } : undefined,
+      table: view === 'list' ? { storageKey: 'cases-list', rowId: (c) => c.number, rowHref: (c) => `${BASE}/c/${c.number}?from=list`, groupBy: CaseFilters.groupName(CaseFilters.read().group), emptyMessage: 'Keine Vorgänge für diese Auswahl.', columns: columns() } : undefined,
     });
+    page.root.querySelector('.bhlp-count').insertAdjacentHTML('afterend', '<span class="cs-sum"></span>');
     CaseFilters.mount(page.root.querySelector('.cs-filterbar'), { meta, view, onChange: () => load(view).catch(fail) });
   }
 
@@ -60,8 +64,10 @@
     const data = await CaseUI.slow(() => { if (page.table) page.table.setLoading(true); else page.contentEl.innerHTML = AppShell.skeleton('cards'); }, CasesApi.list(filter));
     if (mine !== ticket || shown !== view) return;
     items = data.items;
-    if (view === 'list') page.table.setRows(items);
-    else { page.setCount(items.length); (view === 'board' ? CaseBoard : CaseMine).render(page.contentEl, items, meta, { onMove }); }
+    const groupBy = CaseFilters.groupName(CaseFilters.read().group);
+    page.root.querySelector('.cs-sum').textContent = data.cost_cents ? `Kosten ${CaseUI.euro(data.cost_cents)}` : '';
+    if (view === 'list') { page.table.o.groupBy = groupBy; page.table.setRows(items); }
+    else { page.setCount(items.length); (view === 'board' ? CaseBoard : CaseMine).render(page.contentEl, items, meta, { onMove, groupBy }); }
   }
 
   async function detail(number, view) {

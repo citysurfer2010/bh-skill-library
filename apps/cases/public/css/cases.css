@@ -60,7 +60,7 @@
   .cs-filterbar.is-open .cs-filters :is([data-filter], .bhs, .bhs__btn) { width: 100% !important; max-width: none !important; }
   #page-host .bhdt-sizes { display: none; }
   #page-host:is([data-view="list"], [data-view="settings"]) :is(th, td):nth-child(n+2), #page-host .bhdt-resize { display: none; }
-  #page-host th:first-child, #page-host td:first-child { padding-left: 12px; }
+  #page-host th:first-child, #page-host td:first-child { padding-left: 16px; }
   #page-host td { white-space: normal; }
 }
 /* Touch: every control at least 44 px, fields 16 px so iOS does not zoom. */
@@ -73,3 +73,7 @@
   .cs-card-title { display: flex; align-items: center; min-height: 44px; }
   .bh-sd-panel .bh-input, .bh-modal .bh-input, #page-host .bhlp-search input { font-size: 16px; }
 }
+.cs-due.is-new { background: var(--bh-info-bg); color: var(--bh-info); }
+.cs-group { margin: 6px 4px 0; font-size: 13px; font-weight: 700; color: var(--bh-text); }
+.cs-sum { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cs-sum:empty { display: none; }

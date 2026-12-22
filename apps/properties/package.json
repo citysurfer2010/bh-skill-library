@@ -1,6 +1,6 @@
 {
   "name": "properties",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "private": true,
   "description": "BH Immobilien",
   "main": "server.js",
@@ -10,7 +10,9 @@
     "test": "bash test/run-all.sh"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pdf-lib": "^1.17.1",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "c8": "^10.1.3"

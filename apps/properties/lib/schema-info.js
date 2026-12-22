@@ -7,7 +7,7 @@ const { fail } = require('./errors');
 const masters = () => Object.fromEntries(['unit_kinds', 'roles', 'contract_types', 'account_purposes', 'term_types', 'cost_types'].map((t) => [t, all(`SELECT * FROM ${t}`)]));
 
 const describe = (o) => ({ label: o.label, readonly: !!o.readonly, exactly_one: o.exactlyOne || null, part_of: o.partOf || null,
-  fields: Object.fromEntries(Object.entries(o.fields).map(([n, d]) => [n, { type: d.type, label: d.label, required: !!d.required, ref: d.ref, master: d.master, scope: d.scope, values: d.values, signed: d.signed, auto: d.auto }])) });
+  fields: Object.fromEntries(Object.entries(o.fields).map(([n, d]) => [n, { type: d.type, label: d.label, required: !!d.required, ref: d.ref, master: d.master, scope: d.scope, values: d.values, signed: d.signed, auto: d.auto, server: d.server }])) });
 
 /** One object with the masters it uses; without a name everything (page) or only the names (brief, tools). */
 function schema(object, brief = false) {

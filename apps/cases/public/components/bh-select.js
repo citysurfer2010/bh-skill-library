@@ -1,6 +1,6 @@
 /* bh-select.js — the BH dropdown (framework-neutral), no native <select>.
  * window.BHSelectCore.create(host, opts) -> { update(partialOpts), destroy() }.
- * opts: value, options [{value,label,disabled,hint}], onChange(value), placeholder, searchable (default: always, false turns it off), disabled,
+ * opts: value, options [{value,label,disabled,hint,group}] (group: heading above its entries), onCreate(text) (adds "Neu anlegen: …"), onChange(value), placeholder, searchable (default: always, false turns it off), disabled,
  *       size 'md'|'sm', label (aria-label), triggerText, searchPlaceholder, testId.
  * List in a portal (position: fixed), opens up/down; keyboard: arrows, Enter, Esc, Home/End; typing on the closed field opens it
  * with the typed text in the search; phone: bottom sheet. The field keeps the width of its longest entry, whatever is chosen.
@@ -42,13 +42,15 @@
     }
     function filter() {
       const t = q.trim().toLowerCase();
-      shown = o.options.filter((x) => (x.label + ' ' + (x.hint || '')).toLowerCase().includes(t)).sort((a, b) => (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0));
+      shown = o.options.filter((x) => (x.label + ' ' + (x.hint || '') + ' ' + (x.group || '')).toLowerCase().includes(t)).sort((a, b) => (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0));
+      if (o.onCreate && t && !o.options.some((x) => x.label.toLowerCase() === t)) shown.push({ label: 'Neu anlegen: ' + q.trim(), create: q.trim() });
     }
     const enabled = () => shown.map((x, i) => (x.disabled ? -1 : i)).filter((i) => i >= 0);
     function drawList() {
       filter(); list.innerHTML = '';
       if (!shown.length) list.appendChild(h('div', 'bhs__none', 'Keine Treffer'));
       shown.forEach((x, i) => {
+        if (x.group && x.group !== (shown[i - 1] || {}).group) list.appendChild(h('div', 'bhs__group', x.group));
         const b = h('button', 'bhs__opt' + (x.disabled ? ' is-disabled' : '')); b.type = 'button'; b.id = id + '-o' + i;
         b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(x.value === o.value));
         if (x.disabled) b.setAttribute('aria-disabled', 'true');
@@ -61,7 +63,7 @@
     }
     function mark(scroll) {
       list.querySelectorAll('.bhs__opt').forEach((b, i) => { b.classList.toggle('is-active', i === act); b.setAttribute('data-act', i === act ? '1' : '0'); });
-      const el = list.children[act]; if (input && el && el.id) input.setAttribute('aria-activedescendant', el.id);
+      const el = list.querySelectorAll('.bhs__opt')[act]; if (input && el && el.id) input.setAttribute('aria-activedescendant', el.id);
       if (scroll && el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     }
     function place() {
@@ -95,7 +97,11 @@
       document.removeEventListener('mousedown', onDoc); window.removeEventListener('resize', onMove); window.removeEventListener('scroll', onMove, true);
       if (pop) pop.remove(); if (scrim) scrim.remove(); pop = list = input = scrim = null; drawBtn(); if (refocus) btn.focus();
     }
-    function pick(x) { if (!x || x.disabled) return; close(true); if (o.onChange) o.onChange(x.value); }
+    function pick(x) {
+      if (!x || x.disabled) return;
+      close(true);
+      if (x.create) o.onCreate(x.create); else if (o.onChange) o.onChange(x.value);
+    }
     function typeAhead(ch) {
       buf += ch.toLowerCase(); clearTimeout(bufT); bufT = setTimeout(() => { buf = ''; }, 600);
       const i = shown.findIndex((x) => !x.disabled && x.label.toLowerCase().startsWith(buf)); if (i >= 0) { act = i; mark(true); }

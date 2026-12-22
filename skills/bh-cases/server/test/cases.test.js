@@ -39,7 +39,7 @@ test('every route of the app has exactly one tool and the other way round', (t) 
   // read the table as text: loading it would need the app's dependencies and database
   const routes = [...fs.readFileSync(table, 'utf8').matchAll(/^\s*\['(\w+)', '([^']+)', '(\w+)'/gm)].map((m) => `${m[3]} ${m[1]} ${m[2]}`);
   const tools = Object.values(require('../tools/index.js').TOOLS).map((x) => `${x.name} ${x.route[0]} ${x.route[1]}`);
-  assert.ok(routes.length >= 12);
+  assert.ok(routes.length >= 29);
   return assert.deepEqual(tools.sort(), routes.sort());
 });
 
@@ -86,4 +86,17 @@ test('list answers in short form with a small limit and says how much is left ou
   assert.equal(out.shown, '30 von 84');
   assert.deepEqual(Object.keys(out.items[0]).sort(), ['assignee', 'due_on', 'number', 'status', 'title', 'type', 'version']);
   assert.ok(JSON.stringify(out).length < 8000);
+});
+
+test('human confirmations have no tool and every path part comes from an argument', async () => {
+  const all = Object.values(require('../tools/index.js').TOOLS);
+  assert.ok(!all.some((x) => /confirm|paid|booking$|qr|cancel/i.test(x.route[1]) || (x.route[0] !== 'get' && /bookings?/.test(x.route[1]))), 'no tool confirms, marks paid or assigns a booking');
+  for (const x of all) {
+    const parts = [...x.route[1].matchAll(/:(\w+)/g)].length;
+    assert.ok(x.inputSchema.required.length >= parts, x.name);
+  }
+  const env = { BH_CASES_URL: `http://127.0.0.1:${stub.address().port}`, BH_ACT_AS_SECRET: 'x'.repeat(40), HOME: '/var/lib/mcp-gateway/users/erika' };
+  seen.length = 0;
+  await rpc(env, [call('changeCost', { number: 'V000001', id: 3, amount_cents: 5 }), call('changeSubtype', { type: 'damage', subtype: 'maler', hidden: true })]);
+  assert.deepEqual(seen.map((s) => [s.url, s.body]).sort(), [['/api/external/case-types/damage/subtypes/maler', { hidden: true }], ['/api/external/cases/V000001/costs/3', { amount_cents: 5 }]]);
 });

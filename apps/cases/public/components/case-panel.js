@@ -2,10 +2,16 @@
 /** The side panel of one case: a frame that stays, parts that are updated after every save (case-fields.js). */
 window.CasePanel = (() => {
   const esc = (s) => CaseUI.esc(s);
+  // costs, payment and letters are reachable at the top, not at the end of the panel
   const FRAME = `<div data-r="head" class="cs-stack"></div>
+    <div data-r="bar" class="cs-bar"></div>
+    <div data-r="notices" class="cs-stack"></div>
     <section class="cs-box cs-fields" data-fields="main"></section>
+    <div data-r="payment" class="cs-stack"></div>
+    <div data-r="costs" class="cs-stack"></div>
     <div data-r="docs" class="cs-stack"></div>
-    <section class="cs-box cs-stack"><h3>Angaben</h3><div class="cs-fields" data-fields="details"></div></section>`;
+    <section class="cs-box cs-stack"><h3>Angaben</h3><div class="cs-fields" data-fields="details"></div></section>
+    <div data-r="mails" class="cs-stack"></div>`;
 
   const head = (c) => `<div class="cs-headline"><span class="cs-muted">${esc(c.number)} · ${esc(c.type_label)}${c.private ? ' · Privat' : ''}</span>${CaseUI.dueBadge(c)}
       ${c.progress ? `<span class="cs-muted">${esc(CaseUI.progress(c))}</span>` : ''}</div>
@@ -58,12 +64,24 @@ window.CasePanel = (() => {
       // left without a name: the choice shows again who it is
       onOpen: (d) => { named = false; d.addEventListener('close', () => { if (!named && alive()) paint(); }, { once: true }); } });
 
-    const tools = { run, save, block, current: () => c, reload: () => CasesApi.get(c.number) };
+    const tools = { run, save, block, current: () => c, reload: () => CasesApi.get(c.number), alive };
+    const payment = CasePayment.bind(region('payment'), tools);
+    const mails = CaseMail.bind(region('mails'), tools);
     function paint() {
-      const h = { meta: ctx.meta, me: ctx.me, save, askName };
+      const addSubtype = (type, label) => run(async () => {
+        const made = await CasesApi.addSubtype(type, label);
+        const entry = ctx.meta.types.find((t) => t.key === type);
+        if (!entry.subtypes.some((s) => s.key === made.key)) entry.subtypes.push(made);
+        return CaseActions.update(c, { subtype: made.key });
+      });
+      const h = { meta: ctx.meta, me: ctx.me, save, askName, addSubtype };
       block('head', head(c));
       CaseFields.sync(root.querySelector('[data-fields="main"]'), CaseSpecs.main(c, h));
       CaseFields.sync(root.querySelector('[data-fields="details"]'), CaseSpecs.details(c, h));
+      CaseExtra.paint(c, tools, { payment, mails });
+      CaseCosts.paint(c, tools);
+      payment.paint(c);
+      mails.paint(c);
       CaseDocs.paint(c, tools);
       CaseSections.paint(c, ctx, tools);
       block('actions', actions(c), (el) => {

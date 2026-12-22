@@ -20,6 +20,10 @@ window.CaseUI = (() => {
     if (!s) return '';
     return /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(s) ? Math.round(Number(s.replace(/\./g, '').replace(',', '.')) * 100) : null;
   }
+  const euro = (cents) => (Number.isInteger(cents) ? `${amount(cents)} €` : '');
+  const iban = (v) => String(v || '').replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
+  /** Types as options of a dropdown, under their group. */
+  const typeOptions = (meta, types) => meta.groups.flatMap((g) => types.filter((t) => t.group === g).map((t) => ({ value: t.key, label: t.label, group: g })));
   const svg = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICONS = {
     building: svg('<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/>'),
@@ -56,5 +60,5 @@ window.CaseUI = (() => {
     try { return await work; } finally { clearTimeout(t); }
   }
 
-  return { esc, date, parseDate, amount, parseAmount, icon, dueBadge, remind, progress, whoOptions, whoValue, needsName, whoPatch, slow };
+  return { esc, date, parseDate, amount, parseAmount, euro, iban, typeOptions, today, icon, dueBadge, remind, progress, whoOptions, whoValue, needsName, whoPatch, slow };
 })();

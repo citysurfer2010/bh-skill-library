@@ -8,7 +8,7 @@ set -euo pipefail
 DEST=${BH_BACKUP_DIR:-/srv/bh-backup}
 KEY=${BH_BACKUP_KEY:-/root/.config/bh-backup/key}
 KEEP_DAYS=${BH_BACKUP_KEEP_DAYS:-14}
-FOLDERS=(/srv/mcp-gateway /srv/llm-gateway/config /srv/edge/conf /srv/bh-platform /srv/bh-amazon/state /srv/bh-terminal/data /srv/bh-auth/data/avatars)
+FOLDERS=(/srv/mcp-gateway /srv/llm-gateway/config /srv/edge/conf /srv/bh-platform /srv/bh-amazon/state /srv/bh-terminal/data /srv/bh-auth/data/avatars /srv/bh-apps/properties/data/letters)
 stamp=$(date -u +%Y-%m-%dT%H%MZ)
 work=$(mktemp -d "$DEST/.work-XXXXXX" 2>/dev/null || { mkdir -p "$DEST"; chmod 700 "$DEST"; mktemp -d "$DEST/.work-XXXXXX"; })
 trap 'rm -rf "$work"' EXIT

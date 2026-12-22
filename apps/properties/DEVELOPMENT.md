@@ -7,17 +7,31 @@ docs/DATA_MODEL.md     Objekte, Beziehungen, Sperren, Zuständigkeit
 lib/model/*.js         Objektdefinitionen; schema-sql.js erzeugt daraus Tabellen und Sperren
 lib/records.js         Anlegen, ändern, archivieren, wiederherstellen (alle Objekte); lifecycle.js Verlauf, Nachfolger, Teile
 lib/migrate.js         Schema-Version mit Schrittliste
-lib/overview.js, dossier.js        Einheitenliste, Gebäude, alles zu einer Einheit
+lib/overview.js, dossier.js        Einheitenzeilen und Gebäude; ein Datensatz mit allem Verwandten
+lib/lists.js, list-estate.js, list-letting.js   Listen mit Ansichten und Zählern
+lib/computed.js                    Berechnete Werte (nie gespeichert)
+lib/deposit-*.js, deposits.js      Kaution: berechneter Stand, Regeln neuer Bewegungen, Storno; model/deposit-sql.js Kontoblatt und Sperren
+lib/retention.js                   Vorschlag Nebenkosten-Einbehalt
+lib/meter-state.js, meter-check.js Zähler: Verbrauch und Hinweise, Regeln neuer Stände; model/meter-sql.js Sperren; model/append-only.js für unveränderliche Tabellen
+lib/interim.js                     Ablesewerte der Zwischenablesung
+lib/refusals.js                    Ablehnungen der Datenbank als Meldungen
 lib/utility-calc.js    Nebenkosten-Rechnung ohne Datenbank; heating.js Gradtage
 lib/utility.js         Vorschau, Entwurf, Freigabe, Korrektur; utility-data.js sammelt die Angaben
 lib/external-apps.js   Finanzen, Kontakte, DMS, Vorgänge
 routes/table.js        Alle Routen einmal, je Route der Name des Werkzeugs (skills/bh-properties)
-public/components/prop-*.js        Oberfläche
-test/                  model, calc ohne Server; browser.test.js braucht Playwright (sonst übersprungen)
+public/components/pages/home-page.js   Adressen, Listenseite, Seitenpanel
+public/components/prop-lists*.js   Spalten, Handy-Zeile, Leerzustand und „Neu“ je Liste
+public/components/prop-record.js   Aufbau jeder Datensatzseite; prop-rec-*.js Kopf, Details, Verwandt je Objekt
+public/components/prop-*.js        Formulare, Buchungen der Kaution, Nebenkosten-Vorschau
+test/                  model, calc ohne Server; browser*.test.js brauchen Playwright (sonst übersprungen)
 ```
 
-Neues Feld: in `lib/model` und in `docs/DATA_MODEL.md`. Die Tabellen entstehen mit `CREATE TABLE IF NOT EXISTS`: ein neues Feld braucht zusätzlich einen Schritt in `lib/migrate.js`. Neue Route: in `routes/table.js` und als Werkzeug (Test dort vergleicht beides).
+Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/u/`, `/p/`, `/ra/`, `/kt/`, `/sc/`, `/ba/<Nummer>` (`?tab=`); jede neue Adresse auch in `server.js`.
+
+Neues Feld: in `lib/model` und in `docs/DATA_MODEL.md`. Die Tabellen entstehen mit `CREATE TABLE IF NOT EXISTS`: ein neues Feld braucht zusätzlich einen Schritt in `lib/migrate.js` (`rebuildAll` bringt jede Tabelle auf die Definition). Neue Route: in `routes/table.js` und als Werkzeug (Test dort vergleicht beides).
 
 Höchstens 200 Zeilen je Datei. Nach einem Speichern wird das Seitenpanel nie neu gezeichnet (`PropPatch`), Auswahlen aus langen Listen suchen am Server (`PropPicker`).
 
 Nachbar-Apps (`lib/apps.js`): `BH_<APP>_URL`, sonst der Port aus `/apps/<app>/app.json` (bhapp vergibt Ports in der Reihenfolge des Ausrollens), sonst 3302 Finanzen, 3303 Kontakte, 3304 DMS. `run-all.sh` nutzt Port 23500.
+
+Andere Apps werden in Tests durch kleine HTTP-Attrappen ersetzt (`BH_CASES_URL`, `BH_FINANCE_URL`, `BH_DISPATCH_URL`, `BH_ACT_AS_FILE`). Routen nur für Menschen stehen in `PERSON_ROUTES` (`routes/table.js`) und haben kein Werkzeug.

@@ -154,6 +154,8 @@ function migrate(conn) {
   if (newKind) conn.exec('ALTER TABLE payments ADD COLUMN kind TEXT REFERENCES invoice_kinds(code) ON DELETE SET NULL');
   if (!payCols.includes('person')) conn.exec("ALTER TABLE payments ADD COLUMN person TEXT NOT NULL DEFAULT ''");
   if (!payCols.includes('unit_key')) conn.exec('ALTER TABLE payments ADD COLUMN unit_key TEXT REFERENCES estate_units(unit_key) ON DELETE SET NULL');
+  // Case payments (BH Vorgänge): preselected account and its origin, the planned one if the bank used another, confirmation, hint, private case.
+  for (const col of ['paid_from_origin TEXT', 'paid_from_planned TEXT', 'confirmed INTEGER NOT NULL DEFAULT 0', 'match_hint TEXT', 'private_to TEXT', 'case_ref TEXT']) if (!payCols.includes(col.split(' ')[0])) conn.exec(`ALTER TABLE payments ADD COLUMN ${col}`);
   require('./invoice-kinds').seed(conn);
   require('./contracts-schema').migrate(conn);
   // Once, when kinds arrive: invoices already there get their kind by keywords (and their claims).

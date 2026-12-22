@@ -9,7 +9,11 @@ server.js              Kern: öffentliche Routen, Anmeldung (nur Admins), Seiten
 routes/table.js        Alle Routen einmal, je Route der Name des Werkzeugs (skills/bh-cases)
 routes/cases.js        Dieselbe Tabelle unter /api (Oberfläche) und /api/external (App-Schlüssel)
 lib/cases.js, case-update.js, query.js     Anlegen, ändern, Liste
-lib/types.js, type-seed.js, rules.js       Vorgangsarten und ihre Regeln als Daten
+lib/types.js, type-data.js, type-seed.js, type-upgrade.js, rules.js   Vorgangsarten und ihre Regeln als Daten (Upgrade: PRAGMA user_version)
+lib/notices.js, holidays.js, parents.js, followups.js   Fristvorschläge, Hauptvorgang-Regeln, Folgevorgänge
+lib/costs.js, payment*.js, open-payments.js, subject.js   Kosten, Zahlung
+  (payment-core: gemeinsam und Übernahme alter Verknüpfungen; payment: Stand, Bestätigen, Bezahlt; payment-prepare; payment-suggest)
+lib/letters.js, mail.js, gateway.js, jobs.js   BH Versand, E-Mails (MCP-Gateway), 15-Minuten-Lauf
 lib/tree.js, access.js, events.js, checks.js, links.js, targets.js, apps.js, people.js
 public/components/     case-*.js (Board, Meine, Liste, Seitenpanel, Neu, Einstellungen), Rahmen aus dem Skeleton
                        Seitenpanel: case-specs.js sagt, welche Felder es gibt, case-fields.js zieht sie nach,
@@ -17,7 +21,7 @@ public/components/     case-*.js (Board, Meine, Liste, Seitenpanel, Neu, Einstel
 test/                  run-all.sh; cases, utility, review prüfen lib/ ohne Server; browser braucht Playwright
 ```
 
-Regel: höchstens 200 Zeilen je Datei. Neue Route: in `routes/table.js` und als Werkzeug in `skills/bh-cases` (Test dort vergleicht beides). Adressen der anderen Apps: `BH_FINANCE_URL`, `BH_CONTACTS_URL`, `BH_DMS_URL` (Vorgabe: Ports auf demselben Rechner).
+Regel: höchstens 200 Zeilen je Datei. Neue Route: in `routes/table.js` und als Werkzeug in `skills/bh-cases` (Test dort vergleicht beides). Adressen der anderen Apps: `BH_FINANCE_URL`, `BH_CONTACTS_URL`, `BH_DMS_URL`, `BH_DISPATCH_URL`, Gateway `BH_MCP_URL` (Vorgabe: Ports auf demselben Rechner). Menschliche Bestätigungen (Buchung zuordnen, Zahlung bestätigen, QR, bezahlt, verwerfen) stehen in `PERSON` in `routes/table.js`: nur Oberfläche, nie Werkzeug.
 
 ## Starten
 
@@ -57,3 +61,6 @@ Das Frontend pollt `/cases/api/build-id` alle 60 s und zeigt bei einer neuen `BU
 ## Commit
 
 Commit und Pull Request: Skill `bh-github`. Das Commit-Gate installiert `setup/install-precommit.sh` aus dem Skill `bh-webapp-skeleton`.
+
+## Ausliefern
+Reihenfolge: erst BH Finanzen, dann BH Vorgänge. BH Vorgänge braucht die Schnittstellen `attach`, `detach`, `confirm`, `private` und `account`; fehlen sie, meldet der Vorgang eine Störung und verwirft nichts.

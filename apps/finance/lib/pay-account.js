@@ -25,6 +25,19 @@ function forUnit(unitKey) {
 
 const privateMain = () => getDb().prepare("SELECT a.name FROM accounts a LEFT JOIN transactions t ON t.account = a.name WHERE a.scope = 'haushalt' GROUP BY a.name ORDER BY count(t.id) DESC, a.name LIMIT 1").get()?.name || null;
 
+/**
+ * Preselection for a payment of a case, with where it comes from: rent account of the flat, else the account of the last
+ * payment to the same payee, else the private main account.
+ */
+function preselect(p, unitKey) {
+  const flat = (p.unit_key || unitKey) && forUnit(p.unit_key || unitKey);
+  if (flat) return { account: flat, origin: 'unit' };
+  const last = p.payee && getDb().prepare("SELECT paid_from FROM payments WHERE lower(payee) = lower(?) AND id <> ? AND status <> 'cancelled' AND coalesce(paid_from, '') <> '' ORDER BY (status = 'paid') DESC, coalesce(paid_on, created_at) DESC, id DESC LIMIT 1").get(p.payee, p.id);
+  if (last && exists(last.paid_from)) return { account: last.paid_from, origin: 'payee' };
+  const main = privateMain();
+  return { account: main, origin: main ? 'default' : null };
+}
+
 /** The account a payment is paid from when nobody chose one. */
 const defaultFor = (p) => (p?.unit_key && forUnit(p.unit_key)) || privateMain();
 
@@ -39,4 +52,4 @@ function fill() {
 
 const exists = (name) => !!getDb().prepare('SELECT 1 FROM accounts WHERE name = ?').get(String(name));
 
-module.exports = { norm, defaultFor, forUnit, privateMain, fill, exists, streetOf };
+module.exports = { preselect, norm, defaultFor, forUnit, privateMain, fill, exists, streetOf };

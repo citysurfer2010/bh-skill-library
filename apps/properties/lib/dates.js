@@ -32,11 +32,12 @@ function uncovered(periods, span) {
   return [...out, { from: next, to: span.to }];
 }
 
-/** Computed, never stored: Entwurf, Gekündigt, Beendet or Aktiv. */
+/** Computed, never stored: Entwurf, Beendet, Gekündigt, Noch nicht begonnen or Aktiv. */
 function agreementStatus(a, on = today()) {
   if (a.draft) return 'Entwurf';
   if (a.end_on && a.end_on < on) return 'Beendet';
-  return a.terminated_on ? 'Gekündigt' : 'Aktiv';
+  if (a.terminated_on) return 'Gekündigt';
+  return a.start_on > on ? 'Noch nicht begonnen' : 'Aktiv';
 }
 
 /** The last day to give notice for the next possible end → { cancel_by, ends_on } | null (no fixed date). */

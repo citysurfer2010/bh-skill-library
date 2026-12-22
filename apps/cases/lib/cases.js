@@ -9,7 +9,8 @@ const rules = require('./rules');
 const events = require('./events');
 const links = require('./links');
 const view = require('./view');
-const { fields } = require('./case-fields');
+const parents = require('./parents');
+const { fields, checkSubtype, raised } = require('./case-fields');
 
 const numberOf = (id) => `V${String(id).padStart(6, '0')}`;
 
@@ -32,7 +33,12 @@ function create(input, actor) {
     const parent = input.parent ? load(input.parent, actor) : null;
     const type = types.get(input.type || (parent && (types.get(parent.type).child_type || parent.type)));
     if (!type || !type.active) throw fail('Vorgangsart fehlt oder ist unbekannt');
+    parents.require(type, parent);
+    const open = parents.openOne(type, parent, actor);
+    if (open) return { ...view.detail(open, actor), duplicate: true };
+    const taken = parents.inherit(type, parent);
     const given = { ...input, topic: input.topic || parent?.topic || '' };
+    if (Object.keys(taken.fields).length) given.fields = { ...taken.fields, ...input.fields };
     given.title = String(input.title || '').trim() || (given.topic && type.title_template.replace('{topic}', given.topic)) || '';
     if (given.assignee_kind === undefined && !parent) throw fail('Wer ist dran fehlt');
     const f = fields(given, type, actor);
@@ -41,13 +47,16 @@ function create(input, actor) {
     if (parent?.private) f.private = 1;
     const status = input.status ? types.statusOf(type, input.status) : type.statuses[0];
     if (!status || status.phase === 'done' || status.phase === 'cancelled' || status.after) throw fail('Mit diesem Status kann ein Vorgang nicht beginnen');
-    rules.checkStatus(type, status, null, JSON.parse(f.fields || '{}'));
+    checkSubtype(type, f.subtype);
+    const values = JSON.parse(f.fields || '{}');
+    if (input.priority === undefined) { const priority = raised(type, values, 'normal'); if (priority) f.priority = priority; }
+    rules.checkStatus(type, status, null, values);
     rules.applyDue(f, type, f.topic);
-    if (parent) tree.checkParent(null, parent, { open: true });
+    if (parent) tree.checkParent(null, parent, { open: !type.extra.parent?.independent });
     const c = insert({ ...f, type: type.key, status: status.key, phase: status.phase, parent_id: parent?.id ?? null, external_key: key }, actor);
     // the history of a case others see never names a private one
     if (parent && (!c.private || parent.private)) events.add(parent.id, actor, { kind: 'child', new: c.number, text: c.title });
-    for (const link of [].concat(input.links || [])) links.add(c, link, actor);
+    for (const link of [...taken.links, ...[].concat(input.links || [])]) links.add(c, link, actor);
     // the template of the type: steps as sub cases, only for a new main case
     if (!parent && input.checklist !== false) for (const title of type.checklist) {
       insert({ type: type.key, title, topic: c.topic, status: status.key, phase: status.phase, parent_id: c.id, private: c.private, assignee_kind: c.assignee_kind, assignee_ref: c.assignee_ref, assignee_label: c.assignee_label }, actor);

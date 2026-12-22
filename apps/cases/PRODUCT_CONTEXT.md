@@ -3,7 +3,7 @@
 > Das **Warum**. Die Regeln im Einzelnen stehen in BUSINESS_LOGIC.md, das Wie in DEVELOPMENT.md, was fehlt in LIMITATIONS.md.
 
 ## 1. Produktvision
-Ein gemeinsames Board: was ist abzuarbeiten, wer ist dran, bis wann. Vorbild sind die Vorgänge (Cases) in Salesforce mit Vorgangsarten, Haupt- und Untervorgang, Verknüpfungen und Verlauf.
+Ein gemeinsames Board: was ist abzuarbeiten, wer ist dran, bis wann. Vorbild sind die Vorgänge gewachsener Verwaltungssysteme: Vorgangsarten mit Unterarten, Haupt- und Untervorgang, Kosten, Verknüpfungen und Verlauf.
 
 ## 2. Zielgruppe
 Admins der Plattform, oft am Handy, dazu Zottel und der Entwicklungs-Agent über Werkzeuge.
@@ -18,10 +18,11 @@ Admins der Plattform, oft am Handy, dazu Zottel und der Entwicklungs-Agent über
 - Alles Besondere einer Art (Felder, Status, Vorbedingungen, Fristregel, Unterlagen, Vorlage) sind Daten in `case_types`, der Kern kennt keine Art beim Namen.
 - Der Verlauf wird nur ergänzt. Abgeschlossen wird nichts von allein, ein Vorschlag bleibt ein Vorschlag.
 - Verknüpft wird nur mit eindeutiger Kennung, nie geraten.
-- Die App verschickt nichts.
+- Die App verschickt nichts und bewegt kein Geld: Sendungen gehen in BH Versand, Zahlungen löst ein Mensch in der Banking-App aus.
+- Reparaturkosten stehen nur hier (Kostenzeilen am Vorgang), andere Apps lesen sie.
 
 ## 5. Integrationen
-Finanzen (Wohnungen, Verträge, Zahlungen), Kontakte, DMS (Dokumente, Gebäude) über deren `/api/external` mit dem App-Schlüssel; MCP-Gateway über den Skill `bh-cases`.
+Finanzen (Wohnungen, Verträge, Buchungen, Zahlungen mit QR-Code), Kontakte, DMS (Dokumente, Gebäude), Versand (Sendung anlegen) über deren `/api/external` mit dem App-Schlüssel; E-Mails lesend über das MCP-Gateway als die angemeldete Person; MCP-Gateway über den Skill `bh-cases`.
 
 ## 6. Architektur-Entscheidungen
 - Eine Routentabelle (`routes/table.js`) für Oberfläche und Werkzeuge, die Regeln stehen nur in `lib/`.
@@ -42,3 +43,7 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 |-------|-----|-------|
 | 21.12.2026 | Erste Fassung 26.12.1 | Ein Ort für alles, was bis zu einer Frist erledigt werden muss |
 | 21.12.2026 | Nebenkostenabrechnung als vollwertiger Vorgang | Wunsch des Auftraggebers |
+| 22.12.2026 | 26.12.2: Zahlung mit Konto „Zahlen von“, früher verknüpfte Zahlungen übernommen, Abschließen mit offener Zahlung nur nach Rückfrage | Nichts doppelt oder vom falschen Konto zahlen |
+| 22.12.2026 | 26.12.2: Vorgangsarten in Gruppen mit Unterarten, Kosten, Zahlung mit QR-Code, Schreiben und E-Mails mit Vorgangsnummer | Vorgänge sollen ohne zweite Liste abgearbeitet werden |
+| 22.12.2026 | Vor dem QR-Code bestätigt ein Mensch Empfänger, IBAN und Betrag; kein Werkzeug kann das | Falsche IBAN ist nicht rückholbar |
+| 22.12.2026 | Empfänger und IBAN aus früheren Buchungen nur als Vorschlag mit Herkunft | Weniger Tippen, ohne blind zu übernehmen |

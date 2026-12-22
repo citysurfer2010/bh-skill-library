@@ -20,6 +20,15 @@ Ein Board für Nutzer, Zottel und Entwicklungs-Agenten: was ist abzuarbeiten, we
 | `document` | Unterlage abhaken oder mit Beleg verknüpfen |
 | `search_targets`, `link`, `unlink` | Verknüpfungen: erst suchen, dann mit genauer Kennung verknüpfen |
 | `delete` | Nur eigene, leere Vorgänge |
+| `addSubtype`, `changeSubtype` | Unterarten (Gewerke) pflegen |
+| `followup` | Folgevorgang (Wohnung, Mieter, Bezug übernommen) |
+| `listCosts`, `addCost`, `changeCost`, `removeCost`, `costs` | Kosten eines Vorgangs und über alle Vorgänge |
+| `suggestBooking`, `accounts` | Passende Buchungen und Konten (zuordnen nur ein Mensch) |
+| `getPayment`, `paymentSuggestions`, `preparePayment`, `linkPayment`, `paymentAccount` | Zahlung lesen, Empfänger/IBAN vorschlagen, vorbereiten oder offene Rechnung verknüpfen |
+| `createContact`, `contactInfo` | Firma anlegen, Telefon und Zahl der Vorgänge |
+| `subject`, `letter`, `mails` | Betreff mit Nummer, Sendung in BH Versand anlegen, E-Mails lesen |
+
+„Bezahlt am“ an Kostenzeilen, Abschließen trotz offener Zahlung, Bestätigen, QR-Code, „bezahlt“, Buchung zuordnen und Zahlung verwerfen gibt es nicht als Werkzeug: das macht ein Mensch im Browser.
 
 Nur die Einstellungen (Vorgangsarten) gibt es bewusst nicht als Werkzeug.
 
@@ -36,4 +45,4 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `cases`) mit `BH
 
 ## Version
 
-26.12.1 (erste Fassung)
+26.12.2 (Unterarten, Kosten, Zahlung, Schreiben und E-Mails)

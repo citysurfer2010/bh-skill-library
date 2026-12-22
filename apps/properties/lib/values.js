@@ -2,7 +2,7 @@
 /** One input value → the stored value of its type, or a message naming the field. */
 const { one } = require('./db');
 const { fail } = require('./errors');
-const { cleanIban, ibanValid } = require('./format');
+const { cleanIban, ibanValid, cleanBic, bicValid } = require('./format');
 const { OBJECTS } = require('./model');
 const { TEXT_MAX } = require('./model/fields');
 
@@ -46,6 +46,7 @@ function parse(d, raw) {
   if (d.type === 'contact') { if (!/^C\d{6}$/.test(s)) throw no('Kontaktnummer wie C000001'); return s; }
   if (d.type === 'doc') { if (!/^D\d{6}$/.test(s)) throw no('Dokumentnummer wie D000001'); return s; }
   if (d.type === 'iban') { if (!ibanValid(s)) throw no('Die Prüfsumme stimmt nicht'); return cleanIban(s); }
+  if (d.type === 'bic') { if (!bicValid(s)) throw no('BIC mit 8 oder 11 Zeichen, z. B. MUSTDEFFXXX'); return cleanBic(s); }
   if (!s && d.required) throw no('fehlt');
   return s.slice(0, TEXT_MAX);
 }

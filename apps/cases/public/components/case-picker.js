@@ -1,7 +1,7 @@
 'use strict';
 /**
  * A choice out of another app: the server searches, the current value is always among the options, and a shortened list says so.
- * o: { kind, label, placeholder, value, currentLabel, none, exclude(ref), onPick(item|null) } → { set(value, label) }
+ * o: { kind, type?, label, placeholder, value, currentLabel, none, exclude(ref), onPick(item|null) } → { set(value, label) }
  */
 window.CasePicker = (() => {
   function mount(host, o) {
@@ -25,7 +25,7 @@ window.CasePicker = (() => {
     async function load(q) {
       const mine = ++ticket;
       try {
-        const r = await CasesApi.targets(o.kind, q);
+        const r = await CasesApi.targets(o.kind, q, o.type);
         if (mine !== ticket) return;
         found = o.exclude ? r.items.filter((x) => !o.exclude(x.ref)) : r.items;
         const cut = r.total > r.items.length;

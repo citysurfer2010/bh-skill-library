@@ -6,6 +6,7 @@ window.PropHistory = (() => {
     if (v === '') return 'leer';
     if (d?.type === 'cents') return PropUI.euro(Number(v));
     if (d?.type === 'date') return date(v);
+    if (d?.type === 'bool') return v === '1' || v === 'true' ? 'Ja' : 'Nein';
     if (d?.values) return d.values[v] || v;
     return v;
   };
@@ -19,7 +20,7 @@ window.PropHistory = (() => {
         : e.field === 'archived_at' ? `${def.label} ${e.new_value ? 'archiviert' : 'wiederhergestellt'}` : `${def.label}, ${d?.label || e.field}: ${value(d, e.old_value)} → ${value(d, e.new_value)}`;
       return `<li class="pr-event"><span>${esc(what)}</span><span class="pr-muted">${esc(`${time(e.at)} · ${e.actor_name}${e.via === 'api' ? ' über Werkzeug' : ''}`)}</span></li>`;
     }).join('');
-    return `<section class="pr-box"><h3>Verlauf</h3>${rows ? `<ul class="pr-list">${rows}</ul>` : '<p class="pr-muted">Noch kein Verlauf.</p>'}</section>`;
+    return `<section class="pr-box" data-block="history"><h3>Verlauf</h3>${rows ? `<ul class="pr-list">${rows}</ul>` : '<p class="pr-muted">Noch kein Verlauf. Änderungen erscheinen hier.</p>'}</section>`;
   }
 
   return { html };

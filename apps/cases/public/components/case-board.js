@@ -5,13 +5,18 @@ window.CaseBoard = (() => {
   const PHASES = ['open', 'in_progress', 'waiting', 'done'];
   let active = 'open';
 
-  function render(el, items, meta, { onMove }) {
+  function render(el, items, meta, { onMove, groupBy }) {
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const by = Object.fromEntries(PHASES.map((p) => [p, items.filter((c) => c.phase === p && (p !== 'done' || (c.closed_at || '') >= since))]));
+    const cards = (list) => {
+      if (!groupBy) return list.map((c) => CaseCard.html(c, { from: 'board' })).join('');
+      const groups = [...new Set(list.map(groupBy))].sort((a, b) => a.localeCompare(b, 'de'));
+      return groups.map((g) => `<h3 class="cs-group">${esc(g)}</h3>${list.filter((c) => groupBy(c) === g).map((c) => CaseCard.html(c, { from: 'board' })).join('')}`).join('');
+    };
     el.innerHTML = `<div class="cs-tabs" role="tablist" aria-label="Phase">${PHASES.map((p) => `<button type="button" role="tab" data-tab="${p}" aria-selected="${p === active}">${esc(meta.phases[p])} <span>${by[p].length}</span></button>`).join('')}</div>
       <div class="cs-board">${PHASES.map((p) => `<section class="cs-col${p === active ? ' is-active' : ''}" data-phase="${p}" aria-label="${esc(meta.phases[p])}">
         <h2>${esc(meta.phases[p])} <span>${by[p].length}</span></h2>${p === 'done' ? '<p class="cs-muted">Erledigt in den letzten 30 Tagen</p>' : ''}
-        ${by[p].map((c) => CaseCard.html(c, { from: 'board' })).join('') || '<p class="cs-empty">Nichts hier.</p>'}</section>`).join('')}</div>`;
+        ${cards(by[p]) || '<p class="cs-empty">Nichts hier.</p>'}</section>`).join('')}</div>`;
     CaseCard.mountStatus(el, items, meta, onMove);
 
     el.onclick = (e) => {

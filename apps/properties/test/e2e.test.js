@@ -22,20 +22,20 @@ test('Seite kommt, jedes verlinkte Asset lädt, tiefe Pfade liefern dieselbe Sei
   const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(urls.length >= 7);
   for (const u of urls) assert.equal((await get(u.split('?')[0].slice('/properties'.length))).status, 200, u);
-  for (const p of ['/buildings', '/u/U-0001', '/p/P-0001']) assert.match(await (await get(p)).text(), /home-page\.js/, p);
+  for (const p of ['/buildings', '/agreements?view=ended&q=x', '/deposits', '/statements?year=2025', '/contracts', '/accounts', '/u/U-0001', '/p/P-0001', '/ra/RA-0001', '/kt/KT-0001', '/sc/SC-0001', '/ba/BA-0001']) assert.match(await (await get(p)).text(), /home-page\.js/, p);
 });
 
 test('Strecke: Liegenschaft, Gebäude, Einheit, Mietverhältnis, Kosten, Vorschau, Freigabe', async () => {
   const property = await make('property', { name: 'WEG Musterstraße' });
   const building = await make('building', { property, street: 'Musterstraße', house_no: '3a' });
-  const unit = await make('unit', { building, unit_no: 'WE 1', kind: 'flat', usage: 'rented' });
-  const agreement = await make('agreement', { start_on: '2025-01-01', children: { agreement_unit: [{ unit, role: 'main' }], agreement_party: [{ role: 'tenant_main', contact_ref: 'C000001', contact_label: 'Max Beispiel' }],
+  const unit = await make('unit', { building, unit_no: 'WE 1', kind: 'flat' });
+  const agreement = await make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: '2025-01-01', children: { agreement_unit: [{ unit, role: 'main' }], agreement_party: [{ role: 'tenant_main', contact_ref: 'C000001', contact_label: 'Max Beispiel' }],
     term: [{ kind: 'service_advance', amount_cents: 10000, valid_from: '2025-01-01' }] } });
   await make('cost_statement', { unit, period_from: '2025-01-01', period_to: '2025-12-31', source: 'weg', status: 'complete', children: { cost_item: [{ cost_type: 'water', amount_cents: 150000 }] } });
   const preview = (await send('GET', `/api/agreements/${agreement}/preview?year=2025`)).data;
   assert.equal(preview.result_cents, 30000);
   const draft = (await send('POST', `/api/agreements/${agreement}/statements`, { year: 2025 })).data;
-  const done = await send('POST', `/api/statements/${draft.statement.number}/release`, { version: draft.statement.version, confirm_scheduled_prepayments: true });
+  const done = await send('POST', `/api/statements/${draft.statement.number}/release`, { version: draft.statement.version, confirm_scheduled_prepayments: true, confirm_missing_costs: true, missing_costs_reason: 'Testfall ohne Heizkosten' });
   assert.equal(done.data.released, true);
   const again = await send('POST', `/api/agreements/${agreement}/statements`, { year: 2025, paid_override_cents: 1 });
   assert.equal(again.status, 409);

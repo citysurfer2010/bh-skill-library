@@ -72,9 +72,12 @@ test('A5 a combined item needs its split, a reading may be stated without CO2', 
   assert.equal(split.costs_cents, 45000 + 9000);
   assert.equal(split.co2_cents, 4500 + 900);
   const reading = utility.preview(f.agreement, { year: 2025, heating_method: 'reading', heating_override_cents: 27300 });
-  assert.equal(reading.costs_cents, 27300);
-  assert.equal(reading.co2_cents, 2730);
-  assert.equal(utility.preview(f.agreement, { year: 2025, heating_method: 'reading', heating_override_cents: 27300, heating_override_co2_deducted: true }).co2_cents, 0);
+  // the heating value stands for the heating half only: hot water (90 of 365 days of 365,00 €) stays
+  assert.equal(reading.costs_cents, 27300 + 9000);
+  assert.equal(reading.co2_cents, 2730 + 900);
+  const both = utility.preview(f.agreement, { year: 2025, heating_method: 'reading', heating_override_cents: 27300, hot_water_override_cents: 8000 });
+  assert.deepEqual([both.costs_cents, both.co2_cents], [35300, 2730 + 800]);
+  assert.equal(utility.preview(f.agreement, { year: 2025, heating_method: 'reading', heating_override_cents: 27300, hot_water_override_cents: 8000, heating_override_co2_deducted: true }).co2_cents, 0);
 });
 
 test('A6 property tax per calendar year by day, strict dates, twelve months, no overlap', () => {

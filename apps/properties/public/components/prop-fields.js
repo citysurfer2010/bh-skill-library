@@ -34,21 +34,21 @@ window.PropFields = (() => {
   }
 
   /** Short fixed lists are a dropdown; records, contacts and documents are searched at the server. picked[name] follows the choice. */
-  function mount(root, name, d, schema, picked, record) {
+  function mount(root, name, d, schema, picked, record, options, changed = () => {}) {
     const host = root.querySelector(`[data-pick="${name}"]`);
     if (!host) return;
-    if (d.type === 'enum' || d.type === 'master' || d.auto) {
-      let list = d.auto ? [{ value: 'true', label: 'Ja' }, { value: 'false', label: 'Nein' }] : d.type === 'enum' ? Object.entries(d.values).map(([value, label]) => ({ value, label }))
-        : schema.masters[d.master].filter((m) => (!d.scope || m.scope === d.scope) && m.key !== 'property_tax').map((m) => ({ value: m.key, label: m.label }));
+    if (options || d.type === 'enum' || d.type === 'master' || d.auto) {
+      let list = options || (d.auto ? [{ value: 'true', label: 'Ja' }, { value: 'false', label: 'Nein' }] : d.type === 'enum' ? Object.entries(d.values).map(([value, label]) => ({ value, label }))
+        : schema.masters[d.master].filter((m) => (!d.scope || m.scope === d.scope) && m.key !== 'property_tax').map((m) => ({ value: m.key, label: m.label })));
       if (!d.required) list = [{ value: '', label: d.auto || 'Keine Angabe' }, ...list];
-      const select = BHSelectCore.create(host, { value: String(picked[name] ?? ''), label: d.label, placeholder: 'Wählen', options: list, onChange: (v) => { picked[name] = v; select.update({ value: v }); } });
+      const select = BHSelectCore.create(host, { value: String(picked[name] ?? ''), label: d.label, placeholder: 'Wählen', options: list, onChange: (v) => { picked[name] = v; select.update({ value: v }); changed(); } });
       return;
     }
     const nameField = name.replace('_ref', '_label');
     PropPicker.create(host, { label: d.label, value: picked[name], find: PropPicker.finder(d),
       text: record?.labels?.[name] || (d.type === 'contact' ? record?.[nameField] : '') || picked[name],
       manual: (q) => (d.type === 'contact' && /^c\d{6}$/i.test(q)) || (d.type === 'doc' && /^d\d{6}$/i.test(q)),
-      onChange: (ref, label) => { picked[name] = ref; if (d.type === 'contact') picked[nameField] = label === ref ? '' : label; } });
+      onChange: (ref, label) => { picked[name] = ref; if (d.type === 'contact') picked[nameField] = label === ref ? '' : label; changed(); } });
   }
 
   return { html, read, mount };

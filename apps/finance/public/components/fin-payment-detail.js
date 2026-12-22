@@ -36,6 +36,8 @@ window.FinPaymentDetail = (() => {
 
   function qrBlock(p) {
     if (p.qr_missing.length || p.status !== 'open') return ''; // a paid or cancelled order needs no code
+    // a case payment is checked by a person in BH Vorgänge before there is a code
+    if (p.source === 'case' && /^V\d+$/.test(p.source_ref)) return `<p><a class="bh-btn bh-btn-primary" href="/cases/c/${p.source_ref}">Im Vorgang prüfen und bezahlen</a></p>`;
     const copy = (label, value) => `<div class="fin-pay-copy"><span>${esc(label)}</span><strong>${esc(value)}</strong><button type="button" class="bh-btn bh-btn-sm" data-copy="${esc(value)}" aria-label="${esc(label)} kopieren">Kopieren</button></div>`;
     return `<figure class="fin-pay-qr"><img src="${BASE}/api/payments/${p.id}/qr.svg?v=${encodeURIComponent(p.updated_at)}" alt="QR-Code zum Bezahlen an ${esc(p.payee)} über ${esc(euro(p.amount_cents))}" width="220" height="220">
       <figcaption>Mit der Banking-App scannen (Foto-Überweisung, GiroCode). Die Zahlung wird danach im Konto erkannt.</figcaption></figure>
@@ -45,7 +47,8 @@ window.FinPaymentDetail = (() => {
   function sourceLine(p) {
     const file = p.has_file ? `<a href="${BASE}/api/payments/${p.id}/file" target="_blank" rel="noopener">${esc(p.source_title || 'Rechnung')} ansehen</a>` : '';
     const link = p.source_url ? `<a href="${esc(p.source_url)}" target="_blank" rel="noopener noreferrer">${p.source === 'drive' ? 'Datei in Drive öffnen' : 'E-Mail öffnen'}</a>` : '';
-    return file || link ? `<p class="fin-pay-source">${[file, link].filter(Boolean).join(' · ')}</p>` : '';
+    const from = p.source === 'case' && /^V\d+$/.test(p.source_ref) ? `<a href="/cases/c/${p.source_ref}">Vorgang ${p.source_ref} öffnen</a>` : '';
+    return file || link || from ? `<p class="fin-pay-source">${[file, link, from].filter(Boolean).join(' · ')}</p>` : '';
   }
 
   function statusBlock(p) {
@@ -55,7 +58,8 @@ window.FinPaymentDetail = (() => {
       return `<div class="fin-pay-state is-paid" role="status">Bezahlt am ${esc(date(p.paid_on))}${from}</div>${proof}<div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="open">Wieder offen</button></div>`;
     }
     if (p.status === 'cancelled') return '<div class="fin-pay-state" role="status">Wird nicht bezahlt</div><div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="open">Wieder offen</button></div>';
-    return `<p class="fin-hint">Sobald die Überweisung im Konto auftaucht, wird sie hier von selbst als bezahlt markiert.</p>
+    const found = p.match_hint ? `<p class="fin-pay-warn" role="status">Passende Buchung gefunden vom ${esc(date(p.match_hint))}. Bitte prüfen und von Hand als bezahlt markieren.</p>` : '';
+    return `${found}<p class="fin-hint">Sobald die Überweisung im Konto auftaucht, wird sie hier von selbst als bezahlt markiert.</p>
       <div class="fin-pay-paid"><label class="bh-label" for="fin-pay-on">Bezahlt am</label><input id="fin-pay-on" class="bh-input" type="date" value="${today()}">
       <button type="button" class="bh-btn bh-btn-primary" data-status="paid">Als bezahlt markieren</button></div>
       <div class="fin-pay-actions"><button type="button" class="bh-btn" data-status="cancelled">Nicht zahlen</button><button type="button" class="bh-btn" data-delete>Löschen</button></div>`;

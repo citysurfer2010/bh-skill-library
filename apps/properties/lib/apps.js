@@ -9,7 +9,7 @@ const path = require('path');
 const { secret } = require('./app-caller');
 const { fail } = require('./errors');
 
-const USUAL = { finance: 3302, contacts: 3303, dms: 3304 };
+const USUAL = { finance: 3302, contacts: 3303, dms: 3304, dispatch: 3307 };
 
 function urlOf(app, env = process.env) {
   const set = env[`BH_${app.toUpperCase()}_URL`];
@@ -23,18 +23,23 @@ function urlOf(app, env = process.env) {
   return USUAL[app] ? `http://127.0.0.1:${USUAL[app]}` : null;
 }
 
-async function get(app, route, user) {
+async function ask(app, route, user, body, { method = body ? 'POST' : 'GET', timeout = 15_000 } = {}) {
   const s = secret();
   if (!s) throw fail('App-Schlüssel fehlt', 502);
   const base = urlOf(app);
   if (!base) throw fail('Die andere App ist hier nicht eingerichtet', 502);
   let res;
   try {
-    res = await fetch(`${base}/api/external${route}`, { signal: AbortSignal.timeout(15_000), headers: { 'x-act-as-secret': s, 'x-act-as-email': user.email, 'x-act-as-role': 'admin' } });
+    res = await fetch(`${base}/api/external${route}`, { signal: AbortSignal.timeout(timeout), method, ...(body ? { body: JSON.stringify(body) } : {}),
+      headers: { 'x-act-as-secret': s, 'x-act-as-email': user.email, 'x-act-as-role': 'admin', ...(body ? { 'content-type': 'application/json' } : {}) } });
   } catch { throw fail('Die andere App ist gerade nicht erreichbar', 502); }
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw fail(data?.error || `Die andere App antwortet nicht (${res.status})`, 502);
   return data;
 }
 
-module.exports = { get, urlOf };
+const get = (app, route, user, timeout) => ask(app, route, user, undefined, { timeout });
+const post = (app, route, body, user) => ask(app, route, user, body);
+const patch = (app, route, body, user) => ask(app, route, user, body, { method: 'PATCH' });
+
+module.exports = { get, post, patch, urlOf };

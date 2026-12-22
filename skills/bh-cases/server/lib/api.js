@@ -20,15 +20,25 @@ async function call(method, route, { query = {}, body } = {}) {
   return data;
 }
 
-/** A tool for one route of the app: `:ref` comes from args.number, GET and DELETE send the rest as query, others as body. */
+/** Which argument fills which part of a route. */
+const PARTS = { ref: 'number', id: 'id', key: 'type', sub: 'subtype', contact: 'contact' };
+
+/** A tool for one route of the app: its path parts come from the arguments (PARTS), GET and DELETE send the rest as query, others as body. */
 function tool(name, method, route, description, properties, required = []) {
   return {
     name, description, route: [method.toLowerCase(), route],
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
     handler: async (args) => {
-      const { number, ...rest } = args || {};
-      const url = route.replace(':ref', encodeURIComponent(number || ''));
-      if (route.includes(':ref') && !number) throw new Error('number fehlt (V000001)');
+      const rest = { ...args };
+      const url = route.replace(/:(\w+)/g, (_m, part) => {
+        const name = PARTS[part];
+        const value = rest[name];
+        if (value === undefined || value === '') throw new Error(`${name} fehlt${name === 'number' ? ' (V000001)' : ''}`);
+        delete rest[name];
+        return encodeURIComponent(value);
+      });
+      // "number" of the case is never sent along where the route has none
+      if (!route.includes(':ref')) delete rest.number;
       const out = await call(method, url, ['GET', 'DELETE'].includes(method) ? { query: rest } : { body: rest });
       return { content: [{ type: 'text', text: JSON.stringify(out) }] };
     },

@@ -59,7 +59,7 @@ test('Vorgänge und Dokumente nur bei abgeglichener Kennung; Suche geht mit Such
   const related = (await api('/api/units/U-0001/related')).data;
   assert.deepEqual([related.matched, related.cases[0].number, related.documents[0].url], [true, 'V000001', '/dms/p/unit%3Ak-1']);
   assert.ok(asked.includes('/api/external/cases?unit=k-1&phase=open,in_progress,waiting'));
-  const other = (await api('/api/records/unit', 'POST', { building: 'B-0001', unit_no: 'WE 2', kind: 'flat', usage: 'vacant' })).data.number;
+  const other = (await api('/api/records/unit', 'POST', { building: 'B-0001', unit_no: 'WE 2', kind: 'flat' })).data.number;
   assert.equal((await api(`/api/units/${other}/related`)).data.matched, false);
   for (const kind of ['contact', 'document', 'case']) assert.equal((await api(`/api/link-targets?kind=${kind}&q=muster`)).data.items.length, 1, kind);
   assert.ok(asked.some((u) => u.startsWith('/api/external/contacts?q=muster')));

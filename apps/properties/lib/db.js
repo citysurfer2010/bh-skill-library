@@ -27,8 +27,8 @@ function getDb() {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   db = new DatabaseSync(DB_PATH);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA recursive_triggers = ON; PRAGMA busy_timeout = 5000;');
-  migrate(db, schema());
-  seed(db);
+  // a refused start leaves no half-open database behind
+  try { migrate(db, schema()); seed(db); } catch (e) { closeDb(); throw e; }
   return db;
 }
 

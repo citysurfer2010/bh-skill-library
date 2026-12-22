@@ -27,6 +27,7 @@ async function visit(url, width, height) {
   await context.route('**/properties/**', (route) => route.continue({ url: route.request().url().replace('/properties', '') }));
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && /\b(Reference|Type|Range|Syntax)Error\b/.test(m.text())) errors.push(m.text()); });
   await page.goto(`${t.base}/properties${url}`);
   return page;
 }
@@ -34,7 +35,7 @@ const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.j
 /** Elements that stick out to the side, except in areas that are meant to scroll. */
 const overflow = (page) => page.evaluate(() => {
   const wide = document.documentElement.clientWidth;
-  const out = [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > wide + 1).map((el) => el.className || el.tagName);
+  const out = [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > wide + 1 && !el.closest('.bhlp-chips, .pr-tabs, .bhs-crumbs')).map((el) => el.className || el.tagName);
   for (const el of document.querySelectorAll('.bhdt-scroll, .bh-sd-body, .bhlp-toolbar, .bhs-main')) if (el.scrollWidth > el.clientWidth + 1) out.push(`scroll ${el.className}`);
   return [...new Set(out)].slice(0, 8);
 });

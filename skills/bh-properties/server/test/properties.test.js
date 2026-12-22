@@ -41,7 +41,7 @@ test('every route of the app has exactly one tool and the other way round', (t) 
   // read the table as text: loading it would need the app's dependencies and database
   const routes = [...fs.readFileSync(table, 'utf8').matchAll(/^\s*\['(\w+)', '([^']+)', '(\w+)'/gm)].map((m) => `${m[3]} ${m[1]} ${m[2]}`);
   const tools = Object.values(TOOLS).map((x) => `${x.name} ${x.route[0]} ${x.route[1]}`);
-  assert.equal(routes.length, 19);
+  assert.equal(routes.length, 33);
   return assert.deepEqual(tools.sort(), routes.sort());
 });
 
@@ -60,6 +60,13 @@ test('calls the app as the gateway user; object and number go into the path, fie
   assert.deepEqual(by('PATCH').body, { usage: 'vacant', version: 2 });
 });
 
+test('lists and dossiers: the list name and the object go into the path, view and search into the query', async () => {
+  const env = { BH_PROPERTIES_URL: `http://127.0.0.1:${stub.address().port}`, BH_ACT_AS_SECRET: 'x'.repeat(40), HOME: '/var/lib/mcp-gateway/users/erika' };
+  const from = seen.length;
+  await rpc(env, [call('list_view', { list: 'statements', view: 'missing', year: 2025 }), call('get_dossier', { object: 'bank_account', number: 'BA-0001' }), call('deposit_reverse', { number: 'KB-0001', note: 'x' })]);
+  assert.deepEqual(seen.slice(from).map((s) => s.url).sort(), ['/api/external/dossiers/bank_account/BA-0001', '/api/external/lists/statements?view=missing&year=2025', '/api/external/movements/KB-0001/reverse']);
+});
+
 test('messages of the app and a missing setup are said plainly', async () => {
   const env = { BH_PROPERTIES_URL: `http://127.0.0.1:${stub.address().port}`, BH_ACT_AS_SECRET: 'x'.repeat(40) };
   const [conflict, missing] = await rpc(env, [call('unit', { number: 'U-0009' }), call('unit', {})]);
@@ -75,7 +82,11 @@ test('writes carry the version and the confirmations the app asks for', () => {
   has('archive', ['version']); has('restore', ['version']);
   assert.ok(TOOLS.archive.inputSchema.required.includes('version') && TOOLS.restore.inputSchema.required.includes('version'));
   has('statement_save', ['version', 'correct', 'heating_method', 'heating_override_co2_deducted']);
-  has('statement_release', ['confirm_scheduled_prepayments']);
+  has('statement_release', ['confirm_scheduled_prepayments', 'confirm_co2_checked', 'confirm_missing_costs', 'missing_costs_reason']);
+  has('statement_save', ['heating_source']); has('preview', ['heating_source']); has('weg_change', ['preview']);
+  has('statement_delivery', ['version', 'sent_on', 'received_on']); has('statement_dispatch', ['version']);
+  // „In der Bank geändert“ is for a person at the browser only
+  assert.ok(!Object.values(TOOLS).some((x) => x.route[1].includes('/confirm')));
   has('statement_cancel', ['version', 'reason']); has('preview', ['statement']);
   assert.deepEqual(TOOLS.statement_cancel.inputSchema.required, ['number', 'version', 'reason']);
   has('preview', ['correct', 'heating_method', 'heating_override_co2_deducted']);

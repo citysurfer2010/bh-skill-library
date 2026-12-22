@@ -1,12 +1,18 @@
 'use strict';
 /** Create, change, archive and restore any object. The rules of the model live in the database; this turns their refusals into German. */
-const { tx, all, one, run, nowIso } = require('./db');
+const { all, one, run, nowIso } = require('./db');
+const guarded = require('./refusals');
 const { OBJECTS } = require('./model');
 const { parse, resolve, only } = require('./values');
 const { write, succeed, retire, reopen, revive, unique } = require('./lifecycle');
-const { itemProblem } = require('./utility-calc');
+const deposit = require('./deposit-check');
+const meter = require('./meter-check');
+const { checkRow, derive, personOnly, replacedOrder, furtherOf, versionedOnly, houseMoneyContract, wegName } = require('./record-rules');
+const { assignedAccount, unitsOf, dayOf } = require('./computed');
 const { present } = require('./present');
+const { addDays } = require('./dates');
 const events = require('./events');
+const { get, list } = require('./record-list');
 const { fail } = require('./errors');
 
 function object(key) {
@@ -14,34 +20,15 @@ function object(key) {
   return OBJECTS[key];
 }
 
-/** Database refusals → messages; anything else stays an error. */
-function guarded(fn) {
-  try { return tx(fn); } catch (e) {
-    const m = String(e.message);
-    if (/OCCUPIED/.test(m)) throw fail('Für diese Einheit läuft in diesem Zeitraum schon ein Mietverhältnis', 409);
-    const overlap = /OVERLAP:(.+)/.exec(m);
-    if (overlap) throw fail(`${overlap[1]}: Der Zeitraum überschneidet sich mit einem vorhandenen Eintrag`, 409);
-    if (/FROZEN/.test(m)) throw fail('Die Abrechnung ist freigegeben und bleibt unverändert', 409);
-    if (/TERM_EARLY/.test(m)) throw fail('Mietpositionen dürfen nicht vor Vertragsbeginn liegen');
-    if (/OWNER_SHARE/.test(m)) throw fail('Die Eigentümeranteile ergeben zusammen mehr als 100 %');
-    if (/TAX_TWICE/.test(m)) throw fail('Die Grundsteuer wird nur als Bescheid erfasst, nicht als Kostenposten');
-    if (/UNIQUE constraint/.test(m)) throw fail('Diesen Eintrag gibt es schon', 409);
-    if (/CHECK constraint/.test(m)) throw fail('Die Angaben passen nicht zusammen (Zeitraum, Betrag oder Zuordnung prüfen)');
-    throw e;
-  }
-}
-
 function values(o, input, partial) {
   only(input, [...Object.keys(o.fields), partial ? 'version' : 'external_key'], 'Unbekanntes Feld');
   const out = {};
-  for (const [name, d] of Object.entries(o.fields)) if (!partial || input[name] !== undefined) out[name] = parse(d, input[name]) ?? d.fallback ?? null;
+  for (const [name, d] of Object.entries(o.fields)) {
+    // computed by the app; a counter booking repeats what it takes back
+    if (d.server && input[name] !== undefined && !input.reverses) throw fail(`${d.label}: wird berechnet, nicht eingegeben`);
+    if (!partial || input[name] !== undefined) out[name] = parse(d, input[name]) ?? d.fallback ?? null;
+  }
   return out;
-}
-
-/** Rules of one row that the database does not state. */
-function checkRow(o, row) {
-  const problem = o.key === 'cost_item' && itemProblem(row);
-  if (problem) throw fail(problem);
 }
 
 function checkTarget(o, row) {
@@ -51,7 +38,7 @@ function checkTarget(o, row) {
 }
 
 /** A stored contact name belongs to its number: a new number drops it unless a new name comes with it. */
-const CONTACTS = { contact_ref: 'contact_label', provider_ref: 'provider_label' };
+const CONTACTS = { contact_ref: 'contact_label', provider_ref: 'provider_label', authority_ref: 'authority_label', guarantor_ref: 'guarantor_label' };
 function renamed(row, changes) {
   for (const [ref, label] of Object.entries(CONTACTS)) {
     if (changes[ref] !== undefined && changes[ref] !== row[ref] && (changes[label] === undefined || changes[label] === row[label])) changes[label] = null;
@@ -65,6 +52,15 @@ function withRole(o, input) {
   return { ...input, role: kind === 'flat' ? 'main' : kind };
 }
 
+/** A new cash deposit is meant to lie where the assignment for deposits says, unless the input says otherwise. */
+function withAccount(o, input, v) {
+  if (o.key !== 'deposit' || input.bank_account !== undefined || v.kind !== 'cash') return;
+  const a = one('SELECT * FROM agreement WHERE id = ?', v.agreement);
+  const on = dayOf(a);
+  const hit = assignedAccount(a, unitsOf(a, on)[0], 'deposit', on);
+  if (hit) v.bank_account = one('SELECT id FROM bank_account WHERE number = ?', hit.number).id;
+}
+
 function insert(o, input, actor) {
   const externalKey = String(input.external_key || '').slice(0, 120) || null;
   if (externalKey) {
@@ -72,18 +68,39 @@ function insert(o, input, actor) {
     if (known) return { row: known, duplicate: true };
   }
   const v = values(o, withRole(o, input), false);
+  if (o.key === 'charge') v.contract = contractOfCharge(v, actor);
   if (o.key === 'cost_item' && v.allocatable === null) v.allocatable = one('SELECT allocatable FROM cost_types WHERE key = ?', v.cost_type).allocatable;
+  Object.assign(v, derive(o, v, input));
+  personOnly(o, v, actor);
+  const replaced = o.key === 'standing_order' ? replacedOrder(v) : null;
   checkTarget(o, v);
-  checkRow(o, v);
+  checkRow(o, v, v);
+  withAccount(o, input, v);
+  if (o.key === 'deposit_movement') deposit.movement(v);
+  if (o.key === 'deposit_settlement') deposit.settlement(v);
+  if (o.key === 'meter_reading') meter.reading(v);
   unique(o, v);
   succeed(o, v, actor);
+  if (replaced) write(o, replaced, { valid_to: addDays(v.valid_from, -1) }, actor);
   const all_ = { ...v, external_key: externalKey, created_by: actor.email, created_at: nowIso(), updated_by: actor.email, updated_at: nowIso() };
   const keys = Object.keys(all_);
   const id = Number(run(`INSERT INTO "${o.key}" (${keys.map((k) => `"${k}"`).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`, ...keys.map((k) => all_[k])).lastInsertRowid);
   const number = `${o.prefix}-${String(id).padStart(4, '0')}`;
   run(`UPDATE "${o.key}" SET number = ? WHERE id = ?`, number, id);
   events.add(o.key, id, actor, { kind: 'create', next: number });
+  // the further obligations of an order go on with its new version
+  if (replaced) for (const item of furtherOf(replaced, number)) insert(object('standing_order_item'), item, actor);
   return { row: one(`SELECT * FROM "${o.key}" WHERE id = ?`, id), duplicate: false };
+}
+
+/** The contract the version of house money hangs on; the first version of a unit makes it. */
+function contractOfCharge(v, actor) {
+  const known = houseMoneyContract(v.unit);
+  if (known) return known.id;
+  const unit = one('SELECT number FROM unit WHERE id = ?', v.unit);
+  const weg = wegName(v.unit);
+  const { row } = insert(object('contract'), { unit: unit.number, type: 'service', subtype: 'house_money', title: 'Hausgeld', provider_label: weg.weg_name || `WEG ${weg.name}` }, actor);
+  return row.id;
 }
 
 /** input.children: { <object>: [fields] } creates the parts in the same step (an agreement with units, tenants and terms). */
@@ -104,6 +121,12 @@ function create(key, input, actor) {
   });
 }
 
+function changeable(key) {
+  const o = object(key);
+  if (o.immutable) throw fail(`${o.label} wird ${o.counter === 'corrects' ? 'korrigiert' : 'storniert'}, nicht geändert`, 403);
+  return o;
+}
+
 function current(o, ref, input) {
   const row = resolve(o.key, ref);
   if (input?.version !== undefined && Number(input.version) !== row.version) throw fail('Jemand hat den Eintrag inzwischen geändert. Bitte neu laden.', 409, { code: 'version' });
@@ -111,7 +134,7 @@ function current(o, ref, input) {
 }
 
 function update(key, ref, input, actor) {
-  const o = object(key);
+  const o = changeable(key);
   if (o.readonly) throw fail(`${o.label} wird über die Nebenkosten-Vorschau geändert`, 403);
   return guarded(() => {
     if (input.version === undefined) throw fail('version fehlt');
@@ -119,10 +142,20 @@ function update(key, ref, input, actor) {
     if (row.archived_at) throw fail('Archivierte Einträge zuerst wiederherstellen', 409);
     const changes = values(o, input, true);
     renamed(row, changes);
+    // a confirmation by phone belongs to the number that was confirmed
+    if (key === 'bank_account' && changes.iban !== undefined && changes.iban !== row.iban) Object.assign(changes, { phone_confirmed_on: null, phone_confirmed_by: null });
+    Object.assign(changes, derive(o, { ...row, ...changes }, input));
+    personOnly(o, changes, actor);
     const next = { ...row, ...changes };
     checkTarget(o, next);
-    checkRow(o, next);
+    checkRow(o, next, Object.fromEntries(Object.entries(changes).filter(([n, val]) => val !== row[n])));
+    versionedOnly(o, row, changes);
     unique(o, next);
+    if (o.pending && row[o.pending.field] !== next[o.pending.field]) {
+      if (next[o.pending.field] === o.pending.value) throw fail('Stand: Ein Beschluss wird nicht wieder zur Vorlage', 409);
+      // the resolved draft now ends what was valid before it
+      if (row[o.pending.field] === o.pending.value) succeed(o, next, actor);
+    }
     write(o, row, changes, actor);
     return present(key, resolve(key, row.id));
   });
@@ -136,8 +169,9 @@ function seen(o, ref, input) {
 }
 
 function archive(key, ref, input, actor) {
-  const o = object(key);
+  const o = changeable(key);
   if (key === 'utility_line') throw fail('Positionen gehören fest zur Abrechnung', 403);
+  if (key === 'repair_decision') throw fail('Die Entscheidung wird in der Nebenkosten-Vorschau geändert', 403);
   return guarded(() => {
     const row = seen(o, ref, input);
     if (!row.archived_at) { retire(o, row, actor, nowIso()); reopen(o, row, actor); }
@@ -149,36 +183,9 @@ function restore(key, ref, input, actor) {
   const o = object(key);
   return guarded(() => {
     const row = seen(o, ref, input);
-    if (row.archived_at) revive(o, row, actor, row.archived_at);
+    if (row.archived_at) { checkRow(o, row, {}); revive(o, row, actor, row.archived_at); }
     return present(key, resolve(key, row.id));
   });
-}
-
-function get(key, ref) {
-  object(key);
-  const row = resolve(key, ref);
-  return { ...present(key, row), events: events.list([[key, row.id]]) };
-}
-
-const page = require('./page');
-
-/** What a person would search for: number, title, texts and the names behind references, not time stamps. */
-const searchText = (o, r) => [r.number, r.title, ...Object.values(r.labels), ...Object.entries(o.fields).filter(([, d]) => ['text', 'contact', 'iban', 'doc'].includes(d.type)).map(([n]) => r[n])].join(' ').toLowerCase();
-
-/** query: any reference or enum field as filter, q, archived=1, limit */
-function list(key, query = {}) {
-  const o = object(key);
-  const filters = Object.entries(o.fields).filter(([, d]) => ['ref', 'enum', 'master', 'contact'].includes(d.type));
-  only(query, ['q', 'archived', 'limit', ...filters.map(([n]) => n)]);
-  const where = [query.archived === '1' ? 'archived_at IS NOT NULL' : 'archived_at IS NULL']; const args = [];
-  for (const [name, d] of filters) {
-    if (query[name] === undefined) continue;
-    where.push(`"${name}" = ?`); args.push(d.type === 'ref' ? resolve(d.ref, query[name]).id : String(query[name]));
-  }
-  const rows = all(`SELECT * FROM "${key}" WHERE ${where.join(' AND ')} ORDER BY id`, ...args).map((r) => present(key, r));
-  const words = String(query.q || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = words.length ? rows.filter((r) => words.every((w) => searchText(o, r).includes(w))) : rows;
-  return page(hits, query.limit || 25);
 }
 
 module.exports = { create, update, archive, restore, get, list, guarded };

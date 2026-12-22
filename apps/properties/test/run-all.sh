@@ -26,8 +26,8 @@ echo "Testinstanz auf Port $PORT"
 
 FAIL=0
 PASSED=0
-SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Calc" "Model" "Apps" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Review" "Review-Data" "Review-Server" "Review2" "Browser" "Browser-Review" "Run-All-Port")
-FILES=("validate" "smoke" "rbac" "restart" "e2e" "calc" "model" "apps" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "review" "review-data" "review-server" "review2" "browser" "browser-review" "regression-run-all-port")
+SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Calc" "Model" "Apps" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Review" "Review-Data" "Review-Server" "Review2" "Browser" "Browser-Review" "Run-All-Port" "Schema-Upgrade" "Fields" "Lists" "Detail" "Deposits" "Deposit-Locks" "Period-Rules" "Browser-Views" "Rent" "Settlement" "Meters" "Interim" "Estate" "Schema-V4" "Settle-Rules" "Money-Rules" "Repairs" "Release-Guards" "Payment-Checks" "Account-Guards" "Browser-Payments" "Browser-Repairs" "Browser-Delivery" "Browser-WEG" "Browser-Fields" "Browser-Rules" "Browser-Shots" "Server-Fields" "Letter" "Letter-Review")
+FILES=("validate" "smoke" "rbac" "restart" "e2e" "calc" "model" "apps" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "review" "review-data" "review-server" "review2" "browser" "browser-review" "regression-run-all-port" "schema-upgrade" "fields" "lists" "detail" "deposits" "deposit-locks" "period-rules" "browser-views" "rent" "settlement" "meters" "interim" "estate" "schema-v4" "settle-rules" "money-rules" "repairs" "regression-release-guards" "regression-payments" "regression-accounts-deposits" "browser-payments" "browser-repairs" "browser-delivery" "browser-weg" "browser-fields" "browser-rules" "browser-shots-a4" "server-fields" "letter" "regression-letter-review")
 TOTAL_OK=0
 for i in "${!FILES[@]}"; do
   log="$TEST_TMP/${FILES[$i]}.log"

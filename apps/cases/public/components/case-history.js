@@ -3,7 +3,7 @@
 window.CaseHistory = (() => {
   const esc = (s) => CaseUI.esc(s);
   const NAMES = { status: 'Status', title: 'Titel', description: 'Beschreibung', priority: 'Priorität', waiting_for: 'Wartet auf', next_step: 'Nächster Schritt', topic: 'Thema / Jahr',
-    due_on: 'Frist', remind_on: 'Wiedervorlage', private: 'Privat', assignee: 'Wer ist dran', type: 'Art', parent: 'Hauptvorgang' };
+    due_on: 'Frist', remind_on: 'Wiedervorlage', private: 'Privat', subtype: 'Unterart', assignee: 'Wer ist dran', type: 'Art', parent: 'Hauptvorgang' };
   const when = (iso) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   function value(field, v, c, meta) {
@@ -22,7 +22,7 @@ window.CaseHistory = (() => {
   function text(e, c, meta) {
     if (e.kind === 'created') return 'Angelegt';
     if (e.kind === 'hidden') return 'Eintrag zu einem privaten Vorgang';
-    if (e.kind === 'comment') return e.text;
+    if (['comment', 'cost', 'payment', 'letter'].includes(e.kind)) return e.text;
     if (e.kind === 'child') return `Untervorgang ${e.new_value} angelegt: ${e.text}`;
     if (e.kind === 'check') return `Unterlage ${e.field}: ${e.new_value}`;
     if (e.kind === 'link') return `${meta.link_kinds[e.field] || e.field} verknüpft: ${e.new_value}`;

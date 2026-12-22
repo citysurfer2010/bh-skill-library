@@ -42,9 +42,17 @@ window.BHModal = (() => {
           if (r && r.next) { draw(r.next); return; }
           close();
         } catch (x) {
-          err.textContent = x.message || 'Das hat nicht geklappt'; err.hidden = false; submit.disabled = false; submit.textContent = label; form.removeAttribute('aria-busy');
-          const field = form.querySelector('input, select, textarea');
-          if (field) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', 'bh-modal-error'); field.focus(); } else submit.focus();
+          submit.disabled = false; submit.textContent = label; form.removeAttribute('aria-busy');
+          // x.field names the [data-field] the message belongs to: then it stands right there
+          form.querySelectorAll('.bh-modal-field-error').forEach((n) => n.remove()); form.querySelectorAll('[aria-invalid]').forEach((n) => n.removeAttribute('aria-invalid'));
+          const box = x.field && form.querySelector(`[data-field="${x.field}"]`);
+          if (box) {
+            const note = document.createElement('span'); note.className = 'bh-modal-error bh-modal-field-error'; note.id = 'bh-modal-field-error'; note.setAttribute('role', 'alert'); note.textContent = x.message;
+            box.appendChild(note); const fold = box.closest('details'); if (fold) fold.open = true;
+          } else { err.textContent = x.message || 'Das hat nicht geklappt'; err.hidden = false; }
+          const field = (box || form).querySelector('input, select, textarea, button.bhs__btn');
+          if (field) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', box ? 'bh-modal-field-error' : 'bh-modal-error'); field.focus(); } else submit.focus();
+          if (box) box.scrollIntoView({ block: 'center' });
         }
       });
       if (o.onOpen) o.onOpen(d);

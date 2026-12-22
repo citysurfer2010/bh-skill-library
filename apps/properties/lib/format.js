@@ -15,4 +15,8 @@ function ibanValid(v) {
 const ibanGroups = (v) => cleanIban(v).replace(/(.{4})(?=.)/g, '$1 ');
 const ibanShort = (v) => { const s = cleanIban(v); return `${s.slice(0, 4)} … ${s.slice(-4)}`; };
 
-module.exports = { euro, date, cleanIban, ibanValid, ibanGroups, ibanShort };
+const cleanBic = (v) => String(v || '').replace(/\s+/g, '').toUpperCase();
+/** ISO 9362: bank, country, location and optionally a branch. */
+const bicValid = (v) => /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(cleanBic(v));
+
+module.exports = { cleanBic, bicValid, euro, date, cleanIban, ibanValid, ibanGroups, ibanShort };

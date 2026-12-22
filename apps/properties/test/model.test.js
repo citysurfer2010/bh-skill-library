@@ -24,10 +24,10 @@ let p; let b; let u; let u2; let a;
 before(() => {
   p = make('property', { name: 'WEG Musterstraße', mea_total: 1000 }).number;
   b = make('building', { property: p, street: 'Musterstraße', house_no: '3a' }).number;
-  u = make('unit', { building: b, unit_no: 'WE 1', kind: 'flat', usage: 'rented' }).number;
-  u2 = make('unit', { building: b, unit_no: 'SP 1', kind: 'parking', usage: 'rented' }).number;
-  a = make('agreement', { start_on: '2024-01-01', children: { agreement_unit: [{ unit: u, role: 'main' }, { unit: u2, role: 'parking' }],
-    agreement_party: [{ role: 'tenant_main', contact_ref: 'C000001', contact_label: 'Max Beispiel' }, { role: 'guarantor', contact_ref: 'C000002' }],
+  u = make('unit', { building: b, unit_no: 'WE 1', kind: 'flat' }).number;
+  u2 = make('unit', { building: b, unit_no: 'SP 1', kind: 'parking' }).number;
+  a = make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: '2024-01-01', children: { agreement_unit: [{ unit: u, role: 'main' }, { unit: u2, role: 'parking' }],
+    agreement_party: [{ role: 'tenant_main', contact_ref: 'C000001', contact_label: 'Max Beispiel' }, { role: 'tenant_co', contact_ref: 'C000002' }],
     term: [{ kind: 'cold_rent', amount_cents: 80000, valid_from: '2024-01-01' }] } }).number;
 });
 
@@ -43,10 +43,10 @@ test('jede Beziehung ist ein Fremdschlüssel in der Datenbank', () => {
 
 test('unbekannte Verweise, Werte und Felder werden abgelehnt', () => {
   refuses(() => make('building', { property: 'P-9999', street: 'x' }), /nicht gefunden/);
-  refuses(() => make('unit', { building: b, unit_no: 'X', kind: 'castle', usage: 'rented' }), /unbekannter Wert/);
+  refuses(() => make('unit', { building: b, unit_no: 'X', kind: 'castle' }), /unbekannter Wert/);
   refuses(() => make('agreement_party', { agreement: a, role: 'owner', contact_ref: 'C000003' }), /unbekannter Wert/);
   refuses(() => make('property', { name: 'x', colour: 'red' }), /Unbekanntes Feld/);
-  refuses(() => make('unit', { building: b, unit_no: 'WE 1', kind: 'flat', usage: 'rented' }), /gibt es schon/);
+  refuses(() => make('unit', { building: b, unit_no: 'WE 1', kind: 'flat' }), /gibt es schon/);
   refuses(() => r.list('nothing'), /Unbekanntes Objekt/);
 });
 
@@ -61,14 +61,14 @@ test('genau eine Zuordnung bei Rolle, Vertrag, Konto', () => {
 });
 
 test('keine zwei Mietverhältnisse gleichzeitig je Einheit; Entwurf und Anschluss sind erlaubt', () => {
-  const second = (extra) => make('agreement', { start_on: '2025-01-01', ...extra, children: { agreement_unit: [{ unit: u, role: 'main' }] } });
+  const second = (extra) => make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: '2025-01-01', ...extra, children: { agreement_unit: [{ unit: u, role: 'main' }] } });
   refuses(() => second({}), /schon ein Mietverhältnis/);
   assert.equal(r.list('agreement').total, 1, 'nichts halb angelegt');
   const draft = second({ draft: true });
   refuses(() => r.update('agreement', draft.number, { draft: false, version: draft.version }, me), /schon ein Mietverhältnis/);
   const first = r.get('agreement', a);
   r.update('agreement', a, { end_on: '2099-06-30', terminated_on: '2099-03-01', version: first.version }, me);
-  const next = make('agreement', { start_on: '2099-07-01', children: { agreement_unit: [{ unit: u, role: 'main' }] } });
+  const next = make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: '2099-07-01', children: { agreement_unit: [{ unit: u, role: 'main' }] } });
   refuses(() => r.update('agreement', a, { end_on: null, version: r.get('agreement', a).version }, me), /schon ein Mietverhältnis/);
   r.archive('agreement', next.number, { version: next.version }, me);
 });
@@ -79,7 +79,7 @@ test('keine überlappenden Zeiträume je Art; der neue Stand beendet den offenen
   assert.equal(terms[0].valid_to, '2025-06-30');
   refuses(() => make('term', { agreement: a, kind: 'cold_rent', amount_cents: 1, valid_from: '2024-06-01', valid_to: '2024-07-01' }), /überschneidet/);
   refuses(() => make('term', { agreement: a, kind: 'parking', amount_cents: 1, valid_from: '2025-01-02', valid_to: '2025-01-01' }), /passen nicht zusammen/);
-  for (const [object, body] of [['charge', { kind: 'house_money', amount_cents: 20000 }], ['tax_notice', { annual_cents: 30000 }]]) {
+  for (const [object, body] of [['charge', { kind: 'house_money', amount_cents: 20000, status: 'resolved', resolved_on: '2023-12-01', document_ref: 'D000001' }], ['tax_notice', { annual_cents: 30000 }]]) {
     make(object, { unit: u, valid_from: '2024-01-01', valid_to: '2024-12-31', ...body });
     refuses(() => make(object, { unit: u, valid_from: '2024-12-31', ...body }), /überschneidet/);
     assert.ok(make(object, { unit: u, valid_from: '2025-01-01', ...body }).number);
@@ -87,8 +87,8 @@ test('keine überlappenden Zeiträume je Art; der neue Stand beendet den offenen
 });
 
 test('Konto: IBAN mit Prüfsumme, Anzeige in Vierergruppen und gekürzt, Zuordnung je Zweck', () => {
-  refuses(() => make('bank_account', { holder: 'x', label: 'x', iban: 'DE00370400440532013000' }), /Prüfsumme/);
-  const acc = make('bank_account', { holder: 'Erika Mustermann', label: 'Miete', iban: 'de89 3704 0044 0532 0130 00' });
+  refuses(() => make('bank_account', { valid_from: '2015-01-01', holder: 'x', label: 'x', iban: 'DE00370400440532013000' }), /Prüfsumme/);
+  const acc = make('bank_account', { valid_from: '2015-01-01', holder: 'Erika Mustermann', label: 'Miete', iban: 'de89 3704 0044 0532 0130 00' });
   assert.equal(acc.iban, 'DE89 3704 0044 0532 0130 00');
   assert.equal(acc.iban_short, 'DE89 … 3000');
   assert.ok(ibanValid(IBAN));
@@ -111,8 +111,8 @@ test('Kosten: Posten mit Vorgabe umlagefähig, Summen aus Posten, Grundsteuer nu
 test('freigegebene Abrechnung bleibt fest; „freigegeben“ ist nie ein Startwert', () => {
   refuses(() => make('utility_statement', { agreement: a, period_from: '2024-01-01', period_to: '2024-12-31', status: 'released' }), /Vorschau/);
   refuses(() => db.run("INSERT INTO utility_statement (agreement, period_from, period_to, status, created_by, created_at, updated_by, updated_at) VALUES (1, '2020-01-01', '2020-12-31', 'released', 'a', 'a', 'a', 'a')"), /FROZEN/);
-  const draft = utility.saveDraft(a, { year: 2024 }, me);
-  const released = utility.release(draft.statement.number, { version: draft.statement.version }, me);
+  const draft = utility.saveDraft(a, { paid_override_cents: 0, year: 2024 }, me);
+  const released = utility.release(draft.statement.number, { version: draft.statement.version, confirm_missing_costs: true, missing_costs_reason: 'Testfall ohne Heizkosten' }, me);
   const item = r.list('cost_item').items.find((i) => i.cost_type === 'water');
   r.update('cost_item', item.number, { amount_cents: 99000, version: item.version }, me);
   assert.equal(utility.preview(a, { year: 2024 }).result_cents, released.result_cents);
@@ -139,8 +139,8 @@ test('external_key legt nicht doppelt an; version schützt; Verlauf je Feld ist 
 
 test('archivieren statt löschen: Teile gehen mit und kommen zurück, Verweise sperren', () => {
   refuses(() => r.archive('property', p, v('property', p), me), /Erst Gebäude/);
-  const x = make('unit', { building: b, unit_no: 'K 1', kind: 'cellar', usage: 'rented' }).number;
-  const ag = make('agreement', { start_on: '2024-01-01', children: { agreement_unit: [{ unit: x, role: 'cellar' }], term: [{ kind: 'other', amount_cents: 100, valid_from: '2024-01-01' }] } }).number;
+  const x = make('unit', { building: b, unit_no: 'K 1', kind: 'cellar' }).number;
+  const ag = make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: '2024-01-01', children: { agreement_unit: [{ unit: x, role: 'cellar' }], term: [{ kind: 'other', amount_cents: 100, valid_from: '2024-01-01' }] } }).number;
   refuses(() => r.archive('unit', x, v('unit', x), me), /Erst Einheit im Mietverhältnis/);
   r.archive('agreement', ag, v('agreement', ag), me);
   assert.equal(r.list('term', { agreement: ag }).total, 0);
@@ -169,12 +169,12 @@ test('Related Lists: von der Einheit und vom Gebäude aus alles, Lücken in der 
   assert.ok(placeDossier(b).units.length >= 2);
   assert.equal(placeDossier(p).buildings[0].number, b);
   const row = overview({ q: 'WE 1' }).items[0];
-  assert.equal(row.tenants, 'Max Beispiel');
+  assert.equal(row.tenants, 'Max Beispiel, C000002');
   assert.equal(row.cold_rent_cents, 85000);
   const space = overview({ q: 'SP 1' }).items[0];
   assert.deepEqual([space.cold_rent_cents, space.advance_cents], [null, null], 'Miete steht nur einmal, an der Wohnung');
   assert.ok(row.gaps.some((g) => /Hausgeldabrechnung \d{4} fehlt/.test(g)));
-  assert.equal(overview({ gaps: '1', kind: 'parking' }).items[0].unit_no, 'SP 1');
+  assert.equal(overview({ gaps: '1', kind: 'parking' }).total, 0, 'property tax is not missed for a parking space without any notice');
 });
 
 test('Felder und Stammdaten: je Objekt abfragbar, für Werkzeuge ohne Objekt kurz', () => {

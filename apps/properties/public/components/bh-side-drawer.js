@@ -3,7 +3,7 @@
  * BHSideDrawer — draggable detail panel on the right. The list stays visible: from 1100 px the page makes room, up to 720 px
  * the panel is a full-screen page with "Zurück". Drag width at the left edge (arrow keys ±24 px, 400 px to 75 %), remembered per storageKey.
  * Esc and the close button close it; focus moves into the panel and back afterwards.
- *   BHSideDrawer.open({ title, body, label, storageKey, onClose, prev, next, position })
+ *   BHSideDrawer.open({ title, body, label, storageKey, width, onClose, prev, next, position })
  *   BHSideDrawer.update({ title, body, prev, next, position }) · BHSideDrawer.close({ silent }) · BHSideDrawer.isOpen()
  * title and body are HTML, the caller escapes its data.
  */
@@ -50,7 +50,7 @@ var BHSideDrawerModul = (typeof window !== 'undefined' && window.BHSideDrawer) ?
     style.id = 'bh-side-drawer-css'; style.textContent = CSS;
     document.head.appendChild(style);
   }
-  const load = (key) => { try { const n = Number(localStorage.getItem(key)); return n ? clamp(n) : clamp(DEFAULT); } catch { return clamp(DEFAULT); } };
+  const load = (key, first = DEFAULT) => { try { return clamp(Number(localStorage.getItem(key)) || first); } catch { return clamp(first); } };
   const save = (key, w) => { try { localStorage.setItem(key, String(w)); } catch { /* private mode: only until closed */ } };
   const apply = () => document.documentElement.style.setProperty('--bh-sd-width', `${width}px`);
 
@@ -99,7 +99,7 @@ var BHSideDrawerModul = (typeof window !== 'undefined' && window.BHSideDrawer) ?
     if (!wasOpen) {
       injectCss();
       lastFocus = document.activeElement;
-      width = load(opts.storageKey); apply();
+      width = load(opts.storageKey, opts.width); apply();
       el = document.createElement('aside');
       el.className = 'bh-sd-panel';
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-labelledby', 'bh-sd-title');

@@ -15,14 +15,14 @@ const SOURCES = {
   contact: async (u, q) => found((await apps.get('contacts', `/contacts?q=${encodeURIComponent(q)}`, u)).items.map((x) => ({ ref: x.number, label: x.name, hint: x.number }))),
   document: async (u, q) => { const d = await apps.get('dms', `/documents?q=${encodeURIComponent(q)}`, u); return found(d.items.map((x) => ({ ref: x.number, label: x.title, hint: join(x.number, x.sender_name) })), d.total); },
   building: async (u) => (await apps.get('dms', '/documents/buildings', u)).items.map((x) => ({ ref: x.ref, label: x.label || x.ref })),
-  case: async (u, q) => { const l = query.list({ q, limit: 50 }, u); return found(l.items.map((x) => ({ ref: x.number, label: x.title, hint: join(x.number, x.status_label) })), l.total); },
+  case: async (u, q, type) => { const l = query.list({ q, type, limit: 50 }, u); return found(l.items.map((x) => ({ ref: x.number, label: x.title, hint: join(x.number, x.status_label) })), l.total); },
 };
 
-async function search({ kind, q }, user) {
+async function search({ kind, q, type }, user) {
   const source = SOURCES[String(kind || '')];
   if (!source) throw fail('Suche geht für unit, building, contact, document, contract, payment und case; Mail, Drive-Datei und Link per Adresse verknüpfen');
   const text = String(q || '').trim().slice(0, 100);
-  const all = await source(user, text);
+  const all = await source(user, text, String(type || ''));
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
   // contacts, documents and cases are searched by their app; finance has no search, so its lists are filtered here
   const hits = all.searched || all.filter((x) => words.every((w) => `${x.label} ${x.hint || ''} ${x.ref}`.toLowerCase().includes(w)));

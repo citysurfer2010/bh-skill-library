@@ -31,6 +31,7 @@ _(Fachliche Invarianten, zum Beispiel „Rechnungen über 5000 € brauchen eine
 _(Mit welchen Systemen spricht die App?)_
 
 - Zahlungen: `POST /api/external/payments` (API-Schlüssel mit Scope `payments`) nimmt Rechnungen aus Zottel an (Posteingang und Drive-Eingangsordner): Quelle `mail` oder `drive`, Verweis, Titel, Link und der Text; gelesen wird hier mit `tier:balanced` über das LLM-Gateway. Zottel ruft im Namen des Nutzers auf (`lib/app-caller.js`: gemeinsames App-Geheimnis der Plattform, Adresse und Rolle; danach gelten die normalen Finanz-Rechte). Mails kommen als Verweis + Text, PDFs aus dem Drive-Rechnungsordner mit Datei (base64, bis 15 MB), damit das Original hier geöffnet werden kann.
+- Buchungen: `GET /api/external/bookings?iban=&from=&to=` (nur lesend, für BH Immobilien): Buchungen des eigenen Bankkontos mit dieser IBAN, je Buchung die IBAN der Gegenseite; Zugang wie bei den Zahlungen. Ein nicht abgerufenes Konto ist ein Fehler, keine leere Liste.
 
 ## 6. Architektur-Entscheidungen
 _(Nur Entscheidungen mit Auswirkung auf das Produkt.)_

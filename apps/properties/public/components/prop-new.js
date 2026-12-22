@@ -6,16 +6,17 @@ window.PropNew = (() => {
   const pick = (name, label) => `<div class="bh-field" data-field="${name}"><span class="bh-label bh-label-required">${label}</span><div data-pick="${name}"></div></div>`;
   const fail = (e) => Toast.show(e.message, 'error');
 
-  /** Tenant, unit, start and rent first; the rest is folded away. */
+  /** Tenant, unit, start and rent first; the rest is folded away. Without a unit it is chosen in the dialog. */
   function agreement(unit, onDone) {
-    const picked = { contact_ref: '', contact_label: '', unit: unit.number };
+    const picked = { contact_ref: '', contact_label: '', unit: unit?.number || '' };
     const read = (form) => {
-      if (!picked.contact_ref) throw new Error('Mieter: bitte wählen');
-      if (!picked.unit) throw new Error('Einheit: bitte wählen');
+      const at = (field, message) => Object.assign(new Error(message), { field });
+      if (!picked.contact_ref) throw at('contact_ref', 'Mieter: bitte wählen');
+      if (!picked.unit) throw at('unit', 'Einheit: bitte wählen');
       const start = PropUI.parseDate(form.elements.start_on.value);
       const terms = money.map(([n, kind, label]) => {
         const v = PropUI.parseAmount(form.elements[n].value);
-        if (v === null) throw new Error(`${label}: bitte als Betrag`);
+        if (v === null) throw at(n, `${label}: bitte als Betrag`);
         return v === '' ? null : { kind, amount_cents: v, valid_from: start, reason: 'initial' };
       }).filter(Boolean);
       return { children: {
@@ -29,11 +30,11 @@ window.PropNew = (() => {
       html: money.map(([n, , label]) => `<label class="bh-field" data-field="${n}"><span class="bh-label">${label} monatlich</span><input class="bh-input" name="${n}" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>`).join(''),
       mount: (dialog) => {
         PropFields.mount(dialog, 'contact_ref', { type: 'contact', label: 'Mieter' }, null, picked);
-        PropFields.mount(dialog, 'unit', { type: 'ref', ref: 'unit', label: 'Einheit' }, null, picked, { labels: { unit: unit.unit_no } });
+        PropFields.mount(dialog, 'unit', { type: 'ref', ref: 'unit', label: 'Einheit' }, null, picked, unit && { labels: { unit: unit.unit_no } });
       },
       read,
     };
-    PropForm.open({ object: 'agreement', title: 'Neues Mietverhältnis', hide: ['deposit_returned_on', 'terminated_on'], first: ['start_on'], extra, onDone }).catch(fail);
+    PropForm.open({ object: 'agreement', title: 'Neues Mietverhältnis', hide: ['terminated_on'], first: ['start_on', 'utility_arrangement', 'heating_arrangement'], extra, onDone }).catch(fail);
   }
 
   /** An account entered at a unit is assigned to it in the same step, else it would not show up there. */

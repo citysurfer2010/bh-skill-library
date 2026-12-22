@@ -15,7 +15,7 @@ const only = (r, kind) => r.lines.filter((l) => l.kind === kind);
 test('volles Jahr: umlagefähige Kosten + Grundsteuer − Vorauszahlungen', () => {
   const r = calculate(input());
   assert.deepEqual([r.costs_cents, r.tax_cents, r.prepayments_cents, r.result_cents], [36500, 7300, 36000, 7800]);
-  assert.deepEqual(r.warnings.map((w) => w.slice(0, 24)), ['Vorauszahlung nach Soll ']);
+  assert.deepEqual(r.warnings.map((w) => w.slice(0, 24)), ['Wohnung WE 1: Gesamtkost', 'Vorauszahlung nach Soll ']);
   assert.deepEqual(r.blockers, []);
 });
 

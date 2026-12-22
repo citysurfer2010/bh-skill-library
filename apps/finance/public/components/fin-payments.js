@@ -6,7 +6,7 @@
 window.FinPayments = (() => {
   const { esc, euro, date, BASE } = Fin;
   const VIEWS = [['open', 'Offen'], ['paid', 'Bezahlt'], ['cancelled', 'Nicht zahlen']];
-  const SOURCE = { upload: 'Hochgeladen', mail: 'E-Mail', drive: 'Drive-Ordner', manual: 'Von Hand' };
+  const SOURCE = { upload: 'Hochgeladen', mail: 'E-Mail', drive: 'Drive-Ordner', manual: 'Von Hand', case: 'Vorgang' };
   let data = null; let host = null; let status = 'open';
 
   const hrefOf = (s) => `${BASE}/payments${s === 'open' ? '' : `/${s}`}`;

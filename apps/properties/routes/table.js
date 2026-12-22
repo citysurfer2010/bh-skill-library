@@ -6,18 +6,46 @@
 const records = require('../lib/records');
 const overview = require('../lib/overview');
 const dossier = require('../lib/dossier');
+const { list } = require('../lib/lists');
+const deposits = require('../lib/deposits');
 const utility = require('../lib/utility');
 const other = require('../lib/external-apps');
+const repairs = require('../lib/repairs');
+const { delivery } = require('../lib/delivery');
+const letter = require('../lib/letter');
+const template = require('../lib/letter-template');
+const letterDiscard = require('../lib/letter-discard');
+const weg = require('../lib/weg');
+const payments = require('../lib/payments');
+const { resolve } = require('../lib/values');
+const { periodOf } = utility;
 const { schema } = require('../lib/schema-info');
 
 /** Tools (via api) get short lists unless they ask for more; the page gets everything. */
 const short = (req, user, limit = 25) => (user.via === 'api' ? { limit, ...req.query } : req.query);
 const trimmed = (out, req, user) => (user.via === 'api' ? { ...out, events: out.events.slice(0, Number(req.query.events) || 10) } : out);
 
+/** What BH Vorgänge says about the repair costs of the period; an old released version by its number needs none. */
+async function costs(agreement, query, user) {
+  if (query.statement) return null;
+  return repairs.fetchCosts(resolve('agreement', agreement), periodOf(query), user);
+}
+const statementCosts = (ref, user) => {
+  const s = resolve('utility_statement', ref);
+  return costs(resolve('agreement', s.agreement).number, { period_from: s.period_from, period_to: s.period_to }, user);
+};
+async function decideRepairs(req, user) {
+  const body = req.body || {};
+  const period = periodOf(body);
+  return repairs.decide(req.params.ref, body, user, period, await costs(req.params.ref, body, user));
+}
+
 const ROUTES = [
   ['get', '/schema', 'schema', (req, user) => schema(req.query.object, user.via === 'api')],
   ['get', '/overview', 'overview', (req, user) => overview.overview(short(req, user))],
   ['get', '/portfolio', 'portfolio', () => overview.portfolio()],
+  ['get', '/lists/:list', 'list_view', (req, user) => list(req.params.list, short(req, user), user)],
+  ['get', '/dossiers/:object/:ref', 'get_dossier', (req, user) => trimmed(dossier.dossier(req.params.object, req.params.ref), req, user)],
   ['get', '/units/:ref/dossier', 'unit', (req, user) => trimmed(dossier.unitDossier(req.params.ref), req, user)],
   ['get', '/units/:ref/related', 'related', (req, user) => other.related(req.params.ref, user)],
   ['get', '/places/:ref', 'place', (req, user) => trimmed(dossier.placeDossier(req.params.ref), req, user)],
@@ -27,13 +55,30 @@ const ROUTES = [
   ['patch', '/records/:object/:ref', 'update', (req, user) => records.update(req.params.object, req.params.ref, req.body || {}, user)],
   ['delete', '/records/:object/:ref', 'archive', (req, user) => records.archive(req.params.object, req.params.ref, req.query, user)],
   ['post', '/records/:object/:ref/restore', 'restore', (req, user) => records.restore(req.params.object, req.params.ref, req.body || {}, user)],
-  ['get', '/agreements/:ref/preview', 'preview', (req) => utility.preview(req.params.ref, req.query)],
-  ['post', '/agreements/:ref/statements', 'statement_save', (req, user) => utility.saveDraft(req.params.ref, req.body || {}, user)],
-  ['post', '/statements/:ref/release', 'statement_release', (req, user) => utility.release(req.params.ref, req.body || {}, user)],
-  ['post', '/statements/:ref/cancel', 'statement_cancel', (req, user) => utility.cancel(req.params.ref, req.body || {}, user)],
+  ['get', '/agreements/:ref/preview', 'preview', async (req, user) => utility.preview(req.params.ref, req.query, await costs(req.params.ref, req.query, user))],
+  ['post', '/agreements/:ref/statements', 'statement_save', async (req, user) => utility.saveDraft(req.params.ref, req.body || {}, user, await costs(req.params.ref, req.body || {}, user))],
+  ['post', '/statements/:ref/release', 'statement_release', async (req, user) => utility.release(req.params.ref, req.body || {}, user, await statementCosts(req.params.ref, user))],
+  ['post', '/statements/:ref/cancel', 'statement_cancel', (req, user) => letterDiscard.cancel(req.params.ref, req.body || {}, user)],
+  ['post', '/agreements/:ref/repairs', 'repair_decide', decideRepairs],
+  ['post', '/statements/:ref/delivery', 'statement_delivery', (req, user) => delivery(req.params.ref, req.body || {}, user)],
+  ['get', '/statements/:ref/letter', 'statement_letter', (req) => letter.status(req.params.ref)],
+  ['post', '/statements/:ref/attachments', 'statement_attachments', (req, user) => letter.setAttachments(req.params.ref, req.body || {}, user)],
+  ['post', '/statements/:ref/dispatch', 'statement_dispatch', (req, user) => letter.handOver(req.params.ref, req.body || {}, user)],
+  ['post', '/letters/dispatch', 'statement_dispatch_year', (req, user) => letter.handOverYear(req.body || {}, user)],
+  ['get', '/letter-template', 'letter_template', () => template.get()],
+  ['post', '/letter-template', 'letter_template_save', (req, user) => template.save(req.body || {}, user)],
+  ['get', '/units/:ref/weg-account', 'weg_account', (req, user) => weg.suggestion(req.params.ref, req.query, user)],
+  ['post', '/places/:ref/management-change', 'weg_change', (req, user) => weg.change(req.params.ref, req.body || {}, user)],
+  ['post', '/movements/:ref/reverse', 'deposit_reverse', (req, user) => deposits.reverse(req.params.ref, req.body || {}, user)],
+  ['post', '/settlements/:ref/reverse', 'deposit_settlement_reverse', (req, user) => deposits.reverseSettlement(req.params.ref, req.body || {}, user)],
   ['get', '/link-targets', 'search_targets', (req, user) => other.targets(req.query, user)],
   ['get', '/suggestions', 'suggestions', (req, user) => other.suggestions(user, short(req, user).limit)],
   ['post', '/suggestions/take-over', 'take_over', (req, user) => other.takeOver(req.body || {}, user)],
 ];
 
-module.exports = { ROUTES };
+/** Only for a person at the browser: there is no tool and no route for apps. */
+const PERSON_ROUTES = [['post', '/standing-orders/:ref/confirm', null, (req, user) => payments.confirm(req.params.ref, req.body || {}, user)],
+  // releasing the letter is for a person in the browser only
+  ['post', '/statements/:ref/letter', null, (req, user) => letter.release(req.params.ref, req.body || {}, user)]];
+
+module.exports = { ROUTES, PERSON_ROUTES };

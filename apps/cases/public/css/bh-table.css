@@ -55,3 +55,4 @@
 .bhdt-size,.bhdt-nav{height:28px;padding:0 10px;border-radius:6px;font:inherit;font-size:12px;cursor:pointer;background:var(--bh-surface);border:1px solid var(--bh-border);color:var(--bh-text)}
 .bhdt-size.active{background:var(--bh-primary-soft);border-color:var(--bh-primary);color:var(--bh-primary);font-weight:600}.bhdt-nav:disabled{opacity:.45;cursor:default}
 @media (max-width:720px){.bhlp-top{flex-wrap:wrap;padding:10px 16px}.bhlp-actions,.bhlp-search{width:100%}.bhlp-kpis,.bhlp-toolbar{padding-left:16px;padding-right:16px}.bhdt{table-layout:auto}.bhdt-footer{flex-wrap:wrap;padding:8px 16px}}
+.bhdt tbody tr.bhdt-group th{position:static;height:auto;padding:12px 24px 6px;background:var(--bh-bg-subtle);text-transform:none;letter-spacing:0;font-size:13px;color:var(--bh-text)}

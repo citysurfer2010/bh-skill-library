@@ -76,7 +76,10 @@ function channels(input) {
 
 async function create(input, user) {
   if (input.external_key) {
-    const known = getDb().prepare('SELECT number FROM shipments WHERE created_by = ? AND external_key = ?').get(user.email, String(input.external_key).slice(0, 120));
+    const key = String(input.external_key).slice(0, 120);
+    // a statement of BH Immobilien is one letter, whoever of the admins hands it over
+    const known = key.startsWith('properties:') ? getDb().prepare('SELECT number FROM shipments WHERE external_key = ? ORDER BY id LIMIT 1').get(key)
+      : getDb().prepare('SELECT number FROM shipments WHERE created_by = ? AND external_key = ?').get(user.email, key);
     if (known) return { ...detail(known.number), duplicate: true };
   }
   const f = fields(input);

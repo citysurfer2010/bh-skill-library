@@ -20,7 +20,7 @@ const wrap = (fn) => async (req, res) => {
     return res.status(e.status || 500).json({ error: e.status ? e.message : 'Das hat nicht geklappt' });
   }
 };
-const found = (req, res, next) => { req.payment = payments.get(req.params.id); return req.payment ? next() : res.status(404).json({ error: 'Zahlung nicht gefunden' }); };
+const found = (req, res, next) => { req.payment = payments.get(req.params.id); return req.payment && payments.visible(req.payment, req.user.email) ? next() : res.status(404).json({ error: 'Zahlung nicht gefunden' }); };
 /** The order as the page shows it: with the QR text check. */
 const { getDb } = require('../lib/db');
 const { SCOPES } = require('../lib/accounts');
@@ -31,7 +31,7 @@ const view = (p) => ({ ...p, qr_missing: epc.missing(p), remittance: epc.remitta
 /** Mounted under /api with requireFinance and sameOrigin in front. */
 function buildRouter() {
   const r = express.Router();
-  r.get('/payments', (req, res) => res.json(payments.list(req.query.status)));
+  r.get('/payments', (req, res) => res.json(payments.list(req.query.status, req.user.email)));
   r.get('/payments/:id', found, (req, res) => res.json(view(req.payment)));
   r.post('/payments', wrap((req, res) => {
     const out = payments.create({ ...req.body, source: 'manual' }, req.user.email);
@@ -61,6 +61,7 @@ function buildRouter() {
     return res.sendFile(f.path);
   });
   r.get('/payments/:id/qr.svg', found, (req, res) => {
+    if (req.payment.source === 'case') return res.status(409).json({ error: 'Bitte im Vorgang prüfen und bezahlen' });
     const text = epc.payload(req.payment);
     if (!text) return res.status(409).json({ error: `Für den QR-Code fehlt: ${epc.missing(req.payment).join(', ')}` });
     res.set({ 'content-type': 'image/svg+xml', 'cache-control': 'private, no-store' });

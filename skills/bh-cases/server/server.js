@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * bh-cases MCP Server v26.12.1
+ * bh-cases MCP Server v26.12.2
  *
  * Architecture:
  *   server.js          — MCP protocol handler (this file, ~70 lines)
@@ -32,7 +32,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-cases', version: '26.12.1' },
+        serverInfo:      { name: 'bh-cases', version: '26.12.2' },
       },
     });
     return;
@@ -68,4 +68,4 @@ rl.on('line', async (line) => {
 rl.on('close', () => process.exit(0));
 process.stdin.on('error', () => {});
 
-process.stderr.write(`[bh-cases] v26.12.1 started — ${TOOL_NAMES.length} Tools registriert.\n`);
+process.stderr.write(`[bh-cases] v26.12.2 started — ${TOOL_NAMES.length} Tools registriert.\n`);

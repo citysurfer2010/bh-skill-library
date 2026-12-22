@@ -22,7 +22,7 @@ test('Stylesheets, Bündel und Build-Kennung laden ohne Anmeldung', async () => 
   const css = await (await get('/bh-styles.css')).text();
   for (const mark of ['--bh-primary', '.bh-btn', '.bhs-navbar']) assert.ok(css.includes(mark), mark);
   assert.match(await (await get('/app.css')).text(), /\.pr-box/);
-  assert.match(await (await get('/app.js')).text(), /PropPanel/);
+  assert.match(await (await get('/app.js')).text(), /PropRecord/);
   assert.match(String((await (await get('/api/build-id')).json()).buildId), /^[a-z0-9]+$/);
   assert.match(await (await get('/build-version-check.js')).text(), /__buildCheckInstalled/);
 });

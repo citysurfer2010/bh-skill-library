@@ -12,6 +12,10 @@ const mailIntake = require('../lib/mail-intake');
 const mailStatus = require('../lib/mail-status');
 const filedIntake = require('../lib/filed-intake');
 const documents = require('../lib/documents');
+const transfer = require('../lib/drive-transfer');
+const imagePdf = require('../lib/image-pdf');
+
+const FILE_MAX = 25 * 1024 * 1024;
 
 function buildRouter() {
   const r = express.Router();
@@ -31,6 +35,18 @@ function buildRouter() {
     const d = /^D\d{6}$/.test(req.params.number) ? documents.get(req.params.number, req.appUser) : null;
     if (!d || documents.isPending(d)) return res.status(404).json({ error: 'Dokument nicht gefunden' });
     return res.json({ number: d.number, title: d.title, drive_id: d.drive_id, file_name: d.file_name, mime: d.mime });
+  });
+  // the bytes of one document as PDF, read only (BH Immobilien: attachments of a statement letter); only what the person may see
+  r.get('/:ref/file', admin, async (req, res) => {
+    const d = documents.get(req.params.ref, req.appUser);
+    if (!d?.drive_id) return res.status(404).json({ error: 'Dokument nicht gefunden' });
+    try {
+      const raw = await transfer.get(req.appUser.email, d.drive_id);
+      const bytes = imagePdf.isPhoto(raw.mimeType) ? await imagePdf.toPdf(raw.bytes, raw.mimeType) : raw.bytes;
+      if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') return res.status(415).json({ error: 'Das Dokument ist kein PDF' });
+      if (bytes.length > FILE_MAX) return res.status(413).json({ error: 'Das Dokument ist größer als 25 MB' });
+      return res.json({ number: d.number, name: d.file_name, size: bytes.length, base64: bytes.toString('base64') });
+    } catch (e) { return res.status(502).json({ error: `Die Datei ließ sich nicht laden: ${String(e.message).slice(0, 200)}` }); }
   });
   r.use(express.json({ limit: '30mb' }));
   // A finished PDF with finished details (outgoing post, lib/filed-intake.js).

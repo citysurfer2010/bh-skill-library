@@ -72,6 +72,7 @@ app.use('/api/external/payments', require('./routes/external-payments').buildRou
 app.use('/api/external/counterparties', require('./routes/external-counterparties').buildRouter());
 app.use('/api/external/contracts', require('./routes/external-contracts').buildRouter());
 app.use('/api/external/units', require('./routes/external-units').buildRouter());
+app.use('/api/external/bookings', require('./routes/external-bookings').buildRouter());
 app.use('/api/external', externalRoutes.buildRouter());
 
 app.use(currentUser);

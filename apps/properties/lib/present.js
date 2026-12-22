@@ -3,13 +3,16 @@
 const { one } = require('./db');
 const { OBJECTS } = require('./model');
 const { ibanGroups, ibanShort } = require('./format');
+const { computed } = require('./computed');
 const { agreementStatus, nextCancel, today } = require('./dates');
+
+const USAGE_NOW = { rented: 'Vermietet', own_use: 'Eigennutzung', vacant: 'Leerstand' };
 
 /** A running agreement makes a unit rented, whatever is entered; without one it is in own use or vacant. */
 function usageNow(row, on = today()) {
   const rented = !!one('SELECT 1 FROM occupancy WHERE unit = ? AND from_d <= ? AND to_d >= ?', row.id, on, on);
   const usage_now = rented ? 'rented' : row.usage === 'own_use' ? 'own_use' : 'vacant';
-  return { usage_now, usage_now_label: OBJECTS.unit.fields.usage.values[usage_now] };
+  return { usage_now, usage_now_label: USAGE_NOW[usage_now] };
 }
 
 function present(key, row) {
@@ -29,9 +32,11 @@ function present(key, row) {
     out[name] = v;
   }
   if (key === 'agreement') out.status_label = agreementStatus(row);
+  Object.assign(out, computed(key, row));
   if (key === 'unit') Object.assign(out, usageNow(row));
-  if (key === 'contract') out.next_cancel = nextCancel(row);
+  // after a notice there is no further date to watch
+  if (key === 'contract') out.next_cancel = row.terminated_on ? null : nextCancel(row);
   return out;
 }
 
-module.exports = { present };
+module.exports = { present, usageNow };

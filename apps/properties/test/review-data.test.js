@@ -62,13 +62,13 @@ test('B5 a finance flat is connected with a unit that exists', async () => {
 test('B6 the usage follows the running agreement', () => {
   const f = flat();
   const u = records.get('unit', f.unit);
-  records.update('unit', f.unit, { usage: 'vacant', version: u.version }, me);
+  records.update('unit', f.unit, { usage: 'own_use', version: u.version }, me);
   assert.equal(overview.overview({ q: u.number }).items[0].usage, 'rented');
 });
 
 test('B7 a new account is assigned in the same step', () => {
   const f = flat();
-  const account = make('bank_account', { holder: 'Erika Mustermann', label: 'Mietkonto', iban: 'DE89370400440532013000', children: { account_assignment: [{ unit: f.unit, purpose: 'rent' }] } });
+  const account = make('bank_account', { valid_from: '2015-01-01', holder: 'Erika Mustermann', label: 'Mietkonto', iban: 'DE89370400440532013000', children: { account_assignment: [{ unit: f.unit, purpose: 'rent' }] } });
   assert.equal(records.list('account_assignment', { bank_account: account.number }).total, 1);
 });
 

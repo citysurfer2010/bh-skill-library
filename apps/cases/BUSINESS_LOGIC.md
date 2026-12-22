@@ -20,7 +20,7 @@
 ## Haupt- und Untervorgang
 - Höchstens drei Ebenen, keine Zyklen.
 - Fortschritt zählt die direkten, nicht abgebrochenen Untervorgänge; „nächste Frist“ die offenen darunter.
-- Schließen mit offenen Untervorgängen fragt nach und schließt dann alle mit. Offene unter einem geschlossenen Vorgang gibt es nicht.
+- Schließen mit offenen Untervorgängen fragt nach und schließt dann alle mit. Ausnahme: eigenständige Arten (Widerspruch) bleiben offen, nach eigener Rückfrage.
 
 ## Vorgangsarten (Daten in `case_types`)
 Einstellbar: Bezeichnung, Symbol, Reihenfolge, Zusatzfelder (Text, Datum, Jahr, Zahl, Betrag, Kontakt, Auswahl, Summe), Status mit Phase, „nur nach“, Pflichtfeldern und „ohne Grund nur nach“, Vorlage (Untervorgänge), Unterlagen. Ein benutzter Status kann weder entfernt noch in eine andere Phase gelegt werden. Art der Untervorgänge, Titelvorlage, Fristregel und Status für vollständige Unterlagen kommen aus `lib/type-seed.js` und bleiben beim Speichern erhalten.
@@ -32,3 +32,40 @@ Einstellbar: Bezeichnung, Symbol, Reihenfolge, Zusatzfelder (Text, Datum, Jahr, 
 - Frist: 31.12. des Folgejahres (Zugang beim Mieter, § 556 Abs. 3 BGB), Wiedervorlage 60 Tage vorher. Von Hand gesetzte Daten bleiben. Mit „Zugang nachgewiesen am“ bis zur Frist gilt sie als gewahrt, der Vorgang wird nicht mehr rot.
 - Beträge in Cent. Ergebnis = Heizkosten + Sonstige Betriebskosten + Grundsteuer + weitere Kosten − CO2-Anteil Vermieter − Vorauszahlungen. Größer null ist eine Forderung, kleiner ein Guthaben. Ohne Vorauszahlungen und mindestens einen Kostenwert gibt es kein Ergebnis.
 - Unterlagen: Hausgeldabrechnung, Heizkostenabrechnung, Grundsteuerbescheid, Mietvertrag, Vorauszahlungen geprüft. Abhaken oder mit DMS-Dokument, Drive-Datei oder Adresse belegen. Sind alle da, schlägt die App „Unterlagen vollständig“ vor.
+
+## Gruppen, Unterarten, Folgevorgänge
+- Jede Art gehört zu einer Gruppe (Wohnung & Haus, Mieter, Geld, Sonstiges) und kann Unterarten haben (Reparatur: Gewerke). Unterarten werden angelegt, umbenannt, sortiert, ausgeblendet; eine benutzte wird nie entfernt.
+- Folgevorgänge per Knopf übernehmen Wohnung, Mieter und Bezug: Kündigung → Wohnungsübergabe, Vermietung, Kaution; Reparatur → Versicherungsschaden, Zahlung; Widerspruch → Zahlung. Gibt es schon einen offenen verknüpften, wird dieser geöffnet.
+- Beim Update aus 26.12.1 werden fehlende Felder, Status und Unterarten einmal ergänzt; eigene Änderungen und laufende Vorgänge bleiben.
+
+## Kündigung
+- Kündigung durch den Mieter: Zugang bis zum 3. Werktag (Samstag zählt, Sonn- und Feiertage nicht) → Ende des übernächsten Monats, sonst einen Monat später. Immer nur ein Vorschlag zum Übernehmen.
+- Eingang per E-Mail: Hinweis auf die Schriftform (§ 568 BGB). Kündigung durch den Vermieter: keine Fristrechnung, nur „rechtlich prüfen“.
+
+## Widerspruch Nebenkosten
+- Hängt an der Nebenkostenabrechnung des Mieters (Pflicht), Mieter und Jahr werden übernommen; je Abrechnung höchstens ein offener.
+- Einwendungsfrist: Zugang der Abrechnung + 12 Monate, danach „verspätet“. Vertreten durch Mieterverein oder Anwalt: Priorität hoch.
+- „Beantwortet“ verlangt Entscheidung und Antwortdatum, „Abgeschlossen“ die Entscheidung.
+
+## Kosten
+- Zeilen je Vorgang (alle Arten), Betrag brutto in Cent, Erstattung negativ; Summen Gesamt, Bezahlt, Offen, Erstattet, beim Hauptvorgang zusätzlich mit Untervorgängen (nie doppelt).
+- Buchung aus BH Finanzen: nur Vorschläge, ein Mensch ordnet zu (Konto und Datum kommen aus der Buchung). Eine Buchung kann auf mehrere Zeilen verteilt werden, nie über ihren Betrag hinaus.
+- `/api/external/costs` ist die eine Quelle für Reparaturkosten (BH Immobilien).
+
+## Zahlung
+- Gründe: Auszahlung Guthaben, Kaution, Rechnung, Nachzahlung Hausgeld, Grundsteuer, Erstattung, Sonstiges. Die Zahlung liegt in BH Finanzen (je Vorgang eine), der Verwendungszweck beginnt mit der Vorgangsnummer.
+- Vorschlag für Empfänger und IBAN aus der letzten Buchung („wie Buchung vom TT.MM.JJJJ“): zum genannten Empfänger, sonst bei Hausgeld und Grundsteuer passend zur Straße der Wohnung.
+- Eine offene Rechnung aus BH Finanzen kann verknüpft statt neu angelegt werden; sie behält ihren Verwendungszweck, wird nur dort geändert, „Lösen“ lässt sie offen.
+- Ablauf: Vorbereiten → Zur Freigabe → Mensch bestätigt → QR-Code (auch als Bild) → Bezahlt mit Datum oder durch den Bankabgleich erkannt; Kostenzeile und Status folgen. Ändern von Betrag, IBAN oder Empfänger hebt die Bestätigung auf.
+- „Zahlen von“ steht beim Betrag, ist vorausgewählt (Mietkonto der Wohnung, sonst Konto der letzten Zahlung an den Empfänger, sonst Standardkonto) und änderbar, solange offen. Ein Wechsel ändert nichts anderes, hebt die Bestätigung nicht auf und steht im Verlauf. Ohne Konto kein QR-Code. Nach „bezahlt“ nur durch Wieder-Öffnen in BH Finanzen; bucht die Bank von einem anderen Konto, gilt das tatsächliche und wird genannt. Der QR-Code enthält das Konto nicht: in der Banking-App auswählen.
+- Früher nur verknüpfte Zahlungen eines Vorgangs werden beim ersten Lesen übernommen (unbestätigt); bei mehreren jede mit eigenem QR-Code, erledigt erst, wenn alle bezahlt sind. Das gilt bei jeder Vorgangsart. Eine zweite mit gleichem Betrag und gleicher IBAN oder gleichem Empfänger wird abgelehnt; jede andere weitere Zahlung legt nur ein Mensch im Browser nach Rückfrage an. Alte Angaben „Betrag“ und „Gegenseite“ füllen das Formular.
+- Abgleich mit dem Konto: nur Buchungen ab Anlagetag; eine V-Nummer im Buchungstext entscheidet, eine fremde schließt aus; passen mehrere Zahlungen oder ist nicht bestätigt, nur „Passende Buchung gefunden“; keine Buchung zählt zweimal.
+- Gelöscht oder „Nicht zahlen“ in BH Finanzen zählt wie keine Zahlung. Kostenzeile einer Buchung zuordnen erledigt die offene Zahlung dazu. Abschließen mit offener Zahlung nur nach Rückfrage im Browser, danach kein QR-Code. „Bezahlt am“ setzt nur ein Mensch oder die Buchung. Zahlungen privater Vorgänge sieht in BH Finanzen nur, wer sie angelegt hat.
+- Weicht die IBAN von der zuletzt benutzten ab, gilt die Bestätigung nur mit „IBAN telefonisch bestätigt“ (auch auf dem Server geprüft, steht im Verlauf).
+- Eine Zahlung wird nur im Zahlungsblock vorbereitet; „Zahlen“ oben erscheint erst, wenn etwas offen ist.
+- Hinweise: IBAN weicht von der letzten beim Empfänger ab („Bitte telefonisch bestätigen“); gleiche IBAN und gleicher Betrag in den letzten 60 Tagen.
+
+## Schreiben und E-Mails
+- „Schreiben“ legt eine Sendung in BH Versand an (Empfänger, Betreff, Vorgang); gesendet wird nur dort.
+- Betreff endet mit „[V000123]“; bei privaten Vorgängen nie der Titel.
+- „E-Mails“ zeigt die Nachrichten der angemeldeten Person mit der Nummer im Betreff. „Neue Antwort“ erscheint in Liste und Vorgang; Suche alle 15 Minuten, eine je Person. Der Betreff ist nur ein Hinweis und löst nichts aus.

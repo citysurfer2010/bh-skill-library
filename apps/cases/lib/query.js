@@ -3,6 +3,7 @@
 const { getDb } = require('./db');
 const { visibleSql } = require('./access');
 const view = require('./view');
+const costs = require('./costs');
 const { addDays, berlinDay } = require('./dates');
 
 const PHASES = ['open', 'in_progress', 'waiting', 'done', 'cancelled'];
@@ -10,7 +11,7 @@ const WHO = ['zottel', 'agent', 'person', 'external'];
 const PRIORITY = "CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END";
 
 /**
- * q, type, unit (unit_key), who (me = mine; zottel, agent, person, external), due (overdue | week), top (main cases only),
+ * q, type, subtype ("type:subtype"), unit (unit_key), who (me = mine; zottel, agent, person, external), due (overdue | week), top (main cases only),
  * phase (comma separated; without it everything not cancelled), limit.
  */
 function list(filter, viewer) {
@@ -19,6 +20,7 @@ function list(filter, viewer) {
   const phases = f.phase ? f.phase.split(',').filter((p) => PHASES.includes(p)) : PHASES.slice(0, 4);
   where.push(`phase IN (${phases.map(() => '?').join(', ') || "''"})`); args.push(...phases);
   if (f.type) { where.push('type = ?'); args.push(f.type); }
+  if (f.subtype) { const [type, sub = ''] = f.subtype.split(':'); where.push('type = ? AND subtype = ?'); args.push(type, sub); }
   if (f.unit) { where.push("EXISTS (SELECT 1 FROM case_links l WHERE l.case_id = cases.id AND l.kind = 'unit' AND l.ref = ?)"); args.push(f.unit); }
   if (f.who === 'me') { where.push("assignee_kind IN ('me', 'person') AND assignee_ref = ?"); args.push(viewer.email); } else if (WHO.includes(f.who)) { where.push('assignee_kind = ?'); args.push(f.who); }
   if (f.due) {
@@ -33,7 +35,7 @@ function list(filter, viewer) {
   }
   const limit = Math.min(Math.max(Number(f.limit) || 500, 1), 1000);
   const rows = getDb().prepare(`SELECT * FROM cases WHERE ${where.join(' AND ')} ORDER BY phase IN ('done', 'cancelled'), coalesce(due_on, '9999'), ${PRIORITY}, id DESC`).all(...args);
-  return { total: rows.length, items: rows.slice(0, limit).map((c) => view.brief(c, viewer)) };
+  return { total: rows.length, cost_cents: costs.totalOf(rows, viewer), items: rows.slice(0, limit).map((c) => view.brief(c, viewer)) };
 }
 
 /** Flats that appear on visible cases (filter "Wohnung"). */

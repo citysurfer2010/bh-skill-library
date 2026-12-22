@@ -70,7 +70,7 @@ async function takeOver(input, user) {
   const found = (await apps.get('finance', unit ? '/units' : '/contracts', user)).items.find((x) => (unit ? x.unit_key : x.number) === ref);
   if (!found) throw fail('Diesen Eintrag gibt es in Finanzen nicht', 404);
   if (unit && input.unit) return connect(input.unit, ref, user);
-  if (unit) return records.create('unit', { building: input.building, unit_no: input.unit_no, kind: input.unit_kind || 'flat', usage: input.usage || 'rented', finance_unit_key: ref }, user);
+  if (unit) return records.create('unit', { building: input.building, unit_no: input.unit_no, kind: input.unit_kind || 'flat', usage: input.usage, finance_unit_key: ref }, user);
   return records.create('contract', { property: input.property, building: input.building, unit: input.unit, type: input.type || 'other', title: found.title,
     provider_ref: /^C\d{6}$/.test(found.partner) ? found.partner : '', provider_label: found.partner_name, contract_no: found.contract_no, finance_ref: ref }, user);
 }

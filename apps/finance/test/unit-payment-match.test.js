@@ -20,7 +20,11 @@ function booking(account, on, cents, { text = '', counterparty = '', iban = null
   return getDb().prepare("INSERT INTO transactions (account, booked_on, amount_cents, text, counterparty, counterparty_iban, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '2026-12-01')")
     .run(account, on, cents, text, counterparty, iban, `h${n}`).lastInsertRowid;
 }
-const order = (o) => payments.create({ source: 'manual', payee: 'Stadtwerke Musterstadt', iban: IBAN, amount_cents: 6100, invoice_no: 'R-2026-77', invoice_on: '2026-12-15', ...o }, 'erika@beispiel.de').id;
+const order = (o) => {
+  const id = payments.create({ source: 'manual', payee: 'Stadtwerke Musterstadt', iban: IBAN, amount_cents: 6100, invoice_no: 'R-2026-77', invoice_on: '2026-12-15', ...o }, 'erika@beispiel.de').id;
+  getDb().prepare("UPDATE payments SET created_at = '2026-12-15T08:00:00.000Z' WHERE id = ?").run(id); // entered before it was paid
+  return id;
+};
 
 test.before(() => {
   const db = getDb();
@@ -31,7 +35,7 @@ test('paid from the bank: same amount out, after the invoice, with the IBAN; acc
   const a = order({}); const b = order({ invoice_no: 'R-2026-78' });
   booking('Giro Privat', '2026-12-01', -6100, { iban: IBAN }); // long before the invoice
   booking('Giro Privat', '2026-12-18', 6100, { iban: IBAN }); // money in, not out
-  const tx = booking('Giro Holding', '2026-12-19', -6100, { text: 'SEPA Überweisung', iban: 'DE02 1203 0000 0000 2020 51' });
+  const tx = booking('Giro Holding', '2026-12-19', -6100, { text: 'SEPA R-2026-77', iban: 'DE02 1203 0000 0000 2020 51' });
   assert.equal(matchBank(), 1, 'one booking pays one order');
   const p = payments.get(a);
   assert.deepEqual([p.status, p.paid_on, p.paid_from, p.paid_by, p.tx_id], ['paid', '2026-12-19', 'Giro Holding', 'Kontoabgleich', Number(tx)]);

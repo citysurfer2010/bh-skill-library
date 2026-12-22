@@ -51,6 +51,8 @@
           return String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), 'de', { numeric: true }) * this.sort.dir;
         });
       }
+      // grouped: the chosen order stays within each group
+      if (this.o.groupBy) rows.sort((a, b) => this.o.groupBy(a).localeCompare(this.o.groupBy(b), 'de'));
       return rows;
     }
 
@@ -75,7 +77,11 @@
       const cols = this.o.columns;
       if (this.loading) return Array.from({ length: 6 }, () => `<tr class="bhdt-loading">${sel ? '<td class="bhdt-sel"></td>' : ''}${cols.map(() => '<td><span class="bhdt-skel"></span></td>').join('')}</tr>`).join('');
       if (!rows.length) return `<tr class="bhdt-empty"><td colspan="${cols.length + (sel ? 1 : 0)}">${esc(this.filter ? 'Keine Treffer für die Suche.' : this.o.emptyMessage)}</td></tr>`;
+      let group = null;
       return rows.map((r) => {
+        const name = this.o.groupBy ? this.o.groupBy(r) : null;
+        const heading = name !== group ? `<tr class="bhdt-group"><th colspan="${cols.length + (sel ? 1 : 0)}" scope="colgroup">${esc(name)}</th></tr>` : '';
+        group = name;
         const on = this.selected.has(this.id(r));
         const cells = cols.map((c, i) => {
           const raw = r[c.key] == null ? '' : String(r[c.key]);
@@ -83,7 +89,7 @@
           if (i === 0 && this.o.rowHref) inner = `<a href="${esc(this.o.rowHref(r))}">${inner}</a>`;
           return `<td class="${i === 0 ? 'bhdt-first' : ''}${c.align === 'right' ? ' bhdt-right' : ''}" title="${esc(raw)}">${inner}</td>`;
         }).join('');
-        return `<tr class="${this.o.rowHref ? 'bhdt-link' : ''}${on ? ' bhdt-selected' : ''}">${sel ? `<td class="bhdt-sel"><input type="checkbox" class="bhdt-check" data-check="${esc(this.id(r))}" aria-label="Auswählen"${on ? ' checked' : ''}></td>` : ''}${cells}</tr>`;
+        return `${heading}<tr class="${this.o.rowHref ? 'bhdt-link' : ''}${on ? ' bhdt-selected' : ''}">${sel ? `<td class="bhdt-sel"><input type="checkbox" class="bhdt-check" data-check="${esc(this.id(r))}" aria-label="Auswählen"${on ? ' checked' : ''}></td>` : ''}${cells}</tr>`;
       }).join('');
     }
 

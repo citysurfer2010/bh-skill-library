@@ -36,6 +36,12 @@ window.CaseActions = (() => {
         if (e.data?.code === 'open_children' && !body.close_children) {
           body.close_children = await ask({ title: 'Offene Untervorgänge', submitLabel: 'Ja, mitschließen', body: `<p>${esc(e.message)}</p>`, onSubmit: () => true });
           if (!body.close_children) return null;
+        } else if (e.data?.code === 'open_independent' && !body.keep_open_children) {
+          body.keep_open_children = await ask({ title: 'Offener Widerspruch', submitLabel: 'Ja, abschließen', body: `<p>${esc(e.message)}</p>`, onSubmit: () => true });
+          if (!body.keep_open_children) return null;
+        } else if (e.data?.code === 'open_payment' && !body.keep_open_payment) {
+          body.keep_open_payment = await ask({ title: 'Offene Zahlung', submitLabel: 'Ja, abschließen', body: `<p>${esc(e.message)}</p>`, onSubmit: () => true });
+          if (!body.keep_open_payment) return null;
         } else if (e.data?.code === 'confirm_reason' && !body.close_reason) {
           body.close_reason = await askReason('Trotzdem abschließen?', 'Abschließen', e.message);
           if (!body.close_reason) return null;
@@ -46,5 +52,5 @@ window.CaseActions = (() => {
   const remove = async (c) => !!(await ask({ title: 'Vorgang löschen', submitLabel: 'Ja, löschen', danger: true,
     body: `<p>${esc(c.number)} „${esc(c.title)}“ wird endgültig gelöscht.</p>`, onSubmit: async () => { await CasesApi.remove(c.number); return true; } }));
 
-  return { update, remove, phasePatch };
+  return { ask, update, remove, phasePatch };
 })();

@@ -9,7 +9,8 @@ const HEAD = { 'x-user-email': 'erika@beispiel.de', 'x-user-name': 'Erika Muster
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const contacts = Array.from({ length: 80 }, (_, i) => ({ number: `C${String(i + 1).padStart(6, '0')}`, name: `Person ${String(i + 1).padStart(2, '0')}` }));
 
-async function start() {
+/** handle(method, path, body) may answer for another app; else an empty list (contacts: invented people). */
+async function start(handle) {
   let chromium; let browser;
   try { ({ chromium } = require('playwright')); browser = await chromium.launch(); } catch { return null; }
   process.env.DATA_DIR = tmpDir();
@@ -18,7 +19,12 @@ async function start() {
     if (otherApps.down) { res.writeHead(500); res.end(); return; }
     const url = new URL(req.url, 'http://x'); const q = (url.searchParams.get('q') || '').toLowerCase();
     const items = url.pathname.endsWith('/contacts') ? contacts.filter((c) => c.name.toLowerCase().includes(q)) : [];
-    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ items }));
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const out = handle?.(req.method, url.pathname.replace('/api/external', ''), raw ? JSON.parse(raw) : null) || { items };
+      res.writeHead(200, { 'content-type': out.svg ? 'image/svg+xml' : 'application/json' }); res.end(out.svg || JSON.stringify(out));
+    });
   });
   const other = `http://127.0.0.1:${await listen(stub)}`;
   Object.assign(process.env, { TRUST_PROXY_AUTH: '1', BH_FINANCE_URL: other, BH_CONTACTS_URL: other, BH_DMS_URL: other, BH_ACT_AS_FILE: path.join(process.env.DATA_DIR, 'act') });
