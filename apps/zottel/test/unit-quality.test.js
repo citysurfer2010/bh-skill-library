@@ -428,4 +428,7 @@ test('a mail to write gets a Senden card; a draft only when the person asks for 
   assert.equal(mc.preferSend('google_calendar_createEvent', 'schreib'), 'google_calendar_createEvent');
   const prompt = fs.readFileSync(path.join(__dirname, '../lib/prompt.js'), 'utf8');
   assert.match(prompt, /Never write a signature, address, phone or contact block into a mail/);
+  // 22.12.2026: a mail about a case is found again by its number, and lists are real lists
+  assert.match(prompt, /number in square brackets at the end of the subject/);
+  assert.match(prompt, /html:true with <p>, <ol>, <ul>, <strong>/);
 });
