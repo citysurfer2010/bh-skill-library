@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const t = require('../lib/sheet-table.js');
 const { letterHtml, bodyHtml, today } = require('../lib/letter-html.js');
+const { fitRequests } = require('../lib/letter-fit.js');
 
 test('amounts and dates become real values, written the German or the English way', () => {
   assert.equal(t.toNumber('1.234,56 €'), 1234.56); assert.equal(t.toNumber('49.00 EUR'), 49); assert.equal(t.toNumber('49,5'), 49.5); assert.equal(t.toNumber(10.29), 10.29);
@@ -56,4 +57,21 @@ test('a letter with a contact person: name, phone and e-mail next to the address
   assert.match(html, /<table[^>]*border:none/); assert.match(html, /Ansprechpartner: Erika Beispiel/); assert.match(html, /Telefon: 0170 1234567/); assert.match(html, /E-Mail: erika@beispiel\.de/);
   assert.ok(html.indexOf('E-Mail') < html.indexOf('Berlin, 08.12.2026'));
   assert.doesNotMatch(letterHtml({ sender: 'A', recipient: ['B', 'C'], subject: 'S', body: 'x' }).html, /<table/);
+});
+
+test('an existing letter is moved into the window without touching a word', () => {
+  let at = 1;
+  const par = (text) => { const el = { startIndex: at, endIndex: at + text.length + 1, paragraph: { elements: [{ textRun: { content: `${text}\n` } }] } }; at = el.endIndex; return el; };
+  const doc = (...content) => ({ body: { content: [{ sectionBreak: {} }, ...content] } });
+  const plain = doc(par('Max Muster · Weg 1 · 10115 Berlin'), par(''), par('Verlag GmbH'), par('Straße 2'), par('09111 Chemnitz'), par(''));
+  const { requests } = fitRequests(plain);
+  assert.equal(requests.filter((r) => r.insertText || r.replaceAllText).length, 0);
+  assert.deepEqual(requests.filter((r) => r.deleteContentRange).map((r) => r.deleteContentRange.range), [{ startIndex: 35, endIndex: 36 }], 'only the empty line above the address goes');
+  assert.equal(requests.filter((r) => r.updateTextStyle).length, 4);
+  at = 1;
+  const sender = par('Max Muster · Weg 1 · 10115 Berlin');
+  const table = { startIndex: at, table: { tableRows: [{ tableCells: [{ content: [par('Verlag GmbH'), par('Straße 2'), par('09111 Chemnitz')] }, { content: [par('Telefon: 030')] }] }] } };
+  assert.equal(fitRequests(doc(sender, table)).requests.filter((r) => r.updateTextStyle).length, 3, 'the contact on the right stays');
+  assert.match(fitRequests(doc(par('Einkaufsliste'), par('Milch'))).problem, /kein Brief/);
+  assert.match(fitRequests(doc(par('Max · Weg 1'), par(''))).problem, /keine Anschrift/);
 });

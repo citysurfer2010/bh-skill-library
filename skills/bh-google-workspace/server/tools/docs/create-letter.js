@@ -1,6 +1,7 @@
 'use strict';
 const gapi = require('../../lib/gapi.js');
 const { letterHtml } = require('../../lib/letter-html.js');
+const { fit } = require('../../lib/letter-fit.js');
 const upload = require('../drive/upload-file.js');
 
 const https = require('https');
@@ -14,9 +15,6 @@ async function pdfOf(id) {
     }).on('error', reject).end();
   });
 }
-const MM = (mm) => ({ magnitude: Math.round(mm * 72 / 25.4 * 10) / 10, unit: 'PT' });
-// The window as LetterXpress wants it for registered mail: sender 45 to 50 mm, code 50 to 67 mm (empty), address 67 to 90 mm (22.12.2026).
-const SENDER_TOP_MM = 45.4; const ADDRESS_TOP_MM = 68; const SENDER_HEIGHT_MM = 3.3;
 const LINES = { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] };
 
 module.exports = {
@@ -46,14 +44,13 @@ module.exports = {
     const made = await upload.handler({ content: html, fileName: name, parentId: args.parentId || 'root', mimeType: 'text/html', convertTo: 'document', format: 'json' });
     if (made.isError) return made;
     const doc = JSON.parse(made.content[0].text);
-    await gapi.gapiJSON('POST', `https://docs.googleapis.com/v1/documents/${doc.id}:batchUpdate`, { requests: [{ updateDocumentStyle: { documentStyle: { marginTop: MM(20), marginBottom: MM(20), marginLeft: MM(25), marginRight: MM(20), pageSize: { width: MM(210), height: MM(297) } }, fields: 'marginTop,marginBottom,marginLeft,marginRight,pageSize' } },
-      { updateParagraphStyle: { range: { startIndex: 1, endIndex: 2 }, paragraphStyle: { spaceAbove: MM(SENDER_TOP_MM - 20), spaceBelow: MM(ADDRESS_TOP_MM - SENDER_TOP_MM - SENDER_HEIGHT_MM) }, fields: 'spaceAbove,spaceBelow' } }] });
+    const misfit = await fit(gapi, doc.id);
     let pdf = null;
     if (args.pdf) {
       const bytes = await pdfOf(doc.id).catch(() => null);
       const saved = bytes && await upload.handler({ content: bytes.toString('base64'), contentEncoding: 'base64', fileName: `${name}.pdf`, parentId: args.parentId || 'root', mimeType: 'application/pdf', format: 'json' });
       pdf = saved && !saved.isError ? JSON.parse(saved.content[0].text) : null;
     }
-    return gapi.ok(`Brief erstellt: ${name}\nID: ${doc.id}\nLink: ${doc.webViewLink}${pdf ? `\nPDF: ${pdf.webViewLink} (ID ${pdf.id})` : args.pdf ? '\nPDF: ließ sich nicht anlegen' : ''}`);
+    return gapi.ok(`Brief erstellt: ${name}\nID: ${doc.id}\nLink: ${doc.webViewLink}${pdf ? `\nPDF: ${pdf.webViewLink} (ID ${pdf.id})` : args.pdf ? '\nPDF: ließ sich nicht anlegen' : ''}${misfit ? `\nAnschrift nicht ins Fenster gesetzt: ${misfit}` : ''}`);
   },
 };
