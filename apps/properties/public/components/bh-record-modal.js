@@ -1,19 +1,19 @@
 'use strict';
 /**
- * BHRecordModal — a large dialog for one record on the native <dialog>: fixed head and foot, the body scrolls; full screen on
- * the phone (upright and sideways). Small dialogs (BHModal) open above it and close only themselves.
+ * BHRecordModal — a large dialog for one record on the native <dialog>: fixed head and foot, the body scrolls; from 1100 px
+ * nearly the whole screen, below that full screen (phone upright and sideways). Small dialogs (BHModal) open above it and close only themselves.
  * Closing is the caller's: Esc, the backdrop and the close button only call onClose (the address decides what is open).
  *   const m = BHRecordModal.open({ onClose(), onCopy?() })
  *   m.head, m.body, m.foot (elements to fill; the head needs an element with id "bh-rm-title") · m.nav({ position, prev, next }) · m.destroy()
  */
 window.BHRecordModal = (() => {
   const CSS = `
-.bh-rm { box-sizing: border-box; width: min(1100px, calc(100vw - 32px)); max-width: none; height: 90vh; max-height: 90vh; padding: 0; overflow: hidden; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-lg); background: var(--bh-surface); color: var(--bh-text); box-shadow: var(--bh-shadow-md); }
+.bh-rm { box-sizing: border-box; width: 100vw; width: 100dvw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: var(--bh-surface); color: var(--bh-text); box-shadow: var(--bh-shadow-md); }
 .bh-rm[open] { display: flex; flex-direction: column; }
 .bh-rm:focus, .bh-rm h2:focus { outline: none; }
 .bh-rm::backdrop { background: var(--bh-overlay); }
-.bh-rm a, .bh-rm a:hover { text-decoration: none; }
-.bh-rm-top { display: flex; flex-shrink: 0; align-items: flex-start; gap: 12px; padding: 14px 16px 12px 24px; border-bottom: 1px solid var(--bh-border); }
+.bh-rm a, .bh-rm a:hover, .bh-modal a, .bh-modal a:hover { text-decoration: none; }
+.bh-rm-top { display: flex; flex-shrink: 0; align-items: flex-start; gap: 4px; padding: 8px 4px 8px 12px; border-bottom: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
 .bh-rm-head { flex: 1; min-width: 0; }
 .bh-rm-tools { display: flex; flex-shrink: 0; align-items: center; gap: 4px; }
 .bh-rm-pos { font-size: 12px; color: var(--bh-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -23,11 +23,11 @@ window.BHRecordModal = (() => {
 .bh-rm-icon[hidden] { display: none; }
 .bh-rm-icon:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 1px; }
 .bh-rm-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.bh-rm-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 24px; border-top: 1px solid var(--bh-border); }
-@media (max-width: 720px), (max-height: 500px) {
-  .bh-rm { width: 100vw; width: 100dvw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
-  .bh-rm-top { gap: 4px; padding: 8px 4px 8px 12px; }
-  .bh-rm-foot { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+.bh-rm-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
+.bh-rm-foot:empty { display: none; }
+@media (min-width: 1100px) and (min-height: 501px) {
+  .bh-rm { width: min(1760px, calc(100vw - 48px)); height: calc(100vh - 48px); max-height: calc(100vh - 48px); margin: auto; border-radius: var(--bh-radius-lg); }
+  .bh-rm-top { align-items: center; gap: 12px; padding: 8px 12px 8px 24px; }
 }
 @media (max-width: 720px) { .bh-rm-top { flex-direction: column-reverse; align-items: stretch; } .bh-rm-tools { justify-content: flex-end; } .bh-rm-head { padding-right: 8px; } }
 @media (pointer: coarse), (max-width: 720px), (max-height: 500px) { .bh-rm-icon { width: 44px; height: 44px; } .bh-rm .bh-btn, .bh-rm .bhs__btn, .bh-rm .bh-input, .bh-rm summary { min-height: 44px; } .bh-rm .bh-input { font-size: 16px; } }`;

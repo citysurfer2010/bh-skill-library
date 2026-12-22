@@ -14,7 +14,7 @@ const template = require('./letter-template');
 const data = require('./letter-data');
 const { render } = require('./letter-pdf');
 const { parsePages } = require('./pdf-pages');
-const { only, yes, validDay } = require('./values');
+const { only, validDay } = require('./values');
 const { today } = require('./dates');
 const { date } = require('./format');
 const { fail } = require('./errors');
@@ -90,13 +90,13 @@ async function preview(ref, query, user) {
     attachments: content.attachments.map(({ document_ref, pages, label }) => ({ document_ref, pages, label })) };
 }
 
-/** input: { previous: number of the letter seen or null, check: hash of the preview, confirm_pages_checked, date, due_on, credit_mode } — a person only */
-async function release(ref, input, actor) {
-  only(input, ['previous', 'check', 'confirm_pages_checked', 'date', 'due_on', 'credit_mode']);
+/** input: { previous: number of the letter seen or null, check: hash of the preview, date, due_on, credit_mode } — a person only */
+async function release(ref, body, actor) {
+  const { confirm_pages_checked: _old, ...input } = body; // a page loaded before 26.12.5 still sends it
+  only(input, ['previous', 'check', 'date', 'due_on', 'credit_mode']);
   const row = current(ref);
   const stale = () => fail('Der Brief wurde inzwischen neu freigegeben. Bitte neu laden.', 409, { code: 'version' });
   if ((lettersOf(row.id)[0]?.number || null) !== (input.previous || null)) throw stale();
-  if (attachmentsOf(row.id).length && !yes(input.confirm_pages_checked)) throw fail('Bitte bestätigen: Die Seiten der Anlagen sind auf Daten anderer Eigentümer geprüft', 409, { code: 'confirm_pages' });
   const { content, files, problems } = await prepare(row, options(input), actor);
   if (problems.length) throw fail(problems.join(' '), 409, { code: 'blocked' });
   if (!input.check) throw fail('Bitte den Brief vor der Freigabe prüfen.', 409, { code: 'check' });

@@ -7,35 +7,39 @@
  */
 window.PropStatementModal = (() => {
   const { esc } = PropUI;
-  let shell = null; let m = null; let ctx = null;
-  const fail = (e) => Toast.show(e.message, 'error');
-  const attempt = async (work) => { try { await work(); } catch (e) { fail(e); } };
+  let shell = null; let m = null; let ctx = null; let tools = null;
+  const attempt = async (work) => { try { await work(); } catch (e) { Toast.show(e.message, 'error'); } };
   const el = (sel) => shell.el.querySelector(sel);
 
   function close() {
     if (!shell) return;
     document.querySelectorAll('dialog.bh-modal[open]').forEach((d) => d.close()); // what was asked on top goes along
     m?.letter?.destroy();
-    shell.destroy(); shell = null; m = null;
+    shell.destroy(); shell = null; m = null; tools = null;
   }
 
+  const place = () => { if (shell) PropLayout.place(shell, tools); };
+  window.matchMedia(PropLayout.WIDE).addEventListener('change', place);
   function frame() {
-    shell.body.innerHTML = `<div class="pr-nk" data-view="calc"><div class="pr-nk-main"><div data-calc-part><div data-result><p class="pr-muted">Rechnet …</p></div>${PropPreview.INPUTS}</div><div class="pr-nk-doc" data-doc hidden></div></div>
-      <aside class="pr-nk-side" aria-label="Nächster Schritt"><div data-progress></div><div class="pr-nk-card" data-card></div><div class="pr-nk-card" data-info></div></aside></div>`;
-    shell.foot.innerHTML = '<details class="pr-nk-menu" hidden><summary class="bh-btn">Weitere</summary><div data-menu></div></details><span></span><button type="button" class="bh-btn" data-rm="close">Schließen</button>';
+    shell.body.innerHTML = PropLayout.FRAME(PropPreview.INPUTS);
+    tools = PropLayout.tools();
+    shell.foot.replaceChildren();
+    place();
+    PropLayout.divider(el('.pr-nk-doc'));
   }
 
   /** The way back to a list or to the year of a discarded draft when there is nothing to show. */
   function message(html) {
     shell.head.innerHTML = '<h2 id="bh-rm-title">Nebenkostenabrechnung</h2>';
-    shell.body.innerHTML = `<div class="pr-nk-main">${html}</div>`;
+    shell.body.innerHTML = `<div class="pr-nk-calc">${html}</div>`;
+    tools = null;
     shell.foot.innerHTML = '<span></span><button type="button" class="bh-btn" data-rm="close">Schließen</button>';
     shell.nav({});
   }
 
   async function show(target, context) {
     ctx = context;
-    PropSteps.style();
+    PropLayout.style();
     if (!shell) {
       shell = BHRecordModal.open({ onClose: () => ctx.close(), onCopy: () => PropUI.copy(location.href, 'Link kopiert') });
       shell.el.addEventListener('click', onClick);
@@ -43,7 +47,7 @@ window.PropStatementModal = (() => {
       shell.el.addEventListener('submit', (e) => { e.preventDefault(); attempt(async () => { m.over = read(); await draw(); }); });
     }
     m?.letter?.destroy();
-    const mine = { ticket: 0, pinned: null, repairs: false, over: {}, choices: {}, correcting: false, chosen: new Set(), view: 'calc', docMode: '', p: null, status: null, viewing: null };
+    const mine = { ticket: 0, pinned: null, repairs: false, over: {}, choices: {}, correcting: false, chosen: new Set(), docMode: '', ship: null, notice: '', p: null, status: null, viewing: null };
     m = mine;
     frame();
     shell.nav({});
@@ -58,7 +62,8 @@ window.PropStatementModal = (() => {
       await ctx.background(m.year);
       if (m !== mine) return;
       m.inputs = PropPreview.inputs(shell.body, (name, value) => { m.choices[name] = value; attempt(async () => { m.over = read(); await draw(); }); });
-      m.letter = PropLetter.panel({ doc: el('[data-doc]'), changed: () => changed(), redraw: () => render() });
+      const hosts = { head: el('[data-doc-head]'), doc: el('[data-doc]'), way: el('[data-way]'), text: el('[data-text]'), problems: el('[data-problems]'), attach: el('[data-attach]') };
+      m.letter = PropLetter.panel({ hosts, changed: () => changed(), redraw: () => render() });
       shell.body.querySelector('[data-only]').addEventListener('change', (e) => { Object.assign(m, { repairs: e.target.checked, over: {}, correcting: false, pinned: null }); m.chosen.clear(); draw({ fill: true }); });
       await draw({ fill: true });
     } catch (e) {
@@ -90,7 +95,11 @@ window.PropStatementModal = (() => {
     mine.choices = mine.inputs(p, fill);
     address();
     render();
+    PropStatementShip.follow(link(mine));
   }
+
+  /** What PropStatementShip needs of this dialog; it stops as soon as another statement is shown. */
+  const link = (mine) => ({ state: mine, here: () => m === mine, render, changed, listChanged: () => ctx.changed() });
 
   function address() {
     const number = m.viewing ? m.viewing.number : m.p.statement?.number || m.p.corrects;
@@ -101,39 +110,39 @@ window.PropStatementModal = (() => {
   function render() {
     if (!m?.p) return;
     const { p, viewing, status } = m;
-    const step = PropSteps.stepOf(p, status, viewing);
-    const tabs = !!status && (!viewing || !!status.letter);
-    if (!tabs) m.view = 'calc';
+    const step = PropSteps.stepOf(p, status, viewing, m.ship);
     if (!m.docMode || !status?.letter) m.docMode = status?.letter ? 'letter' : 'draft';
-    const doc = m.view === 'doc';
-    const draftLetter = doc && m.docMode === 'draft' && !viewing && step > 1;
-    shell.head.innerHTML = PropSteps.head(p, { step, viewing, view: m.view, tabs });
-    el('.pr-nk').dataset.view = m.view;
-    el('[data-calc-part]').hidden = doc; el('[data-doc]').hidden = !doc;
+    const draftLetter = m.docMode === 'draft' && !viewing && p.released;
+    shell.head.innerHTML = PropSteps.head(p, { step, viewing });
     m.hintsOpen = !!el('[data-hints]')?.open;
     el('[data-result]').innerHTML = PropPreview.result(p, m);
     el('[data-override]').hidden = p.released || !!viewing;
     el('[data-only]').checked = m.repairs;
-    el('[data-progress]').innerHTML = viewing || p.cancelled ? '' : PropSteps.progress(step);
-    const card = () => { el('[data-card]').innerHTML = PropSteps.card(p, { step, viewing, view: m.view, draftLetter, ready: m.letter.ready(), blocked: PropPreview.blocked(p), letter: status }); };
-    if (doc) { m.letter.show(status, { mode: m.docMode, editable: !viewing, note: p.released ? '' : p.stale ? 'Die Vorschau zeigt den gespeicherten Entwurf. Bitte neu speichern.' : 'Die Abrechnung ist noch nicht freigegeben.' }, el('[data-info]'), () => { if (m?.p === p && m.view === 'doc') card(); }); } else {
-      el('[data-info]').innerHTML = p.released && !viewing && !p.cancelled && p.statement ? PropDelivery.section(p) : '';
-    }
+    PropLayout.fill(el('[data-progress]'), viewing || p.cancelled ? '' : PropSteps.progress(step));
+    const card = () => {
+      const { info, action } = PropSteps.card(p, { step, viewing, draftLetter, ready: m.letter.ready(), problems: m.letter.problems(), blocked: PropPreview.blocked(p), letter: status, ship: m.ship, notice: m.notice });
+      PropLayout.fill(el('[data-card]'), info);
+      PropLayout.fill(el('[data-main]'), action);
+      m.letter.credit(el('[data-credit]'));
+    };
+    m.letter.sync(p, { viewing, status, mode: m.docMode, step }, () => { if (m?.p === p) card(); });
     card();
+    // how and when it reached the tenant: at the top once it is on its way
+    const delivery = p.released && !viewing && !p.cancelled && p.statement ? PropDelivery.section(p) : '';
+    const sent = !!(p.statement?.sent_on || status?.letter?.shipment);
+    el('[data-delivery-top]').innerHTML = sent ? delivery : '';
+    el('[data-delivery-end]').innerHTML = sent ? '' : delivery;
     const menu = PropSteps.menu(p, { step, viewing, letter: status });
-    el('[data-menu]').innerHTML = menu;
-    el('.pr-nk-menu').hidden = !menu.trim();
+    tools.querySelector('[data-menu]').innerHTML = menu;
+    tools.querySelector('.pr-nk-menu').hidden = !menu.trim();
     // what was focused may have been drawn anew: the focus stays in the dialog, at its title
     const title = el('#bh-rm-title'); title.tabIndex = -1;
     if (document.activeElement === shell.el || document.activeElement === document.body) title.focus({ preventScroll: true });
   }
 
   /** After something was done: computed anew, and the list behind the dialog follows. */
-  async function changed({ fill = false } = {}) {
-    await draw({ fill });
-    await ctx.changed();
-  }
-  const anew = async () => { Object.assign(m, { over: {}, correcting: false, pinned: null, docMode: '' }); await changed({ fill: true }); };
+  async function changed({ fill = false } = {}) { await draw({ fill }); await ctx.changed(); }
+  const anew = async (notice = '') => { Object.assign(m, { over: {}, correcting: false, pinned: null, docMode: '', notice }); m.letter.forget(); await changed({ fill: true }); };
 
   const ACTIONS = {
     async save() {
@@ -143,14 +152,13 @@ window.PropStatementModal = (() => {
       Toast.show('Entwurf gespeichert', 'success');
       await changed();
     },
-    release: () => PropPreview.confirmRelease(m.p, anew),
+    approve: () => { const seen = m.letter.seen(); if (seen) PropLetterDialogs.approve(m.p, m.status, seen, m.letter.creditMode(), anew); },
+    ship: () => PropStatementShip.send(link(m)),
+    async handover() { const out = await m.letter.handOver(); Toast.show(out.duplicate ? `Schon übergeben: ${out.shipment}` : `An BH Versand übergeben: ${out.shipment}`, 'success'); await changed(); },
     discard: () => PropPreview.confirmDiscard(m.p, anew),
     cancel: () => PropPreview.confirmCancel(m.p, anew),
-    async correct() { Object.assign(m, { correcting: true, over: {}, pinned: null, view: 'calc' }); await draw({ fill: true }); },
-    review() { m.view = 'doc'; render(); },
-    'new-letter': () => { Object.assign(m, { view: 'doc', docMode: 'draft' }); render(); },
-    'letter-release': () => m.letter.release(async () => { m.docMode = ''; await changed(); }),
-    send: () => m.letter.send(() => changed()),
+    async correct() { Object.assign(m, { correcting: true, over: {}, pinned: null, notice: '' }); await draw({ fill: true }); },
+    'new-letter': () => { m.docMode = 'draft'; render(); },
     year: () => m.letter.year(() => changed()),
     template: () => m.letter.template(async () => { render(); }),
   };
@@ -164,17 +172,16 @@ window.PropStatementModal = (() => {
 
   function onClick(e) {
     if (!m?.p) return;
-    const view = e.target.closest('button[data-view]');
-    if (view) { m.view = view.dataset.view; render(); el(`button[data-view="${m.view}"]`)?.focus(); return; }
+    if (e.target.closest('[data-full]')) { m.letter.full(); el('[data-full]')?.focus(); return; }
     const d = e.target.closest('[data-decide]');
     if (d) { attempt(() => decide(d.dataset.decide)); return; }
     if (e.target.closest('[data-act="delivery"]')) { PropDelivery.run(m.p, () => changed()); return; }
     if (e.target.closest('[data-doc-mode]')) { m.docMode = e.target.closest('[data-doc-mode]').dataset.docMode; render(); return; }
     const go = e.target.closest('[data-go]');
     if (!go || go.disabled) return;
-    el('.pr-nk-menu').open = false;
-    if (go.dataset.go === 'send') go.disabled = true;
-    attempt(async () => { try { await ACTIONS[go.dataset.go](); } catch (x) { render(); throw x; } });
+    tools.querySelector('.pr-nk-menu').open = false;
+    if (['ship', 'handover'].includes(go.dataset.go)) go.disabled = true;
+    attempt(async () => { try { await ACTIONS[go.dataset.go](); } catch (x) { el('[data-main]').prHtml = null; render(); throw x; } });
   }
 
   function onChange(e) {
@@ -186,6 +193,5 @@ window.PropStatementModal = (() => {
 
   /** The page behind changed the data (e.g. after a reload of the list): compute anew with what is typed. */
   const refresh = () => (m?.p ? draw() : null);
-
   return { show, close, refresh };
 })();

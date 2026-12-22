@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The lists: a table on the desktop, cards on narrow or low screens; in "Zu prüfen" and "Offen/Fehler" with "Geprüft" and the
+ * The lists: a table on the desktop, cards on narrow or low screens; in "Zu prüfen" and "Offen/Fehler" with a selection and the
  * bar at the bottom (what would go out, postage, balance).
  */
 window.DispatchList = (() => {
@@ -17,7 +17,10 @@ window.DispatchList = (() => {
     if (q.postage_cents === null) return '<span class="vs-bad">nicht abrufbar</span>';
     return q.letter ? esc(euro(q.postage_cents)) : '<span class="vs-muted">–</span>';
   };
-  const check = (s) => `<label class="vs-check"><input type="checkbox" data-review="${esc(s.number)}" aria-label="Geprüft: ${esc(s.title)}"${s.reviewed ? ' checked' : ''}${s.running || s.status === 'Verworfen' || (!s.reviewed && s.blockers.length && !s.locked) ? ' disabled' : ''}><span>Geprüft</span></label>`;
+  // what is ticked for sending together; it lives only in this page, nothing is marked on the server before the confirmation
+  const chosen = new Set();
+  const selectable = (s) => !s.running && s.status !== 'Verworfen' && (!s.blockers.length || s.locked);
+  const check = (s) => `<label class="vs-check"><input type="checkbox" data-choose="${esc(s.number)}" aria-label="Auswählen: ${esc(s.title)}"${chosen.has(s.number) && selectable(s) ? ' checked' : ''}${selectable(s) ? '' : ' disabled'}><span>Auswählen</span></label>`;
   const notes = (s) => `${s.blockers.length ? `<div class="vs-note vs-bad">${esc(s.blockers.join(' · '))}</div>` : ''}${s.running ? '<div class="vs-note">Wird gerade gesendet …</div>' : ''}`;
 
   function columns(view, quote) {
@@ -31,16 +34,16 @@ window.DispatchList = (() => {
     if (!sendable(view)) return [...base, due, { key: 'status', label: 'Status', width: 170, render: (s) => badge(s.status) }];
     return [...base, { key: 'porto', label: 'Porto', width: 90, sortable: false, render: (s) => porto(s, quote()) }, due,
       ...(view === 'open' ? [{ key: 'status', label: 'Status', width: 170, render: (s) => badge(s.status) }] : []),
-      { key: 'reviewed', label: 'Geprüft', width: 90, sortable: false, render: check }];
+      { key: 'chosen', label: 'Auswahl', width: 90, sortable: false, render: check }];
   }
 
   const card = (view, s, quote) => `<article class="vs-card"><a class="vs-card-head" href="/dispatch/s/${esc(s.number)}?from=${view}"><strong>${esc(names(s))}</strong><span>${esc(amount(s.amount_cents))}</span></a>
     <div>${esc(s.subject)}</div><div class="vs-muted">${esc([s.number, s.context, s.due_on && `Frist ${day(s.due_on)}`].filter(Boolean).join(' · '))}</div>${notes(s)}${s.reason ? `<div class="vs-note">${esc(s.reason)}</div>` : ''}${ways(s)}
     <div class="vs-card-foot">${view === 'due' ? '' : badge(s.status)}${s.post_on ? `<span>Porto ${porto(s, quote)}</span>` : ''}${sendable(view) ? check(s) : ''}</div></article>`;
 
-  /** The sums over everything marked "Geprüft". */
+  /** The sums over everything ticked. */
   function sums(items, quote) {
-    const picked = items.filter((s) => s.reviewed && !s.running).map((s) => quote.items.get(s.number)).filter((q) => q && (q.emails.length || q.letter));
+    const picked = items.filter((s) => chosen.has(s.number) && selectable(s)).map((s) => quote.items.get(s.number)).filter((q) => q && (q.emails.length || q.letter));
     const letters = picked.filter((q) => q.letter);
     return { picked, emails: picked.reduce((n, q) => n + q.emails.length, 0), letters: letters.length,
       postage: letters.some((q) => q.postage_cents === null) ? null : letters.reduce((n, q) => n + q.postage_cents, 0) };
@@ -79,11 +82,14 @@ window.DispatchList = (() => {
         }
         table.setRows(state.items);
       }
-      if (state.quote && !bar.hidden) {
-        const t = summary(state.items, state.quote);
-        bar.querySelector('.vs-bar-text').innerHTML = t.html;
-        bar.querySelector('[data-send]').disabled = !t.picked.length;
-      }
+      total();
+    }
+
+    function total() {
+      if (!state.quote || bar.hidden) return;
+      const t = summary(state.items, state.quote);
+      bar.querySelector('.vs-bar-text').innerHTML = t.html;
+      bar.querySelector('[data-send]').disabled = !t.picked.length;
     }
 
     page.contentEl.addEventListener('click', async (e) => {
@@ -93,11 +99,10 @@ window.DispatchList = (() => {
       try { await toggle(state.items.find((s) => s.number === way.dataset.number), way.dataset.way); } catch (x) { Toast.show(x.message, 'error'); }
       await ctx.reload();
     });
-    page.contentEl.addEventListener('change', async (e) => {
-      const box = e.target.closest('[data-review]'); if (!box) return;
-      const s = state.items.find((x) => x.number === box.dataset.review); box.disabled = true;
-      try { await DispatchApi.review(s.number, s.version, box.checked); } catch (x) { Toast.show(x.message, 'error'); }
-      await ctx.reload();
+    page.contentEl.addEventListener('change', (e) => {
+      const box = e.target.closest('[data-choose]'); if (!box) return;
+      chosen[box.checked ? 'add' : 'delete'](box.dataset.choose);
+      total();
     });
 
     return { page, loading: () => { if (!state.items.length) body.innerHTML = AppShell.skeleton('table'); table = null; }, redraw: draw, set(items, quote) { state.items = items; state.quote = quote; draw(); } };

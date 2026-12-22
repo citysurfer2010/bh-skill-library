@@ -159,7 +159,7 @@ async function change(ref, input, user) {
   return detail(ref);
 }
 
-/** "Geprüft": only by a person in the browser (the route enforces it), for exactly this version. */
+/** "Geprüft": only by a person in the browser (the route enforces it), for exactly this version; "Versenden" sets it with its confirmation. */
 function review(ref, input, user) {
   return tx(() => {
     const { s, recipients, attachments, deliveries } = load(ref);
@@ -171,7 +171,8 @@ function review(ref, input, user) {
       if (problems.length && !rules.isLocked(deliveries)) throw fail(problems.join(' · '), 409);
     }
     update('shipments', s.id, { reviewed_by: on ? user.email : null, reviewed_at: on ? nowIso() : null, version: s.version + 1, updated_at: nowIso() });
-    addEvent(s.id, user.email, on ? 'Geprüft' : '„Geprüft“ zurückgenommen');
+    // the entry says which file was seen
+    addEvent(s.id, user.email, on ? `Geprüft: ${attachments.map((a) => `${a.name} (${a.sha256.slice(0, 12)})`).join(', ') || 'ohne PDF'}` : '„Geprüft“ zurückgenommen');
     return detail(s.id);
   });
 }

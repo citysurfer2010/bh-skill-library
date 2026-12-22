@@ -29,16 +29,46 @@ window.PropLetterDialogs = (() => {
     });
   }
 
-  function release(s, v, credit, done) {
+  const CREDIT = { payout: 'Das Guthaben wird ausgezahlt.', offset: 'Das Guthaben wird mit dem Mietrückstand verrechnet.' };
+  /**
+   * "Freigeben": the statement (unless it is released already) and the letter in one go, with what the server asks to be
+   * confirmed. Only a missing cost asks for input. p: the computation; s: the letter status; v: the preview the person saw.
+   * done(notice): draw anew; notice says what stayed open.
+   */
+  function approve(p, s, v, credit, done) {
     if (v.problems.length) throw new Error(v.problems.join(' '));
-    const seen = `<p class="pr-muted">${esc(`Anschrift im Fenster: ${v.recipient.join(', ')}`)}</p>${v.hints.map((h) => PropUI.hint(h)).join('')}`;
-    const confirm = s.attachments.length ? '<label class="pr-check"><input type="checkbox" name="pages"> Seiten auf Daten anderer Eigentümer geprüft</label>' : '';
-    BHModal.open({ title: 'Brief freigeben', submitLabel: 'Freigeben',
-      body: `<p>${esc(`Das PDF zu ${s.statement} (${v.pages} Seiten${s.total_cents ? `, ${PropUI.outcome(s.total_cents)}` : ''}) wird jetzt erzeugt und fest gespeichert. Es wird nichts versendet.`)}</p>${seen}${confirm}`,
+    const open = !p.released;
+    const info = (text) => PropUI.hint(text, 'info');
+    const missing = open && p.missing_costs?.length ? `${p.missing_costs.map((t) => PropUI.hint(t, 'blocking')).join('')}<label class="bh-field" data-field="missing_reason"><span class="bh-label bh-label-required">Grund, trotzdem freizugeben</span><textarea class="bh-input" name="missing_reason" rows="2" maxlength="2000"></textarea></label>` : '';
+    // the person has seen these beside the calculation already: folded, not one below the other
+    const seen = open ? [...p.notices.filter((n) => n.severity !== 'blocking').map((n) => PropUI.hint(n.text, n.severity)),
+      p.scheduled ? info('Die Vorauszahlungen werden nach Soll abgerechnet.') : '', p.needs_co2_check ? info('Mit „Freigeben“ gilt der CO2-Anteil des Vermieters als geprüft.') : ''].filter(Boolean) : [];
+    const notes = seen.length > 2 ? `<details class="pr-hintfold"><summary>${seen.length} Hinweise, gelten mit „Freigeben“ als gesehen</summary>${seen.join('')}</details>` : seen.join('');
+    const what = `${open ? `Abrechnung ${s.statement} und Brief` : `Der Brief zu ${s.statement}`} (${v.pages} Seiten${s.total_cents ? `, ${PropUI.outcome(s.total_cents)}` : ''}) ${open ? 'werden' : 'wird'} fest gespeichert. Es wird nichts versendet.`;
+    BHModal.open({ title: open || !s.letter ? 'Freigeben' : 'Neue Brieffassung freigeben', submitLabel: 'Freigeben', busyLabel: 'Gibt frei …',
+      body: `${missing}<p>${esc(what)}</p><p class="pr-muted">${esc(`Anschrift im Fenster: ${v.recipient.join(', ')}`)}</p>${s.total_cents < 0 ? info(CREDIT[credit]) : ''}${notes}${v.hints.map((h) => PropUI.hint(h)).join('')}${s.attachments.length ? info(PropLetterView.FOREIGN) : ''}`,
       onSubmit: async (form) => {
-        if (s.attachments.length && !form.elements.pages.checked) throw new Error('Bitte bestätigen, dass die Seiten geprüft sind');
-        await call('POST', `/api/statements/${enc(s.statement)}/letter`, { previous: s.letter?.number || null, check: v.check, confirm_pages_checked: !!s.attachments.length, ...(s.total_cents < 0 ? { credit_mode: credit } : {}) });
-        Toast.show('Brief freigegeben', 'success'); await done();
+        if (open) {
+          const body = { version: p.statement.version, confirm_scheduled_prepayments: !!p.scheduled, confirm_co2_checked: !!p.needs_co2_check };
+          if (missing) {
+            const reason = form.elements.missing_reason.value.trim();
+            if (!reason) throw Object.assign(new Error('Bitte den Grund angeben.'), { field: 'missing_reason' });
+            Object.assign(body, { confirm_missing_costs: true, missing_costs_reason: reason });
+          }
+          try { await PropApi.release(p.statement.number, body); } catch (e) { await done(); throw e; }
+        }
+        try {
+          // the statement is fixed now: the letter only follows if it is still exactly what was seen
+          const q = s.total_cents < 0 ? `?credit_mode=${credit}` : '';
+          const fresh = await call('GET', `/api/statements/${enc(s.statement)}/letter-check${q}`);
+          if (fresh.check !== v.check) throw new Error('Der Brief hat sich seit der Vorschau geändert. Bitte die Vorschau ansehen und erneut freigeben.');
+          await call('POST', `/api/statements/${enc(s.statement)}/letter`, { previous: s.letter?.number || null, check: v.check, ...(s.total_cents < 0 ? { credit_mode: credit } : {}) });
+        } catch (e) {
+          if (!open) { await done(); throw e; }
+          await done(`Die Abrechnung ist freigegeben, der Brief noch nicht: ${e.message}`);
+          return;
+        }
+        Toast.show(open ? 'Abrechnung und Brief freigegeben' : 'Brief freigegeben', 'success'); await done();
       } });
   }
 
@@ -56,5 +86,5 @@ window.PropLetterDialogs = (() => {
       } });
   }
 
-  return { template, release, year };
+  return { template, approve, year };
 })();

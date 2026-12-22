@@ -99,7 +99,7 @@ test('Freigabedialog, zwei Heizquellen, rückwirkende Zahl und „Neues Konto ab
   statement(last, 'meter', { cost_type: 'heating', amount_cents: 90000, co2_landlord_cents: 0 });
   r.create('charge', { unit: 'U-0001', kind: 'house_money', amount_cents: 35500, valid_from: `${last + 1}-01-01`, status: 'resolved', resolved_on: `${last + 1}-03-15`, document_ref: 'D000001' }, me);
   const more = [
-    ['freigabe', `/statements/RA-0001/${last - 2}`, '[data-go="release"]', async (p) => { await p.getByRole('button', { name: 'Abrechnung freigeben' }).click(); await p.locator('.bh-modal textarea[name="missing_reason"]').waitFor(); }],
+    ['freigabe', `/statements/RA-0001/${last - 2}`, '[data-go="approve"]', async (p) => { await p.locator('[data-go="approve"]').click(); await p.locator('.bh-modal textarea[name="missing_reason"]').waitFor(); }],
     ['heizquelle', `/statements/RA-0001/${last}`, '[data-source-amounts] div', (p) => p.locator('[data-source-amounts]').scrollIntoViewIfNeeded()],
     ['rueckwirkend', '/payments', '[data-settled]', (p) => p.locator('[data-settled]').first().scrollIntoViewIfNeeded()],
     ['neues-konto', `/accounts/${known.weg}`, '[data-block="account"]', async (p) => { await p.getByRole('button', { name: 'Neues Konto ab …' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],

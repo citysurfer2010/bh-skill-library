@@ -20,6 +20,7 @@ Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und F
 
 ## Änderungen
 
+- 26.12.5: Abrechnungsfenster fast bildschirmfüllend mit Dokument, Berechnung und Versand zugleich, ohne Reiter; nur noch zwei Schritte („Freigeben“, „Jetzt verschicken“), kein Häkchen mehr außer dem Grund bei fehlenden Kosten.
 - 26.12.4: Alle Adressen ausgeschrieben und englisch (`/statements/NK-…`, `/units/U-…`); die kurzen Pfade leiten weiter.
 - 26.12.3: Eine Abrechnung öffnet ein großes Modal mit eigener, teilbarer Adresse statt der rechten Leiste; drei Schritte mit je einem Hauptknopf; Vorschau von PDF mit Anlagen und E-Mail vor dem Freigeben; der Reiter „Nebenkosten“ ist eine Übersicht der Jahre; E-Mail mit Vorgangsnummer im Betreff und Zahlungsdaten als Liste.
 - 26.12.2, Prüfung der Fachlogik: strengere Freigabe (fehlende Posten, Vorauszahlung, zwei Heizquellen), Versand nur der gültigen Fassung, eine Zahl für rückwirkende Beschlüsse, gemeinsamer Buchungsabgleich, Schutz der WEG-IBAN.

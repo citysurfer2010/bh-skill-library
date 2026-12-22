@@ -15,10 +15,16 @@ window.DispatchParts = (() => {
   const waysBlock = (s) => block('Wege', `${ways(s)}${s.post_on ? '<div class="vs-select" data-registered></div>' : ''}${s.reason ? `<p class="vs-note">${esc(s.reason)}</p>` : ''}${s.blockers.length ? `<p class="vs-bad">${esc(s.blockers.join(' · '))}</p>` : ''}`);
 
   // body_html is what the server renders for sending, escaped there; a plain text goes out as typed
-  const rendered = (s) => (s.body_html ? `<div class="bh-label-micro">So kommt die E-Mail an</div><div class="vs-mailhtml" data-mail-preview>${s.body_html}</div>` : '');
   const hintFor = (s) => (s.body_format === 'markup' ? 'Text (**fett**, „- “ für Listen; die Signatur kommt automatisch)' : 'Text (die Signatur kommt automatisch)');
-  const mail = (s) => block('E-Mail', `${field('subject', 'Betreff', s.subject, s.locked)}<label class="bh-field"><span class="bh-label">${hintFor(s)}</span><textarea name="body" rows="7"${s.locked ? ' readonly' : ''}>${esc(s.body)}</textarea></label>
-    ${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-mail>Text speichern</button>'}${rendered(s)}`);
+  /** The message as the recipient reads it comes first and large; its fields are opened to change them. A letter alone has no message. */
+  function mail(s) {
+    const edit = `${field('subject', 'Betreff', s.subject, s.locked)}<label class="bh-field"><span class="bh-label">${hintFor(s)}</span><textarea name="body" rows="12"${s.locked ? ' readonly' : ''}>${esc(s.body)}</textarea></label>
+      ${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-mail>Text speichern</button>'}`;
+    const fold = (title, html) => `<details class="vs-fold" data-fold="mail"><summary>${title}</summary><div class="vs-fold-body">${html}</div></details>`;
+    if (!s.email_on) return block('Nachricht', `<p>Diese Sendung geht nur per Post. Der Brief selbst ist der Text.</p>${fold('E-Mail-Text ansehen', edit)}`);
+    return block('Nachricht', `<p class="vs-subject">${esc(s.subject)}</p>${s.body_html ? `<div class="vs-mailhtml" data-mail-preview>${s.body_html}</div>` : `<div class="vs-mailhtml is-plain" data-mail-preview>${esc(s.body)}</div>`}
+      ${fold(s.locked ? 'Text im Einzelnen' : 'Betreff und Text ändern', edit)}`);
+  }
 
   function address(s) {
     if (!s.post_on) return '';
@@ -37,14 +43,12 @@ window.DispatchParts = (() => {
   }
 
   function approve(s) {
-    if (s.status === 'Verworfen') return '';
-    const done = ['Versendet', 'Zugestellt'].includes(s.status);
-    const box = `<label class="vs-check"><input type="checkbox" data-review="${esc(s.number)}"${s.reviewed ? ' checked' : ''}${s.running || done || (!s.reviewed && s.blockers.length && !s.locked) ? ' disabled' : ''}><span>Geprüft</span></label>`;
-    if (done) return '';
+    if (['Verworfen', 'Versendet', 'Zugestellt'].includes(s.status)) return '';
     const unclear = s.deliveries.some((d) => d.state === 'unklar');
     // a held letter with nothing failed beside it: there is nothing left to send
     const waiting = s.deliveries.some((d) => d.state === 'angehalten') && !s.deliveries.some((d) => d.state === 'fehlgeschlagen');
-    return `<div class="vs-block vs-approve">${box}<p class="vs-note" data-unsaved hidden>Erst speichern</p>${unclear ? '<p class="vs-note">Erst den unklaren Versand klären</p>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-send-one${s.reviewed && !s.running && !unclear && !waiting ? '' : ' disabled'}>Versenden</button></div>`;
+    const blocked = s.blockers.length && !s.locked;
+    return `<div class="vs-block vs-approve"><p class="vs-note" data-unsaved hidden>Erst speichern</p>${unclear ? '<p class="vs-note">Erst den unklaren Versand klären</p>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-send-one${!blocked && !s.running && !unclear && !waiting ? '' : ' disabled'}>Versenden</button></div>`;
   }
 
   const button = (d, action, label) => `<button type="button" class="bh-btn bh-btn-sm" data-delivery="${action}" data-id="${d.id}">${label}</button>`;

@@ -195,3 +195,7 @@ body.bh-sd-open #page-host .bhlp-top, body.bh-sd-open #page-host .bhlp-toolbar {
   .pr-grid.pr-stack { grid-template-columns: minmax(0, 1fr); }
   .pr-payment .pr-actions .bh-btn { flex: 1 1 auto; }
 }
+.pr-hintfold { display: grid; gap: 8px; }
+.pr-hintfold[open] { padding-bottom: 4px; }
+.pr-hintfold > summary { min-height: 32px; display: flex; align-items: center; color: var(--bh-primary); font-weight: 600; cursor: pointer; }
+.pr-hintfold > .pr-hint { margin-top: 8px; }

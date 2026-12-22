@@ -56,7 +56,7 @@ function released({ advance = 1000, owner = true, tenant = 'C000001', delivery, 
 const releaseLetter = async (nk, more = {}) => {
   const { date: day, due_on: due, credit_mode: credit } = more;
   const seen = await letter.preview(nk, JSON.parse(JSON.stringify({ date: day, due_on: due, credit_mode: credit })), me);
-  return letter.release(nk, { previous: null, confirm_pages_checked: true, check: seen.check, ...more }, me);
+  return letter.release(nk, { previous: null, check: seen.check, ...more }, me);
 };
 
 test('font: every letter a name can have, no missing glyph silently', { skip }, async () => {
@@ -168,15 +168,15 @@ test('moved out: the new address; without one the letter is not released', { ski
   assert.match((await letter.preview(lost.nk, {}, me)).problems.join(' '), /Anschrift/);
 });
 
-test('attachments: suggestion, checked pages, inside the letter file, limit of 4 MB', { skip }, async () => {
+test('attachments: suggestion, chosen pages, inside the letter file, limit of 4 MB', { skip }, async () => {
   const r = released();
   const cs = records.list('cost_statement', { unit: r.unit }).items[0];
   records.update('cost_statement', cs.number, { document_ref: 'D000001', version: cs.version }, me);
   assert.deepEqual(letter.status(r.nk).suggestions.map((s) => [s.document_ref, s.label]), [['D000001', 'Hausgeld-Einzelabrechnung 2025']]);
   assert.throws(() => letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: 'x', label: 'a' }] }, me), /Seiten/);
   letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: '1', label: 'Hausgeld-Einzelabrechnung 2025' }] }, me);
-  await rejects(letter.release(r.nk, { previous: null }, me), 409, /andere(r)? Eigentümer/);
-  const out = await releaseLetter(r.nk);
+  // nothing to tick for the pages (26.12.5); a page loaded before that still sends the field, which is ignored
+  const out = await releaseLetter(r.nk, { confirm_pages_checked: false });
   assert.equal(out.letter.pages, 3);
   const text = fx.textOf(letter.file(r.nk).bytes);
   assert.match(text, /Anlage:\s*\n\s*\+\+ Hausgeld-Einzelabrechnung 2025/);

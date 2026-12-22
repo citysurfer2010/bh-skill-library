@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The other apps for the browser tests of the running payments, repairs, delivery and WEG: one local server that answers as
- * BH Finanzen, BH Vorgänge, BH Versand, BH Kontakte and the DMS (files), and the example data on top of seed.js. Invented data only.
+ * BH Finanzen, BH Vorgänge, BH Versand, BH Kontakte and the DMS (files), the routes BH Versand has for the browser (/dispatch/api,
+ * fake: nothing is ever sent), and the example data on top of seed.js. Invented data only.
  * Require before ./browser-app is used; `data` may be changed by a test at any time.
  */
 const fs = require('node:fs');
@@ -13,6 +14,8 @@ const app = require('./browser-app');
 
 const last = new Date().getFullYear() - 1;
 const data = { bookings: [], costs: [], shipments: [], down: false };
+/** What the page did in the fake BH Versand, and what it answers with: run = a failed run, outcome = state of the deliveries. */
+const versand = { calls: [], balance: 1000, run: null, outcome: 'gesendet' };
 
 /** Every contact lives at the same invented address; C000001 is greeted formally. */
 const contact = (number) => ({ number, name: 'Erika Mustermann', email: 'erika@beispiel.de', street: 'Beispielweg 7', zip: '14057', city: 'Berlin', country: '',
@@ -100,4 +103,46 @@ function repairs(me) {
   data.costs.push(cost(1, 8900, `${last}-03-10`, 'Armatur in der Küche'), cost(2, 14500, `${last}-08-02`, 'Rollladengurt'), cost(3, 4200, `${last + 1}-02-11`, 'Türdrücker'));
 }
 
-module.exports = { ...app, data, iban, last, payments, repairs };
+/** Sending in the fake: each wanted way once; the state comes from versand.outcome. */
+function deliver(s) {
+  const wanted = [...(s.email_on === false ? [] : s.recipients.filter((r) => r.email).map(() => 'email')), ...(s.post_on ? ['post'] : [])];
+  s.deliveries ||= [];
+  for (const channel of wanted) {
+    if (s.deliveries.some((d) => d.channel === channel && d.state !== 'fehlgeschlagen')) continue;
+    s.deliveries.push({ channel, state: versand.outcome, sent_at: versand.outcome === 'gesendet' ? new Date().toISOString() : null, error: versand.outcome === 'unklar' ? 'Die Antwort des Anbieters kam nicht an. Ob es rausging, ist offen.' : '' });
+  }
+}
+const shown = (s) => ({ number: s.number, version: s.version, case_ref: s.case_ref || '', email_on: s.email_on !== false, post_on: !!s.post_on, registered: s.registered || 'none', deliveries: s.deliveries || [],
+  status: (s.deliveries || []).length && s.deliveries.every((d) => d.state === 'gesendet') ? 'Versendet' : s.status });
+const quoteOf = (s) => ({ number: s.number, version: s.version, subject: s.subject, body: s.body, body_html: null, registered: s.registered || 'none', problems: [],
+  emails: s.email_on === false ? [] : s.recipients.filter((r) => r.email), letter: s.post_on ? { name: s.recipients[0].name, address: `${s.recipients[0].street}, ${s.recipients[0].zip} ${s.recipients[0].city}` } : null,
+  postage_cents: s.post_on ? (s.registered === 'none' || !s.registered ? 96 : 331) : 0, files: s.files.map((f, i) => ({ id: i + 1, name: f.name, pages: 3 })) });
+
+app.routes.push(['**/dispatch/**', async (route) => {
+  const req = route.request(); const url = new URL(req.url()); const path = url.pathname.replace('/dispatch/api', '');
+  const body = req.postData() ? JSON.parse(req.postData()) : {};
+  const json = (out, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(out) });
+  if (!url.pathname.startsWith('/dispatch/api/')) return route.fulfill({ contentType: 'text/html', body: 'BH Versand' });
+  if (req.method() !== 'GET') versand.calls.push([path, body]);
+  if (path === '/preview') return json({ items: body.numbers.map((n) => quoteOf(data.shipments.find((s) => s.number === n))), balance_cents: versand.balance });
+  if (path === '/settings') return json({ registered: 'none', threshold_cents: 25000 });
+  if (path === '/run') return json(versand.run || { phase: 'done', skipped: [] });
+  if (path === '/send') {
+    const s = data.shipments.find((x) => x.number === body.items[0].number);
+    if (body.items[0].version !== s.version || !s.reviewed) return json({ error: 'Nicht geprüft oder geändert' }, 409);
+    if (!versand.run) deliver(s);
+    return json({ started: true, run: 'lauf-1' });
+  }
+  const [, number, rest] = /^\/shipments\/(VS-\d+)(\/.*)?$/.exec(path) || [];
+  const s = data.shipments.find((x) => x.number === number);
+  if (!s) return json({ error: 'Sendung nicht gefunden' }, 404);
+  if (rest === '/case') return json(s.case_ref ? { ref: s.case_ref, can_mark: !s.case_sent && !!s.deliveries?.length } : {});
+  if (rest === '/case/sent') { s.case_sent = true; return json({ ok: true }); }
+  if (req.method() === 'PATCH' || rest === '/review') {
+    if (body.version !== s.version) return json({ error: 'Die Sendung wurde inzwischen geändert, bitte neu laden' }, 409);
+    Object.assign(s, rest === '/review' ? { reviewed: true } : body, { version: s.version + 1 });
+  }
+  return json(shown(s));
+}]);
+
+module.exports = { ...app, data, versand, iban, last, payments, repairs };

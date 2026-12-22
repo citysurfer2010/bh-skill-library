@@ -42,13 +42,13 @@ test('Heizkosten aus zwei Quellen: beide Beträge sehen, eine wählen', { skip }
   await done(page);
 });
 
-test('Freigabe ohne Heizkostenposten nur mit Häkchen und Grund', { skip }, async () => {
+test('Freigabe ohne Heizkostenposten nur mit Grund', { skip }, async () => {
   fill();
   records().create('cost_statement', { unit: 'U-0001', period_from: `${last - 1}-01-01`, period_to: `${last - 1}-12-31`, source: 'weg', status: 'complete', children: { cost_item: [{ cost_type: 'water', amount_cents: 38650 }] } }, me);
   const page = await visit(`/statements/RA-0001/${last - 1}`, 390, 844);
-  await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+  await page.locator('.pr-nk-step [data-go="save"]').click();
   await page.getByText('Freigabe nur mit Grund').first().waitFor();
-  await page.getByRole('button', { name: 'Abrechnung freigeben' }).click();
+  await page.locator('.pr-nk-step [data-go="approve"]').click();
   const dialog = page.locator('.bh-modal');
   assert.ok(await dialog.locator('.bh-modal-body > *').first().evaluate((el) => el.matches('.pr-hint.is-blocking')), 'the red hint first');
   for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
@@ -57,11 +57,9 @@ test('Freigabe ohne Heizkostenposten nur mit Häkchen und Grund', { skip }, asyn
     assert.ok(at.y >= 0 && at.y + at.height <= height, `the buttons are in view at ${width}×${height}: ${JSON.stringify(at)}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  const box = dialog.locator('input[name="scheduled"]');
-  if (await box.count()) await box.check();
+  assert.equal(await dialog.locator('input[type="checkbox"]').count(), 0, 'nothing to tick, only the reason is asked');
   await dialog.locator('[type="submit"]').click();
-  await dialog.getByText('Häkchen setzen und den Grund angeben').waitFor();
-  await dialog.locator('input[name="missing"]').check();
+  await dialog.getByText('Bitte den Grund angeben.').waitFor();
   await dialog.locator('textarea[name="missing_reason"]').fill('Heizung zahlt der Mieter direkt');
   assert.deepEqual(await overflow(page), []);
   await dialog.locator('[type="submit"]').click();

@@ -46,7 +46,10 @@ window.DispatchSend = (() => {
     const items = quote.items.filter((q) => q.emails.length || q.letter);
     if (!items.length) { Toast.show('Hier ist nichts zu senden', 'error'); return; }
     const go = async (channels) => {
-      const run = await DispatchApi.send(items.filter((q) => (channels.includes('email') && q.emails.length) || (channels.includes('post') && q.letter)).map((q) => ({ number: q.number, version: q.version })), channels);
+      const going = items.filter((q) => (channels.includes('email') && q.emails.length) || (channels.includes('post') && q.letter));
+      // the confirmation is the check: every shipment shown is marked „Geprüft“ for exactly the version shown, then sent
+      for (const q of going) q.version = (await DispatchApi.review(q.number, q.version, true)).version;
+      const run = await DispatchApi.send(going.map((q) => ({ number: q.number, version: q.version })), channels);
       Toast.show(run.checking ? 'Wird noch geprüft …' : 'Versand läuft', 'success'); onSent();
       setTimeout(() => watch(run.run, onSent), 500);
     };

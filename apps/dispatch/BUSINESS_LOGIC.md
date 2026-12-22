@@ -3,10 +3,10 @@
 ## Senden
 
 - Nur der Klick einer angemeldeten Person im Browser sendet. Apps und Werkzeuge bekommen auf `send`, `review`, `confirm`, `release`, `cancel` 403; ein Werkzeug dafür gibt es nicht.
-- Nur Sendungen mit „Geprüft“ (wer, wann), für genau diese Version. Änderung an Inhalt, Empfänger oder Dokument hebt es auf, ebenso jede Änderung durch ein Werkzeug. Ein Klick der Person auf einen Weg hebt es nicht auf (der Dialog zeigt die Wege vor dem Senden).
+- Nur Sendungen mit „Geprüft“ (wer, wann, welche Datei), für genau diese Version. Einen eigenen Klick dafür gibt es nicht (26.12.4): „Versenden“ öffnet die Bestätigung mit der ganzen Vorschau, „Verbindlich versenden“ markiert jede gezeigte Sendung als geprüft und sendet sie dann, beides mit Versionsprüfung; „Abbrechen“ ändert nichts. Für mehrere zusammen wählt man sie in der Liste aus, die Bestätigung zeigt alle. Änderung an Inhalt, Empfänger oder Dokument hebt es auf, ebenso jede Änderung durch ein Werkzeug. Ein Klick der Person auf einen Weg hebt es nicht auf (der Dialog zeigt die Wege vor dem Senden).
 - Hat eine Sendung des Laufs ein Problem (Anschrift, fehlende Angabe), geht vom ganzen Lauf nichts raus.
 - Der Bestätigungsdialog zeigt Empfänger, Betreff, Text und Anhang so, wie sie rausgehen. Ein leerer E-Mail-Text ist ein Sperrgrund.
-- Solange in der Ansicht Eingaben nicht gespeichert sind, sind „Geprüft“ und „Versenden“ gesperrt („Erst speichern“). Wurden die Empfänger inzwischen auf dem Server geändert, werden getippte Empfängerfelder nicht übernommen, sondern mit ihrem Wert als Hinweis gezeigt.
+- Solange in der Ansicht Eingaben nicht gespeichert sind, ist „Versenden“ gesperrt („Erst speichern“). Wurden die Empfänger inzwischen auf dem Server geändert, werden getippte Empfängerfelder nicht übernommen, sondern mit ihrem Wert als Hinweis gezeigt.
 - Die schnellen Prüfungen antworten sofort; dauern Anschrift, Preis oder Guthaben länger als 5 Sekunden, läuft der Versand im Hintergrund weiter und die Seite meldet das Ergebnis (`GET /api/run?id=`), ebenso bei „Anschrift prüfen“, bei einem Neustart dazwischen und bei übersprungenen Sendungen. Ist der Stand fünfmal hintereinander nicht abrufbar, hört die Seite auf zu fragen („Status nicht abrufbar, Seite neu laden“).
 - Nach dem ersten (auch nur möglichen) Versand bleiben Inhalt, Empfänger und Dokumente unverändert.
 
@@ -38,4 +38,8 @@ Ein Fehlversuch zählt nur, solange Weg und Empfänger noch gewollt sind.
 
 ## Archiv und Vorgang
 
-Nach dem Versand kommen PDF (als ausgehende Post) und Versandnachweis ins DMS, wiederholbar und nie doppelt; ist das DMS weg, steht „Archivierung offen“ und es wird nachgeholt. Ein Dokument, das aus dem DMS stammt, wird nur verknüpft. Bei Zustellung entsteht ein neuer Nachweis. Ans DMS geht der Zeitraum (`period_from`, `period_to`) mit; eine Nebenkostenabrechnung liegt dort beim Mieter (`tenant`), nur wenn genau ein Mieterordner alle Namen trägt, sonst unter „DMS Ablage/…“; der Versandnachweis liegt daneben, solange das Dokument wirklich dort liegt. Der Vorgang bekommt je Stand des Nachweises Verweise und Kommentar; sein Status ändert sich nur über den Knopf „Vorgang auf Versendet setzen“.
+Nach dem Versand kommen PDF (als ausgehende Post) und Versandnachweis ins DMS, wiederholbar und nie doppelt; ist das DMS weg, steht „Archivierung offen“ und es wird nachgeholt. Ein Dokument, das aus dem DMS stammt, wird nur verknüpft. Bei Zustellung entsteht ein neuer Nachweis. Ans DMS geht der Zeitraum (`period_from`, `period_to`) mit; eine Nebenkostenabrechnung liegt dort beim Mieter (`tenant`), nur wenn genau ein Mieterordner alle Namen trägt, sonst unter „DMS Ablage/…“; der Versandnachweis liegt daneben, solange das Dokument wirklich dort liegt. Der Vorgang bekommt je Stand des Nachweises Verweise und Kommentar; sein Status ändert sich nur durch die Person: über den Knopf „Vorgang auf Versendet setzen“ oder mit ihrem „Verbindlich versenden“ in BH Immobilien (ab 26.12.5).
+
+## Versand aus BH Immobilien
+
+Das Abrechnungsfenster benutzt im Browser der angemeldeten Person dieselben Adressen wie diese App (`/dispatch/api/…`: Vorschau, Wege, `review`, `send`, Laufstatus, Vorgang). Es gibt keinen weiteren Weg: Apps und Werkzeuge bekommen dort weiter 403.

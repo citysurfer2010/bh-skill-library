@@ -119,26 +119,5 @@ window.PropPreview = (() => {
       } });
   }
 
-  function confirmRelease(p, done) {
-    const open = p.notices.filter((n) => n.severity !== 'blocking');
-    const notes = open.length ? `<p><strong>Offene Hinweise</strong></p>${open.map((n) => PropUI.hint(n.text, n.severity)).join('')}` : '';
-    const missing = p.missing_costs?.length ? `${p.missing_costs.map((t) => PropUI.hint(t, 'blocking')).join('')}<label class="pr-check"><input type="checkbox" name="missing"> Trotzdem ohne diese Posten freigeben</label>
-      <label class="bh-field" data-field="missing_reason"><span class="bh-label bh-label-required">Grund</span><textarea class="bh-input" name="missing_reason" rows="2" maxlength="2000"></textarea></label>` : '';
-    const scheduled = `${p.scheduled ? '<label class="pr-check"><input type="checkbox" name="scheduled"> Vorauszahlungen nach Soll so abrechnen</label>' : ''}${p.needs_co2_check ? '<label class="pr-check"><input type="checkbox" name="co2"> CO2-Anteil geprüft</label>' : ''}`;
-    BHModal.open({ title: 'Abrechnung freigeben', submitLabel: 'Freigeben',
-      body: `${missing}<p>Der gespeicherte Entwurf ${esc(p.statement.number)} (${esc(date(p.period_from))} bis ${esc(date(p.period_to))}, ${esc(outcome(p.statement.result_cents))}) wird fest. Es wird nichts versendet.</p>${notes}${scheduled}`,
-      onSubmit: async (form) => {
-        if (p.scheduled && !form.elements.scheduled.checked) throw new Error('Bitte die Vorauszahlungen nach Soll bestätigen');
-        if (p.needs_co2_check && !form.elements.co2.checked) throw new Error('Bitte bestätigen, dass der CO2-Anteil geprüft ist');
-        const body = { version: p.statement.version, confirm_scheduled_prepayments: p.scheduled, confirm_co2_checked: p.needs_co2_check };
-        if (missing) {
-          const reason = form.elements.missing_reason.value.trim();
-          if (!form.elements.missing.checked || !reason) throw new Error('Ohne die fehlenden Posten: Häkchen setzen und den Grund angeben.');
-          Object.assign(body, { confirm_missing_costs: true, missing_costs_reason: reason });
-        }
-        try { await PropApi.release(p.statement.number, body); } finally { await done(); }
-      } });
-  }
-
-  return { INPUTS, result, inputs, read, blocked, confirmDiscard, confirmCancel, confirmRelease };
+  return { INPUTS, result, inputs, read, blocked, confirmDiscard, confirmCancel };
 })();

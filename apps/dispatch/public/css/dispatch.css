@@ -82,5 +82,4 @@ nav.bhs-crumbs a:hover { text-decoration: none; }
 .vs-mailhtml.vs-mailhtml ul { margin: 0 0 8px; padding-left: 18px; }
 /* one shipment: the whole text before the click */
 .vs-confirm li:only-child .vs-mailtext { max-height: 55vh; }
-.vs-rec-side .vs-mailhtml { padding: 8px 10px; border: 1px solid var(--bh-border-light); border-radius: var(--bh-radius-sm); background: var(--bh-surface); }
 .vs-confirm a.bh-btn { text-decoration: none; }

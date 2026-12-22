@@ -35,7 +35,7 @@ function released({ end = null, delivery, items, advance = 1000, prepare } = {})
   return { ...f, warnings: draft.warnings || [], nk: draft.statement.number, street: one('SELECT house_no FROM building WHERE number = ?', f.building).house_no };
 }
 const check = (nk) => letter.preview(nk, {}, me);
-const lettered = async (nk) => letter.release(nk, { previous: null, confirm_pages_checked: true, check: (await check(nk)).check }, me);
+const lettered = async (nk) => letter.release(nk, { previous: null, check: (await check(nk)).check }, me);
 const versionOf = (nk) => records.get('utility_statement', nk).version;
 const sent = (number) => fx.shipments.find((s) => s.number === number);
 const movedTo = (patch) => Object.assign(fx.contacts.C000001, home, patch);
@@ -93,11 +93,11 @@ test('release needs the hash of the check: without it or after a change it says 
   await rejects(letter.release(r.nk, { previous: null }, me), 409, /vor der Freigabe prüfen/);
   const seen = await check(r.nk);
   await letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: '', label: 'Aufstellung' }] }, me);
-  await rejects(letter.release(r.nk, { previous: null, confirm_pages_checked: true, check: seen.check }, me), 409, /etwas geändert/);
+  await rejects(letter.release(r.nk, { previous: null, check: seen.check }, me), 409, /etwas geändert/);
   const again = await check(r.nk);
   const original = fx.documents.D000001;
   fx.documents.D000001 = await fx.sharedPdf(['AUSGETAUSCHT']);
-  try { await rejects(letter.release(r.nk, { previous: null, confirm_pages_checked: true, check: again.check }, me), 409, /etwas geändert/); } finally { fx.documents.D000001 = original; }
+  try { await rejects(letter.release(r.nk, { previous: null, check: again.check }, me), 409, /etwas geändert/); } finally { fx.documents.D000001 = original; }
   await lettered(r.nk);
 });
 

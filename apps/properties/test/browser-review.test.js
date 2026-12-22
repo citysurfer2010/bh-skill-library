@@ -4,7 +4,8 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { skip, me, errors, visit, shot, overflow, more, base } = require('./browser-app');
+require('./browser-stubs'); // contacts with an address: "Freigeben" releases the letter too
+const { skip, me, errors, visit, shot, overflow, more, step, base } = require('./browser-app');
 
 /** The draft of last year for the seeded flat; its cost statement is complete from here on. */
 const lastYear = new Date().getFullYear() - 1;
@@ -17,8 +18,8 @@ function completeCosts() {
 test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und Soll im Dialog, danach Korrektur', { skip }, async () => {
   const page = await visit(`/statements/RA-0001/${lastYear}`, 1440, 900);
   const refresh = () => page.evaluate(() => PropStatementModal.refresh());
-  const save = page.getByRole('button', { name: 'Als Entwurf speichern' });
-  const release = page.getByRole('button', { name: 'Abrechnung freigeben' });
+  const save = step(page, 'Als Entwurf speichern');
+  const release = step(page, 'Freigeben');
   await save.click();
   await page.getByText('Freigabe gesperrt: Wohnung WE 1: Die Hausgeldabrechnung ist noch nicht vollständig.').waitFor();
   assert.equal(await release.isDisabled(), true);
@@ -35,13 +36,10 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   await page.getByText('Entwurf veraltet, bitte neu speichern').waitFor({ state: 'detached' });
   await release.click();
   const dialog = page.locator('.bh-modal');
-  assert.match(await dialog.textContent(), /Vorauszahlung nach Soll/);
-  await dialog.locator('[type="submit"]').click();
-  await dialog.getByRole('alert').filter({ hasText: 'bestätigen' }).waitFor();
+  assert.match(await dialog.textContent(), /Die Vorauszahlungen werden nach Soll abgerechnet/);
+  assert.equal(await dialog.locator('input').count(), 0, 'what only informs is a hint, nothing to tick');
   assert.match(await dialog.textContent(), /Guthaben des Mieters \d[\d.]*,\d\d\s€/);
   assert.doesNotMatch(await dialog.textContent(), /-\d[\d.]*,\d\d\s€/);
-  await dialog.locator('input[name="scheduled"]').check();
-  if (await dialog.locator('input[name="co2"]').count()) await dialog.locator('input[name="co2"]').check();
   await shot(page, 'desktop-freigabe');
   await dialog.locator('[type="submit"]').click();
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
