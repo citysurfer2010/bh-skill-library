@@ -1,6 +1,6 @@
 {
   "name": "properties",
-  "version": "26.12.3",
+  "version": "26.12.4",
   "private": true,
   "description": "BH Immobilien",
   "main": "server.js",

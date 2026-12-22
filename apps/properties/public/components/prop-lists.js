@@ -52,7 +52,7 @@ window.PropCell = (() => {
   const open = (s) => [...s.reasons, ...s.notes].join(' ');
   const part = (s) => (s.open_part ? badge('Teil offen', 'warn') : '');
   PropLists.statements = {
-    one: 'Abrechnung', many: 'Abrechnungen', search: 'Mieter, Einheit …', year: true, rowId: (s) => s.number, href: (s) => `/properties/nk/${s.statement || `${s.agreement}/${s.year}`}`,
+    one: 'Abrechnung', many: 'Abrechnungen', search: 'Mieter, Einheit …', year: true, rowId: (s) => s.number, href: (s) => (s.statement ? PropPaths.statement(s.statement) : PropPaths.statement(s.agreement, s.year)),
     empty: 'Für dieses Jahr gibt es kein laufendes Mietverhältnis. Oben ein anderes Jahr wählen.',
     columns: () => [
       { key: 'tenants', label: 'Mietverhältnis', width: 180, render: (s) => first(s.tenants || s.agreement, `${s.units_text} · ${s.address}`, { amount: s.result_cents === null ? '' : euro(Math.abs(s.result_cents)), lines: [`${date(s.period_from)} bis ${date(s.period_to)} · Frist ${date(s.deadline)}`, open(s), PropUI.outcome(s.result_cents)], extra: `${badge(s.state_label, tone[s.state])}${part(s)}${s.overdue ? badge('Überfällig', 'bad') : ''}` }) },

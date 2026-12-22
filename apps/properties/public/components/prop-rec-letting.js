@@ -63,7 +63,7 @@ window.PropRecords = window.PropRecords || {};
         ${r.block({ title: 'Mieter', object: 'agreement_party', rows: d.parties, preset, main: (x) => x.title, sub: (x) => [x.labels.role, x.contact_ref, span(x)].filter(Boolean).join(' · ') })}
         ${r.block(lists().deposits(d.deposits, { preset, add: !a.no_deposit }))}
         ${r.block({ title: 'Nebenkostenabrechnungen', rows: d.statements, add: false, empty: 'Noch keine. Der Reiter „Nebenkosten“ öffnet die erste.', main: (s) => `${date(s.period_from)} bis ${date(s.period_to)}`, sub: (s) => [s.number, s.cancel_reason ? 'Storno' : s.labels.status].join(' · '),
-    amount: (s) => (s.cancel_reason ? '' : PropUI.outcome(s.result_cents)), href: (s) => `/properties/nk/${s.number}` })}
+    amount: (s) => (s.cancel_reason ? '' : PropUI.outcome(s.result_cents)), href: (s) => PropPaths.statement(s.number) })}
         ${r.block(lists().accounts(d.accounts, { add: false, empty: 'Noch keine. Eine Kontozuordnung verbindet ein Konto.' }))}
         ${r.block({ title: 'Kontozuordnungen', object: 'account_assignment', rows: d.assignments, preset, main: (x) => `${x.labels.purpose}: ${x.labels.bank_account}`, sub: (x) => (x.agreement ? 'Für dieses Mietverhältnis' : x.unit ? `Einheit ${x.labels.unit}` : x.building ? 'Gebäude' : 'Liegenschaft') })}
         ${r.block(lists().contracts(d.contracts, { title: 'Verträge am Objekt', add: false }))}

@@ -22,7 +22,7 @@ window.PropPreview = (() => {
     const old = p.versions.filter((v) => v.status === 'released' && v.number !== shown);
     return old.map((v) => {
       const valid = p.statement?.status === 'draft' && v.number === p.corrects && !v.cancelled;
-      return `<p class="pr-muted">${esc(versionText(v))}</p><div class="pr-actions"><a class="bh-btn" href="/properties/nk/${esc(v.number)}">${esc(`${valid ? 'Gültige Fassung' : 'Fassung'} ${v.number} ansehen`)}</a></div>`;
+      return `<p class="pr-muted">${esc(versionText(v))}</p><div class="pr-actions"><a class="bh-btn" href="${esc(PropPaths.statement(v.number))}">${esc(`${valid ? 'Gültige Fassung' : 'Fassung'} ${v.number} ansehen`)}</a></div>`;
     }).join('');
   }
 

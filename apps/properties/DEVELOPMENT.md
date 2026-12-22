@@ -30,7 +30,7 @@ lib/letter-mail.js, mail-markup.js     E-Mail zur Abrechnung (mail-markup.js ste
 test/                  model, calc ohne Server; browser*.test.js brauchen Playwright (sonst übersprungen)
 ```
 
-Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/u/`, `/p/`, `/ra/`, `/kt/`, `/sc/`, `/ba/<Nummer>` (`?tab=`), Abrechnungen `/nk/<NK>` oder `/nk/<RA>/<Jahr>`; jede neue Adresse auch in `server.js`. Ein Datensatz bekommt ein Modal mit eigener Adresse über `BHRecordModal` und eine Route wie `prop-statement-route.js`.
+Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/units/`, `/buildings/`, `/properties/`, `/agreements/`, `/deposits/`, `/contracts/`, `/accounts/`, `/meters/<Nummer>` (`?tab=`), Abrechnungen `/statements/<NK>` oder `/statements/<RA>/<Jahr>`. Eine neue Art von Datensatz kommt in `public/components/prop-paths.js` (Server und Oberfläche lesen dieselbe Datei); nirgends sonst einen Pfad fest hinschreiben. Ein Datensatz bekommt ein Modal mit eigener Adresse über `BHRecordModal` und eine Route wie `prop-statement-route.js`.
 
 Neues Feld: in `lib/model` und in `docs/DATA_MODEL.md`. Die Tabellen entstehen mit `CREATE TABLE IF NOT EXISTS`: ein neues Feld braucht zusätzlich einen Schritt in `lib/migrate.js` (`rebuildAll` bringt jede Tabelle auf die Definition). Neue Route: in `routes/table.js` und als Werkzeug (Test dort vergleicht beides).
 

@@ -1,7 +1,7 @@
 'use strict';
 /**
- * One statement in the large dialog (BHRecordModal), at its own address: /properties/nk/NK-0002, without a saved statement
- * /properties/nk/RA-0002/2025. The address follows what is shown; a replaced version says what replaced it.
+ * One statement in the large dialog (BHRecordModal), at its own address: /properties/statements/NK-0002, without a saved statement
+ * /properties/statements/RA-0002/2025. The address follows what is shown; a replaced version says what replaced it.
  *   PropStatementModal.show(target, ctx) · .close()   target: { number } | { agreement, year }
  *   ctx: { close(), changed(), background(year), neighbors(info) → { position, prev, next } }
  */
@@ -52,7 +52,7 @@ window.PropStatementModal = (() => {
         const r = await PropApi.get('utility_statement', target.number);
         if (m !== mine) return;
         const year = r.period_to.slice(0, 4);
-        if (r.archived) { await ctx.background(year); message(`<p class="pr-hint is-warning">${esc(`${r.number} wurde verworfen.`)} <a class="pr-link" href="${esc(`/properties/nk/${r.agreement}/${year}`)}">Abrechnung ${esc(year)} öffnen</a></p>`); return; }
+        if (r.archived) { await ctx.background(year); message(`<p class="pr-hint is-warning">${esc(`${r.number} wurde verworfen.`)} <a class="pr-link" href="${esc(PropPaths.statement(r.agreement, year))}">Abrechnung ${esc(year)} öffnen</a></p>`); return; }
         Object.assign(m, { agreement: r.agreement, year, period: { period_from: r.period_from, period_to: r.period_to }, repairs: !!r.repairs_only, pinned: r.number });
       } else Object.assign(m, { agreement: target.agreement, year: target.year, period: { year: target.year } });
       await ctx.background(m.year);
@@ -94,7 +94,7 @@ window.PropStatementModal = (() => {
 
   function address() {
     const number = m.viewing ? m.viewing.number : m.p.statement?.number || m.p.corrects;
-    history.replaceState(history.state, '', number ? `/properties/nk/${number}` : `/properties/nk/${m.agreement}/${m.year}`);
+    history.replaceState(history.state, '', number ? PropPaths.statement(number) : PropPaths.statement(m.agreement, m.year));
     shell.nav(ctx.neighbors({ agreement: m.agreement, year: m.year, number }));
   }
 

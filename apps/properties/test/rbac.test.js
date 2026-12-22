@@ -12,7 +12,7 @@ process.env.BH_ACT_AS_FILE = path.join(process.env.DATA_DIR, 'act-as');
 fs.writeFileSync(process.env.BH_ACT_AS_FILE, SECRET);
 const { ROUTES } = require('../routes/table');
 
-const PAGES = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/suggestions', '/archive', '/u/U-0001', '/p/B-0001', '/ra/RA-0001', '/kt/KT-0001', '/sc/SC-0001', '/ba/BA-0001', '/nk/NK-0001', '/nk/RA-0001/2025'];
+const PAGES = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/suggestions', '/archive', '/units/U-0001', '/buildings/B-0001', '/agreements/RA-0001', '/deposits/KT-0001', '/contracts/SC-0001', '/accounts/BA-0001', '/statements/NK-0001', '/statements/RA-0001/2025'];
 const API = [['GET', '/api/me'], ...ROUTES.map(([m, p]) => [m.toUpperCase(), `/api${p.replace(':object', 'unit').replace(':ref', 'U-0001')}`])];
 const admin = { as: 'a@beispiel.de', role: 'admin' };
 const user = { as: 'u@beispiel.de', role: 'user' };

@@ -52,5 +52,5 @@
 - Die Wege unter „So wird es verschickt“ sind der Vorschlag (Versandweg vom Mietverhältnis, Vorgaben von BH Versand: 250 €, Einwurf-Einschreiben). Maßgeblich ist die Sendung in BH Versand, auch wenn dort die Grenze oder das Einschreiben geändert wurde.
 - Die E-Mail geht als HTML raus; eine zusätzliche Textfassung kann das Gmail-Werkzeug nicht. BH Versand muss vor BH Immobilien ausgerollt sein, sonst stehen die Sterne im Text.
 - Die Pfeile gehen durch die Liste „Nebenkosten je Jahr“, wie sie beim Öffnen war; aus einem Datensatz heraus gibt es keine.
-- Ein offener Teil eines Jahres neben einer gespeicherten Abrechnung hat keine eigene Adresse: `/nk/<RA>/<Jahr>` rechnet das ganze Jahr (wie zuvor).
+- Ein offener Teil eines Jahres neben einer gespeicherten Abrechnung hat keine eigene Adresse: `/statements/<RA>/<Jahr>` rechnet das ganze Jahr (wie zuvor).
 

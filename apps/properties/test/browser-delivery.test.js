@@ -51,7 +51,7 @@ async function watermarked(page, link) {
 
 test('Brief freigeben, an Versand übergeben (nur einmal), dann Versand und Zugang: „Erledigt“', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   const letter = page.locator('[data-letter]');
   const state = page.locator('[data-letter-state]');
   const box = page.locator('[data-delivery]');
@@ -93,7 +93,7 @@ test('Brief freigeben, an Versand übergeben (nur einmal), dann Versand und Zuga
   await box.locator('.pr-badge', { hasText: 'Erledigt' }).waitFor();
   assert.match(await box.textContent(), /Einwendungen bis/);
   assert.deepEqual(await overflow(page), []);
-  await page.goto(page.url().replace(/\/nk\/.*/, `/statements?view=done&year=${last}`));
+  await page.goto(page.url().replace(/\/statements\/.*/, `/statements?view=done&year=${last}`));
   await page.locator('.bhdt tbody tr a').first().waitFor();
   assert.equal(await page.locator('.bhlp-chip.is-active').textContent(), 'Erledigt 1');
   assert.deepEqual(errors, []);
@@ -106,7 +106,7 @@ test('Alle offenen Briefe des Jahres übergeben: Rückfrage und Ergebnis je Miet
   const without = another(12, 'Moritz Beispiel');
   await require('../lib/letter').release(ready, { previous: null, check: (await require('../lib/letter').preview(ready, {}, me)).check }, me);
   const before = data.shipments.length;
-  const page = await visit(`/nk/RA-0001/${last}`, 390, 844);
+  const page = await visit(`/statements/RA-0001/${last}`, 390, 844);
   const all = () => more(page, `Alle offenen Briefe ${last} übergeben`);
   const dialog = page.locator('.bh-modal');
   await page.getByRole('tab', { name: 'Vorschau' }).click();

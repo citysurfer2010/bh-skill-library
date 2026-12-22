@@ -12,7 +12,7 @@ window.PropCosts = (() => {
     const years = new Set(statements.map((s) => Number(s.period_to.slice(0, 4))));
     for (let y = last; y >= Math.max(Number(a.start_on.slice(0, 4)), last - YEARS + 1); y -= 1) years.add(y);
     const replaced = (s) => statements.some((n) => n.status === 'released' && n.revision > s.revision && n.period_from === s.period_from && n.period_to === s.period_to && n.repairs_only === s.repairs_only);
-    const row = (number, title, sub, amount = '') => `<li><a class="pr-row" href="${esc(`/properties/nk/${number}`)}"><span class="pr-row-text"><span>${esc(title)}</span><span class="pr-muted">${esc(sub)}</span></span><span class="pr-num">${esc(amount)}</span></a></li>`;
+    const row = (number, title, sub, amount = '') => `<li><a class="pr-row" href="${esc(PropPaths.statement(number))}"><span class="pr-row-text"><span>${esc(title)}</span><span class="pr-muted">${esc(sub)}</span></span><span class="pr-num">${esc(amount)}</span></a></li>`;
     return [...years].sort((x, y) => y - x).map((year) => {
       const stored = statements.filter((s) => Number(s.period_to.slice(0, 4)) === year);
       if (!stored.length) return row(`${a.number}/${year}`, `Abrechnung ${year}`, year === now ? 'Jahr läuft noch, nicht gespeichert' : 'Noch nicht gespeichert');

@@ -10,7 +10,7 @@ const plain = async (locator) => (await locator.textContent()).replace(/\u00a0/g
 
 test('Vorschläge mit Hinweis, mehrere übernehmen; eigener Abschnitt nach den Nebenkosten', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   const box = page.locator('[data-repairs]');
   await box.locator('[data-proposal]').nth(1).waitFor();
   assert.match(await plain(box), /Klar abrechenbar/);
@@ -48,9 +48,9 @@ test('Vorschläge mit Hinweis, mehrere übernehmen; eigener Abschnitt nach den N
 test('ist BH Vorgänge weg, steht es da, nie „keine Reparaturen“', { skip }, async () => {
   fill();
   data.down = true;
-  const page = await visit(`/nk/RA-0001/${last}`, 390, 844);
+  const page = await visit(`/statements/RA-0001/${last}`, 390, 844);
   await page.locator('[data-repairs]').getByText('Reparaturen konnten nicht geprüft werden').waitFor();
-  await page.goto(page.url().replace(/\/nk\/.*/, '/repairs'));
+  await page.goto(page.url().replace(/\/statements\/.*/, '/repairs'));
   await page.getByText('Reparaturen konnten nicht geprüft werden').first().waitFor();
   data.down = false;
   await page.context().close();

@@ -80,7 +80,7 @@ window.PropSteps = (() => {
   }
 
   const main = (go, label, off = false) => `<button type="button" class="bh-btn bh-btn-primary" data-go="${go}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
-  const to = (number) => `/properties/nk/${number}`;
+  const to = (number) => PropPaths.statement(number);
   const nkLink = (number) => `<a class="pr-link" href="${esc(to(number))}">${esc(number)}</a>`;
 
   /** The next step with exactly one main button; a replaced version shows what replaced it instead. */

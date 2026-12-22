@@ -26,7 +26,7 @@ test('Klick in der Liste öffnet das Modal darüber; Zurück und Schließen füh
   const list = `/properties/statements?q=Erika&year=${last}`;
   const page = await visit(`/statements?q=Erika&year=${last}`, 1440, 900);
   await openRow(page, 'Erika');
-  assert.equal(path(page), `/properties/nk/RA-0001/${last}`);
+  assert.equal(path(page), `/properties/statements/RA-0001/${last}`);
   assert.equal(await page.locator('.bh-sd-panel').count(), 0, 'no side panel');
   assert.equal(await modal(page).evaluate((d) => d.matches(':modal')), true);
   const box = await modal(page).boundingBox();
@@ -49,26 +49,26 @@ test('Klick in der Liste öffnet das Modal darüber; Zurück und Schließen füh
 
 test('Link: Liste des Jahres mit dem Modal, auch nach Neuladen; Schließen bleibt in der App; Unbekanntes wird gesagt', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   await modal(page).locator('.pr-calc').waitFor();
   await rows(page).first().waitFor();
   await page.reload();
   await modal(page).locator('.pr-calc').waitFor();
-  assert.equal(path(page), `/properties/nk/RA-0001/${last}`);
+  assert.equal(path(page), `/properties/statements/RA-0001/${last}`);
   await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
   await page.getByRole('button', { name: 'Abrechnung freigeben' }).waitFor();
-  assert.match(path(page), /^\/properties\/nk\/NK-\d{4}$/, 'the saved statement has its own address');
+  assert.match(path(page), /^\/properties\/statements\/NK-\d{4}$/, 'the saved statement has its own address');
   const own = path(page);
   await page.reload();
   await page.getByRole('button', { name: 'Abrechnung freigeben' }).waitFor();
   assert.equal(path(page), own);
-  await page.goto(`${base()}/properties/nk/RA-0001/${last}`);
+  await page.goto(`${base()}/properties/statements/RA-0001/${last}`);
   await page.getByRole('button', { name: 'Abrechnung freigeben' }).waitFor();
   assert.equal(path(page), own, 'the address of the year leads to the statement');
   await page.keyboard.press('Escape');
   await gone(page);
   assert.equal(path(page), `/properties/statements?year=${last}`);
-  for (const url of ['/nk/NK-9999', `/nk/RA-9999/${last}`]) {
+  for (const url of ['/statements/NK-9999', `/statements/RA-9999/${last}`]) {
     await page.goto(`${base()}/properties${url}`);
     await modal(page).getByText('Diese Abrechnung gibt es nicht').waitFor();
     await modal(page).getByRole('button', { name: 'Schließen' }).last().click();
@@ -79,12 +79,20 @@ test('Link: Liste des Jahres mit dem Modal, auch nach Neuladen; Schließen bleib
 
 test('alte Adresse und die Jahre am Mietverhältnis öffnen dasselbe Modal', { skip }, async () => {
   fill();
-  const page = await visit(`/ra/RA-0001?tab=costs&year=${last - 1}`, 1440, 900);
+  const page = await visit('/units', 1440, 900);
+  // a shared link of an earlier version: the server forwards for good, the page opens the dialog. Playwright does not route
+  // the request that follows a redirect (the test strips the prefix there), so the answer is checked and followed by hand.
+  await page.route('**/properties/ra/**', async (route) => {
+    const answer = await route.fetch({ url: route.request().url().replace('/properties', ''), maxRedirects: 0 });
+    assert.equal(answer.status(), 301);
+    await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(answer.headers().location)})</script>` });
+  });
+  await page.goto(`${base()}/properties/ra/RA-0001?tab=costs&year=${last - 1}`);
   await modal(page).locator('.pr-calc').waitFor();
-  assert.equal(path(page), `/properties/nk/RA-0001/${last - 1}`);
-  for (const url of ['/ra/RA-0001?tab=costs', '/u/U-0001?tab=costs']) {
+  assert.equal(path(page), `/properties/statements/RA-0001/${last - 1}`);
+  for (const url of ['/agreements/RA-0001?tab=costs', '/units/U-0001?tab=costs']) {
     await page.goto(`${base()}/properties${url}`);
-    await page.locator(`[data-block="years RA-0001"] a[href="/properties/nk/RA-0001/${last - 1}"]`).click();
+    await page.locator(`[data-block="years RA-0001"] a[href="/properties/statements/RA-0001/${last - 1}"]`).click();
     await modal(page).locator('.pr-calc').waitFor();
     assert.equal(await page.locator('.bh-sd-panel').count(), 1, 'the record stays behind');
     await page.keyboard.press('Escape');
@@ -125,7 +133,7 @@ test('Pfeile gehen durch die Liste, Zurück schließt danach trotzdem; „Link k
 
 test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus bleibt im Modal', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   const release = page.getByRole('button', { name: 'Abrechnung freigeben' });
   await release.click();
   const small = page.locator('dialog.bh-modal[open]');
@@ -154,7 +162,7 @@ test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus ble
 
 test('schon der gespeicherte Entwurf hat die Vorschau mit Text, ohne Brief-Freigabe; mehr als zwei Hinweise sind eingeklappt', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last - 1}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last - 1}`, 1440, 900);
   await modal(page).locator('.pr-calc').waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Vorschau' }).count(), 0, 'nothing saved, nothing to look at');
   await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
@@ -186,16 +194,16 @@ test('eine ersetzte Fassung nennt ihre Nachfolgerin und verlinkt sie', { skip },
   const u = require('../lib/utility');
   const first = u.preview('RA-0001', { year: last }).statement.number;
   const draft = u.saveDraft('RA-0001', { year: last, correct: 1, paid_override_cents: 100000 }, me).statement;
-  const page = await visit(`/nk/${first}`, 1440, 900);
+  const page = await visit(`/statements/${first}`, 1440, 900);
   await modal(page).getByText('Korrektur in Arbeit').waitFor();
   u.release(draft.number, { version: draft.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Beispielfall' }, me);
   await page.reload();
   await modal(page).getByText(`Ersetzt durch ${draft.number}`).waitFor();
-  assert.equal(path(page), `/properties/nk/${first}`);
+  assert.equal(path(page), `/properties/statements/${first}`);
   assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 0);
   await modal(page).locator('.pr-nk-card').getByRole('link', { name: draft.number }).click();
   await page.getByRole('button', { name: 'Brief prüfen und freigeben' }).waitFor();
-  assert.equal(path(page), `/properties/nk/${draft.number}`);
+  assert.equal(path(page), `/properties/statements/${draft.number}`);
   await more(page, 'Vorlagentext');
   await page.locator('dialog.bh-modal[open] textarea[name="email_body"]').waitFor();
   await page.keyboard.press('Escape');
@@ -207,7 +215,7 @@ test('eine ersetzte Fassung nennt ihre Nachfolgerin und verlinkt sie', { skip },
 for (const [width, height] of [[390, 844], [844, 390]]) {
   test(`Handy ${width}×${height}: bildschirmfüllend, nächster Schritt oben, 44 px, nichts läuft über`, { skip }, async () => {
     fill();
-    const page = await visit(`/nk/RA-0001/${last - 2}`, width, height);
+    const page = await visit(`/statements/RA-0001/${last - 2}`, width, height);
     await modal(page).locator('.pr-calc').waitFor();
     const box = await modal(page).boundingBox();
     assert.deepEqual([box.x, box.y, box.width, box.height].map(Math.round), [0, 0, width, height]);

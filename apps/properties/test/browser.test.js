@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { skip, errors, visit, shot, overflow } = require('./browser-app');
 
 test('nach dem Speichern bleiben Eingabe, Fokus, Panel und Modal stehen; nur Berechnetes ändert sich', { skip }, async () => {
-  const page = await visit('/u/U-0001?tab=costs', 1440, 900);
+  const page = await visit('/units/U-0001?tab=costs', 1440, 900);
   await page.locator('.bh-sd-body .pr-box').first().waitFor();
   await page.evaluate(() => { document.querySelector('.bh-sd-body').firstElementChild.marker = 'same'; });
   await page.locator('.pr-box', { hasText: 'Kostenposten' }).first().getByRole('button', { name: 'Neu' }).click();
@@ -19,7 +19,7 @@ test('nach dem Speichern bleiben Eingabe, Fokus, Panel und Modal stehen; nur Ber
   await page.locator('.pr-row', { hasText: 'Aufzug' }).filter({ hasText: '123,45 €' }).waitFor();
   assert.equal(await page.evaluate(() => document.querySelector('.bh-sd-body').firstElementChild.marker), 'same');
   const lastYear = new Date().getFullYear() - 1;
-  await page.locator(`[data-block^="years"] a[href="/properties/nk/RA-0001/${lastYear}"]`).click();
+  await page.locator(`[data-block^="years"] a[href="/properties/statements/RA-0001/${lastYear}"]`).click();
   await page.locator('.bh-rm .pr-calc').getByText('Aufzug').waitFor();
   await page.locator('[data-inputs] > summary').click();
   const paid = page.locator('input[name="paid"]');
@@ -37,8 +37,8 @@ test('eine späte Antwort schreibt nicht in den nächsten Datensatz', { skip }, 
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route('**/api/dossiers/unit/U-0001', async (route) => { await held; await route.continue({ url: route.request().url().replace('/properties', '') }); });
-  await page.locator('a[href="/properties/u/U-0001"]').click();
-  await page.locator('a[href="/properties/u/U-0002"]').click();
+  await page.locator('a[href="/properties/units/U-0001"]').click();
+  await page.locator('a[href="/properties/units/U-0002"]').click();
   await page.locator('#bh-sd-title', { hasText: 'SP 3' }).waitFor();
   release();
   await page.waitForTimeout(500);
@@ -48,7 +48,7 @@ test('eine späte Antwort schreibt nicht in den nächsten Datensatz', { skip }, 
 });
 
 test('Auswahl sucht am Server und zeigt den aktuellen Wert', { skip }, async () => {
-  const page = await visit('/u/U-0001?tab=related', 1440, 900);
+  const page = await visit('/units/U-0001?tab=related', 1440, 900);
   await page.locator('[data-block="Hausgeld"] button.pr-row').first().waitFor();
   await page.getByRole('button', { name: 'Ändern' }).first().click();
   const field = page.locator('.bh-modal [data-pick="building"]');
@@ -61,10 +61,10 @@ test('Auswahl sucht am Server und zeigt den aktuellen Wert', { skip }, async () 
 });
 
 const VIEWS = [['einheiten', '/units'], ['gebaeude', '/buildings'], ['mietverhaeltnisse', '/agreements'], ['kautionen', '/deposits'], ['nebenkosten', '/statements'], ['vertraege', '/contracts'], ['konten', '/accounts'],
-  ['einheit', '/u/U-0001'], ['einheit-verwandt', '/u/U-0001?tab=related'], ['kosten', '/u/U-0001?tab=costs'], ['abrechnung', `/nk/RA-0001/${new Date().getFullYear() - 1}`], ['verlauf', '/u/U-0001?tab=history'], ['gebaeude-detail', '/p/B-0001'], ['mietverhaeltnis', '/ra/RA-0001'],
-  ['kaution', '/kt/KT-0001'], ['vertrag', '/sc/SC-0001'], ['konto', '/ba/BA-0001']];
-const RECORD = /^\/(u|p|ra|kt|sc|ba)\//;
-const inDialog = (url) => url.startsWith('/nk/');
+  ['einheit', '/units/U-0001'], ['einheit-verwandt', '/units/U-0001?tab=related'], ['kosten', '/units/U-0001?tab=costs'], ['abrechnung', `/statements/RA-0001/${new Date().getFullYear() - 1}`], ['verlauf', '/units/U-0001?tab=history'], ['gebaeude-detail', '/buildings/B-0001'], ['mietverhaeltnis', '/agreements/RA-0001'],
+  ['kaution', '/deposits/KT-0001'], ['vertrag', '/contracts/SC-0001'], ['konto', '/accounts/BA-0001']];
+const RECORD = /^\/(units|buildings|properties|agreements|deposits|contracts|accounts)\//;
+const inDialog = (url) => url.startsWith('/statements/');
 for (const [device, width, height] of [['desktop', 1440, 900], ['klein', 1280, 800], ['handy', 390, 844]]) {
   test(`kein Überlauf bei ${width} px`, { skip }, async () => {
     for (const [name, url] of VIEWS) {

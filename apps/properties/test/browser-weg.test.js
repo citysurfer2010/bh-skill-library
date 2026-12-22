@@ -10,12 +10,12 @@ const plain = async (locator) => (await locator.textContent()).replace(/\u00a0/g
 
 test('Hausgeldvertrag zeigt Monatsbetrag, WEG-Konto und „vertreten durch“; in der Liste ebenso', { skip }, async () => {
   fill();
-  const page = await visit(`/sc/${contract}`, 1440, 900);
+  const page = await visit(`/contracts/${contract}`, 1440, 900);
   await page.locator('.pr-key', { hasText: 'Monatlich' }).waitFor();
   assert.match(await plain(page.locator('.pr-key')), /Monatlich\s*333,00 €/);
   assert.match(await plain(page.locator('.bh-sd-body')), /vertreten durch\s*Beispiel Hausverwaltung/);
   assert.match(await plain(page.locator('.bh-sd-body')), /DE75 5121 0800 1245 1261 99/);
-  await page.goto(page.url().replace(/\/sc\/.*/, '/contracts'));
+  await page.goto(page.url().replace(/\/contracts\/.*/, '/contracts'));
   const row = page.locator('.bhdt tbody tr', { hasText: 'Hausgeld' });
   await row.waitFor();
   assert.match(await plain(row), /333,00 €/);
@@ -25,7 +25,7 @@ test('Hausgeldvertrag zeigt Monatsbetrag, WEG-Konto und „vertreten durch“; i
 test('WEG-Konto an Wohnung und WEG; Vorschlag aus Buchungen', { skip }, async () => {
   fill();
   data.bookings.push({ account: iban.rent, booked_on: '2026-12-03', amount_cents: -33300, iban: iban.gym, counterparty: 'WEG Musterstraße 3a', text: 'Hausgeld 12/2026' });
-  const page = await visit('/u/U-0001', 390, 844);
+  const page = await visit('/units/U-0001', 390, 844);
   const box = page.locator('[data-weg]');
   await box.getByText('DE75 5121 0800 1245 1261 99').waitFor();
   await box.getByText('Vorschlag aus den Buchungen').waitFor();
@@ -42,7 +42,7 @@ test('WEG-Konto an Wohnung und WEG; Vorschlag aus Buchungen', { skip }, async ()
   await box.getByText('DE02 1005 0000 0054 5404 02').first().waitFor();
   const taken = require('../lib/records').list('bank_account', { kind: 'weg' }).items.find((a) => a.iban.replace(/ /g, '').startsWith('DE021005'));
   assert.deepEqual([taken.phone_confirmed_on, taken.phone_confirmed_by], [require('../lib/dates').today(), 'Frau Beispiel']);
-  await page.goto(page.url().replace(/\/u\/.*/, '/p/P-0001'));
+  await page.goto(page.url().replace(/\/units\/.*/, '/properties/P-0001'));
   // the account taken over above and the one it replaced, which stays as history
   const accounts = page.locator('[data-block="WEG-Konten"]').getByRole('link', { name: /Hausgeld WEG Musterstraße/ });
   await accounts.nth(1).waitFor();
@@ -52,7 +52,7 @@ test('WEG-Konto an Wohnung und WEG; Vorschlag aus Buchungen', { skip }, async ()
 
 test('Verwaltungswechsel: Vorschau, was endet und beginnt, dann ausführen', { skip }, async () => {
   fill();
-  const page = await visit('/p/P-0001', 1440, 900);
+  const page = await visit('/properties/P-0001', 1440, 900);
   await page.getByRole('button', { name: 'Verwaltungswechsel' }).click();
   const dialog = page.locator('.bh-modal');
   await dialog.locator('input[name="from"]').fill('01.01.2027');

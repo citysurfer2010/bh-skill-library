@@ -34,9 +34,8 @@ window.PropUI = (() => {
 
   const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', dateStyle: 'short' }).format(new Date());
 
-  /** Every record with a page of its own: the short path segment of its address. */
-  const SEGMENTS = { meter: 'z', unit: 'u', building: 'p', property: 'p', agreement: 'ra', deposit: 'kt', contract: 'sc', bank_account: 'ba' };
-  const href = (object, no) => `/properties/${SEGMENTS[object]}/${no}`;
+  /** The address of a record (prop-paths.js). */
+  const href = (object, no) => PropPaths.href(object, no);
   const link = (object, no, text) => `<a class="pr-link" href="${esc(href(object, no))}">${esc(text || no)}</a>`;
 
   /** pairs: [label, text] or [label, { html }]; empty values are left out. */

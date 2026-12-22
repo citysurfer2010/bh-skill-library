@@ -28,27 +28,27 @@ test('Ansicht und Suche stehen in der Adresse und bleiben beim Zurückgehen', { 
 test('von der Kaution zum Mietverhältnis, zur Wohnung, zum Gebäude; am Handy führt „Zurück“ den Weg zurück', { skip }, async () => {
   fill();
   const page = await visit('/deposits', 390, 844);
-  await page.locator('a[href="/properties/kt/KT-0001"]').click();
+  await page.locator('a[href="/properties/deposits/KT-0001"]').click();
   await title(page, 'KT-0001');
-  await page.locator('.pr-trail a[href="/properties/ra/RA-0001"]').click();
+  await page.locator('.pr-trail a[href="/properties/agreements/RA-0001"]').click();
   await title(page, 'Erika Mustermann');
-  await page.locator('.pr-trail a[href="/properties/u/U-0001"]').click();
+  await page.locator('.pr-trail a[href="/properties/units/U-0001"]').click();
   await title(page, 'WE 1');
-  await page.locator('.pr-trail a[href="/properties/p/B-0001"]').click();
+  await page.locator('.pr-trail a[href="/properties/buildings/B-0001"]').click();
   await title(page, 'Musterstraße 3a');
   await page.locator('.bh-sd-back').click();
-  await page.waitForURL(/\/u\/U-0001/);
+  await page.waitForURL(/\/units\/U-0001/);
   await page.locator('.bh-sd-back').click();
-  await page.waitForURL(/\/ra\/RA-0001/);
+  await page.waitForURL(/\/agreements\/RA-0001/);
   assert.deepEqual(await overflow(page), []);
   await page.context().close();
 });
 
 test('am Konto stehen alle Kautionen darauf mit Summe', { skip }, async () => {
   fill();
-  const page = await visit('/ba/BA-0002?tab=related', 1280, 800);
+  const page = await visit('/accounts/BA-0002?tab=related', 1280, 800);
   await page.locator('[data-block="deposit-sum"]').waitFor();
-  assert.equal(await page.locator('.bh-sd-body a[href="/properties/kt/KT-0001"]').count(), 1);
+  assert.equal(await page.locator('.bh-sd-body a[href="/properties/deposits/KT-0001"]').count(), 1);
   assert.match(await page.locator('[data-block="deposit-sum"]').textContent(), /3\.612,50\s€/);
   await page.context().close();
 });
@@ -56,7 +56,7 @@ test('am Konto stehen alle Kautionen darauf mit Summe', { skip }, async () => {
 test('Reiter stehen in einer Zeile, auch am Handy', { skip }, async () => {
   fill();
   for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
-    const page = await visit('/ra/RA-0001', width, height);
+    const page = await visit('/agreements/RA-0001', width, height);
     await page.locator('[role="tab"]').first().waitFor();
     const tops = await page.locator('[role="tab"]').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
     assert.equal(tops.length, 1, `${width}`);
@@ -67,7 +67,7 @@ test('Reiter stehen in einer Zeile, auch am Handy', { skip }, async () => {
 
 test('Einzahlung bucht mit vorbelegtem Konto; Fehler stehen am Feld; Storno fragt nach', { skip }, async () => {
   fill();
-  const page = await visit('/kt/KT-0001', 1440, 900);
+  const page = await visit('/deposits/KT-0001', 1440, 900);
   await page.getByRole('button', { name: 'Rückzahlung' }).click();
   const dialog = page.locator('.bh-modal');
   assert.match(await dialog.locator('[data-field="from_account"]').textContent(), /Kautionskonto/);
@@ -96,7 +96,7 @@ test('Aufzufüllen steht im Kopf; die Bürgschaft wird ohne Konto in Anspruch ge
   r.create('deposit_movement', { deposit: 'KT-0001', kind: 'refund', amount_cents: 210000, booked_on: today, from_account: account }, me);
   r.create('deposit_movement', { deposit: 'KT-0003', kind: 'guarantee_in', amount_cents: 183000, booked_on: today }, me);
   r.create('deposit_claim', { deposit: 'KT-0003', reason: 'damage', amount_cents: 30000, status: 'determined', basis: 'Schaden an der Tür' }, me);
-  const page = await visit('/kt/KT-0001', 1440, 900);
+  const page = await visit('/deposits/KT-0001', 1440, 900);
   await page.locator('.bh-sd-panel .pr-facts.pr-key dt', { hasText: 'Aufzufüllen' }).waitFor();
   await page.goto(page.url().replace('KT-0001', 'KT-0003'));
   await page.getByRole('button', { name: 'In Anspruch genommen' }).click();
@@ -113,7 +113,7 @@ test('beendetes Mietverhältnis: die offene Auszahlung steht oben an der Kaution
   fill();
   const open = require('../lib/records').list('deposit', {}).items.map((d) => require('../lib/records').get('deposit', d.number))
     .find((d) => d.kind === 'cash' && d.payable_cents > 0 && require('../lib/records').get('agreement', d.agreement).end_on < require('../lib/dates').today());
-  const page = await visit(`/kt/${open.number}`, 390, 844);
+  const page = await visit(`/deposits/${open.number}`, 390, 844);
   const top = page.locator('[data-block="payout"]');
   await top.waitFor();
   assert.match(await top.textContent(), /^Auszahlung offen: 1\.500,00/);

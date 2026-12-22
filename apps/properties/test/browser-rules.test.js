@@ -11,7 +11,7 @@ const done = async (page) => { assert.deepEqual(await overflow(page), []); asser
 
 test('Reparatur, die es in BH Vorgänge nicht mehr gibt: nur noch ablehnen; Klausel steht intern am Mietverhältnis', { skip }, async () => {
   fill();
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   await page.getByRole('checkbox', { name: 'Armatur in der Küche' }).check();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await page.locator('[data-repairs] .pr-badge', { hasText: 'Übernommen' }).waitFor();
@@ -21,7 +21,7 @@ test('Reparatur, die es in BH Vorgänge nicht mehr gibt: nur noch ablehnen; Klau
   await page.getByRole('checkbox', { name: 'Armatur in der Küche' }).check();
   await page.getByRole('button', { name: 'Ablehnen', exact: true }).click();
   await page.locator('[data-repairs]').getByText('Ankreuzen und „Ablehnen“').waitFor({ state: 'detached' });
-  await page.goto(page.url().replace(/\/nk\/.*/, '/ra/RA-0001?tab=related'));
+  await page.goto(page.url().replace(/\/statements\/.*/, '/agreements/RA-0001?tab=related'));
   await page.locator('[data-block="Reparaturentscheidungen"]').getByText('Intern:').waitFor();
   await done(page);
 });
@@ -29,7 +29,7 @@ test('Reparatur, die es in BH Vorgänge nicht mehr gibt: nur noch ablehnen; Klau
 test('Heizkosten aus zwei Quellen: beide Beträge sehen, eine wählen', { skip }, async () => {
   fill();
   records().create('cost_statement', { unit: 'U-0001', period_from: `${last}-01-01`, period_to: `${last}-12-31`, source: 'meter', status: 'complete', children: { cost_item: [{ cost_type: 'heating', amount_cents: 90000, co2_landlord_cents: 0 }] } }, me);
-  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   const amounts = page.locator('[data-source-amounts]');
   await amounts.getByText(/Messdienst: Heizkosten 900,00/).waitFor();
   await amounts.getByText(/Hausgeldabrechnung der WEG: Heizkosten/).waitFor();
@@ -45,7 +45,7 @@ test('Heizkosten aus zwei Quellen: beide Beträge sehen, eine wählen', { skip }
 test('Freigabe ohne Heizkostenposten nur mit Häkchen und Grund', { skip }, async () => {
   fill();
   records().create('cost_statement', { unit: 'U-0001', period_from: `${last - 1}-01-01`, period_to: `${last - 1}-12-31`, source: 'weg', status: 'complete', children: { cost_item: [{ cost_type: 'water', amount_cents: 38650 }] } }, me);
-  const page = await visit(`/nk/RA-0001/${last - 1}`, 390, 844);
+  const page = await visit(`/statements/RA-0001/${last - 1}`, 390, 844);
   await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
   await page.getByText('Freigabe nur mit Grund').first().waitFor();
   await page.getByRole('button', { name: 'Abrechnung freigeben' }).click();
@@ -89,7 +89,7 @@ test('Bestätigtes WEG-Konto: IBAN gesperrt, „Neues Konto ab …“ legt den N
   const { weg } = fill();
   const account = records().get('bank_account', weg);
   records().update('bank_account', weg, { phone_confirmed_on: `${last}-01-10`, version: account.version }, me);
-  const page = await visit(`/ba/${weg}`, 1440, 900);
+  const page = await visit(`/accounts/${weg}`, 1440, 900);
   await page.getByRole('button', { name: 'Ändern' }).first().click();
   const dialog = page.locator('.bh-modal');
   await dialog.getByText('IBAN gesperrt').waitFor();

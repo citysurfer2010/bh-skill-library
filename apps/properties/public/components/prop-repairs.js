@@ -33,7 +33,7 @@ window.PropRepairs = (() => {
   const year = (x) => (x.done_on || '').slice(0, 4);
   PropLists.repairs = {
     one: 'Reparatur', many: 'Reparaturen', search: 'Einheit, Anbieter, Beschreibung …', year: true, thisYear: true, rowId: (x) => x.number,
-    href: (x) => `/properties/nk/${x.agreement}/${year(x)}`,
+    href: (x) => PropPaths.statement(x.agreement, year(x)),
     empty: 'Keine Reparaturkosten in diesem Jahr. Sie kommen aus BH Vorgänge; oben ein anderes Jahr wählen.',
     totals: (summary, data) => (data.message ? hint(data.message) : ''),
     columns: () => {

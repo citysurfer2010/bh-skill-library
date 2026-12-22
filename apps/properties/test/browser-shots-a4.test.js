@@ -33,21 +33,21 @@ const views = () => [
   ['vertraege-unbekannt', '/contracts?view=check_unknown', '.bhdt tbody tr'],
   ['konten-weg', '/accounts?view=weg', '.bhdt tbody tr a'],
   ['konten-beendet', '/accounts?view=ended', '.bhdt tbody tr'],
-  ['einheit', '/u/U-0001', '[data-weg] .pr-part'],
-  ['einheit-verwandt', '/u/U-0001?tab=related', '[data-block="Zähler"]', (p) => p.locator('[data-block="Zähler"]').scrollIntoViewIfNeeded()],
-  ['liegenschaft', '/p/P-0001', '[data-block="WEG-Konten"]'],
-  ['gebaeude-verwandt', '/p/B-0001?tab=related', '[data-block="Verweise"]', (p) => p.locator('[data-block="Verweise"]').scrollIntoViewIfNeeded()],
-  ['mietverhaeltnis', '/ra/RA-0001', '[data-block="costs-agreed"]', (p) => p.locator('[data-block="costs-agreed"]').scrollIntoViewIfNeeded()],
-  ['vorschau', `/nk/RA-0001/${last}`, '[data-repairs] [data-proposal]', (p) => p.locator('.pr-calc').scrollIntoViewIfNeeded()],
-  ['vorschau-reparaturen', `/nk/RA-0001/${last}`, '[data-repairs] [data-proposal]', (p) => p.locator('[data-repairs] [data-decide]').first().scrollIntoViewIfNeeded()],
-  ['hausgeldvertrag', () => `/sc/${ids.contract}`, '[data-block="payment"]'],
-  ['weg-konto', () => `/ba/${ids.weg}`, '[data-block="account"]'],
-  ['kaution-abrechnung', '/kt/KT-0001', '[data-block="settlements"]', (p) => p.locator('[data-block="settlements"]').scrollIntoViewIfNeeded()],
-  ['zaehler', () => `/z/${ids.meter}`, '[data-block="readings"]'],
+  ['einheit', '/units/U-0001', '[data-weg] .pr-part'],
+  ['einheit-verwandt', '/units/U-0001?tab=related', '[data-block="Zähler"]', (p) => p.locator('[data-block="Zähler"]').scrollIntoViewIfNeeded()],
+  ['liegenschaft', '/properties/P-0001', '[data-block="WEG-Konten"]'],
+  ['gebaeude-verwandt', '/buildings/B-0001?tab=related', '[data-block="Verweise"]', (p) => p.locator('[data-block="Verweise"]').scrollIntoViewIfNeeded()],
+  ['mietverhaeltnis', '/agreements/RA-0001', '[data-block="costs-agreed"]', (p) => p.locator('[data-block="costs-agreed"]').scrollIntoViewIfNeeded()],
+  ['vorschau', `/statements/RA-0001/${last}`, '[data-repairs] [data-proposal]', (p) => p.locator('.pr-calc').scrollIntoViewIfNeeded()],
+  ['vorschau-reparaturen', `/statements/RA-0001/${last}`, '[data-repairs] [data-proposal]', (p) => p.locator('[data-repairs] [data-decide]').first().scrollIntoViewIfNeeded()],
+  ['hausgeldvertrag', () => `/contracts/${ids.contract}`, '[data-block="payment"]'],
+  ['weg-konto', () => `/accounts/${ids.weg}`, '[data-block="account"]'],
+  ['kaution-abrechnung', '/deposits/KT-0001', '[data-block="settlements"]', (p) => p.locator('[data-block="settlements"]').scrollIntoViewIfNeeded()],
+  ['zaehler', () => `/meters/${ids.meter}`, '[data-block="readings"]'],
   ['dialog-konto', '/accounts', '.bhdt tbody tr a', async (p) => { await p.getByRole('button', { name: 'Neues Konto' }).click(); await p.locator('.bh-modal [data-field="kind"]').waitFor(); }],
   ['dialog-bank-geaendert', '/payments?view=adjust', '[data-payment]', async (p) => { await p.getByRole('button', { name: 'In der Bank geändert' }).click(); await p.locator('.bh-modal input[name="changed_on"]').waitFor(); }],
-  ['dialog-wechsel', '/p/P-0001', '[data-block="WEG-Konten"]', async (p) => { await p.getByRole('button', { name: 'Verwaltungswechsel' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],
-  ['dialog-wechsel-vorschau', '/p/P-0001', '[data-block="WEG-Konten"]', async (p) => {
+  ['dialog-wechsel', '/properties/P-0001', '[data-block="WEG-Konten"]', async (p) => { await p.getByRole('button', { name: 'Verwaltungswechsel' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],
+  ['dialog-wechsel-vorschau', '/properties/P-0001', '[data-block="WEG-Konten"]', async (p) => {
     await p.getByRole('button', { name: 'Verwaltungswechsel' }).click();
     await p.locator('.bh-modal input[name="from"]').fill(`01.01.${last + 2}`);
     await p.locator('.bh-modal input[name="iban"]').fill('DE02 1001 0010 0006 8201 01');
@@ -80,7 +80,7 @@ test('Versand-Block der freigegebenen Abrechnung in allen Größen', { skip }, a
   const draft = utility.saveDraft('RA-0001', { year: last - 1, version: utility.preview('RA-0001', { year: last - 1 }).statement.version }, me).statement;
   utility.release(draft.number, { version: draft.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Heizung zahlt der Mieter direkt' }, me);
   for (const [device, width, height] of SIZES) {
-    const page = await visit(`/nk/RA-0001/${last - 1}`, width, height);
+    const page = await visit(`/statements/RA-0001/${last - 1}`, width, height);
     await page.locator('[data-delivery]').waitFor();
     await page.locator('[data-delivery]').scrollIntoViewIfNeeded();
     assert.deepEqual(await overflow(page), []);
@@ -99,10 +99,10 @@ test('Freigabedialog, zwei Heizquellen, rückwirkende Zahl und „Neues Konto ab
   statement(last, 'meter', { cost_type: 'heating', amount_cents: 90000, co2_landlord_cents: 0 });
   r.create('charge', { unit: 'U-0001', kind: 'house_money', amount_cents: 35500, valid_from: `${last + 1}-01-01`, status: 'resolved', resolved_on: `${last + 1}-03-15`, document_ref: 'D000001' }, me);
   const more = [
-    ['freigabe', `/nk/RA-0001/${last - 2}`, '[data-go="release"]', async (p) => { await p.getByRole('button', { name: 'Abrechnung freigeben' }).click(); await p.locator('.bh-modal textarea[name="missing_reason"]').waitFor(); }],
-    ['heizquelle', `/nk/RA-0001/${last}`, '[data-source-amounts] div', (p) => p.locator('[data-source-amounts]').scrollIntoViewIfNeeded()],
+    ['freigabe', `/statements/RA-0001/${last - 2}`, '[data-go="release"]', async (p) => { await p.getByRole('button', { name: 'Abrechnung freigeben' }).click(); await p.locator('.bh-modal textarea[name="missing_reason"]').waitFor(); }],
+    ['heizquelle', `/statements/RA-0001/${last}`, '[data-source-amounts] div', (p) => p.locator('[data-source-amounts]').scrollIntoViewIfNeeded()],
     ['rueckwirkend', '/payments', '[data-settled]', (p) => p.locator('[data-settled]').first().scrollIntoViewIfNeeded()],
-    ['neues-konto', `/ba/${known.weg}`, '[data-block="account"]', async (p) => { await p.getByRole('button', { name: 'Neues Konto ab …' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],
+    ['neues-konto', `/accounts/${known.weg}`, '[data-block="account"]', async (p) => { await p.getByRole('button', { name: 'Neues Konto ab …' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],
   ];
   for (const [device, width, height] of SIZES) {
     for (const [name, url, ready, then] of more) {

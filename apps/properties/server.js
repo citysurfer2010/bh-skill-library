@@ -14,6 +14,7 @@ const assets = require('./lib/assets');
 const errorPage = require('./lib/error-page');
 const people = require('./lib/people');
 const recordRoutes = require('./routes/records');
+const paths = require('./public/components/prop-paths');
 
 const APP_BASE = '/properties';
 const APP_ID = 'properties';
@@ -78,8 +79,17 @@ app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set(
 
 // Every view is a real path.
 const LISTS = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/payments', '/repairs', '/suggestions', '/archive'];
-const RECORDS = ['/u/:number', '/p/:number', '/ra/:number', '/kt/:number', '/sc/:number', '/ba/:number', '/z/:number', '/nk/:number', '/nk/:number/:year'];
+const RECORDS = [...Object.keys(paths.PANELS).map((segment) => `/${segment}/:number`), '/statements/:number', '/statements/:number/:year'];
 app.get([...LISTS, ...RECORDS], (_req, res) => sendPage(res, INDEX_HTML));
+
+// The short addresses of earlier versions (shared links) lead on for good; what stands behind the "?" stays.
+app.get(Object.keys(paths.EARLIER).flatMap((short) => [`/${short}/:number`, ...(short === 'nk' ? [`/${short}/:number/:year`] : [])]), (req, res) => {
+  const [, short] = req.path.split('/');
+  const { number, year } = req.params;
+  const target = paths.href(paths.EARLIER[short.toLowerCase()](number), [number, year].filter(Boolean).map(encodeURIComponent).join('/'));
+  const at = req.originalUrl.indexOf('?');
+  res.redirect(301, `${target}${at < 0 ? '' : req.originalUrl.slice(at)}`);
+});
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;

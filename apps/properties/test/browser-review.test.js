@@ -15,7 +15,7 @@ function completeCosts() {
 }
 
 test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und Soll im Dialog, danach Korrektur', { skip }, async () => {
-  const page = await visit(`/nk/RA-0001/${lastYear}`, 1440, 900);
+  const page = await visit(`/statements/RA-0001/${lastYear}`, 1440, 900);
   const refresh = () => page.evaluate(() => PropStatementModal.refresh());
   const save = page.getByRole('button', { name: 'Als Entwurf speichern' });
   const release = page.getByRole('button', { name: 'Abrechnung freigeben' });
@@ -67,7 +67,7 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   assert.deepEqual(await overflow(page), []);
   await shot(page, 'desktop-storniert');
   for (const [device, width, height] of [['klein', 1280, 800], ['handy', 390, 844]]) {
-    const small = await visit(`/nk/RA-0001/${lastYear}`, width, height);
+    const small = await visit(`/statements/RA-0001/${lastYear}`, width, height);
     await small.getByText('Storniert: Falscher Zeitraum').scrollIntoViewIfNeeded();
     assert.deepEqual(await overflow(small), []);
     await shot(small, `${device}-storniert`);
@@ -82,7 +82,7 @@ test('Teiljahr: Methode wählen, Gradtage im Rechenweg', { skip }, async () => {
   const part = r.create('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: `${lastYear}-01-01`, end_on: `${lastYear}-03-31`, children: { agreement_unit: [{ unit: flat }], term: [{ kind: 'heating_advance', amount_cents: 9000, valid_from: `${lastYear}-01-01` }] } }, me).number;
   r.create('cost_statement', { unit: flat, period_from: `${lastYear}-01-01`, period_to: `${lastYear}-12-31`, source: 'meter', status: 'complete', children: { cost_item: [{ cost_type: 'heating', amount_cents: 100000 }] } }, me);
   for (const [device, width, height] of [['desktop', 1440, 900], ['handy', 390, 844]]) {
-    const page = await visit(`/nk/${part}/${lastYear}`, width, height);
+    const page = await visit(`/statements/${part}/${lastYear}`, width, height);
     await page.locator('dialog.bh-rm').getByText(/Methode für die Heizkosten wählen/).waitFor();
     await page.locator('[data-method-pick] button').click();
     await page.getByRole('option', { name: /Gradtage/ }).click();
@@ -96,7 +96,7 @@ test('Teiljahr: Methode wählen, Gradtage im Rechenweg', { skip }, async () => {
 
 test('Dialog Mietverhältnis: Mieter, Einheit, Beginn, Miete zuerst, Rest eingeklappt', { skip }, async () => {
   for (const [device, width, height] of [['desktop', 1440, 900], ['klein', 1280, 800], ['handy', 390, 844]]) {
-    const page = await visit('/u/U-0003?tab=agreement', width, height);
+    const page = await visit('/units/U-0003?tab=agreement', width, height);
     await page.locator('[data-block="Mietverhältnisse"]').getByRole('button', { name: 'Neu' }).click();
     const dialog = page.locator('.bh-modal');
     await dialog.locator('input[name="cold"]').waitFor();
@@ -112,7 +112,7 @@ test('Dialog Mietverhältnis: Mieter, Einheit, Beginn, Miete zuerst, Rest eingek
 });
 
 test('Konto im selben Schritt zugeordnet; Archiv stellt wieder her; Abgleich verbindet', { skip }, async () => {
-  const page = await visit('/u/U-0003?tab=accounts', 1440, 900);
+  const page = await visit('/units/U-0003?tab=accounts', 1440, 900);
   await page.locator('[data-block="Konten"]').getByRole('button', { name: 'Neu' }).click();
   const dialog = page.locator('.bh-modal');
   await dialog.locator('input[name="holder"]').fill('Erika Mustermann');
@@ -160,13 +160,13 @@ test('Konto im selben Schritt zugeordnet; Archiv stellt wieder her; Abgleich ver
 });
 
 test('Escape schließt nur den Dialog, das Seitenpanel bleibt', { skip }, async () => {
-  const page = await visit('/u/U-0001', 1440, 900);
+  const page = await visit('/units/U-0001', 1440, 900);
   await page.getByRole('button', { name: 'Ändern' }).first().click();
   await page.locator('dialog.bh-modal[open]').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('dialog.bh-modal').waitFor({ state: 'detached' });
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.bh-sd-body .pr-box').count() > 0, true, 'Panel ist noch offen');
-  assert.match(page.url(), /\/u\/U-0001/);
+  assert.match(page.url(), /\/units\/U-0001/);
   await page.context().close();
 });

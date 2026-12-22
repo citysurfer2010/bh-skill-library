@@ -10,7 +10,7 @@ let t;
 before(async () => { require('./seed')({ email: admin.as }); t = await startApp(); });
 after(() => t.close());
 
-const ADDRESSES = ['/nk/NK-0001', '/nk/RA-0001/2025'];
+const ADDRESSES = ['/statements/NK-0001', '/statements/RA-0001/2025'];
 const DATA = ['/api/records/utility_statement/NK-0001', '/api/agreements/RA-0001/preview?year=2025', '/api/statements/NK-0001/letter', '/api/statements/NK-0001/letter.pdf', '/api/statements/NK-0001/letter-preview.pdf', '/api/statements/NK-0001/letter-check'];
 
 test('feste Adressen: die Seite kommt für Admins, sonst 401 und 403, auch für die Daten dahinter', async () => {
@@ -28,9 +28,10 @@ test('feste Adressen: die Seite kommt für Admins, sonst 401 und 403, auch für 
 });
 
 test('unbekannte Nummern: die Seite kommt und die Daten sagen 404; anderes unter /nk gibt es nicht', async () => {
-  assert.equal((await t.call('/nk/NK-9999', admin)).status, 200);
+  assert.equal((await t.call('/statements/NK-9999', admin)).status, 200);
   assert.equal((await t.call('/api/records/utility_statement/NK-9999', admin)).status, 404);
   assert.equal((await t.call('/api/agreements/RA-9999/preview?year=2025', admin)).status, 404);
+  assert.equal((await t.call('/statements', admin)).status, 200, 'the list');
   assert.equal((await t.call('/nk', admin)).status, 404);
-  assert.equal((await t.call('/nk/RA-0001/2025/x', admin)).status, 404);
+  assert.equal((await t.call('/statements/RA-0001/2025/x', admin)).status, 404);
 });

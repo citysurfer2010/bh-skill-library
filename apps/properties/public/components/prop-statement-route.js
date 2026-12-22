@@ -1,11 +1,12 @@
 'use strict';
 /**
- * The addresses of the statement dialog and what stands behind it: /nk/NK-… or /nk/RA-…/<year>.
+ * The addresses of the statement dialog and what stands behind it: /statements/NK-… or /statements/RA-…/<year>.
  * app: { path(), go(href, replace?), items(), shown(), listUrl(), behind(year), reload() }
  *   behind(year) builds the list of the year when nothing is there yet (opened by a link).
  */
 window.PropStatementRoute = (() => {
-  const BASE = '/properties';
+  /** The dialog's addresses; /statements alone is the list. */
+  const isDialog = (path) => /^\/statements\/./.test(path);
 
   function create(app) {
     /** What the arrows walk through: the statements list as it was when the dialog opened. */
@@ -29,23 +30,23 @@ window.PropStatementRoute = (() => {
       },
     };
 
-    /** An address of an earlier version (the tab of an agreement with a year) becomes the address of the dialog. */
+    /** The tab of an agreement with a year (addresses of earlier versions) becomes the address of the dialog. */
     function forward() {
-      const old = /^\/ra\/(RA-\d+)$/i.exec(app.path()); const asked = new URLSearchParams(location.search);
-      if (old && asked.get('tab') === 'costs' && /^\d{4}$/.test(asked.get('year') || '')) history.replaceState(history.state, '', `${BASE}/nk/${old[1].toUpperCase()}/${asked.get('year')}`);
+      const old = /^\/agreements\/(RA-\d+)$/i.exec(app.path()); const asked = new URLSearchParams(location.search);
+      if (old && asked.get('tab') === 'costs' && /^\d{4}$/.test(asked.get('year') || '')) history.replaceState(history.state, '', PropPaths.statement(old[1].toUpperCase(), asked.get('year')));
     }
 
     const show = () => {
       const p = app.path();
-      const [, number] = /^\/nk\/(NK-\d+)$/i.exec(p) || [];
-      const [, agreement, year] = /^\/nk\/(RA-\d+)\/(\d{4})$/i.exec(p) || [];
-      const target = agreement ? { agreement: agreement.toUpperCase(), year } : { number: (number || p.slice(4)).toUpperCase() };
+      const [, number] = /^\/statements\/(NK-\d+)$/i.exec(p) || [];
+      const [, agreement, year] = /^\/statements\/(RA-\d+)\/(\d{4})$/i.exec(p) || [];
+      const target = agreement ? { agreement: agreement.toUpperCase(), year } : { number: (number || p.slice('/statements/'.length)).toUpperCase() };
       return PropStatementModal.show(target, context);
     };
     const leave = () => { PropStatementModal.close(); order = null; at = -1; };
 
-    return { forward, is: () => app.path().startsWith('/nk/'), show, leave };
+    return { forward, is: () => isDialog(app.path()), show, leave };
   }
 
-  return { create };
+  return { create, isDialog };
 })();
