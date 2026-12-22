@@ -2,8 +2,8 @@
 /**
  * A letter in the German layout (DIN 5008, form B, simplified for Google Docs):
  * sender line, address block, place and date on the right, subject, text, closing, name, enclosures.
- * The address sits in the window field (45 to 90 mm from the top), so print services such as LetterXpress read it:
- * the space above the sender line is set in tools/docs/create-letter.js (Matti 08.12.2026).
+ * The address sits in the window field (67 to 90 mm from the top), so print services such as LetterXpress read it and the code of a
+ * registered letter fits between sender and address: the space around the sender line is set in tools/docs/create-letter.js.
  */
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const lines = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((l) => String(l).trim()).filter(Boolean);
@@ -52,7 +52,7 @@ function letterHtml(l) {
   const html = `<html><body>
 <p style="margin:0 0 4pt 0;font-family:Arial,sans-serif;font-size:8pt;color:#555"><u>${sender.map(esc).join(' · ')}</u></p>
 ${contactBlock(to, l, place)}
-${GAP}${GAP}${GAP}<p style="${P}"><b>${esc(l.subject)}</b></p>${lines(l.reference).map((r) => `<p style="${P}">${esc(r)}</p>`).join('')}${GAP}
+${GAP}<p style="${P}"><b>${esc(l.subject)}</b></p>${lines(l.reference).map((r) => `<p style="${P}">${esc(r)}</p>`).join('')}${GAP}
 <p style="${P};margin-bottom:11pt">${esc(l.salutation || 'Sehr geehrte Damen und Herren,')}</p>
 ${bodyHtml(l.body)}
 <p style="${P};margin-top:11pt">${esc(l.closing || 'Mit freundlichen Grüßen')}</p>

@@ -37,3 +37,10 @@ _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 | 21.12.2026 | Jede Mail mit Anhang wird für das DMS geprüft; Gmail-Labels „DMS/Abgelegt“, „DMS/Zu prüfen“ (Rückmeldung) und „DMS/Ablegen“ (Auftrag); ersetzt „nur Rechnungsmails“ | Matti: jede E-Mail ins DMS, im Zweifel ablegen; eigene Scans immer |
 | 21.12.2026 | „Immer ablegen von“ (Scanner- oder Firmenadresse) und „Doch ablegen“ | Scans kommen nicht von der Adresse des Kontos; ein Dateiname allein wäre ein Einfallstor |
 |       |     |       |
+
+## Seitenleisten (26.12.54)
+
+- Links: Gespräche suchen, umbenennen, anpinnen (stehen oben) und löschen (zweiter Klick bestätigt).
+- Rechts: Breite ziehbar und gemerkt; Schritte im Plan abhaken, Plan entfernen; Ergebnisse durchsuchen, jede Datei steht einmal.
+- Dokumente aus dem Gespräch öffnen neben dem Chat im gemeinsamen Viewer (Adresse `/c/<id>?doc=<datei>`), geladen mit den Drive-Rechten der Person und nur, wenn die Datei zu diesem Gespräch gehört.
+- Der Plan bleibt nach der Antwort stehen; Zottel sieht seinen Stand und führt ihn vor jeder Antwort nach.

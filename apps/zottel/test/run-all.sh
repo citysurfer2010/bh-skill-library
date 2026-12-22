@@ -24,8 +24,8 @@ echo "Testinstanz auf Port $PORT"
 
 FAIL=0
 PASSED=0
-SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Agent" "Learning" "Thinking" "Quality" "Photos" "Queries" "Letters" "Side" "Tasks" "Filing" "Forms" "Rechnungen" "Foto-PDF" "Mail-Dokumente" "Mail-Labels" "Mail-Zahlungen" "Mail-Absender" "Mail-Verlust")
-FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "unit-agent" "unit-learning" "unit-thinking" "unit-quality" "unit-photos" "unit-queries" "unit-letters" "unit-side" "unit-tasks" "unit-filing" "unit-forms" "unit-invoices" "unit-image-pdf" "unit-mail-documents" "unit-mail-labels" "unit-mail-pay" "unit-mail-senders" "unit-mail-safety")
+SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Agent" "Learning" "Thinking" "Quality" "Photos" "Queries" "Letters" "Side" "Tasks" "Filing" "Forms" "Rechnungen" "Foto-PDF" "Mail-Dokumente" "Mail-Labels" "Mail-Zahlungen" "Mail-Absender" "Mail-Verlust" "Seitenleisten")
+FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "unit-agent" "unit-learning" "unit-thinking" "unit-quality" "unit-photos" "unit-queries" "unit-letters" "unit-side" "unit-tasks" "unit-filing" "unit-forms" "unit-invoices" "unit-image-pdf" "unit-mail-documents" "unit-mail-labels" "unit-mail-pay" "unit-mail-senders" "unit-mail-safety" "panel")
 TOTAL_OK=0
 for i in "${!FILES[@]}"; do
   log="$TEST_TMP/${FILES[$i]}.log"

@@ -14,6 +14,7 @@ const until = async (page, check) => { for (let i = 0; i < 60; i++) { if (await 
 run('Empfänger auf dem Server geändert: Getipptes landet nicht bei der anderen Person, sondern steht im Hinweis', async () => {
   const s = await make();
   const page = await app.page(); await page.go(`/s/${s.number}`);
+  await page.click('[data-fold="mail"] > summary'); await page.click('[data-fold="people"] > summary');
   await page.fill('input[name="email-0"]', 'getippt@beispiel.de');
   await page.fill('textarea[name="body"]', 'Mein Text');
   await web(`/api/shipments/${s.number}`, 'PATCH', { version: s.version, recipients: [{ ...PERSON, name: 'Max Beispiel', email: 'max@beispiel.de' }] });

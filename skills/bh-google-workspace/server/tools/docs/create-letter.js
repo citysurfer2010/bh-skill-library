@@ -15,7 +15,8 @@ async function pdfOf(id) {
   });
 }
 const MM = (mm) => ({ magnitude: Math.round(mm * 72 / 25.4 * 10) / 10, unit: 'PT' });
-const SENDER_TOP_MM = 47;
+// The window as LetterXpress wants it for registered mail: sender 45 to 50 mm, code 50 to 67 mm (empty), address 67 to 90 mm (22.12.2026).
+const SENDER_TOP_MM = 45.4; const ADDRESS_TOP_MM = 68; const SENDER_HEIGHT_MM = 3.3;
 const LINES = { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] };
 
 module.exports = {
@@ -46,8 +47,7 @@ module.exports = {
     if (made.isError) return made;
     const doc = JSON.parse(made.content[0].text);
     await gapi.gapiJSON('POST', `https://docs.googleapis.com/v1/documents/${doc.id}:batchUpdate`, { requests: [{ updateDocumentStyle: { documentStyle: { marginTop: MM(20), marginBottom: MM(20), marginLeft: MM(25), marginRight: MM(20), pageSize: { width: MM(210), height: MM(297) } }, fields: 'marginTop,marginBottom,marginLeft,marginRight,pageSize' } },
-      // Sender line at about 47 mm from the top, address below it in the window field (DIN 5008 form B).
-      { updateParagraphStyle: { range: { startIndex: 1, endIndex: 2 }, paragraphStyle: { spaceAbove: MM(SENDER_TOP_MM - 20) }, fields: 'spaceAbove' } }] });
+      { updateParagraphStyle: { range: { startIndex: 1, endIndex: 2 }, paragraphStyle: { spaceAbove: MM(SENDER_TOP_MM - 20), spaceBelow: MM(ADDRESS_TOP_MM - SENDER_TOP_MM - SENDER_HEIGHT_MM) }, fields: 'spaceAbove,spaceBelow' } }] });
     let pdf = null;
     if (args.pdf) {
       const bytes = await pdfOf(doc.id).catch(() => null);

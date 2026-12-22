@@ -24,5 +24,6 @@ Echte Briefe aus einem PDF, über das zentrale MCP-Gateway. Konto der Familie be
 
 - Senden nur nach Bestätigung auf einer Karte mit Anschrift, Preis und Guthaben (Zottel: `post_letter`), nie per Wort, nie „Immer erlauben“.
 - Die Anschrift muss im Fenster stehen (DIN 5008, so legt `google_docs_createLetter` den Brief an); ohne erkannte Anschrift wird nicht gesendet.
+- Einschreiben: LetterXpress druckt den Code ins Fenster. 50 bis 67 mm von oben müssen frei sein, Absender 45 bis 50 mm, Anschrift 67 bis 90 mm (Formblatt von LetterXpress). `letterxpress_check_letter` mit `registered` meldet Verstöße als `problem`, `letterxpress_send_letter` sendet dann nicht.
 - Zugang nur für die Eltern (`users` in `servers.json`).
 - Konto und Schlüssel nur in `/srv/bh-platform/.env` (`BH_LETTERXPRESS_USER`, `BH_LETTERXPRESS_KEY`), nie im Repo. Ohne beides gibt es die Werkzeuge nicht.

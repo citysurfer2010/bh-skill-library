@@ -8,7 +8,7 @@ const store = require('./store');
 const routines = require('./routines');
 const { getDb } = require('./db');
 
-const MAX_RESULTS = 20;
+const MAX_RESULTS = 200;
 const URL = /https:\/\/[^\s)<>"']+/g;
 const FILE_HOSTS = /^https:\/\/(docs|drive|mail|calendar|tasks)\.google\.com\//;
 
@@ -37,22 +37,29 @@ function linkOf(tool, result) {
   return draft ? 'https://mail.google.com/mail/u/0/#drafts' : null;
 }
 
-/** Results of one chat, newest first. */
+/** The Drive file behind a link, whatever follows it (/edit, ?usp=…). */
+const fileOf = (url) => (/^https:\/\/(docs|drive)\.google\.com\//.test(url || '') && !/\/folders\//.test(url) ? /\/d\/([\w-]+)/.exec(url)?.[1] || /[?&]id=([\w-]+)/.exec(url)?.[1] || null : null);
+const VAGUE = /^(hier|link|ansehen|(\S+ )?(öffnen|ansehen|anzeigen))$/i; // a label that does not name the file
+
+/** Results of one chat, newest first; a file appears once, under the name that says most. */
 function results(chatId) {
-  const out = []; const seen = new Set();
+  const out = []; const seen = new Map();
+  const add = (entry) => {
+    const file = fileOf(entry.url); const key = file || entry.url;
+    const known = key && seen.get(key);
+    if (known) { if (VAGUE.test(known.title) && !VAGUE.test(entry.title)) known.title = entry.title; return; }
+    const row = { ...entry, file }; if (key) seen.set(key, row);
+    out.push(row);
+  };
   for (const c of store.cardsOf(chatId).filter((x) => x.status === 'done').reverse()) {
     const kind = KINDS.find(([re]) => re.test(c.tool));
-    if (!kind) continue;
-    const url = linkOf(c.tool, c.result);
-    if (url) seen.add(url);
-    out.push({ kind: kind[1], title: String(kind[2](c.args || {}) || kind[1]).slice(0, 120), url, at: c.created_at });
+    if (kind) add({ kind: kind[1], title: String(kind[2](c.args || {}) || kind[1]).slice(0, 120), url: linkOf(c.tool, c.result), at: c.created_at });
   }
   // Links Zottel gave in his answers, e.g. [Tabelle öffnen](…) for a file made without a card.
-  const said = getDb().prepare("SELECT content, created_at FROM messages WHERE chat_id = ? AND role = 'assistant' AND hidden = 0 AND content LIKE '%https://%' ORDER BY id DESC LIMIT 40").all(chatId);
+  const said = getDb().prepare("SELECT content, created_at FROM messages WHERE chat_id = ? AND role = 'assistant' AND hidden = 0 AND content LIKE '%https://%' ORDER BY id DESC LIMIT 100").all(chatId);
   for (const m of said) {
-    for (const [, label, url] of String(m.content).matchAll(/\[([^\]\n]{1,80})\]\((https:\/\/(?:docs|drive)\.google\.com\/[^\s)]+)\)/g)) {
-      if (seen.has(url)) continue; seen.add(url);
-      out.push({ kind: /spreadsheets/.test(url) ? 'Tabelle' : /document/.test(url) ? 'Dokument' : 'Datei', title: label, url, at: m.created_at });
+    for (const [, label, url] of String(m.content).matchAll(/\[([^\]\n]{1,120})\]\((https:\/\/(?:docs|drive)\.google\.com\/[^\s)]+)\)/g)) {
+      add({ kind: /spreadsheets/.test(url) ? 'Tabelle' : /document/.test(url) ? 'Dokument' : /\/folders\//.test(url) ? 'Ordner' : 'Datei', title: label, url, at: m.created_at });
     }
   }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, MAX_RESULTS);

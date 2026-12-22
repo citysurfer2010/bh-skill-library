@@ -1,11 +1,11 @@
 'use strict';
 /** One shipment on its own page: the PDF on the left in full height, on the right everything to check. On the phone two tabs. */
 window.DispatchRecord = (() => {
-  const { esc, day, badge, names, toggle } = DispatchUI;
+  const { esc, amount, day, badge, names, toggle } = DispatchUI;
   const P = DispatchParts;
 
   const head = (s, ctx) => `<header class="vs-rec-head"><a class="bh-btn" href="${ctx.back}">Zurück</a>
-    <div class="vs-rec-title"><h1>${esc(names(s))}</h1><div class="vs-muted">${esc([s.number, s.title, s.context, s.due_on && `Frist ${day(s.due_on)}`].filter(Boolean).join(' · '))}</div></div>${badge(s.status)}
+    <div class="vs-rec-title"><h1>${esc(names(s))}</h1><div class="vs-muted">${esc([s.number, s.title, amount(s.amount_cents), s.context, s.due_on && `Frist ${day(s.due_on)}`].filter(Boolean).join(' · '))}</div></div>${badge(s.status)}
     <nav class="vs-rec-nav" aria-label="Blättern"><span class="vs-muted">${ctx.position}</span><a class="bh-btn${ctx.prev ? '' : ' is-off'}" ${ctx.prev ? `href="${ctx.prev}"` : 'aria-disabled="true"'}>Vorherige</a><a class="bh-btn${ctx.next ? '' : ' is-off'}" ${ctx.next ? `href="${ctx.next}"` : 'aria-disabled="true"'}>Nächste</a></nav></header>`;
 
   let pdf = null;
@@ -70,19 +70,21 @@ window.DispatchRecord = (() => {
     const unfolded = new Set([...host.querySelectorAll('.vs-rec-side details[open]')].map((d) => d.dataset.fold));
     const pdfSrc = `${s.number}:${s.attachments.map((a) => a.id).join()}`;
     const keep = host.querySelector(`.vs-rec-pdf[data-src="${pdfSrc}"]`); // the PDF is not loaded again after every save
-    host.innerHTML = `<div class="vs-rec" data-number="${s.number}" data-tab="${tab}">${head(s, ctx)}
+    host.innerHTML = `<div class="vs-rec" data-number="${s.number}" data-version="${s.version}" data-tab="${tab}">${head(s, ctx)}
       <div class="vs-tabs" role="tablist">${[['data', 'Angaben'], ['pdf', 'PDF']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       <div class="vs-rec-grid"><section class="vs-rec-pdf" data-src="${pdfSrc}" aria-label="Dokument"></section>
-      <div class="vs-rec-panel"><section class="vs-rec-side" aria-label="Angaben">${P.deliveries(s)}${P.ways(s)}${P.mail(s)}${P.recipients(s)}${P.address(s)}${P.costs(s, ctx.quote)}${P.approve(s)}${P.after(s)}${P.history(s)}</section></div></div></div>`;
+      <div class="vs-rec-panel"><section class="vs-rec-side" aria-label="Angaben">${P.deliveries(s)}${P.recipients(s)}${P.settings(s, ctx.quote)}${P.mail(s)}${DispatchFiling.html(s)}${P.history(s)}${P.approve(s)}</section></div></div></div>`;
     if (keep) host.querySelector('.vs-rec-pdf').replaceWith(keep); else viewer(host.querySelector('.vs-rec-pdf'), s);
     restore(host, s, typed, before);
     lock(host);
     host.querySelectorAll('.vs-rec-side details').forEach((d) => { d.open = unfolded.has(d.dataset.fold) || typed.some(([name]) => d.querySelector(`[name="${name}"]`)); });
     BHSidebarResize.attach(host.querySelector('.vs-rec-panel'), { key: 'dispatch-record-width', min: 380, max: Math.max(560, Math.round(window.innerWidth * 0.6)), side: 'right' });
     const select = host.querySelector('[data-registered]');
-    if (select) BHSelectCore.create(select, { value: s.registered, label: 'Einschreiben', searchable: false, disabled: s.sent_ways.post,
-      options: [{ value: 'none', label: 'Ohne Einschreiben' }, { value: 'einwurf', label: 'Einwurf-Einschreiben' }, { value: 'einschreiben', label: 'Einschreiben mit Übergabe' }],
+    if (select) BHSelectCore.create(select, { value: s.registered, label: 'Versandart', searchable: false, disabled: s.sent_ways.post || s.running || s.status === 'Verworfen',
+      options: [{ value: 'none', label: 'Standardbrief' }, { value: 'einwurf', label: 'Einwurf-Einschreiben' }, { value: 'einschreiben', label: 'Einschreiben mit Übergabe' }],
       onChange: (v) => ctx.save({ registered: v }) });
+    DispatchCheck.watch(host, s);
+    DispatchFiling.mount(host, s, ctx.save);
   }
 
   const value = (host, name) => host.querySelector(`[name="${name}"]`)?.value;
@@ -96,7 +98,7 @@ window.DispatchRecord = (() => {
       if (t('[data-tab][role="tab"]')) { const k = t('[data-tab]').dataset.tab; host.querySelector('.vs-rec').dataset.tab = k; host.querySelectorAll('[role="tab"]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); }
       else if (t('[data-way]')) run(t('[data-way]'), () => toggle(s, t('[data-way]').dataset.way));
       else if (t('[data-save-mail]') || t('[data-save-people]')) saveAll(host, s, save);
-      else if (t('[data-check]')) run(t('[data-check]'), async () => { const r = await DispatchApi.check(s.number); if (r.checking) { Toast.show('Wird noch geprüft …', 'success'); DispatchSend.watch(r.run, () => run(null, async () => {})); } });
+      else if (t('[data-check]')) DispatchCheck.watch(host, s, true);
       else if (t('[data-send-one]')) send([s.number]);
       else if (t('[data-delivery="similar"]')) {
         const id = t('[data-delivery]').dataset.id;
@@ -104,8 +106,9 @@ window.DispatchRecord = (() => {
       } else if (t('[data-delivery]')) { const b = t('[data-delivery]'); run(b, async () => { await DispatchApi.delivery(s.number, b.dataset.id, b.dataset.delivery); if (b.dataset.delivery === 'release') send([s.number]); }); }
       else if (t('[data-archive]')) run(t('[data-archive]'), () => DispatchApi.archive(s.number));
       else if (t('[data-case-sent]')) run(t('[data-case-sent]'), () => DispatchApi.caseSent(s.number));
-      else if (t('[data-discard]')) open({ title: 'Sendung verwerfen?', body: `<p>${esc(s.title)}</p>`, submitLabel: 'Verwerfen', danger: true, onSubmit: async () => { await DispatchApi.discard(s.number); run(null, async () => {}); } });
+      else if (t('[data-discard]')) open({ title: 'Sendung verwerfen?', body: `<p>${esc(s.title)}</p><p>Sie wird nicht verschickt und verschwindet aus „Zu prüfen“. Unter „Alle“ bleibt sie zum Nachsehen.</p>`, submitLabel: 'Verwerfen', danger: true, onSubmit: async () => { await DispatchApi.discard(s.number); run(null, async () => {}); } });
     });
+    host.addEventListener('change', (e) => { const el = e.target.closest('[data-print]'); if (el) ctx().save({ [el.dataset.print]: el.value === 'true' }); });
     host.addEventListener('input', () => { if (host.querySelector('.vs-rec')) lock(host); });
   }
 

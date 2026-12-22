@@ -89,6 +89,7 @@ function migrate(conn) {
   if (!has('chats', 'kind')) conn.exec("ALTER TABLE chats ADD COLUMN kind TEXT NOT NULL DEFAULT 'chat'");
   if (!has('chats', 'unread')) conn.exec('ALTER TABLE chats ADD COLUMN unread INTEGER NOT NULL DEFAULT 0');
   if (!has('cards', 'hint')) conn.exec('ALTER TABLE cards ADD COLUMN hint TEXT');
+  if (!has('chats', 'pinned')) conn.exec('ALTER TABLE chats ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
   // Photos are kept for 7 days, so they can become a PDF.
   if (!has('uploads', 'data')) conn.exec('ALTER TABLE uploads ADD COLUMN data BLOB');
   if (!has('messages', 'hidden')) conn.exec('ALTER TABLE messages ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');

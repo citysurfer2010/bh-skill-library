@@ -15,6 +15,7 @@ const archive = require('../lib/archive');
 const caseLink = require('../lib/case-link');
 const settings = require('../lib/settings');
 const tracking = require('../lib/tracking');
+const assignments = require('../lib/assignments');
 const credit = require('../lib/credit');
 const files = require('../lib/files');
 const { fail } = require('../lib/errors');
@@ -75,6 +76,7 @@ const PERSON = [
   ['post', '/shipments/:ref/archive', async (req, user) => { await archive.after(shipments.load(req.params.ref).s.number, user); return views.detail(req.params.ref); }],
   ['get', '/shipments/:ref/case', async (req, user) => { const c = await caseLink.state(req.params.ref, user); return c ? { ref: c.ref, title: c.title, status_label: c.status_label, can_mark: c.can_mark } : {}; }],
   ['post', '/shipments/:ref/case/sent', async (req, user) => { await caseLink.markSent(req.params.ref, user); return { ok: true }; }],
+  ['get', '/assignments', (_req, user) => assignments.options(user)],
   ['get', '/run', (req) => runs.status(req.query.id)],
   ['get', '/credit', (req, user) => credit.overview(user)],
   ['post', '/tracking', async () => ({ changed: (await tracking.refresh()).size })],

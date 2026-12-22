@@ -49,8 +49,11 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, seen_at TEXT NOT NULL);
   `);
+  // how the letter is printed; black and white on one side as before (22.12.2026)
+  const known = new Set(conn.prepare('PRAGMA table_info(shipments)').all().map((c) => c.name));
+  for (const name of ['color', 'duplex']) if (!known.has(name)) conn.exec(`ALTER TABLE shipments ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
   // shipments of earlier versions stay plain text and go out as before
-  if (!conn.prepare('PRAGMA table_info(shipments)').all().some((c) => c.name === 'body_format')) conn.exec("ALTER TABLE shipments ADD COLUMN body_format TEXT NOT NULL DEFAULT 'text'");
+  if (!known.has('body_format')) conn.exec("ALTER TABLE shipments ADD COLUMN body_format TEXT NOT NULL DEFAULT 'text'");
 }
 
 function getDb() {

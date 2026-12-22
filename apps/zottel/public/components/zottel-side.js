@@ -25,9 +25,9 @@ window.ZottelSide = (() => {
     if (!p || !p.steps.length) return box('plan', 'Plan', '', empty(p?.busy ? 'Zottel arbeitet ohne festen Plan.' : 'Für dieses Gespräch gibt es keinen Plan. Bei längeren Aufgaben erscheint er hier.'));
     const now = p.steps.findIndex((s) => !s.done); const done = p.steps.filter((s) => s.done).length;
     const state = (s, i) => (s.done ? ['done', 'erledigt'] : i === now ? [p.busy ? 'now' : 'paused', p.busy ? 'läuft' : 'angehalten'] : ['open', 'offen']);
-    const rows = p.steps.map((s, i) => { const [k, label] = state(s, i); return `<li class="zt-side-step zt-side-step--${k}"><span class="zt-side-mark" aria-hidden="true"></span><span class="zt-sr">${label}: </span>${esc(s.text)}</li>`; }).join('');
+    const rows = p.steps.map((s, i) => { const [k, label] = state(s, i); return `<li><button type="button" class="zt-side-step zt-side-step--${k}" data-step="${i}" aria-pressed="${s.done}" title="${s.done ? 'Wieder öffnen' : 'Als erledigt abhaken'}"${p.busy ? ' disabled' : ''}><span class="zt-side-mark" aria-hidden="true"></span><span><span class="zt-sr">${label}: </span>${esc(s.text)}</span></button></li>`; }).join('');
     const head = done === p.steps.length ? 'Alle Schritte erledigt' : `Schritt ${Math.min(done + 1, p.steps.length)} von ${p.steps.length}`;
-    return box('plan', 'Plan', head, `<ol class="zt-side-steps">${rows}</ol>`);
+    return box('plan', 'Plan', head, `<ol class="zt-side-steps">${rows}</ol>${p.busy ? '' : '<button type="button" class="zt-side-clear" data-plan-clear>Plan entfernen</button>'}`);
   }
   function activity(list, routines) {
     const here = chatId();
@@ -37,14 +37,26 @@ window.ZottelSide = (() => {
     const working = list.filter((a) => a.state === 'working').length; const waiting = list.length - working;
     return box('activity', 'Hintergrund', [working && `${working} läuft`, waiting && `${waiting} wartet`].filter(Boolean).join(', '), body);
   }
+  let find = ''; let known = []; // what is typed into the search of the results, and the results themselves
+  const matches = (r) => find.toLowerCase().split(/\s+/).every((w) => `${r.kind} ${r.title}`.toLowerCase().includes(w));
+  function rowsOf(list) {
+    const hits = list.filter(matches);
+    return hits.map((r) => {
+      const inner = `<span class="zt-side-kind">${esc(r.kind)}</span><span class="zt-side-title">${esc(r.title)}</span>`;
+      if (r.file) return `<li><button type="button" class="zt-side-row zt-side-result" data-doc="${esc(r.file)}">${inner}</button></li>`;
+      return `<li>${r.url ? `<a class="zt-side-row zt-side-result" href="${esc(r.url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="zt-side-row zt-side-result">${inner}</span>`}</li>`;
+    }).join('') || `<li>${empty('Nichts gefunden')}</li>`;
+  }
   function results(list) {
     if (!list.length) return box('results', 'Ergebnisse', '', empty('Tabellen, Briefe, PDFs, Mails und Termine aus diesem Gespräch erscheinen hier.'));
-    const rows = list.map((r) => { const inner = `<span class="zt-side-kind">${esc(r.kind)}</span><span class="zt-side-title">${esc(r.title)}</span>`; return `<li>${r.url ? `<a class="zt-side-row zt-side-result" href="${esc(r.url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="zt-side-row zt-side-result">${inner}</span>`}</li>`; }).join('');
-    return box('results', 'Ergebnisse', String(list.length), `<ul class="zt-side-list">${rows}</ul>`);
+    const search = list.length > 4 ? `<input type="search" class="bh-input zt-side-search" data-result-search placeholder="Ergebnisse suchen" aria-label="Ergebnisse suchen" value="${esc(find)}">` : '';
+    return box('results', 'Ergebnisse', String(list.length), `${search}<ul class="zt-side-list" data-results>${rowsOf(list)}</ul>`);
   }
 
   function render(data) {
-    const key = JSON.stringify(data); if (key === last) return; last = key;
+    known = data.results; const id = chatId(); if (id) ZottelDocs.fromAddress(id, known);
+    const typing = document.activeElement?.matches('[data-result-search]');
+    const key = JSON.stringify(data); if (key === last || typing) return; last = key;
     const open = new Set([...aside.querySelectorAll('details:not([open])')].map((d) => d.closest('[data-box]').dataset.box));
     aside.querySelector('.zt-side-body').innerHTML = (data.plan ? plan(data.plan) : '') + activity(data.activity, data.routines) + (data.plan ? results(data.results) : '');
     for (const k of open) aside.querySelector(`[data-box="${k}"] details`)?.removeAttribute('open');
@@ -60,11 +72,28 @@ window.ZottelSide = (() => {
     }
     timer = setTimeout(poll, busy ? FAST : SLOW);
   }
+  /** Ticking or removing the plan: the server first, then the fresh state. */
+  async function changePlan(method, path, body) {
+    try { await ZottelChat.api(method, `/chats/${chatId()}/steps${path}`, body); } catch (e) { Toast.show(e.message, 'error'); }
+    poll();
+  }
+  const show = (doc) => ZottelDocs.open(chatId(), doc, known.filter((r) => r.file));
+  /** A plain click on a document Zottel links in an answer opens it here too. */
+  function onAnswerLink(e) {
+    const a = e.target.closest('.zt-log a[href]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    const doc = known.find((r) => r.file && a.href.includes(r.file)); if (doc) { e.preventDefault(); show(doc); }
+  }
+  function onClick(e) {
+    const step = e.target.closest('[data-step]'); const doc = e.target.closest('[data-doc]');
+    if (step) changePlan('PATCH', `/${step.dataset.step}`, { done: step.getAttribute('aria-pressed') !== 'true' });
+    else if (e.target.closest('[data-plan-clear]')) changePlan('DELETE', '');
+    else if (doc) { const found = known.find((r) => r.file === doc.dataset.doc); if (found) { toggle(false); show(found); } }
+  }
   const toggle = (on) => { host.classList.toggle('zt-side-open', on); aside.querySelector('[data-side-close]').hidden = !on; if (on) aside.querySelector('[data-side-close]').focus(); };
 
   /** Adds the column to the chat page; call after ZottelChat.start. */
   function start(page) {
-    host = page; last = '';
+    host = page; last = ''; find = '';
     host.classList.add('zt-with-side');
     aside = document.createElement('aside'); aside.className = 'zt-side'; aside.setAttribute('aria-label', 'Überblick');
     aside.innerHTML = '<div class="zt-side-top"><span>Überblick</span><button type="button" class="bh-btn" data-side-close hidden>Schließen</button></div><div class="zt-side-body"></div>';
@@ -72,6 +101,9 @@ window.ZottelSide = (() => {
     const head = host.querySelector('.zt-head');
     if (head) head.querySelector('[data-del]')?.insertAdjacentHTML('beforebegin', '<button type="button" class="bh-btn zt-side-pill" data-side-open>Überblick<span class="zt-side-badge"></span></button>');
     host.addEventListener('click', (e) => { if (e.target.closest('[data-side-open]')) toggle(true); else if (e.target.closest('[data-side-close]') || (e.target.closest('.zt-side a') && host.classList.contains('zt-side-open'))) toggle(false); });
+    aside.addEventListener('click', onClick); host.addEventListener('click', onAnswerLink);
+    aside.addEventListener('input', (e) => { if (e.target.matches('[data-result-search]')) { find = e.target.value.trim(); aside.querySelector('[data-results]').innerHTML = rowsOf(known); } });
+    BHSideColumn.attach({ column: aside, storageKey: 'zottel-side-width', min: 260, onWidth: (px) => { host.style.gridTemplateColumns = px ? `minmax(0, 1fr) ${px}px` : ''; } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && host.classList.contains('zt-side-open')) toggle(false); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     poll();

@@ -132,13 +132,15 @@ test('letter with a back payment: content of the stored statement, QR, address f
   assert.doesNotMatch(fx.textOf(stored.bytes, false).replace(/\s/g, ''), /ENTWURF/);
   assert.doesNotMatch(text, /Schätzung|Reparaturkosten|bitte mit den tatsächlichen/);
   assert.ok((everything(stored.bytes).match(/^f$/gm) || []).length > 200, 'the GiroCode is drawn as filled squares');
-  // address field of DIN 5008 form B: the recipient stands 63 mm from the top, 25 mm from the left
+  // window field: return line above 50 mm, 50 to 67 mm empty for the code of a registered letter, recipient from 67 to 90 mm (Matti 22.12.2026)
   const { execFileSync } = require('child_process');
   const file = path.join(fx.dir, 'a.pdf'); fs.writeFileSync(file, stored.bytes);
   const xml = execFileSync('pdftotext', ['-bbox', '-f', '1', '-l', '1', file, '-'], { encoding: 'utf8' });
   // the first „Erika“ is in the header line: take the one below it
   const word = [...xml.matchAll(/xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>Erika<\/word>/g)].find((m) => m[2] / 72 * 25.4 > 40);
-  assert.ok(Math.abs(word[1] / 72 * 25.4 - 25) < 1.5 && word[2] / 72 * 25.4 > 62 && word[2] / 72 * 25.4 < 70, `${word[1]} ${word[2]}`);
+  assert.ok(Math.abs(word[1] / 72 * 25.4 - 25) < 1.5 && word[2] / 72 * 25.4 > 67 && word[2] / 72 * 25.4 < 70, `${word[1]} ${word[2]}`);
+  const inWindow = [...xml.matchAll(/yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)"/g)].map((m) => [m[1] / 72 * 25.4, m[2] / 72 * 25.4]);
+  assert.deepEqual(inWindow.filter(([top, bottom]) => bottom > 50 && top < 67), [], 'the zone of the registered code stays empty');
   // later changes never touch the stored file
   records.update('agreement', r.agreement, { forwarding_address: 'Neue Gasse 1, 20095 Hamburg', version: records.get('agreement', r.agreement).version }, me);
   template.save({ texts: { closing: 'Anders' } }, me);

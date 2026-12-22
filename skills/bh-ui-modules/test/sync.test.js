@@ -15,8 +15,10 @@ test('copies what is listed, --check turns red on every difference', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bhui-'));
   try {
     const pin = read('manifest.json').modules['bh-document-viewer'].npm;
-    fs.mkdirSync(path.join(root, 'apps/dms'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'apps/dms/package.json'), JSON.stringify({ dependencies: pin }));
+    for (const [app] of Object.entries(read('consumers.json')).filter(([, list]) => list.includes('bh-document-viewer'))) {
+      fs.mkdirSync(path.join(root, app), { recursive: true });
+      fs.writeFileSync(path.join(root, app, 'package.json'), JSON.stringify({ dependencies: pin }));
+    }
     assert.equal(run(['--check'], root).status, 1, 'nothing there yet');
     assert.equal(run([], root).status, 0);
     assert.equal(run(['--check'], root).status, 0);

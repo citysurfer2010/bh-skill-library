@@ -1,0 +1,23 @@
+/* Conversations on the left: search, menu per entry, renaming in place. */
+.zt-chat-row { position: relative; }
+.zt-chat-row .bhs-sb-item { padding-right: 36px; }
+.zt-chat-row .bhs-sb-icon:empty { display: none; }
+.zt-chat-more { position: absolute; right: 4px; top: 50%; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; transform: translateY(-50%); border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-muted); cursor: pointer; opacity: 0; }
+.zt-chat-row:hover .zt-chat-more, .zt-chat-row:focus-within .zt-chat-more, .zt-chat-more[aria-expanded="true"] { opacity: 1; }
+.zt-chat-more:hover, .zt-chat-more[aria-expanded="true"] { background: var(--bh-surface); color: var(--bh-text); }
+.zt-chat-more:focus-visible { outline: 2px solid var(--bh-primary); }
+.zt-chat-search { width: 100%; box-sizing: border-box; margin: 6px 0 10px; }
+.zt-chat-none { margin: 8px 10px; font-size: 13px; color: var(--bh-muted); }
+.zt-chat-row.is-editing > :not(input) { display: none; }
+.zt-chat-name { width: 100%; box-sizing: border-box; margin-bottom: 2px; }
+.zt-chat-pop { position: fixed; z-index: 1000; display: grid; min-width: 180px; padding: 4px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-md); }
+.zt-chat-pop button { min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.zt-chat-pop button:hover, .zt-chat-pop button:focus-visible { background: var(--bh-primary-soft); outline: none; }
+.zt-chat-pop .is-danger { color: var(--bh-danger); }
+.bhs-sidebar.collapsed .zt-chat-search, .bhs-sidebar.collapsed .zt-chat-row, .bhs-sidebar.collapsed .zt-chat-none { display: none; }
+@media (hover: none), (max-width: 900px) {
+  .zt-chat-more { opacity: 1; width: 44px; height: 44px; right: 0; }
+  .zt-chat-row .bhs-sb-item { padding-right: 48px; }
+  .zt-chat-pop button, .zt-chat-search, .zt-chat-name { min-height: 44px; }
+}
+.bh-sd-panel, .zt-chat-pop { font-family: Inter, system-ui, -apple-system, sans-serif; }

@@ -29,13 +29,13 @@ function unbooked(read) {
 }
 async function balance(email) { return unbooked(cents((await call(email, 'letterxpress_balance', {})).balance)); }
 
-const cache = new Map(); // "pages|registered|international" → { at, cents }
+const cache = new Map(); // "pages|registered|color|duplex|international" → { at, cents }
 /** Price of one letter in cents. fresh: asked again (right before sending), else at most 10 minutes old. */
-async function price(email, { pages, registered, international = false }, { fresh = false } = {}) {
-  const key = `${pages}|${registered}|${international}`;
+async function price(email, { pages, registered, color = false, duplex = false, international = false }, { fresh = false } = {}) {
+  const key = `${pages}|${registered}|${color}|${duplex}|${international}`;
   const hit = cache.get(key);
   if (!fresh && hit && Date.now() - hit.at < 600_000) return hit.cents;
-  const out = cents((await call(email, 'letterxpress_price', { pages, color: false, duplex: false, international, registered })).price);
+  const out = cents((await call(email, 'letterxpress_price', { pages, color, duplex, international, registered })).price);
   if (!out) throw new Error('LetterXpress nennt keinen Preis');
   cache.set(key, { at: Date.now(), cents: out });
   return out;
@@ -56,15 +56,15 @@ function difference(read, recipients) {
   return '';
 }
 
-/** What the check belongs to: the file and the expected addresses. */
-const checkKey = (attachment, recipients) => files.sha256(Buffer.from(JSON.stringify([attachment.sha256, recipients.map((r) => [r.name, r.street, r.zip, r.city, r.country])])));
+/** What the check belongs to: the file, the expected addresses and whether the code of a registered letter stands in the window. */
+const checkKey = (attachment, recipients, registered = 'none') => files.sha256(Buffer.from(JSON.stringify([attachment.sha256, recipients.map((r) => [r.name, r.street, r.zip, r.city, r.country]), registered !== 'none'])));
 
 /** Test run at LetterXpress: nothing is printed. → { key, ok, read, problem, pages } */
-async function checkAddress(email, attachment, recipients) {
+async function checkAddress(email, attachment, recipients, { registered = 'none', color = 0, duplex = 0 } = {}) {
   const international = recipients.some((r) => hasAddress(r) && !isGermany(r.country));
-  const out = await call(email, 'letterxpress_check_letter', { pdfBase64: files.read(attachment).toString('base64'), color: false, duplex: false, international });
-  const problem = difference(out.address, recipients);
-  return { key: checkKey(attachment, recipients), ok: !problem, read: String(out.address || '').slice(0, 500), problem, pages: out.pages || attachment.pages };
+  const out = await call(email, 'letterxpress_check_letter', { pdfBase64: files.read(attachment).toString('base64'), color: !!color, duplex: !!duplex, international, registered });
+  const problem = difference(out.address, recipients) || out.problem || '';
+  return { key: checkKey(attachment, recipients, registered), ok: !problem, read: String(out.address || '').slice(0, 500), problem, pages: out.pages || attachment.pages };
 }
 
 module.exports = { balance, price, checkAddress, checkKey, difference };

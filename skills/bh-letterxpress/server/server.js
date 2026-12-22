@@ -34,7 +34,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-letterxpress', version: '26.12.1' },
+        serverInfo:      { name: 'bh-letterxpress', version: '26.12.2' },
       },
     });
     return;

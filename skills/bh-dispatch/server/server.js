@@ -24,7 +24,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-dispatch', version: '26.12.3' },
+        serverInfo:      { name: 'bh-dispatch', version: '26.12.4' },
       },
     });
     return;

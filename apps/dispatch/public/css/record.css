@@ -26,15 +26,44 @@
 .vs-person { display: grid; gap: 8px; }
 .vs-person + .vs-person { padding-top: 8px; border-top: 1px solid var(--bh-border); }
 .vs-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
-.vs-block > .vs-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .vs-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
 .vs-dl dt { color: var(--bh-muted); }
 .vs-dl dd { margin: 0; text-align: right; font-weight: 600; }
+.vs-address { font-style: normal; }
+.vs-address + .vs-address { padding-top: 8px; border-top: 1px solid var(--bh-border); }
+.vs-block .vs-muted { font-size: 14px; }
+.vs-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.vs-setting-name { font-weight: 600; }
+.vs-switch { flex: none; position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.vs-switch::before { content: ''; position: absolute; left: 0; top: 10px; width: 44px; height: 24px; border-radius: 12px; background: var(--bh-input-border); }
+.vs-switch::after { content: ''; position: absolute; left: 3px; top: 13px; width: 18px; height: 18px; border-radius: 50%; background: var(--bh-surface); transition: transform .15s; }
+.vs-switch[aria-pressed="true"]::before { background: var(--bh-primary); }
+.vs-switch[aria-pressed="true"]::after { transform: translateX(20px); }
+.vs-switch:disabled { opacity: .5; cursor: default; }
+.vs-switch:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 2px; border-radius: var(--bh-radius-sm); }
+.vs-letter { display: grid; gap: 16px; padding-top: 12px; border-top: 1px solid var(--bh-border); }
+.vs-choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.vs-choice legend { padding: 0; margin-bottom: 6px; }
+.vs-choice:disabled { opacity: .5; }
+.vs-seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); overflow: hidden; }
+.vs-seg label { position: relative; display: grid; margin: 0; cursor: pointer; }
+[data-letter-check]:empty { display: none; }
+.vs-seg label + label { border-left: 1px solid var(--bh-input-border); }
+.vs-seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.vs-seg span { display: grid; place-items: center; min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--bh-muted); }
+.vs-seg input:checked + span { background: var(--bh-primary); color: var(--bh-on-primary); }
+.vs-seg input:focus-visible + span { outline: 2px solid var(--bh-primary); outline-offset: -4px; }
+.vs-seg input:checked:focus-visible + span { outline-color: var(--bh-on-primary); }
 .vs-approve { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 12px; position: sticky; bottom: -16px; z-index: 2; box-shadow: var(--bh-shadow-md); }
 .vs-delivery { display: grid; gap: 4px; }
 .vs-delivery + .vs-delivery { padding-top: 8px; border-top: 1px solid var(--bh-border); }
 .vs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.vs-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.vs-discard { margin-right: auto; color: var(--bh-danger); }
+.vs-linkline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vs-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.vs-fold > .vs-history { padding-top: 12px; }
+.vs-history li { position: relative; padding-left: 20px; }
+.vs-history li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--bh-border-mid); }
 
 @media (max-width: 900px) {
   .vs-rec-head { padding: 8px 16px; }
@@ -51,7 +80,7 @@
   .vs-rec[data-tab="pdf"] .vs-rec-panel { display: none; }
   .vs-pdf { height: 70vh; flex: none; }
   .vs-approve { bottom: 8px; }
-  .vs-rec .vs-way, .vs-rec .vs-check { min-height: 44px; }
+  .vs-rec .vs-check { min-height: 44px; }
 }
 @media (max-height: 500px) and (min-width: 701px) {
   .vs-rec-head { padding: 4px 16px; }

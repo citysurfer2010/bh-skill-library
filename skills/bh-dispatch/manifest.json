@@ -1,7 +1,7 @@
 {
   "skill_id": "bh-dispatch",
   "name": "bh-dispatch",
-  "version": "26.12.3",
+  "version": "26.12.4",
   "description": "BH Versand: ausgehende Post vorbereiten und ansehen (gesendet wird nur per Klick in der App)",
   "author": "bh-platform",
   "schema_version": "2.0"

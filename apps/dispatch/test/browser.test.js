@@ -53,13 +53,20 @@ run('Datensatz: PDF links, Text ändern, Anschrift prüfen, weiter', async () =>
   assert.ok(pdf.x + pdf.width <= side.x + 1 && pdf.height > 600, `${pdf.height}`);
   await page.locator('.vs-rec-pdf canvas').first().waitFor(); // the document viewer of the platform draws the pages
   assert.equal(await page.locator('.vs-rec-pdf iframe').count(), 0);
-  await page.click('.vs-fold > summary');
+  await page.click('[data-fold="mail"] > summary');
   await page.fill('textarea[name="body"]', 'Neuer Text');
   await page.click('[data-save-mail]');
   await until(page, async () => (await page.textContent('.vs-history')).includes('Geändert'));
   await page.click('[data-way="post"]');
-  await page.getByRole('button', { name: 'Prüfen' }).click();
-  await until(page, async () => (await page.textContent('.vs-rec-side')).includes('Passt.'));
+  await until(page, async () => (await page.textContent('[data-letter-check]')).includes('Anschrift im Brief stimmt'));
+  assert.equal(await page.getByRole('button', { name: 'Prüfen', exact: true }).count(), 0, 'checked without a click');
+  const before = await page.textContent('[data-postage]');
+  await page.locator('[data-print="color"][value="true"]').check({ force: true });
+  await until(page, async () => (await get(made.b)).color === true);
+  assert.ok(before);
+  assert.deepEqual(await page.$$eval('.vs-rec-side .vs-block h2', (list) => list.map((x) => x.textContent)), ['Empfänger', 'Versandeinstellungen', 'E-Mail', 'Zuordnung', 'Verlauf']);
+  await page.locator('[data-assign="case"] button').click(); await page.getByRole('option', { name: /V000001/ }).click();
+  await until(page, async () => (await get(made.b)).case_ref === 'V000001');
   await page.context().close();
 });
 
@@ -125,8 +132,9 @@ run('Datensatz: offene Eingaben sperren „Versenden“, nichts überschreibt si
   const page = await app.page(); await page.go(`/s/${made.number}`);
   assert.equal(await page.locator('[data-review], .vs-approve input').count(), 0, 'no click of its own for „Geprüft“');
   await until(page, async () => page.locator('[data-send-one]').isEnabled());
-  await page.click('.vs-fold > summary');
+  await page.click('[data-fold="mail"] > summary');
   await page.fill('textarea[name="body"]', 'Offener Text');
+  await page.click('[data-fold="people"] > summary');
   await page.fill('input[name="email-0"]', 'neu@beispiel.de');
   await until(page, async () => page.locator('[data-send-one]').isDisabled());
   assert.ok(await page.getByText('Erst speichern', { exact: true }).isVisible());
@@ -198,7 +206,7 @@ run('Speichern schlägt fehl (409): Eingabe, Hinweis und Sperre bleiben, für Te
     const s = await ready({ amount_cents: 1500 });
     const page = await app.page(); await page.go(`/s/${s.number}`);
     await page.route('**/api/shipments/VS-*', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Inzwischen geändert, bitte neu laden' }) }) : r.continue()));
-    await page.click('.vs-fold > summary');
+    await page.click(`[data-fold="${field.startsWith('input') ? 'people' : 'mail'}"] > summary`);
     await page.fill(field, typed);
     const answered = page.waitForResponse((r) => r.url().includes('/api/preview'));
     await page.click(button); await answered; await page.waitForTimeout(300);

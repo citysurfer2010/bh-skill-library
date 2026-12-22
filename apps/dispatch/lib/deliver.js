@@ -33,7 +33,7 @@ function message({ d, all }) {
     return ['google_gmail_send', { to: d.to_address, subject: d.subject, ...text, attachments }];
   }
   const [main] = all.attachments;
-  return ['letterxpress_send_letter', { pdfBase64: files.read(main).toString('base64'), filename: marked(main.name, d.token), color: false, duplex: false,
+  return ['letterxpress_send_letter', { pdfBase64: files.read(main).toString('base64'), filename: marked(main.name, d.token), color: !!all.s.color, duplex: !!all.s.duplex,
     international: !rules.isGermany(all.recipients.find(rules.hasAddress)?.country), registered: d.registered, notice: `BH Versand ${all.s.number} ${d.token}` }];
 }
 

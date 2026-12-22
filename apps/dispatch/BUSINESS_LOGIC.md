@@ -13,7 +13,10 @@
 ## Wege
 
 - E-Mail ist Standard, wenn eine Adresse da ist. Ohne Adresse: Post. Nachzahlung über der Grenze (250 €, einstellbar): zusätzlich Post mit Einschreiben (Vorgabe Einwurf), mit Begründung, abwählbar.
-- Wer die Wege selbst setzt (Klick, Schnittstelle, Werkzeug), schlägt die Vorauswahl; die Ansicht zeigt „Von Hand festgelegt“.
+- Wer die Wege selbst setzt (Klick, Schnittstelle, Werkzeug), schlägt die Vorauswahl; die Liste zeigt „Von Hand festgelegt“.
+- Druck je Sendung: Schwarz-Weiß (Vorgabe) oder Farbe, einseitig (Vorgabe) oder beidseitig. Preis, Prüfung und Auftrag benutzen dieselbe Wahl; sie ändert die Vorauswahl der Wege nicht.
+- Die Anschrift im Fenster des Briefs wird beim Öffnen der Sendung von selbst geprüft und vor dem Versand noch einmal verlangt. Bei Einschreiben zählt auch, ob der Code von LetterXpress Text im Fenster überdecken würde (Regel in `skills/bh-letterxpress`).
+- Vorgang und Wohnung lassen sich ändern, solange nichts versendet ist; die Wohnung bestimmt die Ablage im DMS.
 
 ## E-Mail-Text
 

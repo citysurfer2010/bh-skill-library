@@ -1,45 +1,66 @@
 'use strict';
 /** The blocks on the right of one shipment. */
 window.DispatchParts = (() => {
-  const { esc, euro, amount, dayTime, ways } = DispatchUI;
+  const { esc, euro, dayTime } = DispatchUI;
   const block = (title, html) => `<div class="vs-block"><h2>${title}</h2>${html}</div>`;
   const field = (name, label, value, locked, type = 'text') => `<label class="bh-field"><span class="bh-label">${label}</span><input class="bh-input" type="${type}" name="${name}" value="${esc(value)}"${locked ? ' readonly' : ''}></label>`;
   const off = (s) => s.status === 'Verworfen' || s.running;
 
+  /** To whom it goes, to read first; the fields open to change them. What the window of the letter shows is checked without a click. */
   function recipients(s) {
+    if (!s.recipients.length) return block('Empfänger', '<p class="vs-bad">Kein Empfänger.</p>');
+    const read = s.recipients.map((r) => `<address class="vs-address">${[r.name, r.street, `${r.zip} ${r.city}`.trim(), r.email].filter(Boolean).map(esc).join('<br>')}</address>`).join('');
     const rows = s.recipients.map((r, i) => `<div class="vs-person">${field(`name-${i}`, 'Name', r.name, s.locked)}${field(`email-${i}`, 'E-Mail', r.email, s.locked, 'email')}
       ${field(`street-${i}`, 'Straße und Hausnummer', r.street, s.locked)}<div class="vs-two">${field(`zip-${i}`, 'PLZ', r.zip, s.locked)}${field(`city-${i}`, 'Ort', r.city, s.locked)}</div></div>`).join('');
-    return block('Empfänger', s.recipients.length ? `${rows}${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-people>Empfänger speichern</button>'}` : '<p class="vs-bad">Kein Empfänger.</p>');
+    const note = s.post_on ? '<p class="vs-muted">Der Brief selbst ändert sich dadurch nicht: Er geht an die Anschrift, die im PDF steht.</p>' : '';
+    const edit = s.locked || off(s) ? '' : `<details class="vs-fold" data-fold="people"><summary>Empfänger ändern</summary><div class="vs-fold-body">${note}${rows}<button type="button" class="bh-btn" data-save-people>Empfänger speichern</button></div></details>`;
+    return block('Empfänger', `${read}<div data-letter-check role="status">${letterCheck(s)}</div>${edit}`);
   }
 
-  const waysBlock = (s) => block('Wege', `${ways(s)}${s.post_on ? '<div class="vs-select" data-registered></div>' : ''}${s.reason ? `<p class="vs-note">${esc(s.reason)}</p>` : ''}${s.blockers.length ? `<p class="vs-bad">${esc(s.blockers.join(' · '))}</p>` : ''}`);
+  /** The address LetterXpress reads in the window of the PDF against the recipient. error: the check itself did not work. */
+  function letterCheck(s, error = '') {
+    if (!s.post_on || s.sent_ways.post || off(s)) return '';
+    if (!s.attachments.length) return '';
+    if (error) return `<p class="vs-bad">Anschrift im Brief nicht geprüft: ${esc(error)}</p><button type="button" class="bh-btn bh-btn-sm" data-check>Erneut prüfen</button>`;
+    if (!s.check) return `<p class="vs-muted">${DispatchCheck.possible(s) ? 'Anschrift im Brief wird geprüft …' : 'Für den Brief fehlt die Anschrift.'}</p>`;
+    if (s.check.ok) return `<p class="vs-ok">Anschrift im Brief stimmt${s.registered === 'none' ? '' : ', der Code für das Einschreiben passt ins Fenster'}.</p>`;
+    return `<p class="vs-bad">Brief gesperrt: ${esc(s.check.problem)}.</p><p>Im Fenster gelesen: ${esc(s.check.read || 'nichts').replace(/\n/g, ', ')}</p>`;
+  }
+
+  const row = (way, label, on, fixed, sub) => `<div class="vs-setting"><div><div class="vs-setting-name">${label}</div><div class="vs-muted">${esc(sub)}</div></div><button type="button" class="vs-switch" data-way="${way}" aria-label="${label}" aria-pressed="${on}"${fixed ? ' disabled' : ''}></button></div>`;
+  const choice = (name, label, value, options, fixed) => `<fieldset class="vs-choice"${fixed ? ' disabled' : ''}><legend class="bh-label">${label}</legend><div class="vs-seg">${options.map(([v, text]) => `<label><input type="radio" name="${name}" data-print="${name}" value="${v}"${String(value) === v ? ' checked' : ''}><span>${text}</span></label>`).join('')}</div></fieldset>`;
+
+  /** How it goes out and what that costs, in one place: e-mail, post, kind of letter, print, postage. */
+  function settings(s, quote) {
+    const fixed = off(s); const post = fixed || s.sent_ways.post;
+    const mails = s.recipients.map((r) => r.email).filter(Boolean);
+    const sheets = s.duplex ? Math.ceil(s.pages / 2) : s.pages;
+    const letter = !s.post_on ? '' : `<div class="vs-letter"><div class="bh-field"><span class="bh-label">Versandart</span><div data-registered></div></div>
+      ${choice('color', 'Druck', s.color, [['false', 'Schwarz-Weiß'], ['true', 'Farbe']], post)}
+      ${s.pages > 1 ? choice('duplex', 'Papier', s.duplex, [['false', 'Einseitig'], ['true', 'Beidseitig']], post) : ''}
+      ${postage(s, quote, sheets)}</div>`;
+    const reason = s.reason && !s.manual ? `<p class="vs-muted">Vorausgewählt: ${esc(s.reason)}</p>` : '';
+    return block('Versandeinstellungen', `${row('email', 'E-Mail', s.email_on && mails.length > 0, fixed || !mails.length || s.sent_ways.email, mails.join(', ') || 'Keine E-Mail-Adresse hinterlegt')}
+      ${row('post', 'Post', s.post_on, post, 'Druck und Versand über LetterXpress')}${letter}${reason}${s.blockers.length ? `<p class="vs-bad">${esc(s.blockers.join(' · '))}</p>` : ''}`);
+  }
+
+  function postage(s, quote, sheets) {
+    const q = quote?.items.find((x) => x.number === s.number);
+    const porto = !q ? '…' : q.postage_cents === null ? 'Nicht abrufbar' : q.letter ? euro(q.postage_cents) : s.sent_ways.post ? 'Schon gesendet' : '–';
+    const balance = !quote ? '…' : quote.balance_cents === null ? 'Nicht abrufbar' : euro(quote.balance_cents);
+    return `<dl class="vs-dl"><dt>Umfang</dt><dd>${s.pages} ${s.pages === 1 ? 'Seite' : 'Seiten'} auf ${sheets} Blatt</dd><dt>Porto und Druck</dt><dd data-postage>${esc(porto)}</dd><dt>Dein Guthaben bei LetterXpress</dt><dd>${esc(balance)}</dd></dl>`;
+  }
 
   // body_html is what the server renders for sending, escaped there; a plain text goes out as typed
   const hintFor = (s) => (s.body_format === 'markup' ? 'Text (**fett**, „- “ für Listen; die Signatur kommt automatisch)' : 'Text (die Signatur kommt automatisch)');
   /** The message as the recipient reads it comes first and large; its fields are opened to change them. A letter alone has no message. */
   function mail(s) {
+    if (!s.email_on) return '';
     const edit = `${field('subject', 'Betreff', s.subject, s.locked)}<label class="bh-field"><span class="bh-label">${hintFor(s)}</span><textarea name="body" rows="12"${s.locked ? ' readonly' : ''}>${esc(s.body)}</textarea></label>
       ${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-mail>Text speichern</button>'}`;
     const fold = (title, html) => `<details class="vs-fold" data-fold="mail"><summary>${title}</summary><div class="vs-fold-body">${html}</div></details>`;
-    if (!s.email_on) return block('Nachricht', `<p>Diese Sendung geht nur per Post. Der Brief selbst ist der Text.</p>${fold('E-Mail-Text ansehen', edit)}`);
-    return block('Nachricht', `<p class="vs-subject">${esc(s.subject)}</p>${s.body_html ? `<div class="vs-mailhtml" data-mail-preview>${s.body_html}</div>` : `<div class="vs-mailhtml is-plain" data-mail-preview>${esc(s.body)}</div>`}
+    return block('E-Mail', `<p class="vs-subject">${esc(s.subject)}</p>${s.body_html ? `<div class="vs-mailhtml" data-mail-preview>${s.body_html}</div>` : `<div class="vs-mailhtml is-plain" data-mail-preview>${esc(s.body)}</div>`}
       ${fold(s.locked ? 'Text im Einzelnen' : 'Betreff und Text ändern', edit)}`);
-  }
-
-  function address(s) {
-    if (!s.post_on) return '';
-    const r = s.recipients.find((x) => x.street && x.zip && x.city);
-    const expected = r ? [r.name, r.street, `${r.zip} ${r.city}`].map(esc).join('<br>') : 'Anschrift fehlt';
-    const read = s.check ? esc(s.check.read).replace(/\n|, /g, '<br>') : 'Noch nicht geprüft';
-    return block('Anschrift im Brief', `<div class="vs-two"><div><div class="bh-label-micro">Erwartet</div><p>${expected}</p></div><div><div class="bh-label-micro">Im Fenster gelesen</div><p>${read || 'nichts'}</p></div></div>
-      ${s.check ? `<p class="${s.check.ok ? 'vs-ok' : 'vs-bad'}" role="status">${s.check.ok ? 'Passt.' : `Gesperrt: ${esc(s.check.problem)}.`}</p>` : ''}${s.sent_ways.post || off(s) ? '' : '<button type="button" class="bh-btn" data-check>Prüfen</button>'}`);
-  }
-
-  function costs(s, quote) {
-    const q = quote?.items.find((x) => x.number === s.number);
-    const porto = !s.post_on ? 'kein Brief' : !q ? '…' : q.postage_cents === null ? 'nicht abrufbar' : q.letter ? euro(q.postage_cents) : 'schon gesendet';
-    const balance = !quote ? '…' : quote.balance_cents === null ? 'nicht abrufbar' : euro(quote.balance_cents);
-    return block('Kosten', `<dl class="vs-dl"><dt>Betrag</dt><dd>${esc(amount(s.amount_cents) || '–')}</dd><dt>Porto</dt><dd>${esc(porto)}</dd><dt>Guthaben</dt><dd>${esc(balance)}</dd></dl>`);
   }
 
   function approve(s) {
@@ -48,7 +69,7 @@ window.DispatchParts = (() => {
     // a held letter with nothing failed beside it: there is nothing left to send
     const waiting = s.deliveries.some((d) => d.state === 'angehalten') && !s.deliveries.some((d) => d.state === 'fehlgeschlagen');
     const blocked = s.blockers.length && !s.locked;
-    return `<div class="vs-block vs-approve"><p class="vs-note" data-unsaved hidden>Erst speichern</p>${unclear ? '<p class="vs-note">Erst den unklaren Versand klären</p>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-send-one${!blocked && !s.running && !unclear && !waiting ? '' : ' disabled'}>Versenden</button></div>`;
+    return `<div class="vs-block vs-approve">${s.locked || off(s) ? '' : '<button type="button" class="bh-btn vs-discard" data-discard>Sendung verwerfen</button>'}<p class="vs-note" data-unsaved hidden>Erst speichern</p>${unclear ? '<p class="vs-note">Erst den unklaren Versand klären</p>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-send-one${!blocked && !s.running && !unclear && !waiting ? '' : ' disabled'}>Versenden</button></div>`;
   }
 
   const button = (d, action, label) => `<button type="button" class="bh-btn bh-btn-sm" data-delivery="${action}" data-id="${d.id}">${label}</button>`;
@@ -69,17 +90,16 @@ window.DispatchParts = (() => {
       ${d.error ? `<div class="vs-bad">${esc(d.error)}</div>` : ''}${actions(d)}</div>`).join(''));
   }
 
-  function after(s) {
-    const parts = [];
-    if (s.archive_state === 'open') parts.push(`<p class="vs-bad">Archivierung offen${s.archive_error ? `: ${esc(s.archive_error)}` : ''}</p><button type="button" class="bh-btn bh-btn-sm" data-archive>Jetzt archivieren</button>`);
-    if (s.archive_state === 'done') parts.push(`<p>Im DMS: ${[...s.attachments.map((a) => a.document_ref), s.proof_ref].filter(Boolean).map((r) => `<a href="/dms/d/${esc(r)}">${esc(r)}</a>`).join(', ')}</p>`);
-    if (s.case_ref) parts.push(`<p><a href="/cases/c/${esc(s.case_ref)}">Vorgang ${esc(s.case_ref)}</a> <span data-case></span></p>`);
-    return parts.length ? block('Ablage und Vorgang', parts.join('')) : '';
+  /** What happened, newest first; only the last entry shows until it is opened. */
+  function history(s) {
+    const text = (e) => esc(e.text.replace(' (Werkzeug)', ', aus einer anderen App'));
+    const entry = (e) => `<li><div>${text(e)}</div><div class="vs-muted">${esc(e.who)} · ${esc(dayTime(e.at))}</div></li>`;
+    const [last, ...older] = [...s.events].reverse();
+    if (!last) return '';
+    const checked = s.reviewed ? `<li><div>Freigegeben zum Versand</div><div class="vs-muted">${esc(s.reviewed.by)} · ${esc(dayTime(s.reviewed.at))}</div></li>` : '';
+    const more = older.length || checked ? `<details class="vs-fold" data-fold="history"><summary>Ganzen Verlauf zeigen</summary><ul class="vs-history">${checked}${older.map(entry).join('')}</ul></details>` : '';
+    return block('Verlauf', `<ul class="vs-history">${entry(last)}</ul>${more}`);
   }
 
-  const reviewedBy = (s) => (s.reviewed ? `<p class="vs-muted">Geprüft von ${esc(s.reviewed.by)}, ${esc(dayTime(s.reviewed.at))}</p>` : '');
-  const discard = (s) => (s.locked || off(s) ? '' : '<button type="button" class="bh-btn bh-btn-danger" data-discard>Verwerfen</button>');
-  const history = (s) => block('Verlauf', `${reviewedBy(s)}<ul class="vs-history">${[...s.events].reverse().map((e) => `<li><span class="vs-muted">${esc(dayTime(e.at))} · ${esc(e.actor)}</span><br>${esc(e.text)}</li>`).join('')}</ul>${discard(s)}`);
-
-  return { recipients, ways: waysBlock, mail, address, costs, approve, deliveries, after, history };
+  return { recipients, settings, mail, letterCheck, approve, deliveries, history };
 })();

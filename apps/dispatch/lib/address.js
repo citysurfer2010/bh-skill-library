@@ -11,7 +11,7 @@ async function check(ref, user) {
   const all = shipments.load(ref);
   if (!all.attachments[0] || !all.recipients.some(rules.hasAddress)) throw fail('Zum Prüfen braucht es ein PDF und eine Anschrift', 409);
   const run = runs.open({ phase: 'checking', kind: 'check' });
-  const work = postage.checkAddress(user.email, all.attachments[0], all.recipients).then((result) => {
+  const work = postage.checkAddress(user.email, all.attachments[0], all.recipients, all.s).then((result) => {
     shipments.update('shipments', all.s.id, { check_json: JSON.stringify(result) });
     run.set({ phase: 'done', kind: 'check' });
   }, (e) => {

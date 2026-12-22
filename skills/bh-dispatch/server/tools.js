@@ -44,11 +44,12 @@ const number = str('VS-0001');
 const fields = {
   title: str(), kind: str('Nebenkostenabrechnung, Brief, Kündigung, Rechnung, Sonstiges'), subject: str('E-Mail-Betreff'), body: str('Text ohne Signatur'), body_format: { enum: ['text', 'markup'] },
   amount_cents: { type: ['integer', 'null'], description: 'Cent, negativ = Guthaben' }, due_on: str('Frist, JJJJ-MM-TT'),
-  period_from: str('Abrechnungszeitraum ab, JJJJ-MM-TT'), period_to: str('bis, JJJJ-MM-TT'), tenant: str('Nachname Mieter'),
+  period_from: str('Zeitraum ab, JJJJ-MM-TT'), period_to: str('bis, JJJJ-MM-TT'), tenant: str('Nachname Mieter'),
   case_ref: str('Vorgang V000001'), context: str('z. B. Wohnung'),
   recipients: { type: 'array', description: '[{name,email,street,zip,city} oder {contact:"C000001"}]', items: { type: 'object' } },
   attachments: { type: 'array', description: 'PDF, erstes = Hauptdokument: [{name,base64}|{drive_file_id}|{document:"D000001"}]', items: { type: 'object' } },
-  email_on: bool('per E-Mail'), post_on: bool('per Post; beide = Weg von Hand'), registered: str('none, einwurf, einschreiben'),
+  email_on: bool('E-Mail'), post_on: bool('Post; beide = von Hand'), registered: str('none, einwurf, einschreiben'),
+  color: { type: 'boolean' }, duplex: { type: 'boolean' },
 };
 
 const TOOL_LIST = [

@@ -8,6 +8,6 @@
   "apps/keys": ["bh-side-drawer"],
   "apps/properties": ["bh-side-drawer", "bh-document-viewer"],
   "apps/terminal": ["bh-side-drawer"],
-  "apps/zottel": ["bh-side-drawer"],
+  "apps/zottel": ["bh-side-drawer", "bh-document-viewer", "bh-side-column"],
   "skills/bh-webapp-skeleton/templates/new-web-app/app": ["bh-side-drawer"]
 }

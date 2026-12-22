@@ -26,10 +26,10 @@ async function preview(user, input) {
     const pending = plan(all);
     const letter = pending.find((p) => p.channel === 'post'); let cost = 0;
     if (letter && attachments.length) {
-      try { cost = await postage.price(user.email, { pages: attachments[0].pages, registered: s.registered, international: !rules.isGermany(letter.recipient.country) }); } catch { cost = null; }
+      try { cost = await postage.price(user.email, { pages: attachments[0].pages, registered: s.registered, color: !!s.color, duplex: !!s.duplex, international: !rules.isGermany(letter.recipient.country) }); } catch { cost = null; }
     }
     items.push({
-      number: s.number, version: s.version, title: s.title, subject: rules.caseSubject(s.subject, s.case_ref), body: s.body, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, amount_cents: s.amount_cents, reviewed: !!s.reviewed_at, registered: s.registered, documents: attachments.map((a) => a.name), files: attachments.map((a) => ({ id: a.id, name: a.name, pages: a.pages })),
+      number: s.number, version: s.version, title: s.title, subject: rules.caseSubject(s.subject, s.case_ref), body: s.body, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, amount_cents: s.amount_cents, reviewed: !!s.reviewed_at, registered: s.registered, color: !!s.color, duplex: !!s.duplex, documents: attachments.map((a) => a.name), files: attachments.map((a) => ({ id: a.id, name: a.name, pages: a.pages })),
       emails: pending.filter((p) => p.channel === 'email').map((p) => ({ name: p.recipient.name, email: p.recipient.email })),
       letter: letter ? { name: letter.recipient.name, address: `${letter.recipient.street}, ${letter.recipient.zip} ${letter.recipient.city}` } : null,
       postage_cents: cost, problems: rules.blockers(s, recipients, attachments),

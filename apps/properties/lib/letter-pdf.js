@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Lays the content of a letter out on A4 (address field of DIN 5008 form B for window envelopes), followed by the chosen pages of
+ * Lays the content of a letter out on A4 (window field for LetterXpress, also with registered mail), followed by the chosen pages of
  * the attachments. Nothing is cut off: cells wrap, tables go on with their head, a word wider than its column is broken.
  */
 const { PDFDocument, rgb } = require('pdf-lib');
@@ -92,13 +92,14 @@ function qrDraw(w, value, x, top, size) {
 
 function firstPage(w, fonts, content) {
   w.newPage();
-  // return line and address field (DIN 5008 form B: field from 45 mm, recipient from 62.7 mm)
+  // The window is 45 to 90 mm from the top (form sheet of LetterXpress for registered mail): return line up to 50 mm, 50 to 67 mm stay
+  // empty for the code of the registered letter, recipient from 67 to 90 mm.
   const sender = wrap(fonts.regular, content.sender, 7, 80);
-  sender.forEach((l, i) => w.text(l, LEFT, 60.4 - (sender.length - 1 - i) * 3, { size: 7 }));
-  w.box(LEFT, 61.4, 80, 0.25, 0);
+  sender.forEach((l, i) => w.text(l, LEFT, 48.8 - (sender.length - 1 - i) * 2.6, { size: 7 }));
+  w.box(LEFT, 49.6, 80, 0.2, 0);
   const address = content.recipient.flatMap((l) => wrap(fonts.regular, l, 10, 75));
-  const step = address.length > 6 ? 24 / address.length : 4.3;
-  address.forEach((l, i) => w.text(l, LEFT, 66.3 + i * step, { size: address.length > 6 ? 8 : 10 }));
+  const step = Math.min(4.2, 17 / Math.max(1, address.length - 1));
+  address.forEach((l, i) => w.text(l, LEFT, 71.4 + i * step, { size: address.length > 6 ? 8 : 10 }));
   w.text(content.place_date, RIGHT, 94, { right: true });
   w.y = 100;
   for (const [i, subject] of content.subjects.entries()) w.paragraph(subject, { bold: true, size: i ? 9.5 : 11, gap: 0.4 });

@@ -42,12 +42,16 @@ async function propose(chat, email, call, args, lookOnly) {
     if (!file?.base64) throw new Error('Der Brief ließ sich nicht aus Drive laden');
     const pdf = Buffer.from(file.base64, 'base64');
     const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true })).getPageCount();
-    const check = parse(await gateway.callTool(email, 'letterxpress_check_letter', { pdfBase64: file.base64, ...options }));
+    const check = parse(await gateway.callTool(email, 'letterxpress_check_letter', { pdfBase64: file.base64, ...options, registered: reg }));
     // A real address has a postcode and no salutation; anything else was read from the wrong place (08.12.2026).
     const recipient = recipientOf(check?.address);
     if (!plausible(recipient, args.international)) {
       publish(chat.id, { type: 'tool', state: 'failed', name: TOOL, action: false });
       return { content: `Fehler: LetterXpress findet im Brief keine Anschrift im Adressfeld (Fenster oben links, DIN 5008)${check?.address ? `, gelesen wurde dort „${String(check.address).slice(0, 120)}“` : ''}. Nicht gesendet. Lege den Brief mit google_docs_createLetter neu an und prüfe die Empfängeranschrift.` };
+    }
+    if (check.problem) {
+      publish(chat.id, { type: 'tool', state: 'failed', name: TOOL, action: false });
+      return { content: `Fehler: ${check.problem}. Nicht gesendet. Lege den Brief mit google_docs_createLetter neu an (gleicher Inhalt), dann passt die Anschrift.` };
     }
     const [price, balance] = await Promise.all([
       gateway.callTool(email, 'letterxpress_price', { pages, ...options, registered: reg }).then(parse),

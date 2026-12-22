@@ -49,8 +49,8 @@ async function prepareLetter(email, all, pending) {
   const letter = pending.find((p) => p.channel === 'post'); if (!letter) return '';
   const [main] = all.attachments;
   let check = all.s.check_json ? JSON.parse(all.s.check_json) : null;
-  if (!check || !check.ok || check.key !== postage.checkKey(main, all.recipients)) {
-    try { check = await postage.checkAddress(email, main, all.recipients); } catch (e) { return `Die Anschrift ließ sich nicht prüfen, Brief gesperrt: ${e.message}`.slice(0, 300); }
+  if (!check || !check.ok || check.key !== postage.checkKey(main, all.recipients, all.s.registered)) {
+    try { check = await postage.checkAddress(email, main, all.recipients, all.s); } catch (e) { return `Die Anschrift ließ sich nicht prüfen, Brief gesperrt: ${e.message}`.slice(0, 300); }
     shipments.update('shipments', all.s.id, { check_json: JSON.stringify(check) });
   }
   if (!check.ok) return `${check.problem}. Im Fenster gelesen: „${check.read || 'nichts'}“`;
@@ -101,7 +101,7 @@ async function checkCredit(user, entries, channels) {
   try {
     for (const { all, p } of letters) {
       const [main] = all.attachments;
-      p.price = await postage.price(user.email, { pages: main.pages, registered: all.s.registered, international: !rules.isGermany(p.recipient.country) }, { fresh: true });
+      p.price = await postage.price(user.email, { pages: main.pages, registered: all.s.registered, color: !!all.s.color, duplex: !!all.s.duplex, international: !rules.isGermany(p.recipient.country) }, { fresh: true });
       total += p.price;
     }
     balance = await postage.balance(user.email);

@@ -186,6 +186,35 @@ test('Zwei Läufe verplanen das Guthaben nicht doppelt', async () => {
   assert.equal(sent('letterxpress_send_letter').length, 1);
 });
 
+test('Farbe und beidseitig: gelten für Preis, Prüfung und Druck, die Wege bleiben vorausgewählt', async () => {
+  const made = await make({ amount_cents: 40000 });
+  assert.deepEqual([made.color, made.duplex], [false, false]);
+  let s = (await web(`/api/shipments/${made.number}`, 'PATCH', { color: true, duplex: true, version: made.version })).data;
+  assert.deepEqual([s.color, s.duplex, s.manual], [true, true, false]);
+  assert.match(s.events.at(-1).text, /Geändert: Druck, Papier/);
+  s = await review(s); await run([s]);
+  for (const tool of ['letterxpress_price', 'letterxpress_check_letter', 'letterxpress_send_letter']) assert.deepEqual([sent(tool).at(-1)[1].color, sent(tool).at(-1)[1].duplex], [true, true], tool);
+});
+
+test('Zuordnung: Vorgänge und Wohnungen kommen aus ihren Apps', async () => {
+  const r = (await web('/api/assignments')).data;
+  assert.deepEqual([r.cases.items[0].value, r.units.items[0]], ['V000001', { value: 'W1', label: 'Musterstraße 3a, WE 1' }]);
+});
+
+test('Einschreiben: überdeckt der Code die Anschrift, ist der Brief gesperrt; als Standardbrief geht er', async () => {
+  const s = await ready({ amount_cents: 40000 }); fx.read = 'Frau Erika Mustermann, Musterstr. 3 a, 12345 Musterstadt';
+  fx.windowProblem = 'Der Code für das Einschreiben würde Text im Fenster überdecken';
+  try {
+    const checked = (await web(`/api/shipments/${s.number}/check`, 'POST', {})).data;
+    assert.deepEqual([checked.check.ok, checked.check.problem], [false, fx.windowProblem]);
+    const r = await run([s]);
+    assert.equal(r.status, 409); assert.match(r.data.error, /Code für das Einschreiben/);
+    assert.equal(sent('letterxpress_send_letter').length, 0);
+    const plain = (await web(`/api/shipments/${s.number}`, 'PATCH', { registered: 'none', version: checked.version })).data;
+    assert.equal(plain.check, null, 'the way changed: checked again');
+  } finally { fx.windowProblem = ''; }
+});
+
 test('Anschrift weicht ab: gesperrt mit Klartext, nichts geht raus', async () => {
   const s = await ready({ amount_cents: 40000 }); const fine = await ready();
   for (const [read, problem] of [['Erika Mustermann\nMusterstraße 3\n12345 Musterstadt', 'Hausnummer'], ['Erika Mustermann\nMusterstr. 3 a\n54321 Musterstadt', 'PLZ'], ['Max Beispiel\nMusterstr. 3a\n12345 Musterstadt', 'Name'], ['', 'keine Anschrift']]) {

@@ -9,6 +9,7 @@ const { sources, fillContacts } = require('./sources');
 const { detail } = require('./views');
 
 const KINDS = ['Nebenkostenabrechnung', 'Brief', 'Kündigung', 'Rechnung', 'Sonstiges'];
+const WORDS = { title: 'Titel', kind: 'Art', subject: 'Betreff', body: 'Text', amount_cents: 'Betrag', due_on: 'Frist', case_ref: 'Vorgang', unit_key: 'Wohnung', context: 'Wohnung', email_on: 'E-Mail', post_on: 'Post', registered: 'Versandart', color: 'Druck', duplex: 'Papier' };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
@@ -26,6 +27,9 @@ function load(ref) {
   if (!row) throw fail('Sendung nicht gefunden', 404);
   return { s: { ...row }, recipients: rows.recipients(row.id), attachments: rows.attachments(row.id), deliveries: rows.deliveries(row.id) };
 }
+
+/** How the letter is printed: no way of its own, so the preselection of the ways stays. */
+const print = (input) => Object.fromEntries(['color', 'duplex'].filter((k) => input[k] !== undefined).map((k) => [k, input[k] === true || input[k] === 1 ? 1 : 0]));
 
 /** Plain content fields of the input, validated. */
 function fields(input) {
@@ -96,7 +100,7 @@ async function create(input, user) {
   const at = nowIso(); const stored = [];
   try {
     const id = tx(() => {
-      const row = { kind: 'Brief', ...f, subject: rules.caseSubject(f.subject || f.title, f.case_ref), ...channelRow(ways), channels_manual: Object.keys(chosen).length ? 1 : 0, external_key: input.external_key ? String(input.external_key).slice(0, 120) : null, created_by: user.email, created_at: at, updated_at: at };
+      const row = { kind: 'Brief', ...f, subject: rules.caseSubject(f.subject || f.title, f.case_ref), ...channelRow(ways), ...print(input), channels_manual: Object.keys(chosen).length ? 1 : 0, external_key: input.external_key ? String(input.external_key).slice(0, 120) : null, created_by: user.email, created_at: at, updated_at: at };
       const newId = Number(insert('shipments', row).lastInsertRowid);
       update('shipments', newId, { number: `VS-${String(newId).padStart(4, '0')}` });
       for (const r of list) insert('recipients', { shipment_id: newId, ...r });
@@ -130,7 +134,7 @@ async function change(ref, input, user) {
       const people = list && JSON.stringify(list) !== JSON.stringify(recipients.map(strip));
       if (rules.isLocked(deliveries) && (Object.keys(changed).length || people || docs)) throw fail('Nach dem ersten Versand bleiben Inhalt, Empfänger und Dokumente unverändert', 409);
       const content = Object.keys(changed).length > 0 || people || !!docs;
-      const set = { ...changed, ...Object.fromEntries(Object.entries(ways).filter(([k, v]) => v !== s[k])) };
+      const set = { ...changed, ...Object.fromEntries(Object.entries({ ...ways, ...print(input) }).filter(([k, v]) => v !== s[k])) };
       if (!content && !Object.keys(set).length) return;
       const manual = s.channels_manual || Object.keys(ways).length > 0;
       const now = list || recipients;
@@ -152,7 +156,8 @@ async function change(ref, input, user) {
       // a letter or mail that was only planned disappears with its way
       for (const [k, channel] of [['email_on', 'email'], ['post_on', 'post']]) if (set[k] === 0) getDb().prepare("DELETE FROM deliveries WHERE shipment_id = ? AND channel = ? AND state = 'geplant'").run(s.id, channel);
       update('shipments', s.id, { ...set, version: s.version + 1, updated_at: nowIso() });
-      if (content) addEvent(s.id, user.email, `Geändert${user.via === 'api' ? ' (Werkzeug)' : ''}${s.reviewed_at ? ', „Geprüft“ aufgehoben' : ''}`);
+      const what = [...new Set([...Object.keys(set).map((k) => WORDS[k]), people && 'Empfänger', docs && 'Dokument'].filter(Boolean))].join(', ');
+      addEvent(s.id, user.email, `Geändert${what ? `: ${what}` : ''}${user.via === 'api' ? ' (Werkzeug)' : ''}${content && s.reviewed_at ? ', „Geprüft“ aufgehoben' : ''}`);
     });
   } catch (e) { stored.forEach(files.remove); throw e; }
   gone.forEach(files.remove);

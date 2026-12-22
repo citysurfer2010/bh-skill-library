@@ -12,6 +12,7 @@ const lessons = require('../lib/lessons');
 const queries = require('../lib/queries');
 const sideInfo = require('../lib/side');
 const uploads = require('../lib/uploads');
+const panelRoutes = require('./panel');
 const wordAnswer = require('../lib/word-answer');
 const watch = require('../lib/watch');
 const { subscribe, snapshot, lastSeq } = require('../lib/events');
@@ -47,7 +48,8 @@ function buildRouter() {
     chat: { id: req.chat.id, title: req.chat.title, mode: req.chat.mode }, messages: store.visibleMessages(req.chat.id), cards: store.cardsOf(req.chat.id), steps: store.stepsOf(req.chat.id), busy: agent.isRunning(req.chat.id) || store.cardsOf(req.chat.id).some((c) => c.status === 'running'), run: snapshot(req.chat.id), seq: lastSeq(),
   })));
   r.patch('/chats/:id', owned, (req, res) => {
-    const { title, mode } = req.body || {};
+    const { title, mode, pinned } = req.body || {};
+    if (typeof pinned === 'boolean') store.setPinned(req.chat.id, pinned);
     if (mode !== undefined) { if (!['do', 'look'].includes(mode)) return res.status(400).json({ error: 'Unbekannter Modus' }); store.setMode(req.chat.id, mode); }
     if (typeof title === 'string' && title.trim()) store.setTitle(req.chat.id, title.trim().slice(0, 80));
     return res.status(204).end();
@@ -154,6 +156,7 @@ function buildRouter() {
     return res.status(201).json({ chatId: agent.startSetup(req.user.email).id });
   });
 
+  r.use(panelRoutes.build(owned));
   r.get('/routines', (req, res) => res.json({ routines: routines.list(req.user.email) }));
   r.patch('/routines/:id', (req, res) => (routines.setActive(req.user.email, req.params.id, !!req.body?.active) ? res.status(204).end() : res.status(404).json({ error: 'Nicht gefunden' })));
   r.delete('/routines/:id', (req, res) => (routines.remove(req.user.email, req.params.id) ? res.status(204).end() : res.status(404).json({ error: 'Nicht gefunden' })));

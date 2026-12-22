@@ -10,7 +10,7 @@ const newId = () => crypto.randomBytes(9).toString('hex');
 const plain = (row) => (row ? { ...row } : null);
 const all = (sql, ...args) => getDb().prepare(sql).all(...args).map(plain);
 
-const listChats = (email) => all('SELECT id, title, mode, kind, unread, updated_at FROM chats WHERE user_email = ? ORDER BY updated_at DESC LIMIT 100', email);
+const listChats = (email) => all('SELECT id, title, mode, kind, unread, pinned, updated_at FROM chats WHERE user_email = ? ORDER BY pinned DESC, updated_at DESC LIMIT 300', email);
 const chatOf = (email, id) => plain(getDb().prepare('SELECT * FROM chats WHERE id = ? AND user_email = ?').get(id, email));
 
 function createChat(email) {
@@ -103,6 +103,9 @@ function setSteps(chatId, steps) {
 }
 const stepsOf = (chatId) => all('SELECT text, done FROM steps WHERE chat_id = ? ORDER BY position', chatId).map((s) => ({ text: s.text, done: !!s.done }));
 
+const setStepDone = (chatId, position, done) => getDb().prepare('UPDATE steps SET done = ? WHERE chat_id = ? AND position = ?').run(done ? 1 : 0, chatId, position).changes > 0;
+const setPinned = (chatId, on) => getDb().prepare('UPDATE chats SET pinned = ? WHERE id = ?').run(on ? 1 : 0, chatId);
+
 const memoriesOf = (email) => all('SELECT id, text, created_at FROM memories WHERE user_email = ? ORDER BY id', email);
 const addMemory = (email, text) => Number(getDb().prepare('INSERT INTO memories (user_email, text, created_at) VALUES (?, ?, ?)').run(email, String(text).slice(0, 500), now()).lastInsertRowid);
 const forgetMemory = (email, id) => getDb().prepare('DELETE FROM memories WHERE id = ? AND user_email = ?').run(id, email).changes > 0;
@@ -125,4 +128,4 @@ function createRoutineChat(email, title) {
 const isTrusted = (email, tool) => !!getDb().prepare('SELECT 1 FROM trusted_tools WHERE user_email = ? AND tool = ?').get(email, tool);
 const trust = (email, tool) => getDb().prepare('INSERT OR IGNORE INTO trusted_tools (user_email, tool) VALUES (?, ?)').run(email, tool);
 
-module.exports = { photosOf, addCardFile, cardFiles, cardFileData, dropCardFiles, openCount, addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, memoriesOf, addMemory, forgetMemory, isTrusted, trust };
+module.exports = { photosOf, addCardFile, cardFiles, cardFileData, dropCardFiles, openCount, addUpload, openUploads, attachUploads, setCardArgs, recentChats, setUnread, createRoutineChat, createSetupChat, profileOf, listChats, chatOf, createChat, setTitle, setMode, setSummary, deleteChat, addMessage, activeMessages, visibleMessages, compactUpTo, addCard, cardById, cardsOf, pendingCount, finishCard, setSteps, stepsOf, setStepDone, setPinned, memoriesOf, addMemory, forgetMemory, isTrusted, trust };

@@ -71,6 +71,8 @@ app.use((req, res, next) => (worksWithoutUser(req.path) ? next() : requireUser(r
 // Before express.static, otherwise admin.html would be reachable without a role check.
 app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) => sendPage(res, ADMIN_HTML));
 
+require('./lib/bh-pdfjs-assets').mount(app); // pdf.js for the document viewer, from node_modules
+
 // index:false so that GET / goes through sendPage with cache busters.
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 

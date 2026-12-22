@@ -5,6 +5,11 @@ const assert = require('node:assert/strict');
 process.env.BH_LETTERXPRESS_USER = 'u'; process.env.BH_LETTERXPRESS_KEY = 'geheim';
 const lxp = require('../lib/lxp.js');
 const { TOOLS, TOOL_NAMES } = require('../tools/index.js');
+const win = require('../lib/window.js');
+// words as pdftotext -bbox writes them, given in mm: [text, left, top, height]
+const layout = (words) => win.setReader(async () => words.map(([t, x, y, h = 3.5]) => `<word xMin="${x * 72 / 25.4}" yMin="${y * 72 / 25.4}" xMax="${(x + 20) * 72 / 25.4}" yMax="${(y + h) * 72 / 25.4}">${t}</word>`).join('\n'));
+const GOOD = [['Absender', 25, 46, 2.7], ['Erika', 25, 68], ['Musterstr.', 25, 72.2], ['10115', 25, 76.4], ['Datum', 160, 60], ['Betreff', 25, 100]];
+layout(GOOD);
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n').toString('base64');
 const calls = [];
 const answer = (fn) => lxp.setTransport(async (method, path, body) => { calls.push({ method, path, body }); return fn(method, path, body); });
@@ -35,6 +40,24 @@ test('send_letter goes out live with the chosen options; wrong input is refused 
   await assert.rejects(TOOLS.send_letter.handler({ pdfBase64: PDF, registered: 'einwurf', international: true }), /nur innerhalb Deutschlands/);
   await assert.rejects(TOOLS.send_letter.handler({ pdfBase64: PDF, dispatchDate: '02.01.2030' }), /JJJJ-MM-TT/);
   assert.equal(calls.length, 1);
+});
+
+test('registered: the code zone of the window has to stay empty (Matti 22.12.2026), an ordinary letter is not measured', async () => {
+  const OLD = [['Absender', 25, 58.2, 2.7], ['Erika', 25, 63.1], ['10115', 25, 71.7]];
+  calls.length = 0;
+  answer((m) => ({ status: 200, json: { status: 200, data: m === 'POST' ? { id: 7, items: [{ address: 'Erika', pages: 1, amount: 1, vat: 0 }] } : {} } }));
+  layout(OLD);
+  assert.match(text(await TOOLS.check_letter.handler({ pdfBase64: PDF, registered: 'einwurf' })).problem, /Code für das Einschreiben.*„Absender Erika“/);
+  assert.equal(text(await TOOLS.check_letter.handler({ pdfBase64: PDF })).problem, undefined);
+  calls.length = 0;
+  await assert.rejects(TOOLS.send_letter.handler({ pdfBase64: PDF, registered: 'einwurf' }), /Nichts wurde gesendet/);
+  assert.equal(calls.length, 0);
+  layout([['Absender', 25, 46, 2.7]]); assert.match(await win.registeredProblem(''), /keine Anschrift/);
+  layout([['Erika', 25, 68], ['Berlin', 25, 88.5]]); assert.match(await win.registeredProblem(''), /ragt unten/);
+  layout(GOOD); assert.equal(await win.registeredProblem(''), '');
+  win.setReader(async () => { throw new Error('Seite 1 ließ sich nicht lesen'); });
+  await assert.rejects(TOOLS.send_letter.handler({ pdfBase64: PDF, registered: 'einwurf' }), /nicht lesen/);
+  layout(GOOD);
 });
 
 test('price, balance, jobs, cancel; errors name LetterXpress but never the key', async () => {

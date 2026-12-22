@@ -29,6 +29,7 @@ window.DispatchApi = (() => {
     caseState: (n) => req('GET', `${one(n)}/case`),
     caseSent: (n) => req('POST', `${one(n)}/case/sent`, {}),
     run: (id) => req('GET', `/api/run?id=${encodeURIComponent(id)}`),
+    assignments: () => req('GET', '/api/assignments'),
     credit: () => req('GET', '/api/credit'),
     tracking: () => req('POST', '/api/tracking', {}),
     fileUrl: (n, id) => `${BASE}${one(n)}/attachments/${id}/file`,
