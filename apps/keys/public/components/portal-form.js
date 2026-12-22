@@ -32,8 +32,10 @@ window.PortalForm = (() => {
       <div class="bh-field"><label class="bh-label" for="kf-note">Notiz</label>
         ${v.has_note ? '<button type="button" class="bh-btn bh-btn-sm keys-note-load" data-note-load>Gespeicherte Notiz anzeigen und bearbeiten</button>' : ''}
         <textarea class="bh-input keys-note" id="kf-note" maxlength="5000" ${NOFILL}${v.has_note ? ' placeholder="Gespeichert. Neuer Text ersetzt sie."' : ''}></textarea></div>
-      <label class="keys-switch"><input type="checkbox" id="kf-auto" role="switch"${v.auto ? ' checked' : ''}><span><strong>Darf automatisch genutzt werden</strong>
+      <label class="keys-switch"><input type="checkbox" id="kf-auto" role="switch"${v.auto ? ' checked' : ''}${v.bank ? ' disabled' : ''}><span><strong>Darf automatisch genutzt werden</strong>
         <small>Die Plattform darf sich mit diesem Zugang selbst anmelden.</small></span></label>
+      <label class="keys-switch"><input type="checkbox" id="kf-bank" role="switch"${v.bank ? ' checked' : ''}${v.bank_forced ? ' disabled' : ''}><span><strong>Bank (nur ansehen)</strong>
+        <small>Du bestätigst jede Anmeldung in deiner Banking-App. Nur ansehen, keine Aufträge.${v.bank_forced ? ' Für diese Adresse fest eingeschaltet.' : ''}</small></span></label>
       <p class="keys-error" data-form-error role="alert" hidden></p>
       <div class="keys-actions"><button type="button" class="bh-btn bh-btn-primary" data-save>Speichern</button>
         ${e ? '<button type="button" class="bh-btn bh-btn-danger" data-delete>Löschen</button>' : ''}</div>
@@ -68,13 +70,16 @@ window.PortalForm = (() => {
     if (load) load.addEventListener('click', async () => {
       try { note.value = (await KeysApi.reveal(entry.id, 'note', false)).value; noteLoaded = true; load.hidden = true; note.placeholder = ''; note.focus(); } catch (e) { Toast.error(e.message); }
     });
+    // A bank is not used automatically: each sign-in is released on its own.
+    const auto = $('#kf-auto'); const bank = $('#kf-bank');
+    bank.addEventListener('change', () => { auto.disabled = bank.checked; if (bank.checked) auto.checked = false; });
     const error = $('[data-form-error]');
     const save = $('[data-save]');
     async function submit() {
       const body = {
         name: $('#kf-name').value, url: $('#kf-url').value, username: $('#kf-username').value, password: $('#kf-password').value,
         origins: $('#kf-origins').value.split(/\s+/).filter(Boolean),
-        provider: $('#kf-provider').value, valid_from: $('#kf-from').value, valid_to: $('#kf-to').value, auto: $('#kf-auto').checked, units: units_(),
+        provider: $('#kf-provider').value, valid_from: $('#kf-from').value, valid_to: $('#kf-to').value, auto: auto.checked, bank: entry?.bank_forced ? undefined : bank.checked, units: units_(),
       };
       // An untouched, never loaded note stays as it is.
       if (noteLoaded || note.value || !entry) body.note = note.value;

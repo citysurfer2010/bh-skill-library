@@ -76,4 +76,20 @@ async function check(input) {
   return answer(verdict);
 }
 
-module.exports = { check, isPrivateIp, setExemption, setLookup };
+/**
+ * For the gate, which opens the connection itself: → the address to connect to, checked with this very look-up, or null.
+ * A name that answers differently a moment later cannot lead anywhere else.
+ */
+async function pin(input) {
+  const verdict = await check(input);
+  if (!verdict.ok) return null;
+  const u = new URL(verdict.url); const host = u.hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(host)) return host;
+  try {
+    const addresses = await lookup(host);
+    const allowed = testmode.loopback(u) || exemption(u) || addresses.every((a) => !isPrivateIp(a.address));
+    return addresses.length && allowed ? addresses[0].address : null;
+  } catch { return null; }
+}
+
+module.exports = { check, pin, isPrivateIp, setExemption, setLookup };

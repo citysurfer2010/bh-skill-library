@@ -47,6 +47,7 @@ async function clickForFile(h, ref, { max, userAgent, name }) {
 
 async function download(h, { ref, url }, userAgent) {
   if (!h.signedIn) throw new Fail('state', 'Herunterladen geht nur auf einem Portal nach browser_login.');
+  if (h.bank) throw new Fail('state', 'Bank (nur ansehen): hier wird nichts heruntergeladen.');
   if (!ref === !url) throw new Fail('input', 'Genau eines angeben: ref oder url.');
   const { allows } = h.signedIn; const max = MAX_BYTES();
   if (!allows(h.page.url())) throw new Fail('state', 'Die Seite ist nicht mehr auf dem angemeldeten Portal.');

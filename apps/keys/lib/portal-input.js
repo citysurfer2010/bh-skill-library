@@ -28,7 +28,7 @@ function date(v, name) {
 }
 
 /**
- * → { name, url, origin, username, provider, valid_from, valid_to, auto, password?, note?, units? }.
+ * → { name, url, origin, username, provider, valid_from, valid_to, auto, bank?, password?, note?, units? }.
  * password: undefined or '' keeps the stored one (required when creating). note: undefined keeps, '' removes.
  */
 function parse(body, { creating }) {
@@ -41,6 +41,8 @@ function parse(body, { creating }) {
     auto: b.auto === true ? 1 : 0,
   };
   if (out.valid_from && out.valid_to && out.valid_from > out.valid_to) throw fail('Zeitraum: „von“ liegt nach „bis“');
+  // Left out means unchanged: an older page must not switch the strict session off.
+  if (b.bank !== undefined) out.bank = b.bank === true ? 1 : 0;
   const password = str(b.password, 'Passwort', 500, { trim: false, required: creating });
   if (password) out.password = password;
   if (b.note !== undefined) out.note = str(b.note, 'Notiz', 5000, { trim: false });

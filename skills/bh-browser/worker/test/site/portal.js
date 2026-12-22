@@ -3,6 +3,7 @@
 const http = require('http');
 const spa = require('./spa');
 const docs = require('./docs');
+const bank = require('./bank');
 
 const USER = 'erika@beispiel.de';
 const SECRET = 'Geh3im!Muster &3a';
@@ -18,6 +19,7 @@ const HOME = (foreign) => page('Mein Portal', `<p>Guten Tag Erika Mustermann</p>
 <label><input type="checkbox" name="paper"> Papierversand</label><label for="q">Suche</label><input id="q" name="q"><a href="#" onclick="location.href='/step'">SEPA-Mandat</a>
 <button type="button" onclick="location.href='/step'">Einzugsermächtigung</button><div role="tab" onclick="document.title='Reiter'">Verträge</div><button type="button" onclick="document.title='Seite 2'">2</button>
 <button type="button" onclick="fetch('/api/change', {method: 'PUT', body: 'x'}).catch(()=>{}).then(()=>document.title='Versucht')">Verlauf anzeigen</button>
+<div aria-expanded="false" style="position:relative;width:300px;height:44px" onclick="document.title='Zeile offen'">Ordner Zeile<button type="button" style="position:absolute;inset:0" onclick="event.stopPropagation(); document.title='Knopf in der Zeile'">Löschen</button></div>
 <button type="button" onclick="fetch('/doc/post', {method: 'POST', body: 'jahr=2025'}).then(r=>r.blob())">Beleg herunterladen</button>
 <button type="button" onclick="fetch('/doc/endless', {method: 'POST', body: 'x'}).then(r=>r.blob())">Archiv herunterladen</button>
 <button type="button" onclick="fetch('/doc/data').then(r=>r.text()).then(()=>location.href='/doc/abrechnung.pdf')">Nachweis anzeigen</button>
@@ -50,6 +52,7 @@ function handler(state) {
       const good = () => { const p = new URLSearchParams(body); return p.get('username') === USER && p.get('password') === SECRET; };
       const enter = () => (good() ? go('/home', 303, { 'set-cookie': 'sid=ok; Path=/; HttpOnly' }) : html(page('Anmelden', `<p>Passwort oder E-Mail falsch.</p>${form(path)}`)));
       if (docs.handle({ req, res, path, html, page, pdf: PDF, png: PNG, foreign: state.foreign })) return undefined;
+      if (bank.handle({ req, res, path, body, state, good: (u, p) => u === USER && p === SECRET, html, page })) return undefined;
       if (spa.handle({ req, res, url, body, state, good: (u, p) => u === USER && p === SECRET, html, page, signedIn })) return undefined;
       if (path === '/doc/post' && req.method === 'POST') return file(PDF, 'application/pdf');
       if (path === '/doc/endless' && req.method === 'POST') {

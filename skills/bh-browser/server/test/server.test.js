@@ -39,3 +39,12 @@ test('over stdio: without key no tools, with key all of them, errors come back a
   assert.equal(by(3).result.isError, true); assert.match(by(3).result.content[0].text, /^Fehler:/);
   assert.equal(by(4).error.code, -32601);
 });
+
+test('login passes the approval switch and the question for a pending sign-in through', async () => {
+  const seen = []; client.setTransport(async (route, body) => { seen.push([route, body]); return { status: 200, json: { state: 'awaiting_approval' } }; });
+  await BY_NAME.login.handler({ sealed: 'x', await_approval: true });
+  await BY_NAME.login.handler({ pending: 'p' });
+  assert.deepEqual(seen, [['/login', { sealed: 'x', await_approval: true }], ['/login', { pending: 'p' }]]);
+  const { properties, required } = SCHEMAS.find((t) => t.name === 'login').inputSchema;
+  assert.deepEqual(Object.keys(properties), ['sealed', 'await_approval', 'pending']); assert.equal(required, undefined);
+});

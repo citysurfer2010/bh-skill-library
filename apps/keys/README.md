@@ -1,4 +1,4 @@
-# BH Keys (26.12.1)
+# BH Keys (26.12.3)
 
 Zugänge zu Portalen (Hausverwaltung, Messdienst): Adresse, Benutzername, Passwort, Notiz, Wohnungen, Verwalter, Zeitraum und
 der Schalter „Darf automatisch genutzt werden“. Jede Person sieht nur die eigenen Einträge. Port 3305, Pfad `/keys`.

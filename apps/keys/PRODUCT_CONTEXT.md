@@ -4,7 +4,7 @@
 > Das Wie steht in DEVELOPMENT.md, was fehlt in LIMITATIONS.md.
 
 ## 1. Produktvision
-Ein kleiner Passwort-Tresor für die Portale rund um die Wohnungen, damit die Plattform sich dort selbst anmelden und Unterlagen holen kann.
+Ein kleiner Passwort-Tresor für die Portale rund um die Wohnungen, damit die Plattform sich dort selbst anmelden und Unterlagen holen kann. Ein Eintrag kann eine Bank sein (nur ansehen).
 
 ## 2. Zielgruppe
 Die Familie. Jede Person nur für sich; Admins haben keine Sonderrechte.
@@ -35,3 +35,5 @@ Siehe `BUSINESS_LOGIC.md`.
 |-------|-----|-------|
 | 21.12.2026 | Eigener Container; ein gesendeter Versuch ohne Erfolg sperrt; weitere Adressen erst nach Klick | Ergebnis der Sicherheitsprüfung: Portalkonten und Passwörter schützen |
 | 21.12.2026 | Erste Version 26.12.1 | Zugänge hinterlegen, automatisch anmelden |
+| 22.12.2026 | 26.12.3: „Eine Anmeldung erlauben“ je Bank-Anmeldung, fester Bank-Schalter, Sperre nach zweimal nicht bestätigt | Sicherheitsprüfung: keine App meldet sich ohne den Besitzer bei einer Bank an |
+| 22.12.2026 | 26.12.2: Schalter „Bank (nur ansehen)“ | Daueraufträge lesen; jede Anmeldung bestätigt die Person in der Banking-App |

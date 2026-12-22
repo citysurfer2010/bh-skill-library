@@ -23,6 +23,9 @@ const call = (url, opts) => t.call(url, opts);
 const make = async (over) => (await call('/api/portals', { method: 'POST', as: me, body: entry({ auto: true, ...over }) })).json();
 const change = (id, over) => call(`/api/portals/${id}`, { method: 'PUT', as: me, body: entry({ auto: true, ...over }) });
 const login = (id, body = { purpose: 'Abrechnung holen' }) => call(`/api/external/portals/${id}/login`, { method: 'POST', headers: appHeaders(me), body });
+/** The owner's click "Eine Anmeldung erlauben" (bank entries need it for every sign-in). */
+const allow = (id, as = me) => call(`/api/portals/${id}/allow-login`, { method: 'POST', as, body: {} });
+const BANK_URL = 'https://konto.beispiel.de/login';
 const one = async (id) => (await call(`/api/portals/${id}`, { as: me })).json();
 /** Time passes: the last sent attempts are `minutes` ago. */
 const later = (minutes = 11) => require('../lib/db').getDb().prepare('UPDATE login_sent SET at = ?').run(new Date(Date.now() - minutes * 60_000).toISOString());
@@ -37,4 +40,4 @@ function open(sealed) {
   return JSON.parse(Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8'));
 }
 
-module.exports = { me, calls, printed, start, stop, answers, says, call, make, change, login, one, later, reset, lastLog, open, entry };
+module.exports = { me, calls, printed, start, stop, answers, says, call, make, change, login, allow, BANK_URL, one, later, reset, lastLog, open, entry };

@@ -4,7 +4,7 @@
  * Self-contained on purpose, it is serialized into the browser. Refs are data-zref attributes, kept while the
  * page stays the same.
  */
-function collect({ maxText, links: withLinks, hidden }) {
+function collect({ maxText, offset = 0, links: withLinks, hidden }) {
   const state = (window.__bhBrowser = window.__bhBrowser || { n: 0 });
   // The password is taken out before anything is shortened, so no half of it survives a cut.
   const hide = (s) => (hidden || []).reduce((t, n) => t.split(n).join('•••'), String(s || ''));
@@ -89,14 +89,14 @@ function collect({ maxText, links: withLinks, hidden }) {
   }
   const text = hide(document.body?.innerText).replace(/\n{3,}/g, '\n\n').trim();
   const captcha = !!document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], iframe[src*="captcha"], .g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey]');
-  return { title: hide(document.title), url: hide(location.href), text: text.slice(0, maxText), textLength: text.length, fields, buttons, ...(links ? { links } : {}), ...(linksTotal ? { linksTotal } : {}), signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
+  return { title: hide(document.title), url: hide(location.href), text: text.slice(offset, offset + maxText), textLength: text.length, fields, buttons, ...(links ? { links } : {}), ...(linksTotal ? { linksTotal } : {}), signals: { password: fields.some((f) => f.type === 'password'), captcha, codeField, codeLabels, text: text.slice(0, 1500) } };
 }
 
-/** Describes one element (by ref) for the checks before clicking and filling. */
+/** Describes one element (by ref) for the checks before clicking and filling: nothing is shortened here. */
 function describe(ref) {
   const el = document.querySelector(`[data-zref="${ref}"]`);
   if (!el) return null;
-  const clean = (s, n = 80) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const clickable = el.hasAttribute('data-zclick');
   // The same own words as in the list: without the controls and rows inside.
   const INNER = 'a[href], button, input, select, textarea, label, [role=button], [role=tab], [data-zclick]';
@@ -108,7 +108,19 @@ function describe(ref) {
   const pager = !!el.closest('nav, .pagination, [role=navigation]') || [...(item.parentElement?.children || [])].some((x) => x !== item && /^\d{1,4}$/.test((x.textContent || '').trim()));
   const visible = (x) => { const s = getComputedStyle(x); const r = x.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && (r.width > 0 || r.height > 0); };
   const formHasFields = !!el.form && [...el.form.elements].some((x) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(x.tagName) && !['hidden', 'submit', 'button', 'image', 'reset'].includes(x.type) && (visible(x) || [...(x.labels || [])].some(visible)));
-  return { formHasFields, pager, clickable, expandable: el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY', tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(words, 300), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href: el.tagName === 'A' ? el.href : '', role: el.getAttribute('role') || '' };
+  // Everything else that names the element: hidden text, picture and icon names, referenced labels. Of a clickable row
+  // without a role not what belongs to a control of its own inside it.
+  const said = [];
+  for (const x of [el, ...el.querySelectorAll('*')]) {
+    const control = x.closest(INNER);
+    if ((clickable && control !== el && el.contains(control)) || ['SCRIPT', 'STYLE'].includes(x.tagName)) continue;
+    said.push(...[...x.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent));
+    said.push(...['alt', 'title', 'aria-label', 'aria-description', 'value'].map((a) => x.getAttribute(a)));
+    for (const a of ['aria-labelledby', 'aria-describedby']) said.push(...(x.getAttribute(a) || '').split(/\s+/).map((id) => document.getElementById(id)?.textContent));
+  }
+  const link = el.closest('a[href], area[href]');
+  const href = link ? String(link.href.baseVal ?? link.href) : '';
+  return { extra: clean(said.filter(Boolean).join(' ')), formHasFields, pager, clickable, expandable: el.hasAttribute('aria-expanded') || el.tagName === 'SUMMARY', tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), text: clean(words), value: el.tagName === 'INPUT' ? el.value : '', title: clean(el.title), ariaLabel: clean(el.getAttribute('aria-label')), name: el.name || '', id: el.id || '', inForm: !!el.form, multiple: !!el.multiple, disabled: !!el.disabled, href, role: el.getAttribute('role') || '' };
 }
 
 /** The radio buttons that share the group of the given radio: ref, value and label each. */

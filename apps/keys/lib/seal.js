@@ -10,10 +10,11 @@ const vault = require('./vault');
 const AAD = 'bh-browser-login-v1';
 const ready = () => !!vault.keyFrom('BH_KEYS_BROWSER_KEY');
 
-function seal({ id, user, origin, origins = [], url, username, password }) {
+function seal({ id, user, origin, origins = [], url, username, password, bank = false }) {
   const key = vault.keyFrom('BH_KEYS_BROWSER_KEY');
   if (!key) throw vault.fail('no_browser_key', 'Das automatische Anmelden ist noch nicht eingerichtet.', 503);
-  const plain = { v: 1, id, user, origin, origins, url, username, password, iat: Math.floor(Date.now() / 1000), nonce: crypto.randomBytes(18).toString('base64url') };
+  // Version 2 = bank entry: a browser service without the strict session refuses it.
+  const plain = { v: bank ? 2 : 1, ...(bank ? { kind: 'bank' } : {}), id, user, origin, origins, url, username, password, iat: Math.floor(Date.now() / 1000), nonce: crypto.randomBytes(18).toString('base64url') };
   return vault.gcmSeal(key, JSON.stringify(plain), AAD);
 }
 

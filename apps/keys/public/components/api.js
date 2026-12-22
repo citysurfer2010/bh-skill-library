@@ -40,6 +40,7 @@ window.KeysApi = (() => {
     update: (ref, body) => req('PUT', `/api/portals/${id(ref)}`, body),
     remove: (ref) => req('DELETE', `/api/portals/${id(ref)}`),
     unlock: (ref) => req('POST', `/api/portals/${id(ref)}/unlock`, {}),
+    allowLogin: (ref) => req('POST', `/api/portals/${id(ref)}/allow-login`, {}),
     allowHost: (ref, host) => req('POST', `/api/portals/${id(ref)}/allow-host`, { host }),
     reveal: (ref, field, copy) => req('POST', `/api/portals/${id(ref)}/reveal`, { field, copy }),
   };

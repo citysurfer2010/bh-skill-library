@@ -6,6 +6,7 @@
 - Anmeldung, Captcha, SMS- oder TAN-Code erkennt der Dienst und macht nicht weiter. Passwörter gibt er nur über `browser_login` ein; `browser_fill` lehnt Passwortfelder weiter ab, gelesen werden sie nie.
 - Je Nutzer eigene Sitzung und eigene Aufträge; ein Nutzer sieht nie die eines anderen. Dienstkonten (`bh-apps`) zählen als ein Nutzer.
 - Höchstens 2 Browser-Kontexte zugleich (ein Chromium-Prozess), der Rest wartet in der Warteschlange. Leerlauf 15 Minuten, danach ist die Seite zu (Auftrag `expired`). Ergebnisse bleiben 7 Tage. Ein Neustart markiert laufende Aufträge als abgebrochen, wartende bleiben.
+- Keine Seite bekommt einen `SharedWorker` (dessen Anfragen liefen am Wächter vorbei).
 - Adressen: nur http/https, nie privates Netz (localhost, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, ::1, fc00::/7, fe80::/10), auch nicht nach Weiterleitung oder über einen Namen, der dorthin zeigt. Downloads im Browser selbst sind aus, Dateien gibt es nur über `browser_download`.
 
 ## Anmeldung in Portalen (`browser_login`)
@@ -17,7 +18,7 @@
 - `logged_in` gibt es nur mit Beleg: Anfrage mit dem Passwort beantwortet, Maske 1,5 Sekunden weg (ein gesperrtes Feld zählt als Maske) und ein Zeichen: neuer Abmelden-Knopf (ganzer Text „Abmelden“, „Ausloggen“, „Logout“, „Sign out“), neue Adresse oder neues Sitzungs-Cookie.
 - Fehlertexte zählen nur, wenn sie vor dem Klick nicht da waren.
 
-Antwort: `{state, reason?, sent, session?, blockedHost?}`. `sent`: Das Passwort kann beim Portal angekommen sein. `session`: nur bei `logged_in`. `blockedHost`: bei `origin_mismatch`, wenn bekannt; bei `unknown`, wenn ein fetch/XHR ohne Passwort an einen nicht erlaubten Host derselben Hauptdomain verworfen wurde (nur ein Hinweis, erlaubt wird nichts).
+Antwort: `{state, reason?, sent, session?, blockedHost?}` (Bank-Einträge zusätzlich siehe unten). `sent`: Das Passwort kann beim Portal angekommen sein. `session`: nur bei `logged_in`. `blockedHost`: bei `origin_mismatch`, wenn bekannt; bei `unknown`, wenn ein fetch/XHR ohne Passwort an einen nicht erlaubten Host derselben Hauptdomain verworfen wurde (nur ein Hinweis, erlaubt wird nichts).
 
 | state | reason |
 |---|---|
@@ -36,6 +37,29 @@ Antwort: `{state, reason?, sent, session?, blockedHost?}`. `sent`: Das Passwort 
 - `links`: bis 500, ein Symbol-Link entfällt, wenn ein beschrifteter auf dieselbe Adresse zeigt; `linksTotal` nennt die Gesamtzahl, wenn gekappt wurde. Adressen über 500 Zeichen fehlen (`ref` geht trotzdem).
 - Das Passwort steht in keiner Antwort, keinem Protokoll und keiner Datei; zeigt das Portal es an, wird es vor dem Kürzen geschwärzt und es gibt kein Bildschirmfoto. Protokolliert wird nur `login <id> <state> <reason>`.
 - **Pflicht des Aufrufers:** nach der Arbeit `browser_close {session}` aufrufen. Ohne das endet die Portalsitzung nach 3 Minuten Leerlauf (Formular-Sitzungen: 15 Minuten). Keine dauerhaften Cookies; eine neue Anmeldung ersetzt die Sitzung.
+
+## Bank (nur ansehen)
+
+Gilt nur für Aufträge, die BH Keys als Bank versiegelt (`v: 2, kind: "bank"`). Ein Dienst ohne diese Regeln lehnt Version 2 ab (`invalid_seal`), statt die lockere Portalsitzung zu öffnen.
+
+**Freigabe in der App** (`browser_login` mit `await_approval: true`):
+- Zweistufig, damit kein Aufruf länger dauert als bisher: Verlangt die Seite nach dem Absenden die Freigabe, kommt sofort `{state: "awaiting_approval", pending, waitSeconds: 180, sent: true}`. Der Dienst wartet auf der Seite; `browser_login {pending}` fragt den Stand ab. Das Endergebnis wird einmal ausgegeben (60 s lang), nur an denselben Nutzer.
+- Der Dienst wartet nur. Er bestätigt, klickt, wählt und tippt dabei nichts.
+- Nicht erteilt, abgelehnt oder zurück zur Maske: Zustand `approval_timeout`, Seite zu. Meldet die Seite dabei eine falsche PIN oder Kennung, ist das Ergebnis `failed` / `wrong_password`.
+- `blocked`: `captcha`, `code` (Feld für TAN oder Code, auch ein unbenanntes Eingabefeld auf der Freigabeseite), `qr`, `device_choice` (erst Gerät oder Verfahren wählen), `approval` (Freigabe nötig, aber ohne `await_approval`).
+- Während des Wartens ist die Sitzung nicht erreichbar, ein zweiter Login desselben Nutzers endet mit `busy`.
+
+**Sitzung** (`lib/bank.js`, strenger als die Portalsitzung, im Zweifel gesperrt):
+- Höchstens 10 Minuten (weiterhin 3 Minuten Leerlauf). Vor dem Verwerfen klickt der Dienst den sichtbaren Knopf „Abmelden“, höchstens 5 Sekunden lang (auch wenn der Dienst selbst beendet wird); danach ist die Seite in jedem Fall zu. `browser_close` antwortet bei Bank-Sitzungen mit `signedOut` (true nur, wenn die Seite danach kein Abmelden mehr anbietet und dabei nichts verworfen wurde).
+- Klicken nur, was als **ganze** Beschriftung auf der Liste steht: Daueraufträge, Umsätze, Finanzstatus, Übersicht, Details, Mehr anzeigen, Zurück, Schließen, Seitenzahlen und Pfeile, eine Kontozeile (Kontoart, IBAN, Saldo). Abmelden geht nur über `browser_close`, nie über einen Klick. Teilwörter reichen nicht, Aufklappbares mit anderem Text bleibt zu. Nie Felder, Checkboxen, Schalter oder etwas in einem Formular. Geklickt wird genau das Element, nicht was in seiner Mitte liegt.
+- Zusätzlich darf nichts am Element einen Tätigkeitsbegriff tragen, ungekürzt gelesen: Text (auch versteckter), `aria-label`, `title`, `name`, `id`, `value`, `img alt`, SVG-`title`, `aria-labelledby`/`describedby`, die Adresse (auch `javascript:`). Die Änderungswörter der Portalsitzung gelten ebenfalls. Umlaute in jeder Schreibweise, unsichtbare Zeichen zählen nicht, „TANStart“ sind zwei Wörter.
+- Gesperrte Begriffe: Überweisung, Transfer, Umbuchung, Übertrag, neu/anlegen/einrichten/erteilen/beauftragen, ändern/bearbeiten/verschieben/verlängern, löschen/entfernen/stornieren/beenden/stoppen/unterbrechen/aussetzen, zurückgeben/zurückbuchen, schließen (außer allein)/auflösen, TAN, Freigabe, bestätigen, Kontakt, Adresse, Profil, Einstellungen, Passwort, Limit, sperren, eröffnen, save, insert, accept, reject, close, mutation, terminate u. a.
+- Anfragen: `GET` nur zum Portal und ohne gesperrten Begriff in der Adresse (Skripte, Stile, Schriften und fremde Bilder ausgenommen). `POST` nur als Skriptaufruf, dessen letzter Pfadteil das Lesen benennt (`list`, `search`, `query`, `get`, `overview`, `details` u. a.), ohne gesperrten Begriff in der Adresse, mit leerem Inhalt oder lesbarem JSON/Formular (UTF-8), dessen Schlüssel und Werte harmlos sind. Schlüssel, die eine Zahlung benennen (`betrag`, `amount`, `empfaenger`, `recipient`, `payee`, `verwendungszweck`, `purpose`, `iban`, auch in Zusammensetzungen), sind im Inhalt und in der Adresse eines `POST` gesperrt; Filter wie Zeitraum und Seite bleiben erlaubt. GraphQL und Abfrage-Kennungen (`queryId`, `operationId`, `documentId`, `sha256Hash` u. a.) sind gesperrt. `PUT`, `PATCH`, `DELETE`, Formular-`POST`, Beacons und Methoden-Umschreibung sind gesperrt. Alles, was nach Abmelden aussieht (`logout`, `logoff`, `abmelden`, `signout`, `ausloggen`; `GET` und `POST`), geht nur, während der Dienst selbst abmeldet, und nur, wenn davor neutrale Pfadteile stehen (`auth`, `api`, `session`, `banking`, `login`): `/newsletter/abmelden` bleibt auch dann gesperrt. Ebenso nur dann: Aufrufe, die die Sitzung oder ihr Token beenden (`session`, `token`, `revoke`).
+- Eigenes Netz hat die angemeldete Bankseite nicht: Jede Bank-Anmeldung läuft in einem eigenen Chromium, dessen einziger Ausweg eine Schleuse im Dienst ist (`lib/gate.js`). Sie verbindet nur mit der Adresse, die sie selbst geprüft hat (nie privates Netz), https nur auf Port 443. Mit der Anmeldung geht sie zu. Erlaubte Aufrufe holt der Dienst selbst; was am Wächter vorbeigeht (vorausschauendes Laden durch Speculation Rules, `fetchLater`, Aufrufe beim Verlassen der Seite), endet dort.
+- Weiterleitungen bekommt der Browser nie: Eine Seite wird per Skript neu geladen (so läuft jeder Sprung durch den Wächter), alles andere verworfen.
+- Kein `browser_fill`, `browser_submit`, `browser_upload`, `browser_download`. `browser_read` nennt unter `blockedRequests` bis zu 10 verworfene Aufrufe (Methode und Pfad, Ziffern und Pfadteile über 20 Zeichen verdeckt).
+- `browser_read` liefert bei Bank-Sitzungen 15.000 Zeichen Text je Aufruf (sonst 3.000); `textLength` nennt die Gesamtlänge, `offset` liest weiter.
+- Bildschirmfotos und Seitentexte werden weder protokolliert noch gespeichert.
 
 ## Herunterladen (`browser_download`)
 

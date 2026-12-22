@@ -13,3 +13,8 @@
 | Später | Oberfläche | Kein Knopf „Anmeldung testen“; auf dem Handy liegen weitere Spalten rechts (waagerecht scrollen) |
 | Später | Kopfzeilen | CSP erlaubt Inline-Styles (`style-src 'unsafe-inline'`), Skripte nur per Hash |
 | Später | Passwörter | Die Zwischenablage wird nach dem Kopieren nicht geleert |
+| Wichtig | Bank | Die Freigabe gilt für den Eintrag, nicht für eine App: in den 10 Minuten kann jede App mit dem gemeinsamen Schlüssel die eine Anmeldung auslösen und bekommt die `session`. Danach schützt nur noch die Bestätigung am Handy |
+| Wichtig | Bank | Die Liste bekannter Bankadressen ist unvollständig, und gleiche Adresse heißt gleicher Origin: ein zweiter Eintrag für dasselbe Konto unter einer anderen, unbekannten Adresse ohne Schalter öffnet die normale Portalsitzung |
+| Später | Bank | Die Liste kann auch Nicht-Banken treffen (Wort „bank“ im Namen): dort ist der Schalter dann fest an |
+| Später | Bank | Offene Anmeldungen liegen nur im Speicher: Nach einem Neustart bleibt der Versuch „offen“ und das Passwort gesperrt. Endet die Anmeldung mit `blocked` (Gerätewahl, QR, Code) nach dem Absenden, ist ebenfalls „erneut erlauben“ nötig |
+| Wichtig | Bank | Alle Apps laufen unter derselben Web-Adresse (BH Keys unter `/keys/`): ein Skript auf der Seite einer anderen App kann im Browser des angemeldeten Besitzers die Oberflächen-Routen von BH Keys aufrufen, auch „Eine Anmeldung erlauben“ und „Anzeigen“. „Nur per Knopf in BH Keys“ ist gegenüber anderen Apps damit nicht gesichert; Abhilfe wäre eine eigene Web-Adresse für BH Keys |

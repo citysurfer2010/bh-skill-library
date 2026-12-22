@@ -3,6 +3,7 @@
  * Signs in to a portal with a sealed order of BH Keys. https only, and the password is typed only where page and form
  * target are one of the order's origins. At most one attempt; captcha and codes are never worked around. No message of
  * the browser leaves this file (Playwright errors quote typed values): every end is a state with a fixed reason.
+ * For a bank entry (order.kind) it may wait while the person confirms in the banking app (approval.js).
  */
 const guard = require('./guard');
 const testmode = require('./testmode');
@@ -10,7 +11,8 @@ const { findLogin } = require('./login-page');
 const { collect } = require('./page-model');
 const { detect } = require('./blockers');
 const { netGuard, allower, hostOf } = require('./signed-in');
-const { Stop, failed, look, stateOf, awaitPassword, awaitResult, CODE, MAINTENANCE } = require('./login-outcome');
+const { Stop, failed, look, stateOf, awaitPassword, awaitResult, checkAnswer, CODE, MAINTENANCE, STABLE_MS } = require('./login-outcome');
+const { approvalGate, awaitApproval } = require('./approval');
 
 const FIELD_WAIT_MS = () => Number(process.env.FIELD_WAIT_MS || 15_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,7 +66,7 @@ async function press(h, f, kind) {
   else await field(h, kind).press('Enter', { timeout: 3000 }).catch(() => {});
 }
 
-async function run(h, order) {
+async function run(h, order, onApproval) {
   let url; let origins;
   try { url = new URL(order.url); origins = [order.origin, ...(order.origins || [])].map((o) => new URL(o)); } catch { throw failed('invalid_url'); }
   if (![url, ...origins].every(secureUrl)) throw failed('not_https');
@@ -73,7 +75,7 @@ async function run(h, order) {
   if (url.username || url.password || !(await guard.check(url.href)).ok) throw failed('blocked_address');
   // Set before anything is typed: from here on no answer of this context shows the password.
   h.secrets = [order.password];
-  h.net = netGuard(allows, order.password, order.origin);
+  h.net = netGuard(allows, order.password, order.origin, { bank: order.kind === 'bank' });
   h.status = 200;
   h.page.on('response', (r) => { if (r.request().isNavigationRequest() && r.frame() === h.page.mainFrame()) h.status = r.status(); });
   await h.page.goto(url.href, { waitUntil: 'domcontentloaded' }).catch(() => { throw failed('unreachable'); });
@@ -101,16 +103,26 @@ async function run(h, order) {
   h.pressed = true;
   h.net.clicked = true;
   await press(h, f, 'pass');
-  await awaitResult(h, before, check);
+  const stay = () => onPortal(h, allows);
+  const gate = order.kind === 'bank' ? approvalGate(h, before, stay) : undefined;
+  if (await awaitResult(h, before, check, gate) === 'approval') {
+    if (!onApproval) throw new Stop('blocked', 'approval');
+    onApproval();
+    await awaitApproval(h, before, checkAnswer, stay, 2 * STABLE_MS());
+  }
   h.net.phase = 'signed';
+  h.gate?.shut(); // from here on a bank page has no network of its own
   return allows;
 }
 
-/** → { state: logged_in | blocked | failed, reason?, blockedHost?, allows? } */
-async function login(h, order) {
-  try { return { state: 'logged_in', allows: await run(h, order) }; } catch (e) {
+/**
+ * → { state: logged_in | blocked | failed | approval_timeout, reason?, blockedHost?, allows? }. onApproval is given only
+ * when the caller waits for the approval in the app; it is called once the page asks for it.
+ */
+async function login(h, order, onApproval) {
+  try { return { state: 'logged_in', allows: await run(h, order, onApproval) }; } catch (e) {
     if (!(e instanceof Stop)) return { state: 'failed', reason: h.net?.blockedHost ? 'origin_mismatch' : 'error', blockedHost: h.net?.blockedHost };
-    return { state: e.state, reason: e.reason, ...(e.blockedHost ? { blockedHost: e.blockedHost } : {}) };
+    return { state: e.state, ...(e.reason ? { reason: e.reason } : {}), ...(e.blockedHost ? { blockedHost: e.blockedHost } : {}) };
   }
 }
 

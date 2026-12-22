@@ -19,6 +19,7 @@ Ein Chromium im eigenen Container `bh-browser`, den jede App und jeder angemelde
 | `worker/lib/page-model.js` | Felder mit stabiler Referenz (`ref`), Knöpfe, Anzeichen für Anmeldung, Captcha, Code |
 | `worker/lib/login.js`, `login-outcome.js`, `login-page.js`, `seal.js`, `signed-routes.js` | Anmeldung mit versiegeltem Auftrag aus BH Keys |
 | `worker/lib/signed-in.js` | Schutz der angemeldeten Sitzung: Passwort nur zum Portal, Schwärzen, nur lesen |
+| `worker/lib/bank.js`, `approval.js` | „Bank (nur ansehen)“: Warten auf die Freigabe in der App, strenge Nur-Lesen-Sitzung |
 | `worker/lib/download.js`, `fetch-file.js`, `file-type.js` | PDF und Bilder aus dem angemeldeten Portal |
 | `worker/lib/testmode.js` | Test-Schalter `BH_BROWSER_TEST_LOOPBACK`, nur mit `NODE_ENV=test` |
 | `worker/lib/classify.js`, `blockers.js` | Was ein Knopf tut (navigate oder submit); „Hier musst du selbst ran“ |
@@ -32,13 +33,13 @@ Ein Chromium im eigenen Container `bh-browser`, den jede App und jeder angemelde
 | Werkzeug | Zweck |
 |---|---|
 | `browser_open(url)` | Seite öffnen und lesen: Titel, URL, Text (gekürzt), Felder, Knöpfe |
-| `browser_read()` | Aktuelle Seite neu lesen |
+| `browser_read(offset?)` | Aktuelle Seite neu lesen. Text höchstens 3.000 Zeichen (Bank-Sitzung 15.000); ist `textLength` größer, mit `offset` weiterlesen |
 | `browser_fill(fields)` | `[{ref|label, value}]`: Text, Auswahl, Häkchen, Radio, Datum (TT.MM.JJJJ); Ergebnis je Feld |
 | `browser_click(ref|text)` | „Weiter“ und Ähnliches; Knöpfe, die absenden, bestellen oder bezahlen, werden abgelehnt |
 | `browser_upload(ref, filename, base64)` | Datei in ein Dateifeld (intern: der Aufrufer holt die Datei selbst) |
 | `browser_screenshot(jobId?)` | PNG base64 (intern) |
 | `browser_submit(ref, jobId?, expectUrl?)` | Absenden (intern: nur nach ausdrücklicher Freigabe der Person) |
-| `browser_login(sealed)` | Portal-Anmeldung (intern: nur BH Keys): `{state, reason, sent, session, blockedHost}` |
+| `browser_login(sealed, await_approval?)`, `browser_login(pending)` | Portal-Anmeldung (intern: nur BH Keys): `{state, reason, sent, session, blockedHost}`; Bank: `awaiting_approval` mit `pending`, bis die Person in der Banking-App bestätigt |
 | `browser_close({session})` | Pflicht nach der Arbeit im Portal (sonst Ende nach 3 Minuten Leerlauf) |
 | `browser_download(session, ref\|url)` | PDF oder Bild bis 10 MB aus dem angemeldeten Portal (intern): `{filename, mimeType, size, base64}` |
 | `browser_close()` | Sitzung schließen; `open`, `read`, `click`, `screenshot`, `close` wirken mit `session` auf die Portalsitzung |

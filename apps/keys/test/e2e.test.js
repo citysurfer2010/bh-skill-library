@@ -67,7 +67,7 @@ test('Strecke: anlegen, sehen, anzeigen, ändern, andere App, löschen', async (
   assert.equal((await send(`/api/portals/${id}`, 'PUT', entry({ name: 'Neu', password: '', note: undefined }))).status, 200);
   assert.equal((await (await send(`/api/portals/${id}/reveal`, 'POST', { field: 'note' })).json()).value, entry().note);
   const other = await (await get('/api/external/portals', appHeaders(me))).json();
-  assert.deepEqual(Object.keys(other.items[0]).sort(), ['auto', 'host', 'id', 'name', 'provider', 'units']);
+  assert.deepEqual(Object.keys(other.items[0]).sort(), ['auto', 'bank', 'host', 'id', 'name', 'provider', 'units']);
   const off = await fetch(`${BASE}/api/external/portals/${id}/login`, { method: 'POST', headers: appHeaders(me, { 'content-type': 'application/json' }), body: JSON.stringify({ purpose: 'e2e' }) });
   assert.equal(off.status, 403);
   assert.equal((await send(`/api/portals/${id}`, 'DELETE')).status, 200);

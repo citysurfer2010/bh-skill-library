@@ -21,6 +21,8 @@
 .keys-secret-value { display: block; min-height: 40px; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-surface); font-family: ui-monospace, monospace; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .keys-banner { padding: 10px 24px; background: var(--bh-warn-bg); color: var(--bh-warn); font-size: 13px; }
 .keys-view .keys-banner { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--bh-radius-sm); overflow-wrap: anywhere; }
+.keys-release { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; }
+.keys-switch input:disabled { cursor: default; opacity: .6; }
 .keys-origins { min-height: 56px; resize: vertical; padding-top: 8px; padding-bottom: 8px; }
 .keys-row-auto { display: none; }
 .bhdt-footer button { white-space: nowrap; }

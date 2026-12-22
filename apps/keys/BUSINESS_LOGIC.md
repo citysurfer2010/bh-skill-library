@@ -14,12 +14,21 @@
 
 ## Automatisches Anmelden
 - `POST /api/external/portals/<id>/login {purpose}` mit App-Schlüssel und Nutzer. Geprüft: Besitzer, Schalter (Standard aus),
-  laufender Versuch, Sperre, Abstand. Antwort `{state: logged_in | blocked | failed, session?}`. `session` wird nur an die
+  laufender Versuch, Sperre, Abstand (Bank-Einträge: Freigabe statt Schalter). Antwort `{state: logged_in | blocked | failed, session?}` (Bank zusätzlich `awaiting_approval`, `approval_timeout`). `session` wird nur an die
   aufrufende App durchgereicht (nie gespeichert oder protokolliert, nie mit dem Passwort darin).
 - Die Zugangsdaten gehen versiegelt an das Gateway-Werkzeug `browser_login` (`sealed` = base64url(iv | tag | ciphertext),
   AAD `bh-browser-login-v1`, Schlüssel `BH_KEYS_BROWSER_KEY`, `iat` in Sekunden, `nonce` einmalig, `origins` = weitere Adressen).
   Antwort: `{state, reason, sent, session?, blockedHost?}`.
 - Captcha und Code werden nie umgangen (`blocked`).
+
+## Bank (nur ansehen)
+- Schalter am Eintrag, Standard aus; fehlt er in einer Änderung, bleibt er.
+- Fest eingeschaltet (im Formular nicht abwählbar), wenn eine Adresse des Eintrags zu einer bekannten Bank gehört (`lib/bank-hosts.js`, breit) oder der Besitzer für dieselbe Adresse (mit oder ohne `www.`) einen anderen Eintrag mit Schalter hat.
+- „Darf automatisch genutzt werden“ gibt es bei Bank-Einträgen nicht. Stattdessen erlaubt der Besitzer jede Anmeldung einzeln: Knopf „Eine Anmeldung erlauben“ (10 Minuten, genau einmal, im Protokoll `allow_login`). Nur über die Web-Oberfläche (`POST /api/portals/<id>/allow-login`), nie über `/api/external` und von keinem Werkzeug. Ohne Freigabe: `403 not_released`. Sie verfällt mit dem Versuch und bei jeder Änderung des Eintrags; ein abgelehnter Aufruf (Sperre, Abstand, `bank_busy`) verbraucht sie nicht.
+- Der Auftrag geht als Version 2 mit `kind: "bank"` und `await_approval` an den Browser (dort strenge Nur-Lesen-Sitzung, höchstens 10 Minuten).
+- Nur auf ausdrücklichen Aufruf mit Anlass (`purpose`, steht im Protokoll). Die App plant und wiederholt keine Anmeldung. Je Person höchstens eine Bank-Anmeldung zugleich (`bank_busy`).
+- Zweistufig: Verlangt die Bank die Freigabe, antwortet der Aufruf `{state: "awaiting_approval", attempt, waitSeconds}`; dieselbe App fragt `GET /api/external/portals/<id>/login/<attempt>` bis zum Ergebnis. Die aufrufende App soll der Person sagen, dass sie jetzt in der Banking-App bestätigen muss. Die `session` wird einmal ausgegeben und nie gespeichert. Die App fragt selbst beim Browser nach (alle 3 s) und schließt den Versuch auch ohne weitere Frage ab.
+- `approval_timeout`: keine Passwort-Sperre beim ersten Mal, der Mindestabstand von 10 Minuten gilt. Das zweite in Folge sperrt (`locked_approval`); eine Anmeldung oder „Geprüft, erneut erlauben“ beginnt neu zu zählen. Alle anderen Enden sperren wie unten.
 
 ## Sperren (schützt das Portalkonto)
 - Vor dem Aufruf steht „Versuch offen“ (Fingerabdruck Konto + Passwort, Protokollzeile) dauerhaft in der Datenbank. Gelöscht

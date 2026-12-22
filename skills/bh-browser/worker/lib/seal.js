@@ -23,6 +23,9 @@ function loadKey(env = process.env) {
   try { return parseKey(fs.readFileSync(env.LOGIN_KEY_FILE || '/run/bh-browser/login-key', 'utf8')); } catch { return null; }
 }
 
+/** Version 2 is a bank entry: a service that does not know the strict session refuses it instead of ignoring it. */
+const known = (o) => (o?.v === 1 && o.kind === undefined) || (o?.v === 2 && o.kind === 'bank');
+
 /** → { order } or { reason }. Never throws and never says anything about the content. */
 function unseal(sealed, { key, user, useNonce, now = Date.now() }) {
   if (!key) return { reason: 'not_configured' };
@@ -34,7 +37,7 @@ function unseal(sealed, { key, user, useNonce, now = Date.now() }) {
     order = JSON.parse(Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8'));
   } catch { return { reason: 'invalid_seal' }; }
   const extra = order?.origins === undefined || (Array.isArray(order.origins) && order.origins.length <= 10 && order.origins.every((o) => typeof o === 'string' && o));
-  if (order?.v !== 1 || !STRINGS.every((k) => typeof order[k] === 'string' && order[k]) || !Number.isFinite(order.iat) || !extra) return { reason: 'invalid_seal' };
+  if (!known(order) || !STRINGS.every((k) => typeof order[k] === 'string' && order[k]) || !Number.isFinite(order.iat) || !extra) return { reason: 'invalid_seal' };
   const issued = order.iat < 1e12 ? order.iat * 1000 : order.iat; // seconds or milliseconds
   if (now - issued > TTL_MS || issued - now > SKEW_MS) return { reason: 'expired' };
   if (order.user.toLowerCase() !== user) return { reason: 'wrong_user' };

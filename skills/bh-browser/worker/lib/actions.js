@@ -6,6 +6,7 @@ const { collect, describe, radios } = require('./page-model');
 const { classify } = require('./classify');
 const { detect } = require('./blockers');
 const signedIn = require('./signed-in');
+const bankRules = require('./bank');
 
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -18,10 +19,11 @@ async function settle(page) {
 }
 
 /** The page as the caller needs it: text, fields with refs, buttons with what they do, and a blocker if any. */
-async function snapshot(h, maxText = 3000) {
+const textLimit = (h) => (h.bank ? 15_000 : 3000);
+async function snapshot(h, maxText = textLimit(h), offset = 0) {
   let raw;
   for (let i = 0; i < 3 && !raw; i++) {
-    try { raw = await h.page.evaluate(collect, { maxText, links: !!h.signedIn, hidden: h.secrets ? h.secrets.flatMap(signedIn.forms) : [] }); } catch (e) { if (i === 2) throw new Fail('state', `Die Seite ließ sich nicht lesen: ${String(e.message).split('\n')[0]}`); await settle(h.page); }
+    try { raw = await h.page.evaluate(collect, { maxText, offset, links: !!h.signedIn, hidden: h.secrets ? h.secrets.flatMap(signedIn.forms) : [] }); } catch (e) { if (i === 2) throw new Fail('state', `Die Seite ließ sich nicht lesen: ${String(e.message).split('\n')[0]}`); await settle(h.page); }
   }
   const { signals, buttons, ...page } = raw;
   const blocker = detect(signals);
@@ -33,6 +35,7 @@ async function refuseIfBlocked(h) {
 }
 
 async function open(h, url) {
+  if (h.bank && bankRules.lockedAddress(url)) throw new Fail('input', 'Diese Adresse ist in der Bank-Sitzung (nur ansehen) gesperrt.');
   const ok = await guard.check(url);
   if (!ok.ok) throw new Fail('input', ok.error);
   // A failed earlier navigation may still be settling into an error page: start from a blank page, and once more
@@ -54,7 +57,11 @@ async function open(h, url) {
   return snapshot(h);
 }
 
-const read = (h) => snapshot(h);
+/** offset: where in the page text to go on reading (textLength says how long it is). */
+function read(h, { offset = 0 } = {}) {
+  if (!Number.isInteger(offset) || offset < 0) throw new Fail('input', 'offset: eine ganze Zahl ab 0.');
+  return snapshot(h, textLimit(h), offset);
+}
 
 async function screenshot(h) {
   await signedIn.refuseSecretScreen(h);
@@ -146,8 +153,10 @@ async function pressable(h, { ref, text }, allowSubmit) {
   }
   const d = await h.page.evaluate(describe, r);
   if (!d) throw new Fail('ref', 'Das Element gibt es auf dieser Seite nicht mehr. Seite neu lesen.');
-  if (h.signedIn && !signedIn.mayPress(d)) throw new Fail('submit', 'Im angemeldeten Portal nur Links und Knöpfe zum Ansehen und Weitergehen, dieser bleibt gesperrt.');
-  if (!allowSubmit && classify(d) === 'submit') throw new Fail('submit', `Der Knopf „${d.text || d.value || r}“ schickt etwas ab, bestellt oder bindet. Das geht nur mit browser_submit nach ausdrücklicher Freigabe des Nutzers.`);
+  // The words that change something in any portal are locked at a bank as well.
+  if (h.bank && (!bankRules.mayPress(d) || signedIn.changes(d))) throw new Fail('submit', 'Bank (nur ansehen): nur Ansehen, Aufklappen und Navigieren, dieser Knopf bleibt gesperrt.');
+  if (h.signedIn && !h.bank && !signedIn.mayPress(d)) throw new Fail('submit', 'Im angemeldeten Portal nur Links und Knöpfe zum Ansehen und Weitergehen, dieser bleibt gesperrt.');
+  if (!allowSubmit && classify(d) === 'submit') throw new Fail('submit', `Der Knopf „${[d.text, d.value].find((s) => s && s.length <= 200) || r}“ schickt etwas ab, bestellt oder bindet. Das geht nur mit browser_submit nach ausdrücklicher Freigabe des Nutzers.`);
   return r;
 }
 
@@ -155,7 +164,8 @@ async function pressable(h, { ref, text }, allowSubmit) {
 async function click(h, target) {
   await refuseIfBlocked(h);
   const r = await pressable(h, target || {}, false);
-  await press(h.page.locator(sel(r)));
+  // In a signed-in session exactly this element gets the click, never a control that lies in its middle.
+  if (h.signedIn) await h.page.locator(sel(r)).evaluate((el) => el.click()); else await press(h.page.locator(sel(r)));
   await settle(h.page);
   return snapshot(h);
 }

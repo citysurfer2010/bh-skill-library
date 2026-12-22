@@ -1,5 +1,5 @@
 'use strict';
-/** The one gateway tool this app calls: browser_login, on behalf of the entry's owner, with sealed content only. */
+/** The one gateway tool this app calls: browser_login, on behalf of the entry's owner: sealed content or the id of a pending login. */
 const fs = require('fs');
 
 const URL_MCP = process.env.BH_MCP_URL || 'http://mcp-gateway:18800/mcp';
@@ -30,6 +30,8 @@ async function realCall(user, name, args) {
 let impl = realCall;
 const setImpl = (fn) => { impl = fn || realCall; };
 /** → the tool's text answer; throws without details (nothing of the answer may reach a log). */
-const browserLogin = (email, sealed) => impl(gatewayUser(email), 'browser_login', { sealed });
+const browserLogin = (email, sealed, { awaitApproval = false } = {}) => impl(gatewayUser(email), 'browser_login', { sealed, ...(awaitApproval ? { await_approval: true } : {}) });
+/** How a login that waits for the approval in the banking app went. */
+const browserLoginStatus = (email, pending) => impl(gatewayUser(email), 'browser_login', { pending });
 
-module.exports = { browserLogin, gatewayUser, setImpl };
+module.exports = { browserLogin, browserLoginStatus, gatewayUser, setImpl };

@@ -10,6 +10,7 @@ const units = require('../lib/units');
 const vault = require('../lib/vault');
 const sealing = require('../lib/seal');
 const attempts = require('../lib/attempts');
+const releases = require('../lib/releases');
 const usage = require('../lib/usage-log');
 const { wrap } = require('../lib/reply');
 
@@ -68,6 +69,14 @@ function buildRouter() {
     const password = vault.decrypt(entry, 'password', entry.secret_password);
     attempts.unlock(portals.account(entry), vault.fingerprint('password', password));
     usage.add(entry, { actor: req.user.email, purpose: 'Geprüft, erneut erlauben', action: 'unlock', result: 'ok', code: 'ok' });
+    return portals.get(req.user.email, entry.id);
+  }));
+  // The owner's click only: there is no such route under /api/external.
+  r.post('/portals/:id/allow-login', wrap((req) => {
+    const entry = portals.row(req.user.email, req.params.id);
+    if (!portals.isBank(entry)) throw vault.fail('not_a_bank', 'Nur bei „Bank (nur ansehen)“ wird jede Anmeldung einzeln erlaubt.', 409);
+    releases.allow(entry.id);
+    usage.add(entry, { actor: req.user.email, purpose: 'Eine Anmeldung erlauben', action: 'allow_login', result: 'ok', code: 'ok' });
     return portals.get(req.user.email, entry.id);
   }));
   r.post('/portals/:id/allow-host', wrap((req) => {

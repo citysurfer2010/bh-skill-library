@@ -6,6 +6,7 @@
  */
 const { chromium } = require('playwright-core');
 const guard = require('./guard');
+const { createGate } = require('./gate');
 const { Fail } = require('./errors');
 
 const MAX_CONTEXTS = () => Number(process.env.MAX_CONTEXTS || 2);
@@ -15,9 +16,15 @@ const PORTAL_IDLE_MS = () => Number(process.env.PORTAL_IDLE_MS || 3 * 60_000);
 const idleFor = (key) => (key.startsWith('p:') ? PORTAL_IDLE_MS() : IDLE_MS());
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const ARGS = ['--disable-dev-shm-usage', '--disable-gpu', '--js-flags=--max-old-space-size=256'];
+// A SharedWorker runs outside the page, so its requests pass the request guard by: no page gets one.
+const noSharedWorker = () => { Object.defineProperty(window, 'SharedWorker', { value: undefined, writable: false, configurable: false }); };
+// How long a session may take to sign out before it is dropped anyway.
+const SIGN_OUT_MS = 5000;
 
-let launch = () => chromium.launch({ args: ARGS });
-const setLauncher = (fn) => { launch = fn || (() => chromium.launch({ args: ARGS })); };
+// The service ends on a signal itself (server.js): the browser has to stay up until bank sessions are signed out.
+const startChromium = (extra = []) => chromium.launch({ args: [...ARGS, ...extra], handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+let launch = startChromium;
+const setLauncher = (fn) => { launch = fn || startChromium; };
 let browserPromise = null;
 const handles = new Map();
 const waiters = [];
@@ -52,21 +59,51 @@ async function guardRoute(route, h) {
     if (!(await guard.check(next)).ok) return route.abort('blockedbyclient');
   }
   if (h.net && !h.net.allowStatus(req, status)) return route.abort('blockedbyclient');
+  if (h.net?.strict() && status >= 300 && status < 400 && location) return bounce(route, h, req, new URL(location, url).href, status);
   return route.fulfill({ response });
 }
 
+/**
+ * The browser follows a redirect without coming by here again from the second hop on. So a signed-in bank page never
+ * gets one: a page load is sent on by a script, whose request is checked like any other; everything else is dropped.
+ */
+function bounce(route, h, req, next, status) {
+  const repeats = req.method() !== 'GET' && req.method() !== 'HEAD' && (status === 307 || status === 308);
+  if (!req.isNavigationRequest() || repeats || !h.net.allowRedirect(next)) return route.abort('blockedbyclient');
+  const target = JSON.stringify(next).replace(/</g, '\\u003c');
+  return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<!doctype html><script>location.replace(${target})</script>` });
+}
+
 class Handle {
-  constructor(key, user) { this.key = key; this.user = user; this.page = null; this.context = null; this.chain = Promise.resolve(); this.timer = null; this.onClose = null; this.busy = 0; this.signedIn = null; this.secrets = null; this.net = null; this.capture = null; }
+  constructor(key, user) { this.key = key; this.user = user; this.page = null; this.context = null; this.chain = Promise.resolve(); this.timer = null; this.onClose = null; this.busy = 0; this.signedIn = null; this.secrets = null; this.net = null; this.capture = null; this.bank = false; this.expires = 0; this.lifetime = null; this.beforeClose = null; this.signedOut = false; this.browser = null; this.gate = null; }
   /** One action at a time on this context; touching it restarts the idle time. */
   run(fn) { this.touch(); this.busy += 1; const next = this.chain.then(fn, fn); this.chain = next.catch(() => {}); return next.finally(() => { this.busy -= 1; this.touch(); }); }
   /** Idle time counts only while nothing runs on this context. */
   touch() { clearTimeout(this.timer); this.timer = setTimeout(() => (this.busy ? this.touch() : close(this.key, 'idle')), idleFor(this.key)); this.timer.unref?.(); }
 }
 
-async function create(key, user) {
+/** A bank sign-in gets its own Chromium whose only way out is a gate that shuts once signed in (gate.js). */
+async function ownBrowser(h) {
+  h.gate = await createGate();
+  h.browser = await launch(h.gate.args);
+  return h.browser;
+}
+async function dropOwnBrowser(h) {
+  await h.browser?.close().catch(() => {});
+  h.gate?.stop();
+}
+
+async function create(key, user, { bank = false } = {}) {
   const h = new Handle(key, user);
-  const browser = await getBrowser();
+  h.bank = bank;
+  try { await open(h, bank ? await ownBrowser(h) : await getBrowser()); } catch (e) { await dropOwnBrowser(h); throw e; }
+  handles.set(key, h); h.touch();
+  return h;
+}
+
+async function open(h, browser) {
   h.context = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', userAgent: UA, viewport: { width: 1280, height: 900 }, acceptDownloads: false, serviceWorkers: 'block', permissions: [] });
+  await h.context.addInitScript(noSharedWorker);
   await h.context.route('**/*', (route) => guardRoute(route, h));
   await h.context.routeWebSocket('**/*', (ws) => ws.close());
   h.context.on('page', (p) => {
@@ -78,8 +115,6 @@ async function create(key, user) {
     if (old && old !== p) old.close().catch(() => {});
   });
   await h.context.newPage();
-  handles.set(key, h); h.touch();
-  return h;
 }
 
 function takeSlot(timeoutMs) {
@@ -98,11 +133,11 @@ function freeSlot() {
 }
 
 /** The context for this key: the open one, or a new one once a slot is free. Waits at most timeoutMs. */
-async function acquire(key, user, timeoutMs = 60_000) {
+async function acquire(key, user, timeoutMs = 60_000, kind = {}) {
   const have = handles.get(key);
   if (have) { have.touch(); return have; }
   await takeSlot(timeoutMs);
-  try { return await create(key, user); } catch (e) { freeSlot(); throw e; }
+  try { return await create(key, user, kind); } catch (e) { freeSlot(); throw e; }
 }
 /** Like acquire, but gives up at once when no slot is free (the job queue calls it again later). */
 async function tryAcquire(key, user) {
@@ -114,14 +149,28 @@ const existing = (key) => handles.get(key) || null;
 
 async function close(key, reason = 'closed') {
   const h = handles.get(key); if (!h) return false;
-  handles.delete(key); clearTimeout(h.timer);
+  handles.delete(key); clearTimeout(h.timer); clearTimeout(h.lifetime);
+  if (h.beforeClose) {
+    let timer;
+    const late = new Promise((r) => { timer = setTimeout(() => r(false), SIGN_OUT_MS); });
+    h.signedOut = await Promise.race([h.beforeClose().catch(() => false), late]);
+    clearTimeout(timer);
+  }
   await h.context?.close().catch(() => {});
+  await dropOwnBrowser(h);
   try { h.onClose?.(reason); } catch { /* the caller's problem */ }
   freeSlot();
   return true;
 }
 async function closeAll() { for (const k of [...handles.keys()]) await close(k, 'shutdown'); await closeBrowserIfIdle(); }
+/** Before the service stops: signs out of every open bank session, all at once and never longer than one sign-out. */
+async function closeBankSessions() {
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(r, SIGN_OUT_MS); });
+  await Promise.race([Promise.all([...handles.values()].filter((h) => h.bank).map((h) => close(h.key, 'shutdown'))), late]);
+  clearTimeout(timer);
+}
 const stats = () => ({ contexts: handles.size, max: MAX_CONTEXTS(), waiting: waiters.length, browser: !!browserPromise });
 const onFree = (fn) => freeListeners.push(fn);
 
-module.exports = { UA, acquire, tryAcquire, existing, close, closeAll, stats, onFree, setLauncher };
+module.exports = { UA, acquire, tryAcquire, existing, close, closeAll, closeBankSessions, stats, onFree, setLauncher };

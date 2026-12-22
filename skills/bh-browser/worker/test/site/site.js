@@ -30,6 +30,8 @@ function start(log = []) {
     if (url === '/order') return html(page('Warenkorb', '<button type="button" id="buy" onclick="location.href=\'/done\'">Jetzt kostenpflichtig bestellen</button><button type="button" id="cont" onclick="location.href=\'/step2\'">Weiter</button>'));
     if (url === '/read') return html(page('Nur Text', '<p>Öffnungszeiten: Montag bis Freitag.</p>'));
     if (url === '/bounce') { res.writeHead(302, { location: '/read' }); return res.end(); }
+    // A shared worker would send past the request guard.
+    if (url === '/shared') return html(page('Werker', "<script>try { new SharedWorker(URL.createObjectURL(new Blob([`fetch('${'http://' + location.host}/submit', { method: 'POST', body: 'werker' })`]))); } catch {}</script>".replace("${'http://' + location.host}", `http://${req.headers.host}`)));
     if (url === '/hop') { res.writeHead(302, { location: `http://127.0.0.1:39099/geheim` }); return res.end(); }
     if (url === '/download') { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=x.bin' }); return res.end('x'); }
     if (url === '/submit' && req.method === 'POST') {

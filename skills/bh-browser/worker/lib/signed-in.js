@@ -6,6 +6,7 @@
 const { Fail } = require('./errors');
 
 const { classify } = require('./classify');
+const bankRules = require('./bank');
 
 /** Origin for comparing: with https, "www.name" and "name" are the same place; otherwise the host must be identical. */
 const canon = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? `https://${x.host.replace(/^www\./, '')}` : x.origin; } catch { return ''; } };
@@ -37,13 +38,15 @@ const WRITES = new Set(['PUT', 'PATCH', 'DELETE']);
  * except plain scripts, styles and fonts without the password, and the password is sent at most once. It never goes
  * anywhere else, not even later. A 307/308 would repeat the body, so it is refused.
  */
-function netGuard(allows, password, portal = '') {
+function netGuard(allows, password, portal = '', { bank = false } = {}) {
   const needles = forms(password);
   const found = (s) => needles.some((n) => s.includes(n));
   const has = (req) => found(`${req.url()}\n${req.postDataBuffer()?.toString('utf8') || ''}\n${Object.values(req.headers()).flatMap((v) => [v, decodeBasic(v)]).join('\n')}`);
   function decide(req) {
     const secret = has(req);
-    if (net.phase === 'signed' && WRITES.has(req.method())) return false;
+    // While a bank session is signed out, its own rules decide about DELETE as well.
+    if (net.phase === 'signed' && WRITES.has(req.method()) && !(bank && net.signingOut)) return false;
+    if (net.phase === 'signed' && bank && !bankRules.mayRequest(req, allows, net)) { refuse(req); return false; }
     if (!allows(req.url()) && (net.phase === 'login' || secret)) {
       if (!secret && req.method() === 'GET' && STATIC.has(req.resourceType())) return true;
       // A dropped call of the portal's own domain explains a login that leads nowhere.
@@ -59,7 +62,20 @@ function netGuard(allows, password, portal = '') {
     if (net.phase === 'login' && net.sends > 1) { net.flags.again = true; return false; }
     return true;
   }
+  /** Which calls of the bank page were refused, so that a missing list can be explained. No query, digits and long parts hidden. */
+  const refuse = (req) => {
+    net.refusals += 1;
+    // A long part of a path may be a token or an id: it is left out altogether.
+    const path = new URL(req.url()).pathname.split('/').map((part) => (part.length > 20 ? '…' : part.replace(/\d/g, '#'))).join('/');
+    const line = `${req.method()} ${path.slice(0, 80)}`;
+    if (net.refused.length < 10 && !net.refused.includes(line)) net.refused.push(line);
+  };
   const net = {
+    refused: [], refusals: 0, signingOut: false,
+    /** Is this the signed-in page of a bank? */
+    strict: () => bank && net.phase === 'signed',
+    /** Where a redirect of that page may lead. */
+    allowRedirect: (next) => allows(next) && !bankRules.lockedAddress(next),
     phase: 'before', sends: 0, answer: undefined, flags: {}, blockedHost: '', siblingHost: '', clicked: false, posted: false,
     allow(req) {
       const ok = decide(req);

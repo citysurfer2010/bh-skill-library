@@ -38,7 +38,10 @@ test('wrong password: exactly one attempt, no page is left', opts, async () => {
     assert.equal(env.posts().filter((q) => q.url !== '/two').length, 1, p); clean();
   }
   env.reset();
-  assert.deepEqual(await env.login('/twice', { password: `${SECRET}-falsch` }), fail('double_send'));
+  // The page's second send races with the answer to the first: either end is right, one POST is what counts.
+  const raced = await env.login('/twice', { password: `${SECRET}-falsch` });
+  assert.ok(['double_send', 'wrong_password'].includes(raced.reason), JSON.stringify(raced));
+  assert.deepEqual(raced, fail(raced.reason));
   assert.equal(env.posts().length, 1, 'a second send by the page is dropped');
 });
 
@@ -170,6 +173,11 @@ test('a signed-in portal: look only, no field, no unknown button, no changing re
   await new Promise((r) => setTimeout(r, 500));
   assert.equal((await env.read()).title, 'Versucht');
   assert.equal(env.portal.state.requests.filter((q) => q.method === 'PUT').length, 0);
+});
+
+test('a signed-in portal: the row itself is pressed, not a button that lies in its middle', opts, async () => {
+  await env.login('/login');
+  assert.equal((await env.read('/click', { text: 'Ordner Zeile' })).title, 'Zeile offen');
 });
 
 test('a page that shows the password: redacted also across a cut, no screenshot', opts, async () => {

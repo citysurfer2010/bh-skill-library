@@ -55,9 +55,9 @@ function createApp({ token, dataDir, loginKey = loadKey() }) {
   };
   const routes = {
     'POST /open': (u, b) => looking(u, b, (h) => openIn(h, b.url), true),
-    'POST /login': (u, b) => signed.login(u, b.sealed),
+    'POST /login': (u, b) => signed.login(u, b),
     'POST /download': async (u, b) => on(signed.portal(u, b.session), (h) => download(h, b, pool.UA)),
-    'POST /read': async (u, b) => looking(u, b, (h) => actions.read(h)),
+    'POST /read': async (u, b) => looking(u, b, async (h) => ({ ...(await actions.read(h, b)), ...(h.bank && h.net.refused.length ? { blockedRequests: h.net.refused } : {}) })),
     'POST /screenshot': async (u, b) => (b.jobId ? jobs.status(u, b.jobId, true).screenshot || Promise.reject(new Fail('state', 'Noch kein Bildschirmfoto.')) : looking(u, b, (h) => actions.screenshot(h))),
     'POST /fill': async (u, b) => writing(u, b, (h) => actions.fill(h, b.fields)),
     'POST /upload': async (u, b) => writing(u, b, (h) => actions.upload(h, b)),
@@ -65,7 +65,10 @@ function createApp({ token, dataDir, loginKey = loadKey() }) {
     'POST /submit': async (u, b) => (b.jobId ? jobs.submit(u, b.jobId, b) : writing(u, b, (h) => actions.submit(h, b))),
     'POST /close': async (u, b) => {
       if (b.session === undefined) return { closed: await pool.close(sessionKey(u), 'closed') };
-      signed.portal(u, b.session); return { closed: await pool.close(signed.key(u), 'closed') };
+      const h = signed.portal(u, b.session);
+      const closed = await pool.close(signed.key(u), 'closed');
+      // A bank session tells whether the bank was signed out before the page was dropped.
+      return { closed, ...(h.bank ? { signedOut: h.signedOut } : {}) };
     },
     'POST /job/start': (u, b) => jobs.start(u, b),
     'POST /job/status': async (u, b) => jobs.status(u, b.jobId, b.screenshot !== false),

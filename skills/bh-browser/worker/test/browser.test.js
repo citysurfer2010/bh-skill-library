@@ -194,4 +194,12 @@ test('idle: a job left alone is closed after the idle time and marked expired', 
   await wait(() => !pool.stats().browser, 8000);
 });
 
+test('no page gets a shared worker: nothing it would send arrives', opts, async () => {
+  const before = env.s.log.length;
+  assert.equal((await env.call('/open', { url: env.s.url('/shared') })).title, 'Werker');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(env.s.log.length, before);
+  await env.call('/close');
+});
+
 test('teardown', opts, async () => { env.app.server.close(); env.s.server.close(); await pool.closeAll(); guard.setExemption(); });

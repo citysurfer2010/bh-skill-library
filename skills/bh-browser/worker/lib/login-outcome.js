@@ -71,12 +71,16 @@ async function awaitPassword(h, before, check) {
 }
 
 /** After the password was sent: returns when signed in, else throws. check() refuses captcha, code and other hosts. */
-async function awaitResult(h, before, check) {
+async function awaitResult(h, before, check, gate) {
   const end = Date.now() + WAIT_MS();
+  // A bank page may show the request for the approval a moment after the mask: success has to hold longer there.
+  const stable = gate ? 2 * STABLE_MS() : STABLE_MS();
   let gone = null; let address = '';
   for (;;) {
     await sleep(250);
-    checkAnswer(h); await check();
+    checkAnswer(h);
+    if (gate && await gate()) return 'approval';
+    await check();
     const now = await stateOf(h); const fresh = freshText(before, now);
     const pending = h.net.sends > 0 && h.net.answer === undefined;
     if (!pending && now.ready) {
@@ -85,12 +89,12 @@ async function awaitResult(h, before, check) {
         if (WRONG.test(fresh)) throw failed('wrong_password');
       } else {
         if (gone === null || now.url !== address) { gone = Date.now(); address = now.url; }
-        if (Date.now() - gone >= STABLE_MS()) {
+        if (Date.now() - gone >= stable) {
           if (!newLogout(before, now)) {
             checkText(fresh);
             if (WRONG.test(fresh)) throw failed('unknown');
           }
-          if (positive(before, now)) return;
+          if (positive(before, now)) return 'signed';
         }
       }
     }
@@ -98,4 +102,4 @@ async function awaitResult(h, before, check) {
   }
 }
 
-module.exports = { Stop, failed, look, stateOf, awaitPassword, awaitResult, CODE, MAINTENANCE };
+module.exports = { Stop, failed, look, stateOf, awaitPassword, awaitResult, checkAnswer, CODE, MAINTENANCE, LOCKED, WRONG, STABLE_MS };
