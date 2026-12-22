@@ -2,6 +2,8 @@
 /** Reading runs at once, anything else needs a confirmation card. Unknown tools count as writing. */
 const WRITE = /(^|_)(create|update|delete|remove|send|set|add|move|trash|share|merge|close|play|power|write|upload|copy|append|clear|modify|draft|reply|forward|new|save|start|stop|run|execute|insert|rename|mark|label|batch|replace|respond|accept|decline|connect|disconnect|login|reset|revoke|publish|post|volume|key|remote|mood|radio|press|open|home|show|style|duplicate|mirror|refresh|answer|layout|keep|highlights|cancel)(_|$)/;
 const READ = /(^|_)(list|get|search|read|find|status|info|upcoming|rooms|board|departures|stops|alerts|calendars|events|folders|day|days|radar|describe|export|query|fetch|preview|usage|shares|today|lookup|download|extract|metadata|health|state|requests|manifest|tabs|range|cells|text|me|profile|thread|attachment|on_this_day|contacts_search|balance|price|jobs|job)(_|$)/;
+// Reading tools whose name has no reading verb.
+const ALSO_READ = new Set(['cases_types']);
 
 // Google writes listEvents, others list_events: both become list_events.
 const words = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
@@ -9,7 +11,7 @@ const words = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLo
 const FILES = /(^|_)(save|dest|destination|target|out|output|local|file|dir)_?(path|dir|file|folder)$|_dir$|^dir$/;
 const touchesFiles = (args) => Object.entries(args && typeof args === 'object' ? args : {}).some(([k, v]) => v && FILES.test(words(k)));
 // Reading a draft is reading, although "draft" alone means writing one.
-const isSafe = (name, args) => !WRITE.test(words(name).replace(/_get_draft$/, '_get')) && READ.test(words(name)) && !/_to_(dir|file|folder)$/.test(words(name)) && !touchesFiles(args);
+const isSafe = (name, args) => !WRITE.test(words(name).replace(/_get_draft$/, '_get')) && (ALSO_READ.has(String(name)) || READ.test(words(name))) && !/_to_(dir|file|folder)$/.test(words(name)) && !touchesFiles(args);
 
 /**
  * Work inside the person's own Drive runs without a card: creating, editing, renaming, uploading, copying and moving
@@ -20,6 +22,9 @@ const OWN = /^google_(drive|docs|sheets|slides)_/;
 const OUTWARD = /(^|_)(delete|trash|remove|share|unshare|permission|permissions|access|transfer|publish|send|mail|email|invite|empty)(_|$)/;
 // A sharing request hides in arguments too (for example an address to share with).
 const SHARE_ARGS = /^(email|emails|email_address|share_with|role|permission|permissions|anyone|transfer_ownership)$/;
-const isOwnWork = (name, args) => OWN.test(String(name)) && !OUTWARD.test(words(name)) && !Object.keys(args && typeof args === 'object' ? args : {}).some((k) => SHARE_ARGS.test(words(k)));
+// Adding to the own board (BH Vorgänge) is internal work too: nothing leaves the house, every step is in the history.
+// Changing, linking and deleting stay on a card. Work for the development agent always does (tool-run.js, forAgent).
+const BOARD = new Set(['cases_create', 'cases_createSub', 'cases_comment']);
+const isOwnWork = (name, args) => BOARD.has(String(name)) && args?.assignee_kind !== 'agent' || OWN.test(String(name)) && !OUTWARD.test(words(name)) && !Object.keys(args && typeof args === 'object' ? args : {}).some((k) => SHARE_ARGS.test(words(k)));
 
-module.exports = { isSafe, isOwnWork, words };
+module.exports = { isSafe, isOwnWork, words, BOARD };

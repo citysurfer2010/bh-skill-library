@@ -230,3 +230,15 @@ test('Ordnerlauf: Datei im Eingang mit Schlüssel-Präfix und Platzhalter ist ei
   const r = await json('/api/watch/run', { method: 'POST' }); assert.equal(r.filed, 1);
   const d = await doc(ph.number); assert.equal(d.status, 'filed'); assert.equal(d.channel, 'mail'); assert.equal(d.finance_sent, 1); assert.equal(d.drive_id, 'k4file'); assert.equal(seen.finance.length, 0);
 });
+
+test('other apps look documents and buildings up: only admins, only with the app key', async () => {
+  const get = async (url, headers) => { const r = await fetch(`${fx.t.base}/api/external/documents${url}`, { headers }); return { http: r.status, ...(await r.json()) }; };
+  const head = { 'x-act-as-secret': SECRET, 'x-act-as-email': ME, 'x-act-as-role': 'admin' };
+  const found = await get('?q=', head);
+  assert.equal(found.total, found.items.length);
+  assert.ok(Array.isArray((await get('/buildings', head)).items));
+  for (const url of ['?q=x', '/buildings']) {
+    assert.equal((await get(url, {})).http, 401);
+    assert.equal((await get(url, { ...head, 'x-act-as-role': 'user' })).http, 403);
+  }
+});

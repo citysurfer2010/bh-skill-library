@@ -12,8 +12,8 @@ before(async () => { await fx.setup(); await json('/api/watch', { method: 'PUT',
 after(fx.teardown);
 for (const k of ['f1', 'f2', 'f3']) delete drive[k];
 
-// pdf-lib needs many seconds for this small file (nested dictionaries that never close)
-const HANGING = Buffer.from('%PDF-1.4\n' + '<<'.repeat(300_000));
+// pdf-lib needs about ten seconds for these 6 MB (nested dictionaries that never close), far beyond both limits, also on a fast machine
+const HANGING = Buffer.from('%PDF-1.4\n' + '<<'.repeat(3_000_000));
 
 test('the worker ends at its limit while the main thread goes on; a file pdf-lib just refuses counts as 0 pages', async () => {
   pdfWork.limits.ms = 1000;

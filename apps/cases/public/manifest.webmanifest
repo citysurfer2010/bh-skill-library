@@ -1,0 +1,17 @@
+{
+  "name": "BH Vorgänge",
+  "short_name": "Vorgänge",
+  "description": "BH Vorgänge",
+  "lang": "de",
+  "start_url": "/cases/",
+  "scope": "/cases/",
+  "display": "standalone",
+  "background_color": "#1d4ed8",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "/cases/favicon.svg?v=3", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "/cases/branding/icon-192.png?v=3", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/cases/branding/icon-512.png?v=3", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/cases/branding/icon-maskable-512.png?v=3", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

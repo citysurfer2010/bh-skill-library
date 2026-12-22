@@ -1,0 +1,75 @@
+/* BH Vorgänge: board, cards, "Meine" and filters. Colors only from tokens.css. */
+.cs-muted { color: var(--bh-muted); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+.cs-empty { color: var(--bh-muted); padding: 24px 8px; text-align: center; }
+.cs-phone { display: none; }
+.cs-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); min-width: 0; gap: 12px; padding: 16px 24px; align-items: start; overflow: auto; }
+.cs-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; align-content: start; min-height: 160px; padding: 8px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-bg-subtle); }
+.cs-col.is-over { border-color: var(--bh-primary); background: var(--bh-primary-soft); }
+.cs-col h2, .cs-mine h2 { margin: 0; padding: 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bh-muted); }
+.cs-tabs { display: none; }
+.cs-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; overflow-wrap: anywhere; padding: 10px 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-sm); }
+.cs-card-type { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--bh-muted); font-size: 12px; }
+.cs-card-type svg { flex-shrink: 0; }
+.cs-card-state { margin-left: auto; text-align: right; }
+.cs-card-title { color: var(--bh-text); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.cs-card-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-filters [data-filter] { width: 148px; }
+/* the sidebar switches the views on the desktop; the chips are for the phone */
+@media (min-width: 721px) { #page-host[data-view] .bhlp-chips { display: none; } }
+.cs-card-foot:empty { display: none; }
+.cs-card-status { display: none; margin-top: 4px; }
+.cs-due, .cs-flag { display: inline-block; padding: 1px 8px; border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); color: var(--bh-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cs-due.is-overdue { background: var(--bh-danger-bg); color: var(--bh-danger); }
+.cs-due.is-soon { background: var(--bh-warn-bg); color: var(--bh-warn); }
+.cs-mine { display: grid; gap: 20px; padding: 16px 24px; overflow: auto; }
+.cs-mine section { display: grid; gap: 8px; }
+.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.cs-filterbar, .cs-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cs-filters [aria-pressed="true"] { background: var(--bh-primary-soft); border-color: var(--bh-primary); color: var(--bh-primary); }
+.cs-filter-toggle { display: none; }
+.cs-linkbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--bh-primary); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* the status select of the card already names the status */
+@media (pointer: coarse), (max-width: 900px) { .cs-card-status { display: block; } .cs-card-state { display: none; } }
+/* filters may wrap: keep a distance to the lines above and below */
+#page-host[data-view] .bhlp-toolbar { padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 900px) {
+  .cs-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--bh-border); }
+  .cs-tabs button { min-height: 48px; padding: 4px 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--bh-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .cs-tabs button[aria-selected="true"] { border-bottom-color: var(--bh-primary); color: var(--bh-primary); }
+  .cs-board { display: block; padding: 12px; }
+  .cs-col { display: none; padding: 0; border: 0; background: none; }
+  .cs-col.is-active { display: grid; }
+  .cs-col h2 { display: none; }
+}
+@media (max-width: 720px) {
+  .cs-mine { padding: 12px; }
+  .cs-grid { grid-template-columns: minmax(0, 1fr); }
+  .cs-phone { display: block; }
+  .cs-filter-toggle { display: inline-flex; }
+  .cs-filters { display: none; }
+  .cs-filterbar.is-open { flex-basis: 100%; padding-bottom: 8px; }
+  .cs-filterbar.is-open .cs-filters { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .cs-filters [data-filter] { width: auto; }
+  #page-host:is([data-view="list"], [data-view="settings"]) .bhdt col { width: 0 !important; }
+  #page-host:is([data-view="list"], [data-view="settings"]) .bhdt col:first-child { width: 100% !important; }
+  #page-host:is([data-view="list"], [data-view="settings"]) .bhdt { table-layout: fixed; }
+  /* open filters take the whole line */
+  #page-host .bhlp-toolbar { flex-wrap: wrap; }
+  #page-host .bhlp-toolbar-right:has(.cs-filterbar.is-open) { flex: 1 0 100%; }
+  .cs-filterbar.is-open .cs-filters :is([data-filter], .bhs, .bhs__btn) { width: 100% !important; max-width: none !important; }
+  #page-host .bhdt-sizes { display: none; }
+  #page-host:is([data-view="list"], [data-view="settings"]) :is(th, td):nth-child(n+2), #page-host .bhdt-resize { display: none; }
+  #page-host th:first-child, #page-host td:first-child { padding-left: 12px; }
+  #page-host td { white-space: normal; }
+}
+/* Touch: every control at least 44 px, fields 16 px so iOS does not zoom. */
+@media (pointer: coarse), (max-width: 720px) {
+  #page-host .bh-btn, #page-host .bhlp-btn, #page-host .bhs__btn, #page-host .bhlp-chip, #page-host .bhlp-search input, #page-host .cs-linkbtn,
+  .bh-sd-panel .bh-btn, .bh-sd-panel .bhs__btn, .bh-sd-panel .bh-input, .bh-modal .bh-btn, .bh-modal .bhs__btn, .bh-modal .bh-input { min-height: 44px; }
+  .bh-sd-panel .bh-sd-icon, .bh-sd-panel .bh-sd-back { min-width: 44px; min-height: 44px; }
+  #page-host .bhlp-chip { display: inline-flex; align-items: center; }
+  #page-host .bhdt-footer button { height: 44px; min-width: 44px; white-space: nowrap; }
+  .cs-card-title { display: flex; align-items: center; min-height: 44px; }
+  .bh-sd-panel .bh-input, .bh-modal .bh-input, #page-host .bhlp-search input { font-size: 16px; }
+}

@@ -1,0 +1,110 @@
+'use strict';
+/**
+ * BH Vorgänge
+ *   /            board on the desktop, "Meine" on the phone
+ *   /board       columns by phase · /list table with all filters · /mine what I have to do
+ *   /c/<V000001> the case in the side panel over the view (?from=board|list|mine)
+ *   /settings    case types
+ * Loading standard: frame and page head at once, placeholders only when the data takes longer than 100 ms.
+ */
+(async () => {
+  const esc = AppShell.esc;
+  const BASE = '/cases';
+  const host = document.getElementById('page-host');
+  const phone = () => window.matchMedia('(max-width: 720px)').matches;
+  const VIEWS = { mine: 'Meine', board: 'Board', list: 'Liste' };
+  let me = null; let meta = null; let page = null; let shown = ''; let items = []; let ticket = 0;
+
+  const path = () => location.pathname.slice(BASE.length) || '/';
+  const openNumber = () => /^\/c\/(V\d{6,})\/?$/i.exec(path())?.[1]?.toUpperCase() || null;
+  function sidebar(active) {
+    ModuleSidebar.show({ title: 'Vorgänge', active, storageKey: 'cases-sidebar-collapsed', items: [
+      ...Object.entries(VIEWS).map(([id, label]) => ({ id, label, href: `${BASE}/${id}`, icon: id === 'board' ? 'chart' : 'list' })),
+      { id: 'settings', label: 'Einstellungen', href: `${BASE}/settings`, icon: 'settings' },
+    ] });
+  }
+
+  const columns = () => [
+    { key: 'title', label: 'Vorgang', width: 270, render: (c) => `<strong>${esc(c.title)}</strong><div class="cs-muted">${esc([c.number, c.type_label, c.private && 'Privat', CaseUI.progress(c)].filter(Boolean).join(' · '))}</div><div class="cs-muted cs-phone">${esc([c.status_label, c.assignee].join(' · '))} ${CaseUI.dueBadge(c)}</div>`, sortValue: (c) => c.title },
+    { key: 'status_label', label: 'Status', width: 180 },
+    { key: 'units', label: 'Wohnung', width: 180, render: (c) => esc(c.units.map((u) => u.label).join(', ')), sortValue: (c) => c.units[0]?.label || '' },
+    { key: 'assignee', label: 'Wer ist dran', width: 180 },
+    { key: 'due_on', label: 'Frist', width: 220, render: (c) => CaseUI.dueBadge(c), sortValue: (c) => c.due_on || '9999' },
+  ];
+
+  function build(view) {
+    shown = view; host.dataset.view = view;
+    page = BHListPage.render(host, {
+      title: VIEWS[view], countLabel: ['Vorgang', 'Vorgänge'],
+      search: { placeholder: 'Titel, Nummer, Wohnung …', value: CaseFilters.read().q || '', onInput: (q) => { CaseFilters.write({ ...CaseFilters.read(), q }); load(view).catch(fail); } },
+      topActions: [{ label: 'Neuer Vorgang', primary: true, onClick: () => CaseNew.open({ meta, me, onDone: (c) => go(`${BASE}/c/${c.number}?from=${view}`) }) }],
+      chips: Object.entries(VIEWS).map(([key, label]) => ({ key, label, href: `${BASE}/${key}` })), chipActive: view,
+      toolbarRight: '<div class="cs-filterbar"></div>',
+      table: view === 'list' ? { storageKey: 'cases-list', rowId: (c) => c.number, rowHref: (c) => `${BASE}/c/${c.number}?from=list`, emptyMessage: 'Keine Vorgänge für diese Auswahl.', columns: columns() } : undefined,
+    });
+    CaseFilters.mount(page.root.querySelector('.cs-filterbar'), { meta, view, onChange: () => load(view).catch(fail) });
+  }
+
+  async function onMove(c, patch) {
+    try {
+      const type = meta.types.find((t) => t.key === c.type);
+      const body = patch.phase ? await CaseActions.phasePatch(type, patch.phase, meta.phases[patch.phase]) : patch;
+      if (body && await CaseActions.update(c, body)) Toast.show('Gespeichert', 'success');
+    } catch (e) { Toast.show(e.message, 'error'); }
+    await load(shown);
+  }
+
+  async function load(view) {
+    const mine = ++ticket;
+    const filter = { ...CaseFilters.read(), ...(view === 'mine' ? { who: 'me', phase: 'open,in_progress,waiting' } : view === 'board' ? { phase: 'open,in_progress,waiting,done' } : {}) };
+    const data = await CaseUI.slow(() => { if (page.table) page.table.setLoading(true); else page.contentEl.innerHTML = AppShell.skeleton('cards'); }, CasesApi.list(filter));
+    if (mine !== ticket || shown !== view) return;
+    items = data.items;
+    if (view === 'list') page.table.setRows(items);
+    else { page.setCount(items.length); (view === 'board' ? CaseBoard : CaseMine).render(page.contentEl, items, meta, { onMove }); }
+  }
+
+  async function detail(number, view) {
+    const c = await CasesApi.get(number);
+    if (openNumber() !== number) return; // the person has moved on meanwhile
+    const i = items.findIndex((x) => x.number === c.number);
+    const stay = (x) => () => go(`${BASE}/c/${x.number}?from=${view}`);
+    const options = { title: esc(c.title), storageKey: 'cases-detail', body: '', position: i >= 0 ? `${i + 1} von ${items.length}` : '',
+      prev: i > 0 ? stay(items[i - 1]) : null, next: i >= 0 && i < items.length - 1 ? stay(items[i + 1]) : null, onClose: () => { if (path().startsWith('/c/')) go(`${BASE}/${view}`); } };
+    if (BHSideDrawer.isOpen()) BHSideDrawer.update(options); else BHSideDrawer.open(options);
+    AppShell.crumbs([['BH Vorgänge', `${BASE}/`], [VIEWS[view], `${BASE}/${view}`], [c.number]]);
+    CasePanel.bind(document.querySelector('.bh-sd-body'), c, { meta, me,
+      // a late answer of another case must not rename the one open now
+      onChange: (next) => { const head = document.getElementById('bh-sd-title'); if (head && openNumber() === next.number) head.textContent = next.title; CasesApi.meta().then((m) => { meta = m; return load(view); }).catch(fail); },
+      onGone: () => { Toast.show('Gelöscht', 'success'); go(`${BASE}/${view}`); } });
+  }
+
+  async function route() {
+    const p = path().replace(/\/$/, '') || '/';
+    const number = openNumber();
+    const from = new URLSearchParams(location.search).get('from');
+    const start = phone() ? 'mine' : 'board';
+    const view = number ? (VIEWS[from] ? from : start) : p === '/' ? start : p.slice(1);
+    sidebar(view);
+    if (!meta) [me, meta] = await CaseUI.slow(() => AppShell.loading(host, VIEWS[view] || 'Einstellungen'), Promise.all([CasesApi.me(), CasesApi.meta()]));
+    Navbar.render('home', me);
+    if (view === 'settings') {
+      shown = view; host.dataset.view = view; BHSideDrawer.close({ silent: true });
+      AppShell.crumbs([['BH Vorgänge', `${BASE}/`], ['Einstellungen']]);
+      CaseSettings.render(host, meta, async () => { meta = await CasesApi.meta(); await route(); });
+      return;
+    }
+    if (shown !== view || !host.contains(page?.root)) build(view);
+    if (number) { if (!items.length) await load(view); await detail(number, view); return; }
+    AppShell.crumbs([['BH Vorgänge', `${BASE}/`], [VIEWS[view]]]);
+    BHSideDrawer.close({ silent: true });
+    await load(view);
+  }
+
+  const fail = (e) => Toast.show(e.message || 'Fehler beim Laden', 'error');
+  const go = (href) => { history.pushState(null, '', href); route().catch(fail); };
+  AppShell.links(`${BASE}/`, go);
+  window.addEventListener('popstate', () => route().catch(fail));
+  Navbar.render('home', null);
+  route().catch(fail);
+})();

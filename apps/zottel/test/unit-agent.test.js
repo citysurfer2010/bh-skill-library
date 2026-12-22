@@ -226,4 +226,48 @@ test('own Drive work runs without a card, deleting, sharing and mail keep it (20
   for (const n of ['google_docs_createLetter', 'google_docs_replaceText', 'google_docs_appendText', 'google_drive_upload_file', 'google_drive_rename_file', 'google_drive_update_file_content', 'google_drive_create_folder', 'google_drive_move_file', 'google_sheets_updateRange', 'google_sheets_createTable']) assert.equal(isOwnWork(n, {}), true, n);
   for (const n of ['google_drive_delete_file', 'google_drive_trash_file', 'google_drive_share', 'google_gmail_send', 'google_calendar_createEvent', 'familycal_create', 'letterxpress_send_letter', 'google_drive_remove_permission']) assert.equal(isOwnWork(n, {}), false, n);
   assert.equal(isOwnWork('google_drive_copy', { fileId: 'x', emailAddress: 'a@beispiel.de' }), false);
+  // BH Vorgänge: reading runs, adding to the board runs without a card, changing and removing keep the card
+  const { isSafe } = require('../lib/tool-policy');
+  for (const n of ['cases_list', 'cases_get', 'cases_types', 'cases_search_targets']) assert.equal(isSafe(n, {}), true, n);
+  for (const n of ['cases_create', 'cases_createSub', 'cases_comment']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, { assignee_kind: 'me' }), true, n); }
+  assert.equal(isOwnWork('cases_create', { assignee_kind: 'agent' }), false);
+  for (const n of ['cases_update', 'cases_document', 'cases_link', 'cases_unlink', 'cases_delete']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
+});
+
+test('BH Vorgänge: which calls need a card, by what was read before (22.12.2026)', async () => {
+  const names = ['cases_types', 'cases_list', 'cases_get', 'cases_create', 'cases_createSub', 'cases_comment', 'cases_update', 'google_gmail_search', 'google_drive_rename_file'];
+  const cardsAfter = async (...steps) => {
+    const chat = store.createChat(ME);
+    gateway.setRpc(async (email, method, params) => {
+      if (method === 'tools/list') return { tools: names.map((name) => ({ name, description: name, inputSchema: {} })) };
+      // V000002 is work of the development agent
+      return { content: [{ type: 'text', text: JSON.stringify({ assignee_kind: params.arguments.number === 'V000002' ? 'agent' : 'me' }) }] };
+    });
+    script(...steps.map(([name, args], i) => ({ calls: [call(String(i), 'use_tool', Array.isArray(name) ? { calls: name.map((n) => ({ name: n })) } : { name, arguments: args || {} })] })), { content: 'ok' });
+    await agent.sendMessage(chat, ME, 'los');
+    return store.cardsOf(chat.id).map((c) => c.tool);
+  };
+  const create = ['cases_create', { title: 'x', type: 'other', assignee_kind: 'me' }];
+  const sub = ['cases_createSub', { number: 'V000001', title: 'x' }];
+  const comment = ['cases_comment', { number: 'V000001', text: 'x' }];
+  const list = ['cases_list']; const get = ['cases_get', { number: 'V000001' }]; const mail = ['google_gmail_search', { query: 'x' }];
+  const rename = ['google_drive_rename_file', { fileId: 'x', name: 'y' }];
+  assert.deepEqual(await cardsAfter(['cases_types'], create), []);
+  assert.deepEqual(await cardsAfter(list, create), []);
+  assert.deepEqual(await cardsAfter([['cases_types', 'cases_list']], create), []);
+  assert.deepEqual(await cardsAfter(create, sub, comment), []);
+  assert.deepEqual(await cardsAfter(get, create), []);
+  assert.deepEqual(await cardsAfter(list, rename), ['google_drive_rename_file']);
+  assert.deepEqual(await cardsAfter(create, rename), []);
+  assert.deepEqual(await cardsAfter(mail, create), ['cases_create']);
+  assert.deepEqual(await cardsAfter(mail, comment), ['cases_comment']);
+  assert.deepEqual(await cardsAfter(['cases_create', { title: 'x', type: 'tech', assignee_kind: 'agent' }]), ['cases_create']);
+  assert.deepEqual(await cardsAfter(['cases_createSub', { number: 'V000002', title: 'x' }]), ['cases_createSub']);
+  assert.deepEqual(await cardsAfter(['cases_comment', { number: 'V000002', text: 'x' }]), ['cases_comment']);
+  for (const n of ['cases_create', 'cases_createSub', 'cases_update']) store.trust(ME, n);
+  assert.deepEqual(await cardsAfter(['cases_create', { title: 'x', type: 'tech', assignee_kind: 'agent' }]), ['cases_create']);
+  assert.deepEqual(await cardsAfter(['cases_update', { number: 'V000002', version: 1, next_step: 'x' }]), ['cases_update']);
+  assert.deepEqual(await cardsAfter(['cases_update', { number: 'V000001', version: 1, next_step: 'x' }]), []);
+  assert.deepEqual(await cardsAfter(list, ['cases_update', { number: 'V000001', version: 1, next_step: 'x' }]), ['cases_update']);
+  assert.deepEqual(await cardsAfter(list, create), []);
 });

@@ -37,6 +37,7 @@
 - Vor jeder Mail-Karte vergleicht ein zweiter Durchgang (`lib/draft-check.js`) den Text mit dem Gesagten und Gefundenen. Nicht belegte Stellen gehen einmal zurück, danach steht ein Hinweis auf der Karte. Fällt die Prüfung aus, erscheint die Karte ohne Hinweis.
 - Auch eine dauerhaft erlaubte Mail-Aktion zeigt eine Karte, wenn etwas nicht belegt ist.
 - Ein Lese-Werkzeug mit Speicherpfad gilt als Änderung und braucht eine Karte.
+- BH Vorgänge: Lesen läuft direkt. Vorgang und Untervorgang anlegen und kommentieren läuft ohne Karte (interne Arbeit, steht im Verlauf), auch nachdem Vorgänge gelesen wurden. Mit Karte: nach echtem Fremdtext (Mail, Web, Dokumente) und immer bei Arbeit für den Entwicklungs-Agenten, auch wenn sie vom Hauptvorgang geerbt ist. Weil Vorgänge Text aus Mails enthalten können, zeigen nach ihrem Lesen alle anderen Änderungen eine Karte (auch eigene Drive-Arbeit und „immer erlaubte“ Werkzeuge). Ändern, verknüpfen, Unterlagen abhaken und löschen zeigen ohnehin eine Karte. Eine eigene Morgenmeldung zu Fristen gibt es noch nicht.
 
 ## Warten und Schreiben
 

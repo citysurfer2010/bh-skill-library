@@ -28,7 +28,9 @@ ENV=/srv/bh-platform/.env; val() { sed -n "s/^$1=//p" "$ENV" | tail -1; }
   printf 'BH_BROWSER_URL=http://bh-browser:3810\nBH_BROWSER_TOKEN=%s\n' "$(val BH_BROWSER_TOKEN)" >>"$D/nas.env"
   # Finance tools for Zottel: read-only key with scope "finance" (apps/finance, created once by the admin), app reached inside bh-apps-net.
   # Inside bh-apps-net the app is reached on its own port and without the /finance prefix (that one belongs to the edge).
-  printf 'BH_FINANCE_URL=http://bh-apps:%s\nBH_FINANCE_KEY=%s\n' "$(jq -r .port /srv/bh-apps/finance/app.json 2>/dev/null)" "$(val BH_FINANCE_KEY)" >>"$D/nas.env")
+  printf 'BH_FINANCE_URL=http://bh-apps:%s\nBH_FINANCE_KEY=%s\n' "$(jq -r .port /srv/bh-apps/finance/app.json 2>/dev/null)" "$(val BH_FINANCE_KEY)" >>"$D/nas.env"
+  # BH Vorgänge tools (skills/bh-cases); they use BH_ACT_AS_SECRET from above.
+  printf 'BH_CASES_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/cases/app.json 2>/dev/null)" >>"$D/nas.env")
 docker build -q -t mcp-gateway:current /opt/bh-skill-library/services/bh-mcp-gateway
 docker network inspect mcp-gateway-net >/dev/null 2>&1 || docker network create mcp-gateway-net >/dev/null
 docker rm -f mcp-gateway >/dev/null 2>&1 || true

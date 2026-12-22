@@ -1,0 +1,33 @@
+/* BH Vorgänge: content of the side panel and of the dialogs. */
+.cs-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cs-box { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
+.cs-box h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bh-muted); }
+.cs-box p { margin: 0; }
+.cs-form, .cs-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.cs-stack:empty { display: none; }
+/* fields of the panel: one column, "half" ones side by side */
+.cs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cs-fields > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.cs-fields > .cs-half { grid-column: auto; }
+.cs-add[hidden], .cs-picker-q[hidden] { display: none; }
+textarea.cs-area { height: auto; min-height: 80px; padding: 8px 12px; line-height: 1.5; resize: vertical; }
+.cs-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; }
+.cs-check[hidden], .bh-modal .bh-field[hidden] { display: none; }
+.cs-check input, .cs-tick input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--bh-primary); }
+.cs-tick { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; flex-shrink: 0; }
+.cs-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cs-row { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--bh-border-light); }
+.cs-row-text { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cs-row-text a.is-closed { color: var(--bh-muted); text-decoration: line-through; }
+.cs-result { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); }
+.cs-suggest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); }
+.cs-add { display: flex; gap: 8px; }
+.cs-add .bh-input { flex: 1; min-width: 0; }
+.cs-history { max-height: 360px; overflow-y: auto; }
+.cs-event { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--bh-border-light); font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; }
+.cs-event.is-comment { padding: 8px 10px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); }
+.cs-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cs-more summary { display: flex; align-items: center; min-height: 44px; color: var(--bh-primary); font-weight: 600; cursor: pointer; }
+.cs-more[open] { display: grid; gap: 10px; }
+.bh-modal { overflow-y: auto; }
+@media (max-width: 420px) { .cs-fields > .cs-half { grid-column: 1 / -1; } }

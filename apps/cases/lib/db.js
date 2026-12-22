@@ -1,0 +1,86 @@
+'use strict';
+/** SQLite via node:sqlite (no native build step). Migrations run idempotently at startup. */
+const fs = require('fs');
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
+const { DB_PATH } = require('./config');
+
+let db = null;
+
+function migrate(conn) {
+  conn.exec(`
+    -- Vorgangsarten: Zusatzfelder, Status (je genau eine Phase) und Vorlage für Schritte sind Daten.
+    CREATE TABLE IF NOT EXISTS case_types (
+      key TEXT PRIMARY KEY, label TEXT NOT NULL, icon TEXT NOT NULL DEFAULT 'folder', sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+      topic_label TEXT NOT NULL DEFAULT '', fields TEXT NOT NULL DEFAULT '[]', statuses TEXT NOT NULL DEFAULT '[]', checklist TEXT NOT NULL DEFAULT '[]',
+      -- rules as data (lib/rules.js): type of new sub cases, title when none is given, required documents, automatic due date
+      child_type TEXT NOT NULL DEFAULT '', title_template TEXT NOT NULL DEFAULT '', documents TEXT NOT NULL DEFAULT '[]',
+      documents_status TEXT NOT NULL DEFAULT '', due_rule TEXT NOT NULL DEFAULT 'null'
+    );
+    CREATE TABLE IF NOT EXISTS cases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT UNIQUE, type TEXT NOT NULL REFERENCES case_types(key),
+      title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL,
+      phase TEXT NOT NULL CHECK (phase IN ('open', 'in_progress', 'waiting', 'done', 'cancelled')),
+      priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+      assignee_kind TEXT NOT NULL CHECK (assignee_kind IN ('me', 'agent', 'zottel', 'person', 'external')),
+      assignee_ref TEXT NOT NULL DEFAULT '', assignee_label TEXT NOT NULL DEFAULT '', waiting_for TEXT NOT NULL DEFAULT '',
+      due_on TEXT, remind_on TEXT, next_step TEXT NOT NULL DEFAULT '', parent_id INTEGER REFERENCES cases(id),
+      topic TEXT NOT NULL DEFAULT '', fields TEXT NOT NULL DEFAULT '{}', private INTEGER NOT NULL DEFAULT 0,
+      external_key TEXT, created_by TEXT NOT NULL, updated_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      closed_at TEXT, close_reason TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS idx_cases_parent ON cases(parent_id);
+    CREATE INDEX IF NOT EXISTS idx_cases_phase ON cases(phase, due_on);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cases_external ON cases(created_by, external_key) WHERE external_key IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS case_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, ref TEXT NOT NULL CHECK (ref <> ''), label TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, UNIQUE (case_id, kind, ref)
+    );
+    CREATE INDEX IF NOT EXISTS idx_case_links_ref ON case_links(kind, ref);
+    -- Unterlagen eines Vorgangs: abgehakt oder mit einem Dokument belegt.
+    CREATE TABLE IF NOT EXISTS case_checks (
+      case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, item TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+      kind TEXT NOT NULL DEFAULT '', ref TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', PRIMARY KEY (case_id, item)
+    );
+    -- Verlauf und Kommentare: nur anhängen. Gelöscht wird nur mit dem (leeren) Vorgang selbst.
+    CREATE TABLE IF NOT EXISTS case_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+      at TEXT NOT NULL, actor TEXT NOT NULL, via TEXT NOT NULL DEFAULT 'web', kind TEXT NOT NULL,
+      field TEXT NOT NULL DEFAULT '', old_value TEXT NOT NULL DEFAULT '', new_value TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_case_events_case ON case_events(case_id, id);
+    CREATE TRIGGER IF NOT EXISTS case_events_immutable BEFORE UPDATE ON case_events BEGIN SELECT RAISE(ABORT, 'Der Verlauf ist unveränderlich'); END;
+    -- Gelöschte private Vorgänge: der Verlauf anderer nennt sie weiterhin niemandem außer der anlegenden Person.
+    CREATE TABLE IF NOT EXISTS deleted_private (number TEXT PRIMARY KEY, created_by TEXT NOT NULL);
+    -- Wer die App schon benutzt hat: Auswahl „wer ist dran“ und Zuordnung der Werkzeug-Aufrufe (lib/people.js).
+    CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, seen_at TEXT NOT NULL);
+  `);
+  require('./type-seed').seed(conn);
+}
+
+function getDb() {
+  if (db) return db;
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  migrate(db);
+  return db;
+}
+
+function closeDb() {
+  if (db) db.close();
+  db = null;
+}
+
+/** All or nothing; nested calls join the outer transaction. */
+let depth = 0;
+function tx(fn) {
+  const conn = getDb();
+  if (depth) return fn();
+  conn.exec('BEGIN IMMEDIATE'); depth += 1;
+  try { const out = fn(); conn.exec('COMMIT'); return out; } catch (e) { conn.exec('ROLLBACK'); throw e; } finally { depth -= 1; }
+}
+
+const nowIso = () => new Date().toISOString();
+
+module.exports = { getDb, closeDb, tx, nowIso, DB_PATH };

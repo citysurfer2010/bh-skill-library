@@ -1,13 +1,15 @@
 'use strict';
 /**
  * /api/external/documents: another app of the platform hands over a file for a user (POST, Zottel: Gmail attachments and whole mails) and asks what
- * became of a mail (GET /mail/<messageId>, lib/mail-status.js). Auth: the act-as
+ * became of a mail (GET /mail/<messageId>, lib/mail-status.js), or looks one up to link it (GET /?q=, GET /buildings; admins, only what they may see).
+ * Auth: the act-as
  * secret (lib/app-caller.js), nothing else; the Bearer keys of routes/external.js do not open this route. The work is in lib/mail-intake.js.
  */
 const express = require('express');
 const { callerOf } = require('../lib/app-caller');
 const mailIntake = require('../lib/mail-intake');
 const mailStatus = require('../lib/mail-status');
+const documents = require('../lib/documents');
 
 function buildRouter() {
   const r = express.Router();
@@ -16,6 +18,12 @@ function buildRouter() {
     return next();
   });
   r.get('/mail/:messageId', (req, res) => res.json(mailStatus.ofMail(req.appUser.email, req.params.messageId)));
+  const admin = (req, res, next) => (req.appUser.role === 'admin' ? next() : res.status(403).json({ error: 'Nur für Admins' }));
+  r.get('/', admin, (req, res) => {
+    const all = documents.list({ q: String(req.query.q || '') }, req.appUser).items;
+    res.json({ total: all.length, items: all.slice(0, 50).map((d) => ({ number: d.number, title: d.title, sender_name: d.sender_name, doc_date: d.doc_date })) });
+  });
+  r.get('/buildings', admin, (req, res) => res.json({ items: documents.properties(req.appUser).filter((p) => p.kind === 'building').map((p) => ({ ref: p.ref, label: p.label })) }));
   r.use(express.json({ limit: '30mb' }));
   r.post('/', async (req, res) => {
     try { const out = await mailIntake.ingest(req.appUser, req.body || {}); res.status(out.duplicate ? 200 : 201).json(out); }

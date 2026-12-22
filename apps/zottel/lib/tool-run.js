@@ -2,7 +2,7 @@
 /** Runs the tool calls of one round. Reading runs in parallel, everything else one after the other. */
 const store = require('./store');
 const gateway = require('./gateway');
-const { isSafe, isOwnWork } = require('./tool-policy');
+const { isSafe, isOwnWork, BOARD } = require('./tool-policy');
 const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
 const draftCheck = require('./draft-check');
@@ -13,6 +13,7 @@ const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
 const driveNames = require('./drive-names');
 const { chatProblem } = require('./mail-labels');
+const { CASE_TEXT, wasRead, readForeign, forAgent } = require('./card-rules');
 const { LOCAL_TOOLS } = require('./agent-tools');
 
 const RESULT_LIMIT = 16 * 1024;
@@ -43,12 +44,6 @@ function knownPage(chat, name, args) {
   return urls.every((url) => /^https?:\/\//.test(url) && heard.some((w) => w === url || w.replace(/[.,;:!?]+$/, '') === url));
 }
 
-// Text others wrote: after reading it in this task, a trusted action still shows its card (as in Buddy, 06.12.2026).
-const FOREIGN = /^(google_gmail|google_drive|google_docs|google_sheets|web|browser|icloud_mail|nas|files)_/;
-function readForeign(chat) {
-  const list = store.activeMessages(chat.id); const since = list.findLastIndex((m) => m.role === 'user');
-  return list.slice(since + 1).some((m) => m.role === 'tool' && (FOREIGN.test(m.tool_name || '') || /^## (google_gmail|google_drive|google_docs|google_sheets|web|browser|icloud_mail|nas|files)_/m.test(m.content)));
-}
 // A slow source does not hold up the answer; the call still runs to its end.
 const readWait = () => Number(process.env.ZOTTEL_READ_WAIT_MS || 25_000);
 
@@ -152,13 +147,15 @@ async function runCall(chat, email, call) {
   const safe = isSafe(name, toolArgs);
   if (!safe && chat.mode === 'look') return { content: LOOK_ONLY, name };
   if (safe) return { content: await runPlatformTool(chat, email, name, toolArgs), name };
-  if (isOwnWork(name, toolArgs)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  const agent = await forAgent(email, name, toolArgs);
+  const caseText = !BOARD.has(name) && wasRead(chat, CASE_TEXT);
+  if (isOwnWork(name, toolArgs) && !agent && !caseText && !(BOARD.has(name) && readForeign(chat))) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   if (mailCard.lacksReply(name, toolArgs) && !store.activeMessages(chat.id).some((m) => m.content === mailCard.REPLY_MISSING)) return { content: mailCard.REPLY_MISSING, name };
   toolArgs = await driveNames.apply(email, name, toolArgs);
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look or others' text was read in this task.
-  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length && !agent && !caseText && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }
@@ -190,4 +187,4 @@ async function runCalls(chat, email, given, signal) {
   }
 }
 
-module.exports = { splitMails, runCalls, clip, MAX_BATCH, readForeign };
+module.exports = { splitMails, runCalls, clip, MAX_BATCH };

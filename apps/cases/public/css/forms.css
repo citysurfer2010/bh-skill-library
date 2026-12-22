@@ -1,0 +1,17 @@
+/* ── Global inputs ────────────────────────────── */
+input[type="text"], input[type="url"], input[type="color"], textarea, select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--bh-border);
+  border-radius: var(--bh-radius);
+  font-family: inherit; font-size: 14px;
+  background: var(--bh-surface); color: var(--bh-text);
+  transition: border-color .15s, box-shadow .15s;
+}
+input[type="color"] { padding: 4px; height: 36px; }
+input:focus, textarea:focus, select:focus {
+  outline: none; border-color: var(--bh-primary);
+  box-shadow: 0 0 0 3px var(--bh-primary-border);
+}
+input::placeholder, textarea::placeholder { color: var(--bh-placeholder); }
+label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px; color: var(--bh-text); }
