@@ -48,6 +48,10 @@ window.PropLayout = (() => {
 .pr-nk-actions [data-main] .bh-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; text-align: center; }
 .pr-nk-tools { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; }
 .pr-nk-menu { position: relative; margin-right: auto; }
+.pr-hintfold { display: grid; gap: 8px; }
+.pr-hintfold[open] { padding-bottom: 4px; }
+.pr-hintfold > summary { min-height: 32px; display: flex; align-items: center; color: var(--bh-primary); font-weight: 600; cursor: pointer; }
+.pr-hintfold > .pr-hint { margin-top: 8px; }
 .pr-nk-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
 .pr-nk-menu > div { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 6; display: grid; gap: 6px; width: max-content; max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-md); }
 .pr-nk-way ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
