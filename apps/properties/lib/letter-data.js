@@ -186,4 +186,4 @@ function compose(f, texts) {
   };
 }
 
-module.exports = { hasWegSum, facts, compose, parseAddress, dueDefault, salutationOf };
+module.exports = { hasWegSum, facts, compose, parseAddress, dueDefault, salutationOf, cityLine, street };

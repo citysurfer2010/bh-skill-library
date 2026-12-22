@@ -35,7 +35,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-google-workspace', version: '26.12.29' },
+        serverInfo:      { name: 'bh-google-workspace', version: '26.12.30' },
       },
     });
     return;

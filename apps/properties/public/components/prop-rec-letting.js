@@ -38,7 +38,7 @@ window.PropRecords = window.PropRecords || {};
       return { title: tenantsOf(d).map((p) => p.title).join(', ') || a.number, status: badge(a.status_label, tone[a.status_label]), trail: `${esc(a.number)} · ${unitLinks(d)}`,
         facts: [['Gesamtmiete', euro(a.total_rent_cents) || 'Nicht erfasst'], ['Beginn', date(a.start_on)], ['Ende', a.end_on ? date(a.end_on) : 'Unbefristet'],
           ['Kaution', a.no_deposit ? 'Keine' : k ? { html: link('deposit', k.number, k.status_label) } : 'Nicht erfasst']],
-        actions: r.button('Ändern', () => rel.edit('agreement', a)) };
+        actions: `${r.button('Dokument erstellen', () => PropDocuments.open(a.number))}${r.button('Ändern', () => rel.edit('agreement', a))}` };
     },
     details(d, r, rel) {
       const a = d.record; const acc = a.rent_account;

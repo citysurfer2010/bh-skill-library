@@ -41,7 +41,7 @@ test('every route of the app has exactly one tool and the other way round', (t) 
   // read the table as text: loading it would need the app's dependencies and database
   const routes = [...fs.readFileSync(table, 'utf8').matchAll(/^\s*\['(\w+)', '([^']+)', '(\w+)'/gm)].map((m) => `${m[3]} ${m[1]} ${m[2]}`);
   const tools = Object.values(TOOLS).map((x) => `${x.name} ${x.route[0]} ${x.route[1]}`);
-  assert.equal(routes.length, 33);
+  assert.equal(routes.length, 36);
   return assert.deepEqual(tools.sort(), routes.sort());
 });
 

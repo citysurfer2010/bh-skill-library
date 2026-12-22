@@ -120,6 +120,7 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 | `docs.setFooter` | Setzt eine echte Fußzeile (auf jeder Seite) in einem Google Doc. |
 | `docs.setLayout` | Setzt Seitenformat (A4/A4-quer/Letter), Seitenränder und optional die Grundschrift eines Google Docs. |
 | `docs.setTableCell` | Ersetzt den gesamten Inhalt einer bestehenden Tabellenzelle (Zelle leeren + neu setzen) — tab-faehig. |
+| `docs.templateFields`, `docs.fillTemplate` | Vorlagen mit `{{Name}}`: Platzhalter auflisten; Kopie anlegen und alle Werte in einem Schritt einsetzen (fehlt ein Wert, entsteht nichts). |
 | `docs.fitLetter` | Setzt Absender und Anschrift eines bestehenden Briefs ins Fenster für LetterXpress (Einschreiben-Code bleibt frei), Text und Link bleiben gleich. |
 | `docs.styleText` | Formatiert vorhandenen Text nachtraeglich: fett, kursiv, unterstrichen, Farbe, Link. |
 

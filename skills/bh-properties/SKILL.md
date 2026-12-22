@@ -24,6 +24,7 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | `statement_delivery`, `statement_dispatch`, `statement_dispatch_year` | Versand und Zugang festhalten; freigegebenen Brief (PDF) einzeln oder je Jahr an BH Versand übergeben (versendet nichts) |
 | `statement_letter`, `statement_attachments` | Brief und Anlagen einer Abrechnung; Freigeben nur in der App |
 | `letter_template`, `letter_template_save` | feste Texte des Briefs |
+| `document_templates`, `document_fields`, `document_create` | Verträge und Schreiben aus unseren Vorlagen (Drive-Ordner `03_Vorlagen`): Ein Skript setzt die Werte des Mietverhältnisses ein, gefragt wird nur nach fehlenden Angaben; es wird nichts versendet |
 | `weg_account`, `weg_change` | WEG-Konto einer Wohnung zum heutigen Tag; Wechsel von Verwaltung oder Hausgeldkonto |
 | `search_targets` | Kontakte, Dokumente und Vorgänge suchen |
 | `suggestions`, `take_over` | Wohnungen und Verträge aus Finanzen übernehmen |
