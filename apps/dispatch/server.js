@@ -75,6 +75,7 @@ app.use((req, res, next) => {
 });
 
 // index:false so that GET / goes through sendPage with cache busters.
+require('./lib/bh-pdfjs-assets').mount(app); // pdf.js for the document viewer, from node_modules
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.

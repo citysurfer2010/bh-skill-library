@@ -12,6 +12,7 @@ const imports = require('../lib/imports');
 const propertyFolders = require('../lib/property-folders');
 const nameApply = require('../lib/name-apply');
 const retry = require('../lib/retry');
+const content = require('../lib/content');
 const nameRoutes = require('./name-templates');
 
 function sameOrigin(req, res, next) {
@@ -54,6 +55,7 @@ function buildRouter() {
   // what a person sets by hand is remembered: reading the document again leaves it alone
   const MARK = { unit: 'unit', building: 'unit', contact: 'contact', contract: 'contract', tax_year: 'tax_year' };
   r.get('/documents/:ref', wrap((req) => withState(visible(req))));
+  r.get('/documents/:ref/content', wrap(async (req, res) => { const d = visible(req); content.send(res, d, await content.load(req.user.email, d)); }));
   r.post('/documents/:ref/retry', wrap((req, res) => {
     const d = visible(req);
     retry.start(user(req), d);

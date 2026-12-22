@@ -29,13 +29,15 @@ async function put(email, { bytes, name, parentId, mime }) {
   }
 }
 
-/** → { bytes, mimeType, stored } of a PDF or photo in Drive; stored: these are the bytes of the file itself (not an export of a Google Doc) */
-async function get(email, fileId) {
+/** → { bytes, mimeType, stored } of a PDF or photo in Drive; stored: these are the bytes of the file itself (not an export of a Google Doc).
+ *  max: a larger file stops after the first part with code TOO_LARGE */
+async function get(email, fileId, { max = 0 } = {}) {
   const parts = []; let got = 0; let r; let md5 = null;
   do {
     r = await call(email, 'google_drive_pdfBytes', { fileId, images: true, offset: got, length: PART });
     const part = Buffer.from(r.base64, 'base64');
     if (!part.length || (md5 && r.md5 !== md5)) throw new Error('Datei nicht vollständig geladen');
+    if (max && r.size > max) throw Object.assign(new Error('Datei zu groß'), { code: 'TOO_LARGE' });
     md5 = r.md5 || null; parts.push(part); got += part.length;
   } while (r.offset !== undefined && got < r.size);
   const bytes = Buffer.concat(parts);

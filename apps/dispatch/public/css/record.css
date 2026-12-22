@@ -8,8 +8,7 @@
 .vs-tabs { display: none; }
 .vs-rec-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .vs-rec-pdf { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.vs-pdf-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 12px; }
-.vs-pdf { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--bh-bg-subtle); }
+.vs-pdf { flex: 1; width: 100%; min-height: 0; }
 .vs-rec-panel { position: relative; box-sizing: border-box; display: grid; --bh-sb-width: 560px; width: var(--bh-sb-width); max-width: 60vw; min-height: 0; }
 .vs-rec-side { box-sizing: border-box; min-width: 0; overflow: auto; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 16px; font-size: 15px; line-height: 1.5; border-left: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
 .vs-block { display: grid; gap: 12px; flex-shrink: 0; padding: 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); overflow-wrap: anywhere; }

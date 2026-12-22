@@ -16,8 +16,16 @@ const TECHNICAL = /timeout|zeit(ü|ue)berschreitung|^Text unvollständig/i;
 const retried = (r) => r.tries > 0 && r.tries < 3 && TECHNICAL.test(r.problem || '');
 /** SQL of the same rule: such rows are not yet „Zu prüfen“ */
 const RETRIED_SQL = "(status = 'error' AND tries IN (1, 2) AND (problem LIKE '%timeout%' OR problem LIKE '%eitüberschreitung%' OR problem LIKE '%eitueberschreitung%' OR problem LIKE 'Text unvollständig%'))";
+// the panel shows these itself (public/components/bh-document-viewer*.js), everything else stays in the Drive frame
+const VIEWABLE = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+function viewType(r) {
+  if (!r.drive_id || r.drive_id.startsWith('pending:')) return '';
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(r.file_name || '')?.[1].toLowerCase();
+  if (ext) return VIEWABLE[ext] || '';
+  return Object.values(VIEWABLE).includes(r.mime) ? r.mime : '';
+}
 const row = (r) => (r ? { ...clean(r), in_progress: r.status === 'error' && (WAITING.test(r.problem || '') || retried(r)), uncertain: JSON.parse(r.uncertain || '[]'), hints: JSON.parse(r.hints || '[]'), confidential: !!r.confidential, channel_label: CHANNELS[r.channel] || r.channel,
-  main_label: categories.labelOf(r.main_cat), type_label: docTypes.labelOf(r.main_cat, r.doc_type), preview_url: r.drive_id && !r.drive_id.startsWith('pending:') ? `https://drive.google.com/file/d/${r.drive_id}/preview` : '' } : null);
+  view_type: viewType(r), main_label: categories.labelOf(r.main_cat), type_label: docTypes.labelOf(r.main_cat, r.doc_type), preview_url: r.drive_id && !r.drive_id.startsWith('pending:') ? `https://drive.google.com/file/d/${r.drive_id}/preview` : '' } : null);
 
 /** viewer { email, role }: confidential documents only for admins and their owner. No viewer = the system itself (intake). */
 const canSee = (d, viewer) => !viewer || !d.confidential || viewer.role === 'admin' || d.owner === viewer.email;

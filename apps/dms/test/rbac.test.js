@@ -67,6 +67,15 @@ test('POST /api/documents/upload: ohne Anmeldung 401, als user 403, fremde Herku
   assert.equal(mine.status, 409, 'admin gets through to the work (no inbox folder yet)');
 });
 
+// the file of a document: admins only; vendor files of the viewer like every other asset only for signed-in people
+test('GET /api/documents/:id/content: ohne Anmeldung 401, als user 403, als admin geprüft', async () => {
+  const url = '/api/documents/D999999/content';
+  assert.equal((await t.call(url)).status, 401);
+  assert.equal((await t.call(url, { as: 'u@beispiel.de', role: 'user' })).status, 403);
+  assert.equal((await t.call(url, { as: 'a@beispiel.de', role: 'admin' })).status, 404);
+  assert.equal((await t.call('/vendor/pdfjs/legacy/build/pdf.min.mjs')).status, 401);
+});
+
 // read a document again: admins only, from the own origin (that it must be an own one: regression-first-real-run.test.js)
 test('POST /api/documents/:id/retry: ohne Anmeldung 401, als user 403, fremde Herkunft 403, als admin geprüft', async () => {
   const url = '/api/documents/D999999/retry'; // a number no other suite makes (the coverage run shares one database)

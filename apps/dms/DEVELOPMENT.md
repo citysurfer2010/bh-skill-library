@@ -32,6 +32,10 @@ Hinter dem BH-Auth-Proxy `TRUST_PROXY_AUTH=1` setzen: Es gelten `X-User-Email`, 
 
 Neue Route: erst die Rollen-Frage, dann `requireRole('admin')` oder bewusst nur Anmeldung, dann ein Eintrag in `test/rbac.test.js`. Die Oberfläche filtert nach `user.role`, statt auszugrauen.
 
+## Dokumentenanzeige
+
+`bh-document-viewer*` und `bh-side-drawer.js` (`public/`), `lib/bh-pdfjs-assets.js`: Kopien aus `skills/bh-ui-modules`, nie hier ändern (`scripts/sync-ui-modules.sh`). Die Datei liefert `GET /api/documents/:ref/content` (`lib/content.js`, nur Admins): als die Person geholt, die schaut (ihre Drive-Rechte gelten zusätzlich), Typ aus den Bytes, `inline`, höchstens 35 MB (`DMS_VIEW_MAX_BYTES`), 5 Minuten im Arbeitsspeicher (zusammen höchstens 80 MB), nie auf Platte. pdf.js kommt aus `node_modules` unter `/vendor/pdfjs/`.
+
 ## KI-Aufrufe
 
 Nur über `lib/llm.js`: Gateway `http://llm-gateway:18790/v1`, Token aus `/etc/devbox/llm/token`, Modelle `tier:fast`, `tier:balanced`, `tier:quality`. Nie direkt beim Anbieter.

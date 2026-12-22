@@ -50,6 +50,9 @@ for d in "$tpl" services/bh-auth/public apps/*/public; do
   done
   [ -f "$d/manifest.webmanifest" ] || [ -f "$d/manifest.webmanifest.tmpl" ] || { echo "FEHLER $d: Manifest fehlt"; fail=1; }
 done
+# Shared UI modules: every copy in an app equals the source in skills/bh-ui-modules
+if command -v node >/dev/null; then scripts/sync-ui-modules.sh --check || fail=1
+else echo "FEHLER: node fehlt, die Kopien der UI-Module sind nicht geprüft"; fail=1; fi
 pattern='BEGIN [A-Z ]*PRIVATE KEY|sk-mel-[A-Za-z0-9_-]{12}|sk-[A-Za-z0-9]{24}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|GOCSPX-[A-Za-z0-9_-]{10}'
 if grep -rnIE --exclude=validate.sh --exclude-dir=.git --exclude-dir=node_modules "$pattern" .; then
   echo "FEHLER: moegliches Geheimnis gefunden"; fail=1

@@ -115,6 +115,10 @@ Jedes Dropdown ist `BHSelectCore.create(host, { value, options, onChange, label 
 
 Listenseiten mit `BHListPage.render`, Tabellen mit `BHDataTable`, Details in `BHSideDrawer`. Kennzahlen, Suche und Filter stehen über der Tabelle.
 
+### Gemeinsame Bausteine
+
+Rechte Leiste (`BHSideDrawer`, ziehbar 360 px bis 80 %) und Dokumentenanzeige (`BHDocumentViewer`) haben ihre einzige Quelle im Skill `bh-ui-modules`. Dateien (PDF, JPEG, PNG) zeigt immer die Dokumentenanzeige, nie die PDF-Anzeige des Browsers oder ein Drive-Rahmen.
+
 ### Karten, Leerzustände, Status
 
 - Karte: `.card`

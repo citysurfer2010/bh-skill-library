@@ -201,7 +201,7 @@ test('Alle offenen Briefe des Jahres übergeben: Rückfrage und Ergebnis je Miet
   const all = () => more(page, `Alle offenen Briefe ${last} übergeben`);
   const dialog = page.locator('.bh-modal');
   await page.locator('[data-pages]').waitFor();
-  assert.equal(await page.locator('.bh-rm iframe').count(), 0, 'on the phone a button opens the PDF');
+  await page.locator('.pr-nk-pdf canvas').first().waitFor(); // the viewer shows the pages on the phone too
   const low = await page.locator('.bh-rm button, .bh-rm a.bh-btn, .bh-rm .bh-input, .bh-rm summary').evaluateAll((els) => els
     .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.textContent || e.name));
   assert.deepEqual(low, [], 'every control at least 44 px on the phone');

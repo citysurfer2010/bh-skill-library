@@ -76,6 +76,7 @@ app.use((req, res, next) => (worksWithoutUser(req.path) ? next() : requireUser(r
 app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) => sendPage(res, ADMIN_HTML));
 
 // index:false so that GET / goes through sendPage with cache busters.
+require('./lib/bh-pdfjs-assets').mount(app); // pdf.js for the document viewer, from node_modules
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.

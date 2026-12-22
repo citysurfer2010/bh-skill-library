@@ -1,8 +1,8 @@
 'use strict';
 /**
- * A document in the side panel (21.12.2026): the file from Drive as preview on top, below the metadata (docs/METADATA.md). Every field
+ * A document in the side panel (21.12.2026): the file on top (BHDocumentViewer), below the metadata (docs/METADATA.md). Every field
  * saves on leaving it; fields the reader was unsure about are marked. „Ablegen“ moves the file to where the metadata say.
- * DocForm.html(d, meta) · DocForm.bind(root, d, meta, onChange)
+ * DocForm.html(d, meta) · DocForm.bind(root, d, meta, onChange, user)
  */
 window.DocForm = (() => {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -21,13 +21,27 @@ window.DocForm = (() => {
   const pick = (id, label, unsure) => `<div class="dm-field${unsure ? ' is-unsure' : ''}"><span class="bh-label">${esc(label)}${unsure ? ' <span class="dm-unsure">bitte prüfen</span>' : ''}</span><div id="${id}"></div></div>`;
   const group = (title, inner) => `<section class="dm-group"><h3 class="dm-group-title">${esc(title)}</h3><div class="dm-grid">${inner}</div></section>`;
 
+  // PDF, JPEG and PNG in our own viewer, other kinds in the Drive frame as before
+  const preview = (d) => (d.view_type ? '<div class="dm-viewer" data-viewer></div>'
+    : d.preview_url ? `<iframe class="dm-preview" src="${esc(d.preview_url)}" title="Vorschau ${esc(d.file_name)}" loading="lazy" allow="autoplay"></iframe>` : '');
+  let shown = null; // { key, viewer }: a redraw of the panel keeps the loaded file, its page and zoom
+  function mountViewer(root, d, user) {
+    const host = root.querySelector('[data-viewer]');
+    const key = host ? `${d.number}|${d.drive_id}|${d.content_hash || ''}` : '';
+    if (shown && shown.key === key && shown.viewer.attach(host)) return;
+    shown?.viewer.destroy(); shown = null;
+    if (!host) return;
+    const url = `${BASE}/api/documents/${encodeURIComponent(d.number)}/content`;
+    shown = { key, viewer: BHDocumentViewer.mount(host, { user, documents: [{ title: d.title || d.file_name, fileName: d.file_name, url, mime: d.view_type }] }) };
+  }
+
   function html(d) {
     const state = d.retrying ? 'In Arbeit: wird erneut geprüft' : { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: d.in_progress ? 'In Arbeit: wird gelesen und abgelegt' : `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
     const ext = [d.drive_url && `<a href="${esc(d.drive_url)}" target="_blank" rel="noopener">In Drive öffnen</a>`, d.mail_url && `<a href="${esc(d.mail_url)}" target="_blank" rel="noopener">In Gmail öffnen</a>`, d.sender_contact && `<span><a href="/contacts/c/${esc(d.sender_contact)}">Absender: ${esc(d.sender_name || d.sender_contact)}</a> <span class="dm-sub">${esc(d.sender_contact)}</span></span>`].filter(Boolean).join('');
     return `<div class="dm-form">
       <p class="dm-state is-${esc(d.status)}">${esc(d.number)} · ${state}${d.confidential ? ' · Vertraulich' : ''}</p>
       ${d.hints.length ? `<ul class="dm-hints">${d.hints.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
-      ${d.preview_url ? `<iframe class="dm-preview" src="${esc(d.preview_url)}" title="Vorschau ${esc(d.file_name)}" loading="lazy" allow="autoplay"></iframe>` : ''}
+      ${preview(d)}
       <div class="dm-links">${ext}</div>
       ${d.parent ? `<p class="dm-related">Auszug aus <a href="${BASE}/d/${esc(d.parent.number)}">${esc(d.parent.number)} ${esc(d.parent.title || d.parent.file_name)}</a>${d.pages ? `, Seite ${esc(d.pages)}` : ''}</p>` : ''}
       ${d.children.length ? `<section class="dm-group"><h3 class="dm-group-title">Enthaltene Dokumente</h3><ul class="dm-children">${d.children.map((c) => `<li><a href="${BASE}/d/${esc(c.number)}">${esc(c.title || c.file_name)}</a><span class="dm-sub">${esc([c.number, c.type_label, c.pages && `Seite ${c.pages}`].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul></section>` : ''}
@@ -42,7 +56,8 @@ window.DocForm = (() => {
     </div>`;
   }
 
-  async function bind(root, d, meta, onChange) {
+  async function bind(root, d, meta, onChange, user) {
+    mountViewer(root, d, user);
     const save = async (body) => { try { onChange(await DmsApi.update(d.number, body), 'main_cat' in body || 'doc_type' in body || 'subject' in body || 'invoice_no' in body || 'period_to' in body || 'tax_year' in body || 'confidential' in body); Toast.success('Gespeichert'); } catch (e) { Toast.error(e.message); } };
     root.querySelectorAll('[data-key]').forEach((el) => el.addEventListener('change', () => {
       if (!('money' in el.dataset)) { save({ [el.dataset.key]: el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value }); return; }

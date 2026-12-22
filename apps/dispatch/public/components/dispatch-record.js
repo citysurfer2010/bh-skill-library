@@ -8,22 +8,14 @@ window.DispatchRecord = (() => {
     <div class="vs-rec-title"><h1>${esc(names(s))}</h1><div class="vs-muted">${esc([s.number, s.title, s.context, s.due_on && `Frist ${day(s.due_on)}`].filter(Boolean).join(' · '))}</div></div>${badge(s.status)}
     <nav class="vs-rec-nav" aria-label="Blättern"><span class="vs-muted">${ctx.position}</span><a class="bh-btn${ctx.prev ? '' : ' is-off'}" ${ctx.prev ? `href="${ctx.prev}"` : 'aria-disabled="true"'}>Vorherige</a><a class="bh-btn${ctx.next ? '' : ' is-off'}" ${ctx.next ? `href="${ctx.next}"` : 'aria-disabled="true"'}>Nächste</a></nav></header>`;
 
-  /** The one place that puts a PDF into the page. → { destroy() } */
-  function mountPdf(host, { title, url }) {
-    const frame = Object.assign(document.createElement('iframe'), { className: 'vs-pdf', title, src: `${url}#view=FitH` });
-    host.appendChild(frame);
-    return { destroy: () => frame.remove() };
-  }
   let pdf = null;
 
-  /** The files of a shipment in their section, one of them shown. */
-  function viewer(section, s, shown) {
+  /** The files of a shipment in the document viewer of the platform, which also switches between them. */
+  function viewer(section, s) {
     pdf?.destroy(); pdf = null;
-    const a = s.attachments.find((x) => x.id === shown) || s.attachments[0];
-    if (!a) { section.innerHTML = '<p class="vs-empty">Kein PDF an dieser Sendung.</p>'; return; }
-    const url = DispatchApi.fileUrl(s.number, a.id);
-    section.innerHTML = `<div class="vs-pdf-bar">${s.attachments.map((x) => `<button type="button" class="vs-way${x.id === a.id ? ' is-on' : ''}" data-file="${x.id}">${esc(x.name)}</button>`).join('')}<a class="bh-btn bh-btn-sm" href="${url}" target="_blank" rel="noopener">PDF öffnen</a></div>`;
-    pdf = mountPdf(section, { title: a.name, url });
+    if (!s.attachments.length) { section.innerHTML = '<p class="vs-empty">Kein PDF an dieser Sendung.</p>'; return; }
+    section.innerHTML = '<div class="vs-pdf"></div>';
+    pdf = BHDocumentViewer.mount(section.firstChild, { documents: s.attachments.map((a) => ({ title: a.name, fileName: a.name, mime: 'application/pdf', url: DispatchApi.fileUrl(s.number, a.id) })) });
   }
 
   // What is typed but not saved: field name → text. Drawing again keeps it, and while it is there nothing is checked or sent.
@@ -76,14 +68,13 @@ window.DispatchRecord = (() => {
     if (dropped && dropped.number !== s.number) dropped = null;
     const tab = host.querySelector('.vs-rec')?.dataset.tab || 'data';
     const unfolded = new Set([...host.querySelectorAll('.vs-rec-side details[open]')].map((d) => d.dataset.fold));
-    const file = Number(host.querySelector('.vs-pdf-bar .is-on')?.dataset.file) || 0;
     const pdfSrc = `${s.number}:${s.attachments.map((a) => a.id).join()}`;
     const keep = host.querySelector(`.vs-rec-pdf[data-src="${pdfSrc}"]`); // the PDF is not loaded again after every save
     host.innerHTML = `<div class="vs-rec" data-number="${s.number}" data-tab="${tab}">${head(s, ctx)}
       <div class="vs-tabs" role="tablist">${[['data', 'Angaben'], ['pdf', 'PDF']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       <div class="vs-rec-grid"><section class="vs-rec-pdf" data-src="${pdfSrc}" aria-label="Dokument"></section>
       <div class="vs-rec-panel"><section class="vs-rec-side" aria-label="Angaben">${P.deliveries(s)}${P.ways(s)}${P.mail(s)}${P.recipients(s)}${P.address(s)}${P.costs(s, ctx.quote)}${P.approve(s)}${P.after(s)}${P.history(s)}</section></div></div></div>`;
-    if (keep) host.querySelector('.vs-rec-pdf').replaceWith(keep); else viewer(host.querySelector('.vs-rec-pdf'), s, file);
+    if (keep) host.querySelector('.vs-rec-pdf').replaceWith(keep); else viewer(host.querySelector('.vs-rec-pdf'), s);
     restore(host, s, typed, before);
     lock(host);
     host.querySelectorAll('.vs-rec-side details').forEach((d) => { d.open = unfolded.has(d.dataset.fold) || typed.some(([name]) => d.querySelector(`[name="${name}"]`)); });
@@ -103,7 +94,6 @@ window.DispatchRecord = (() => {
       const { s, save, run, open, send } = ctx();
       const t = (sel) => e.target.closest(sel);
       if (t('[data-tab][role="tab"]')) { const k = t('[data-tab]').dataset.tab; host.querySelector('.vs-rec').dataset.tab = k; host.querySelectorAll('[role="tab"]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === k)); }
-      else if (t('[data-file]')) viewer(host.querySelector('.vs-rec-pdf'), s, Number(t('[data-file]').dataset.file));
       else if (t('[data-way]')) run(t('[data-way]'), () => toggle(s, t('[data-way]').dataset.way));
       else if (t('[data-save-mail]') || t('[data-save-people]')) saveAll(host, s, save);
       else if (t('[data-check]')) run(t('[data-check]'), async () => { const r = await DispatchApi.check(s.number); if (r.checking) { Toast.show('Wird noch geprüft …', 'success'); DispatchSend.watch(r.run, () => run(null, async () => {})); } });

@@ -2,7 +2,6 @@
 /** What the letter panel (prop-letter.js) shows: the head above the PDF, the PDF, ways and recipients, the e-mail, the attachments. */
 window.PropLetterView = (() => {
   const { esc } = PropUI;
-  const narrow = () => window.matchMedia('(max-width: 720px), (max-height: 500px), (pointer: coarse)').matches;
   const button = (act, label, more = '', cls = '') => `<button type="button" class="bh-btn ${cls}" data-letter-act="${act}" ${more}>${esc(label)}</button>`;
   const pageCount = (n) => `${n} ${n === 1 ? 'Seite' : 'Seiten'}`;
   const FOREIGN = 'Bitte prüfen, dass die Anlagen keine Daten anderer Eigentümer zeigen.';
@@ -18,8 +17,8 @@ window.PropLetterView = (() => {
    * button above opens it then). → { destroy() }
    */
   function mountPdf(host, { title, url: src }) {
-    host.innerHTML = narrow() ? '' : `<iframe class="pr-nk-pdf" title="${esc(title)}" src="${esc(src)}#navpanes=0&view=FitH"></iframe>`;
-    return { destroy() { host.innerHTML = ''; } };
+    host.innerHTML = '<div class="pr-nk-pdf"></div>';
+    return BHDocumentViewer.mount(host.firstChild, { documents: [{ title, fileName: `${title}.pdf`, mime: 'application/pdf', url: src }] });
   }
 
   function ways(v, s) {

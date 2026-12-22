@@ -87,7 +87,7 @@
     await DocForm.bind(document.querySelector('.bh-sd-body'), d, meta, (next, redraw) => {
       const k = rows.findIndex((r) => r.id === next.id); if (k >= 0) { rows[k] = { ...rows[k], ...next }; page.table.setRows(rows); }
       if (redraw) { refreshProps(view); detail(next.number, view); } else Object.assign(d, next);
-    });
+    }, me.email);
   }
 
   /** A file arrived or was filed in the background (upload): the rows and counts of the open list follow, an open panel stays */

@@ -5,7 +5,7 @@
 
 ## 1. Produktvision
 Alle Dokumente der Familie an einer Stelle erfasst, wie in einem DMS (Vorbild d.velop): Jedes Dokument hat eine feste Nummer
-(D000001), Metadaten und einen Link auf die Datei in Google Drive. Die Datei selbst bleibt in Drive und wird im Panel direkt angezeigt.
+(D000001), Metadaten und einen Link auf die Datei in Google Drive. Die Datei selbst bleibt in Drive. PDF, JPEG und PNG zeigt das Panel in der eigenen Dokumentenanzeige (Skill `bh-ui-modules`), andere Dateiarten im Drive-Rahmen; „In Drive öffnen“ bleibt.
 Neue Dateien kommen über einen einzigen Ordner „DMS Eingang“; das DMS liest sie, ordnet sie ein und verschiebt sie an den richtigen Ort.
 
 ## 2. Zielgruppe

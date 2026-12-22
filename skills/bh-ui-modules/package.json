@@ -1,0 +1,12 @@
+{
+  "name": "bh-ui-modules",
+  "version": "26.12.1",
+  "private": true,
+  "description": "Gemeinsame Oberflächen-Bausteine der BH Apps",
+  "scripts": { "test": "node --test --test-concurrency=1 test/*.test.js" },
+  "devDependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.0"
+  }
+}

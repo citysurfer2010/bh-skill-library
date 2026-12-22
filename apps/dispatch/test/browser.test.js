@@ -51,6 +51,8 @@ run('Datensatz: PDF links, Text ändern, Anschrift prüfen, weiter', async () =>
   await page.go(`/s/${made.b.number}`);
   const pdf = await page.locator('.vs-rec-pdf').boundingBox(); const side = await page.locator('.vs-rec-side').boundingBox();
   assert.ok(pdf.x + pdf.width <= side.x + 1 && pdf.height > 600, `${pdf.height}`);
+  await page.locator('.vs-rec-pdf canvas').first().waitFor(); // the document viewer of the platform draws the pages
+  assert.equal(await page.locator('.vs-rec-pdf iframe').count(), 0);
   await page.click('.vs-fold > summary');
   await page.fill('textarea[name="body"]', 'Neuer Text');
   await page.click('[data-save-mail]');

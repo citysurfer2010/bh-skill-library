@@ -39,6 +39,7 @@ Kanonische Skills und Server-Einrichtung der BH Platform. Dieses Repo ist oeffen
 | `bh-nas` | Eigene Daten auf der Synology lesen, je User mit eigenem Konto (noch nicht nutzbar, siehe `LIMITATIONS.md`) |
 | `bh-beamer` | Samsung-Beamer im Heimnetz bedienen |
 | `bh-styleguide` | Verbindlicher Style Guide: Farben, Ecken, Schrift, Komponenten |
+| `bh-ui-modules` | Gemeinsame Bausteine der Apps mit einer Quelle: Dokumentenanzeige und rechte Leiste (`scripts/sync-ui-modules.sh`) |
 
 Auf dem Server liegt das Repo unter `/opt/bh-skill-library`. Die Anleitungen (`SKILL.md`) sind schreibgeschuetzt
 in jedem User-Container eingehaengt, die Werkzeuge laufen zentral hinter dem MCP-Gateway.

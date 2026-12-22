@@ -26,7 +26,7 @@ window.PropLayout = (() => {
 .pr-nk-dochead:empty { display: none; }
 .pr-nk-dochead .pr-hint { flex: 1 0 100%; }
 .pr-nk-dochead .pr-muted { flex: 1 1 220px; min-width: 0; }
-.pr-nk-pdf { box-sizing: border-box; width: 100%; height: 70vh; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); }
+.pr-nk-pdf { box-sizing: border-box; width: 100%; height: 70vh; min-height: 360px; }
 .pr-nk-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px 16px; border: 1px dashed var(--bh-border-mid); border-radius: var(--bh-radius); text-align: center; }
 .pr-nk-empty strong { font-size: 16px; }
 .pr-nk-empty .pr-muted { max-width: 36ch; }

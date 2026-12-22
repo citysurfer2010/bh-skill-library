@@ -169,7 +169,8 @@ test('schon der gespeicherte Entwurf hat Dokument und Text, ohne eigene Brief-Fr
   assert.equal(await page.getByRole('button', { name: 'Brief freigeben' }).count(), 0);
   assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 1);
   await page.locator('[data-pages]', { hasText: 'Entwurf,' }).waitFor();
-  assert.match(await page.locator('.pr-nk-pdf').getAttribute('src'), /#navpanes=0&view=FitH$/);
+  await page.locator('.pr-nk-pdf canvas').first().waitFor(); // drawn by the document viewer of the platform, not by the browser
+  assert.equal(await page.locator('.bh-rm iframe').count(), 0);
   assert.ok(await page.locator('[data-mail] strong').first().evaluate((e) => Number(getComputedStyle(e).fontWeight) >= 600));
   assert.notEqual(await modal(page).evaluate((d) => d === document.activeElement && getComputedStyle(d).outlineStyle !== 'none'), true, 'no ring around the whole dialog');
   const blocking = await page.locator('[data-result] .pr-hint.is-blocking:visible').count();

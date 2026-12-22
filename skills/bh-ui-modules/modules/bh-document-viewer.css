@@ -1,0 +1,62 @@
+/* BHDocumentViewer (source: skills/bh-ui-modules). Uses only the design tokens of the app. */
+.bhdv { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 240px; min-width: 0; container-type: inline-size; overflow: hidden; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); color: var(--bh-text); font-family: var(--bh-font); }
+.bhdv:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 1px; }
+.bhdv [hidden] { display: none !important; }
+.bhdv-full, .bhdv:fullscreen { position: fixed; inset: 0; z-index: 1200; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+.bhdv-docs { display: flex; gap: 2px; padding: 4px 6px 0; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--bh-border); }
+.bhdv-tab { flex: 0 0 auto; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--bh-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.bhdv-tab[aria-selected="true"] { border-bottom-color: var(--bh-primary); color: var(--bh-text); font-weight: 600; }
+.bhdv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 4px 6px; border-bottom: 1px solid var(--bh-border); background: var(--bh-bg-subtle); }
+.bhdv-group { display: flex; align-items: center; gap: 1px; }
+.bhdv-end { margin-left: auto; }
+.bhdv-btn { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); cursor: pointer; }
+.bhdv-btn:hover:not(:disabled) { background: var(--bh-surface); color: var(--bh-primary); }
+.bhdv-btn[aria-pressed="true"] { background: var(--bh-primary-soft); color: var(--bh-primary); }
+.bhdv-btn:disabled { color: var(--bh-muted); opacity: .45; cursor: default; }
+.bhdv-btn:focus-visible, .bhdv-tab:focus-visible, .bhdv-thumb:focus-visible, .bhdv-open:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.bhdv-pages { display: flex; align-items: center; gap: 6px; margin: 0 4px; font-size: 13px; color: var(--bh-muted); white-space: nowrap; }
+.bhdv .bhdv-num, .bhdv .bhdv-query { box-sizing: border-box; margin: 0; min-height: 0; height: 28px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-surface); color: var(--bh-text); font: inherit; font-size: 13px; }
+.bhdv .bhdv-num { flex: 0 0 auto; width: 40px; padding: 0 2px; text-align: center; font-variant-numeric: tabular-nums; }
+.bhdv-zoom { min-width: 44px; text-align: center; font-size: 12px; color: var(--bh-muted); font-variant-numeric: tabular-nums; }
+.bhdv-find { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--bh-border); }
+.bhdv .bhdv-query { flex: 1; width: auto; min-width: 0; padding: 0 8px; }
+.bhdv-hits { font-size: 12px; color: var(--bh-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bhdv-main { position: relative; flex: 1; display: flex; min-height: 0; }
+.bhdv-scroll { position: relative; flex: 1; min-width: 0; overflow: auto; background: var(--bh-bg-subtle); -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+.bhdv-content { display: flex; flex-direction: column; align-items: safe center; gap: 10px; width: max-content; min-width: 100%; padding: 10px 0; }
+.bhdv-page { position: relative; flex: 0 0 auto; margin: 0 12px; overflow: hidden; background: white; box-shadow: var(--bh-shadow-sm), 0 0 0 1px var(--bh-border); }
+.bhdv-page canvas { display: block; width: 100%; height: 100%; }
+.bhdv-page.is-failed::after { content: 'Diese Seite lässt sich nicht anzeigen.'; position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: black; font-size: 13px; }
+.bhdv-text { position: absolute; top: 0; left: 0; overflow: clip; line-height: 1; letter-spacing: normal; word-spacing: normal; text-align: initial; transform-origin: 0 0; -webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; }
+.bhdv-text[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.bhdv-text[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.bhdv-text[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.bhdv-text span, .bhdv-text br { position: absolute; color: transparent; white-space: pre; transform-origin: 0 0; cursor: text; user-select: text; -webkit-user-select: text; }
+.bhdv-text span.markedContent { display: contents; }
+.bhdv-text ::selection { background: rgba(37, 99, 235, .32); color: transparent; }
+.bhdv-text mark { border-radius: 2px; background: rgba(250, 204, 21, .45); color: transparent; }
+.bhdv-text mark.is-current { background: rgba(234, 88, 12, .5); }
+.bhdv-thumbs { flex: 0 0 112px; overflow-y: auto; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-right: 1px solid var(--bh-border); background: var(--bh-surface); }
+.bhdv-thumb { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.bhdv-paper { display: block; width: 88px; overflow: hidden; background: white; box-shadow: 0 0 0 1px var(--bh-border); }
+.bhdv-paper canvas { display: block; width: 100%; height: 100%; }
+.bhdv-thumb.is-current { background: var(--bh-primary-soft); color: var(--bh-primary); font-weight: 600; }
+.bhdv-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; font-size: 14px; color: var(--bh-muted); background: var(--bh-bg-subtle); }
+.bhdv-note p { margin: 0; }
+.bhdv-error { color: var(--bh-danger); }
+.bhdv-open { padding: 8px 14px; border: 1px solid var(--bh-border-mid); border-radius: var(--bh-radius-sm); background: var(--bh-surface); color: var(--bh-primary); font-weight: 600; text-decoration: none; }
+.bhdv-spin { width: 22px; height: 22px; border: 2px solid var(--bh-border-mid); border-top-color: var(--bh-primary); border-radius: 50%; animation: bhdv-spin .8s linear infinite; }
+@keyframes bhdv-spin { to { transform: rotate(360deg); } }
+.bhdv-print { position: absolute; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+@container (max-width: 560px) { .bhdv-zoom { display: none; } }
+/* too narrow for one row: two tidy ones, the actions spread over the second */
+@container (max-width: 400px) { .bhdv-group:nth-child(2) { margin-left: auto; } .bhdv-end { width: 100%; margin-left: 0; justify-content: space-between; } }
+@media (pointer: coarse) { @container (max-width: 520px) { .bhdv-group:nth-child(2) { margin-left: auto; } .bhdv-end { width: 100%; margin-left: 0; justify-content: space-between; } } }
+@container (max-width: 560px) { .bhdv-thumbs { position: absolute; top: 0; bottom: 0; left: 0; z-index: 3; box-shadow: var(--bh-shadow-md); } }
+@media (pointer: coarse), (max-width: 720px) {
+  .bhdv-btn { width: 44px; height: 44px; }
+  .bhdv .bhdv-num, .bhdv .bhdv-query { height: 44px; font-size: 16px; }
+  .bhdv-tab { padding: 11px 12px; }
+  .bhdv-open { padding: 12px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .bhdv-spin { animation: none; } }
