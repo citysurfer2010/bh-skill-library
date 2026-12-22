@@ -1,7 +1,8 @@
 'use strict';
 /**
  * /api/external/documents: another app of the platform hands over a file for a user (POST, Zottel: Gmail attachments and whole mails) and asks what
- * became of a mail (GET /mail/<messageId>, lib/mail-status.js), or looks one up to link it (GET /?q=, GET /buildings; admins, only what they may see).
+ * became of a mail (GET /mail/<messageId>, lib/mail-status.js), or looks one up to link it (GET /?q=, GET /buildings, GET /<number>; admins, only what
+ * they may see), or files a finished outgoing PDF (POST /filed, BH Versand, lib/filed-intake.js).
  * Auth: the act-as
  * secret (lib/app-caller.js), nothing else; the Bearer keys of routes/external.js do not open this route. The work is in lib/mail-intake.js.
  */
@@ -9,6 +10,7 @@ const express = require('express');
 const { callerOf } = require('../lib/app-caller');
 const mailIntake = require('../lib/mail-intake');
 const mailStatus = require('../lib/mail-status');
+const filedIntake = require('../lib/filed-intake');
 const documents = require('../lib/documents');
 
 function buildRouter() {
@@ -24,7 +26,18 @@ function buildRouter() {
     res.json({ total: all.length, items: all.slice(0, 50).map((d) => ({ number: d.number, title: d.title, sender_name: d.sender_name, doc_date: d.doc_date })) });
   });
   r.get('/buildings', admin, (req, res) => res.json({ items: documents.properties(req.appUser).filter((p) => p.kind === 'building').map((p) => ({ ref: p.ref, label: p.label })) }));
+  // One document by its number, for an app that needs the file itself (BH Versand attaches it to a letter).
+  r.get('/:number', admin, (req, res) => {
+    const d = /^D\d{6}$/.test(req.params.number) ? documents.get(req.params.number, req.appUser) : null;
+    if (!d || documents.isPending(d)) return res.status(404).json({ error: 'Dokument nicht gefunden' });
+    return res.json({ number: d.number, title: d.title, drive_id: d.drive_id, file_name: d.file_name, mime: d.mime });
+  });
   r.use(express.json({ limit: '30mb' }));
+  // A finished PDF with finished details (outgoing post, lib/filed-intake.js).
+  r.post('/filed', admin, async (req, res) => {
+    try { const out = await filedIntake.ingest(req.appUser, req.body || {}); res.status(out.duplicate ? 200 : 201).json(out); }
+    catch (e) { res.status(e.status || 502).json({ error: e.message.slice(0, 300) }); }
+  });
   r.post('/', async (req, res) => {
     try { const out = await mailIntake.ingest(req.appUser, req.body || {}); res.status(out.duplicate ? 200 : 201).json(out); }
     catch (e) { res.status(e.status || 500).json({ error: e.status ? e.message : 'Das hat nicht geklappt' }); }

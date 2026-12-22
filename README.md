@@ -29,6 +29,7 @@ Kanonische Skills und Server-Einrichtung der BH Platform. Dieses Repo ist oeffen
 | `bh-amazon` | Amazon-Zahlungen und Artikel lesend abrufen (Browser im eigenen Container) |
 | `bh-browser` | Zentraler Browser für Online-Formulare: lesen, ausfüllen, Aufträge im Hintergrund, Absenden nur mit Freigabe; Portal-Anmeldung aus BH Keys und Herunterladen von PDF/Bildern (`browser_*` über das Gateway) |
 | `bh-cases` | BH Vorgänge: gemeinsames Board (was ist offen, wer ist dran, bis wann), App `apps/cases` |
+| `bh-dispatch` | BH Versand: ausgehende Post vorbereiten (E-Mail, Brief, Einschreiben), gesendet wird nur per Klick, App `apps/dispatch` |
 | `bh-finance` | Private Haushaltsfinanzen: Bankabruf, Import, Kategorien, Auswertung, Investments |
 | `bh-properties` | BH Immobilien: Stammdaten vermieteter Wohnungen und Nebenkosten-Vorschau, App `apps/properties` |
 | `bh-github` | Git, GitHub und Pull Requests |

@@ -234,6 +234,9 @@ test('own Drive work runs without a card, deleting, sharing and mail keep it (20
   for (const n of ['cases_create', 'cases_createSub', 'cases_comment']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, { assignee_kind: 'me' }), true, n); }
   assert.equal(isOwnWork('cases_create', { assignee_kind: 'agent' }), false);
   for (const n of ['cases_update', 'cases_document', 'cases_link', 'cases_unlink', 'cases_delete']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
+  // BH Versand: reading runs, creating, changing and discarding a shipment show a card; there is no tool that sends
+  for (const n of ['dispatch_list', 'dispatch_get', 'dispatch_balance']) assert.equal(isSafe(n, {}), true, n);
+  for (const n of ['dispatch_create', 'dispatch_update', 'dispatch_discard']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
 });
 
 test('BH Vorgänge: which calls need a card, by what was read before (22.12.2026)', async () => {

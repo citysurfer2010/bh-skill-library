@@ -1,0 +1,61 @@
+/* One shipment: PDF left in full height, the checks on the right. */
+.vs-rec { display: flex; flex-direction: column; height: calc(100vh - 92px - var(--vs-credit-h)); height: calc(100dvh - 92px - var(--vs-credit-h)); min-height: 0; }
+.vs-rec-head { display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-bottom: 1px solid var(--bh-border); background: var(--bh-surface); flex-wrap: wrap; }
+.vs-rec-title { flex: 1; min-width: 180px; }
+.vs-rec-title h1 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.vs-rec-nav { display: flex; align-items: center; gap: 8px; }
+.vs-rec-nav .is-off { opacity: .45; pointer-events: none; }
+.vs-tabs { display: none; }
+.vs-rec-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); }
+.vs-rec-pdf { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.vs-pdf-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px 12px; }
+.vs-pdf { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--bh-bg-subtle); }
+.vs-rec-side { overflow: auto; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
+.vs-block { display: grid; gap: 8px; flex-shrink: 0; padding: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); overflow-wrap: anywhere; }
+.vs-block h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bh-muted); }
+.vs-block p { margin: 0; }
+.vs-block .bh-btn { justify-self: start; }
+.vs-block textarea { resize: vertical; font-size: 13px; }
+.vs-person { display: grid; gap: 8px; }
+.vs-person + .vs-person { padding-top: 8px; border-top: 1px solid var(--bh-border); }
+.vs-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.vs-block > .vs-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.vs-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+.vs-dl dt { color: var(--bh-muted); }
+.vs-dl dd { margin: 0; text-align: right; font-weight: 600; }
+.vs-approve { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; position: sticky; bottom: -12px; z-index: 2; box-shadow: var(--bh-shadow-md); }
+.vs-delivery { display: grid; gap: 4px; }
+.vs-delivery + .vs-delivery { padding-top: 8px; border-top: 1px solid var(--bh-border); }
+.vs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vs-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+
+@media (max-width: 900px) {
+  .vs-rec-head { padding: 8px 16px; }
+  .vs-rec-title { order: 3; flex-basis: 100%; }
+  .vs-rec-nav { margin-left: auto; }
+  .vs-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--bh-border); }
+  .vs-tabs button { min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--bh-muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .vs-tabs button[aria-selected="true"] { border-bottom-color: var(--bh-primary); color: var(--bh-primary); }
+  .vs-rec { height: auto; }
+  .vs-rec-grid { display: block; }
+  .vs-rec-side { border-left: 0; overflow: visible; }
+  .vs-rec[data-tab="data"] .vs-rec-pdf { display: none; }
+  .vs-rec[data-tab="pdf"] .vs-rec-side { display: none; }
+  .vs-pdf { height: 70vh; flex: none; }
+  .vs-approve { bottom: 8px; }
+  .vs-rec .vs-way, .vs-rec .vs-check { min-height: 44px; }
+}
+@media (max-height: 500px) and (min-width: 701px) {
+  .vs-rec-head { padding: 4px 16px; }
+  .vs-rec-title h1 { font-size: 16px; }
+  .vs-rec { height: calc(100dvh - 92px - var(--vs-credit-h)); }
+  .vs-rec-title { order: 0; flex-basis: 0; }
+  .vs-tabs { display: none; }
+  .vs-rec-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); }
+  .vs-rec-side { overflow: auto; border-left: 1px solid var(--bh-border); }
+  .vs-rec[data-tab] .vs-rec-pdf { display: flex; }
+  .vs-rec[data-tab] .vs-rec-side { display: flex; }
+  .vs-pdf { height: auto; flex: 1; }
+  .vs-approve { position: sticky; bottom: -12px; }
+  .vs-rec .bh-btn { min-height: 44px; }
+}

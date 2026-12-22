@@ -55,4 +55,4 @@ async function target(email, watch, d, { dry = false } = {}) {
 /** a name with another extension: „scan.jpg“ → „scan.pdf“ */
 const withExt = (name, ext) => `${String(name).replace(/\.[A-Za-z0-9]{1,5}$/, '')}.${ext}`;
 
-module.exports = { fileName, withExt, target, ensure, placeOf, ARCHIVE };
+module.exports = { yearOf, fileName, withExt, target, ensure, placeOf, ARCHIVE };

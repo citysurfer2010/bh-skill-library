@@ -1,0 +1,15 @@
+/* ── Shared widgets: toast ──────────────────────────────────── */
+
+/* Toast notifications */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--bh-text); color: var(--bh-surface);
+  padding: 12px 20px; border-radius: var(--bh-radius);
+  box-shadow: var(--bh-shadow-md); font-size: 14px;
+  z-index: 1000; transform: translateY(100px); opacity: 0;
+  transition: all .25s;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.error { background: var(--bh-danger); color: var(--bh-surface); }
+.toast.success { background: var(--bh-primary); color: var(--bh-on-primary); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

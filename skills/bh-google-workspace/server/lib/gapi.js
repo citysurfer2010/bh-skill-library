@@ -8,15 +8,20 @@
 const https = require('https');
 const { getAccessToken } = require('./auth.js');
 
+/** What goes on the wire: strings and bytes as they are, everything else as JSON. */
+function payload(body) {
+  if (!body) return { data: null, json: false };
+  const asIs = typeof body === 'string' || Buffer.isBuffer(body);
+  return { data: asIs ? body : JSON.stringify(body), json: !asIs };
+}
+
 async function gapi(method, url, body, extraHeaders) {
   const token = await getAccessToken();
   const u     = new URL(url);
-  const bodyStr = body
-    ? (typeof body === 'string' ? body : JSON.stringify(body))
-    : null;
+  const { data: bodyStr, json } = payload(body);
   const headers = {
     Authorization: `Bearer ${token}`,
-    ...(bodyStr && typeof body !== 'string' ? { 'Content-Type': 'application/json' } : {}),
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
     ...(bodyStr ? { 'Content-Length': Buffer.byteLength(bodyStr) } : {}),
     ...extraHeaders,
   };
@@ -50,4 +55,4 @@ function apiErr(op, status, data) {
 // parse it. Enabled by the optional tool argument format:'json'.
 function okJson(data) { return { content: [{ type: 'text', text: JSON.stringify(data) }] }; }
 
-module.exports = { gapi, gapiJSON, ok, err, apiErr, okJson };
+module.exports = { payload, gapi, gapiJSON, ok, err, apiErr, okJson };

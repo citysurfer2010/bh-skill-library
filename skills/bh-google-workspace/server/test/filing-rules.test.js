@@ -94,3 +94,13 @@ test('the Heizkostenabrechnung of a flat goes where its Hausgeld statement goes 
   assert.match(KINDS.hausgeld.what, /Heizkostenabrechnung/);
   assert.deepEqual(KINDS.hausgeld.path.map((l) => l.make), ['01_Objektunterlagen', '03_Hausgeldabrechnungen, Wirtschaftspläne']);
 });
+
+test('mieter with sub: the operating cost statement goes into the existing subfolder of the tenancy, never a made one', async () => {
+  await placesTool.handler({ action: 'set', roots: [{ id: 'ROOT000001' }] });
+  const ask = () => find({ property: 'Musterstraße 3a WE 27', kind: 'mieter', tenant: 'Beispiel', sub: 'nebenkosten', year: '2025' });
+  assert.match((await ask()).path, /250501_Beispiel, Erika$/, 'no such subfolder: the tenancy folder');
+  tree.T1 = [['S1', '01_Mieterakte'], ['S4', '04_Nebenkostenabrechnung']];
+  const before = created.length;
+  assert.match((await ask()).path, /250501_Beispiel, Erika \/ 04_Nebenkostenabrechnung$/);
+  assert.equal(created.length, before);
+});

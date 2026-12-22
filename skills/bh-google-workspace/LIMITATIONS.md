@@ -33,3 +33,5 @@
 - Das Gateway nimmt höchstens 16 MB je Anfrage (nicht angehoben, Container klein). Hochladen über `drive.uploadLarge` (Stücke bis 6 MB, gesamt bis 100 MB), Zurückholen über `drive.pdfBytes` mit `offset`/`length` (bis 30 MB; Google-Dokumente nur ganz).
 - Anhänge ohne Dateinamen heißen „Anhang.pdf“ usw., bei mehreren nummeriert.
 - PDFs mit Textschicht: Seiten mit weniger als 20 Zeichen werden einzeln per Texterkennung gelesen (im Budget des Aufrufs); Seiten mit etwas Text und zusätzlich eingescanntem Inhalt nicht.
+- Versand (26.12.26): Nachrichten über 3 MB gehen als `message/rfc822` an den Upload-Endpunkt (mit `threadId` als multipart); Gmail nimmt höchstens 35 MB an.
+- Ordnersuche (22.12.2026): Der Immobilienordner braucht die Schreibweise „…, Straße Nr, …“ (Straße am Anfang eines durch Komma getrennten Teils). Eine Anfrage ohne Hausnummer, mit Ortsnamen ohne Komma vor der Straße oder mit „1“ statt „1-3“ findet nichts. Beim Mieterordner entscheidet nur der Name, nicht das Datum im Ordnernamen: gleicher Nachname bei zwei Mietverhältnissen ist immer `unclear_tenant`. Ein Doppelname mit Bindestrich passt auch auf einen seiner Teile.

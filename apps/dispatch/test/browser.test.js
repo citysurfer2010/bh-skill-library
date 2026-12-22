@@ -1,0 +1,211 @@
+'use strict';
+/** In a real browser: switches and „Geprüft“ in the list, the bar at the bottom, the confirmation, one shipment, small screens. Skipped without Playwright. */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { start } = require('./browser-app');
+const { make, ready, run: runSend, get, sent, reset } = require('./fixture');
+
+let app; const made = {};
+before(async () => {
+  app = await start();
+  if (!app) return;
+  reset();
+  made.a = await make({ amount_cents: 40000, context: 'Wohnung 1' });
+  made.b = await make({ amount_cents: -5000, context: 'Wohnung 2' });
+});
+after(() => app?.close());
+const run = (name, fn) => test(name, async (t) => (app ? fn() : t.skip('kein Playwright')));
+const bar = (page) => page.textContent('.vs-bar-text');
+const until = async (page, check) => { for (let i = 0; i < 40; i++) { if (await check()) return; await page.waitForTimeout(100); } assert.fail('Zustand nicht erreicht'); };
+
+run('Liste: Geprüft zählt in der Leiste, zu wenig Guthaben wird genannt, „Nur E-Mails senden“ sendet keinen Brief', async () => {
+  app.fx.balance = 1;
+  const page = await app.page(); await page.go('/');
+  await page.locator(`[data-review="${made.a.number}"]`).check();
+  await until(page, async () => /1 E-Mail, 1 Brief, Porto 3,31\s€, Guthaben 1,00\s€: es fehlen 2,31\s€/.test(await bar(page)));
+  await page.click('[data-send]');
+  await page.getByRole('heading', { name: 'Jetzt versenden?' }).waitFor();
+  assert.match(await page.textContent('dialog'), /erika@beispiel\.de[\s\S]*Musterstraße 3a[\s\S]*Guthaben reicht nicht/);
+  await page.getByRole('button', { name: 'Nur E-Mails senden' }).click();
+  await until(page, async () => sent('google_gmail_send').length === 1);
+  assert.equal(sent('letterxpress_send_letter').length, 0);
+  app.fx.balance = 100;
+  await page.context().close();
+});
+
+run('Liste: Umschalter in der Zeile wird gespeichert', async () => {
+  const page = await app.page(); await page.go('/');
+  const row = `[data-number="${made.b.number}"][data-way="post"]`;
+  await page.click(row);
+  await until(page, async () => (await page.getAttribute(row, 'aria-pressed')) === 'true');
+  await page.click(row);
+  await page.context().close();
+});
+
+run('Datensatz: PDF links, Text ändern, Anschrift prüfen, weiter', async () => {
+  const page = await app.page(); await page.go('/');
+  await page.go(`/s/${made.b.number}`);
+  const pdf = await page.locator('.vs-rec-pdf').boundingBox(); const side = await page.locator('.vs-rec-side').boundingBox();
+  assert.ok(pdf.x + pdf.width <= side.x + 1 && pdf.height > 600, `${pdf.height}`);
+  await page.fill('textarea[name="body"]', 'Neuer Text');
+  await page.click('[data-save-mail]');
+  await until(page, async () => (await page.textContent('.vs-history')).includes('Geändert'));
+  await page.click('[data-way="post"]');
+  await page.getByRole('button', { name: 'Prüfen' }).click();
+  await until(page, async () => (await page.textContent('.vs-rec-side')).includes('Passt.'));
+  await page.context().close();
+});
+
+run('Handy hoch und quer: Karten, PDF als Reiter, 44 px, nichts läuft seitlich über', async () => {
+  for (const [w, h] of [[390, 844], [844, 390]]) {
+    const page = await app.page(w, h, true); await page.go('/');
+    await page.locator('.vs-card').first().waitFor();
+    for (const b of await page.$$eval('.vs-card .vs-way, .vs-bar .bh-btn', (list) => list.map((x) => x.getBoundingClientRect().height))) assert.ok(b >= 44, `${w}: ${b}`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${w}: Liste`);
+    await page.go(`/s/${made.b.number}`);
+    await page.locator('.vs-block').first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${w}: Datensatz`);
+    if (w < 700) { await page.getByRole('tab', { name: 'PDF' }).click(); assert.ok(await page.locator('.vs-pdf').isVisible()); }
+    await page.context().close();
+  }
+});
+
+run('Guthaben: auf jeder Seite, bei 390 px ohne Überlauf; Klick öffnet „Guthaben aufladen“; nicht abrufbar wird so genannt', async () => {
+  app.fx.balance = 1;
+  const page = await app.page(390, 844, true);
+  for (const to of ['/', `/s/${made.b.number}`, '/settings', '/credit']) {
+    await page.go(to);
+    await until(page, async () => /Guthaben 1,00\s€ · Stand \d\d\.\d\d\.\d{4}, \d\d:\d\d/.test(await page.textContent('.vs-credit')));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), to);
+  }
+  await page.go('/'); await page.click('.vs-credit a');
+  await page.getByRole('heading', { name: 'Guthaben aufladen' }).waitFor();
+  assert.equal(await page.getAttribute('[data-top-up]', 'target'), '_blank');
+  app.fx.fail.letterxpress_balance = new Error('weg');
+  await page.click('.vs-credit [data-reload]');
+  await until(page, async () => (await page.textContent('.vs-credit')).includes('Guthaben nicht abrufbar'));
+  assert.doesNotMatch(await page.textContent('.vs-credit'), /1,00/);
+  app.fx.fail = {}; app.fx.balance = 100;
+  await page.context().close();
+});
+
+run('keine Fehler im Browser', async () => assert.deepEqual(app.errors.filter((e) => !/status of 404|409/.test(e)), []));
+
+run('Datensatz: offene Eingaben sperren „Geprüft“ und „Versenden“, nichts überschreibt sie, Speichern sichert alles', async () => {
+  reset();
+  const made = await make({ amount_cents: 1500 });
+  const page = await app.page(); await page.go(`/s/${made.number}`);
+  await page.locator('[data-review]').check();
+  await until(page, async () => page.locator('[data-send-one]').isEnabled());
+  await page.fill('textarea[name="body"]', 'Offener Text');
+  await page.fill('input[name="email-0"]', 'neu@beispiel.de');
+  await until(page, async () => (await page.locator('[data-send-one]').isDisabled()) && (await page.locator('[data-review]').isDisabled()));
+  assert.ok(await page.getByText('Erst speichern', { exact: true }).isVisible());
+  // the data comes late: no loading skeleton may wipe what is typed
+  await page.route('**/api/shipments?**', async (r) => { await new Promise((done) => setTimeout(done, 400)); await r.continue(); });
+  await page.click('[data-way="post"]'); // saves the way and draws again
+  await until(page, async () => (await page.getAttribute('[data-way="post"]', 'aria-pressed')) === 'true');
+  await page.waitForTimeout(500);
+  assert.deepEqual([await page.inputValue('textarea[name="body"]'), await page.inputValue('input[name="email-0"]')], ['Offener Text', 'neu@beispiel.de']);
+  await page.click('a:has-text("Versendet")'); // leaving asks first
+  await page.getByRole('heading', { name: 'Änderungen verwerfen?' }).waitFor();
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.click('[data-save-mail]');
+  await until(page, async () => !(await page.locator('[data-unsaved]').isVisible()));
+  const saved = await get(made);
+  assert.deepEqual([saved.body, saved.recipients[0].email], ['Offener Text', 'neu@beispiel.de']);
+  await page.locator('[data-review]').check();
+  await until(page, async () => page.locator('[data-send-one]').isEnabled());
+  await page.click('[data-send-one]');
+  await page.getByRole('heading', { name: 'Jetzt versenden?' }).waitFor();
+  const dialog = await page.textContent('dialog');
+  for (const part of ['neu@beispiel.de', saved.subject, 'Offener Text', 'NKA.pdf']) assert.ok(dialog.includes(part), part);
+  await page.context().close();
+});
+
+run('Unklar: kein technischer Text und kein aktives „Versenden“; Dialogknöpfe bei 844×390 sichtbar; Spalte „Geprüft“ bei 1280 sichtbar', async () => {
+  reset();
+  const s = await ready(); app.fx.fail.google_gmail_send = new Error('socket hang up'); await runSend([s]); app.fx.fail = {};
+  const open = await ready({ amount_cents: 40000, body: 'Zeile\n'.repeat(30) });
+  const page = await app.page(); await page.go(`/s/${s.number}`);
+  assert.ok(await page.locator('[data-send-one]').isDisabled());
+  assert.doesNotMatch(await page.textContent('.vs-rec-side'), /socket hang up/);
+  await page.context().close();
+  const low = await app.page(844, 390, true); await low.go(`/s/${open.number}`);
+  await low.click('[data-send-one]'); await low.getByRole('heading', { name: 'Jetzt versenden?' }).waitFor();
+  for (const name of ['Abbrechen', 'Verbindlich versenden']) { const b = await low.getByRole('button', { name }).boundingBox(); assert.ok(b.y + b.height <= 390 && b.height >= 44, `${name} ${b.y} ${b.height}`); }
+  await low.context().close();
+  const desk = await app.page(1280, 800); await desk.go('/');
+  const box = await desk.locator(`[data-review="${open.number}"]`).boundingBox();
+  assert.ok(box.x + box.width <= 1280, `${box.x}`);
+  await desk.context().close();
+});
+
+run('Versand: dauert die Vorprüfung, meldet die Seite das Ergebnis; „bleibt geplant“ bei „Nur E-Mails“', async () => {
+  reset();
+  const runs = require('../lib/runs');
+  const s = await ready({ amount_cents: 40000 });
+  app.fx.balance = 0.5;
+  const page = await app.page(); await page.go(`/s/${s.number}`);
+  await page.click('[data-send-one]'); await page.getByRole('heading', { name: 'Jetzt versenden?' }).waitFor();
+  assert.match(await page.textContent('dialog'), /bleibt geplant/);
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  app.fx.balance = 100;
+  await page.go(`/s/${s.number}`);
+  await page.click('[data-send-one]'); await page.getByRole('heading', { name: 'Jetzt versenden?' }).waitFor();
+  let go; app.fx.hold = { tool: 'letterxpress_price', promise: new Promise((r) => { go = r; }) };
+  runs.limits.waitMs = 50; app.fx.balance = 0.5;
+  await page.getByRole('button', { name: 'Verbindlich versenden' }).click();
+  await until(page, async () => !(await page.locator('dialog').count()));
+  go();
+  await page.getByRole('heading', { name: 'Nicht versendet' }).waitFor();
+  assert.match(await page.textContent('dialog'), /Guthaben reicht nicht/);
+  runs.limits.waitMs = 5000; app.fx.balance = 100;
+  await page.context().close();
+});
+
+run('Speichern schlägt fehl (409): Eingabe, Hinweis und Sperre bleiben, für Text und für Empfänger', async () => {
+  reset();
+  for (const [field, typed, button] of [['textarea[name="body"]', 'Nicht verlieren', '[data-save-mail]'], ['input[name="email-0"]', 'anders@beispiel.de', '[data-save-people]']]) {
+    const s = await ready({ amount_cents: 1500 });
+    const page = await app.page(); await page.go(`/s/${s.number}`);
+    await page.route('**/api/shipments/VS-*', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Inzwischen geändert, bitte neu laden' }) }) : r.continue()));
+    await page.fill(field, typed);
+    const answered = page.waitForResponse((r) => r.url().includes('/api/preview'));
+    await page.click(button); await answered; await page.waitForTimeout(300);
+    assert.equal(await page.inputValue(field), typed);
+    assert.ok(await page.locator('[data-review]').isDisabled() && await page.locator('[data-send-one]').isDisabled(), 'still locked');
+    assert.match(await page.textContent('[data-unsaved]'), /Nicht gespeichert: Inzwischen geändert/);
+    assert.ok(await page.locator('[data-unsaved]').isVisible());
+    await page.context().close();
+  }
+});
+
+run('Ähnliche E-Mail: als gesendet nur nach ausdrücklicher Wahl; Neustart in der Vorprüfung wird gemeldet', async () => {
+  reset();
+  const s = await ready(); app.fx.fail.google_gmail_send = new Error('socket hang up'); await runSend([s]); app.fx.fail = {};
+  app.fx.gmailFound = true; app.fx.hitToken = '';
+  const page = await app.page(); await page.go(`/s/${s.number}`);
+  await page.getByRole('button', { name: 'Beim Anbieter nachsehen' }).click();
+  await page.getByRole('button', { name: 'Ähnliche als gesendet werten' }).click();
+  await page.getByRole('heading', { name: 'Als gesendet werten?' }).waitFor();
+  await page.getByRole('button', { name: 'Ja, das war diese E-Mail' }).click();
+  await until(page, async () => (await get(s)).deliveries[0].state === 'gesendet');
+  const other = await ready({ amount_cents: 40000 });
+  await page.go(`/s/${other.number}`);
+  await page.route('**/api/send', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ started: true, checking: true, run: 'vor-dem-neustart' }) }));
+  await page.click('[data-send-one]'); await page.getByRole('button', { name: 'Verbindlich versenden' }).click();
+  await page.getByRole('heading', { name: 'Unterbrochen' }).waitFor();
+  assert.match(await page.textContent('dialog'), /neu gestartet/);
+  await page.context().close();
+});
+
+run('Ein Umbruchwert: bei 900 px Karten, darüber Tabelle', async () => {
+  reset(); await ready();
+  for (const [w, cards] of [[800, true], [901, false]]) {
+    const page = await app.page(w, 800, false); await page.go('/');
+    await page.locator(cards ? '.vs-card' : '.bhdt').first().waitFor();
+    assert.equal(await page.locator('.vs-card').count() > 0, cards, `${w}`);
+    await page.context().close();
+  }
+});

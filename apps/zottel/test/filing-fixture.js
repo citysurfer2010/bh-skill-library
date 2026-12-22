@@ -22,6 +22,7 @@ function filingTarget(email, a) {
   if (a.property === 'Musterstraße 1') return { problem: 'Mehrere Immobilien passen', code: 'unclear', candidates: NAMES.slice(0, 2) };
   if (/Musterstr/.test(a.property)) return hit('P1-R', NAMES[0], '07_Buchhaltung / 01_Rechnungen', ['Kein Jahresordner 2026: direkt in diesen Ordner, das Datum vorn im Dateinamen trägt das Jahr.']);
   if (a.kind === 'vertrag') return hit('P3-09', NAMES[2], '09_Sonstiges', [], 'Was sonst nirgends passt');
+  if (a.kind === 'mieter' && a.tenant === 'Mustermann') return { problem: 'Mieterordner für „Mustermann“ unklar', code: 'unclear_tenant', candidates: ['240101_Mustermann, Max', '250501_Mustermann, Erika'] };
   if (a.kind === 'mieter') return hit('P3-T1', NAMES[2], '06_Vermietung / 01_Zimmer 1 / 250501_Beispiel, Erika', [], 'Alles zu einem Mieter');
   return hit(a.year ? 'P3-R26' : 'P3-R', NAMES[2], `07_Buchhaltung / 01_Rechnungen${a.year ? ' / 2026' : ''}`, a.year ? ['Jahresordner 2026 genommen.'] : []);
 }

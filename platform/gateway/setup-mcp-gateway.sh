@@ -31,6 +31,8 @@ ENV=/srv/bh-platform/.env; val() { sed -n "s/^$1=//p" "$ENV" | tail -1; }
   printf 'BH_FINANCE_URL=http://bh-apps:%s\nBH_FINANCE_KEY=%s\n' "$(jq -r .port /srv/bh-apps/finance/app.json 2>/dev/null)" "$(val BH_FINANCE_KEY)" >>"$D/nas.env"
   # BH Vorgänge tools (skills/bh-cases); they use BH_ACT_AS_SECRET from above.
   printf 'BH_CASES_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/cases/app.json 2>/dev/null)" >>"$D/nas.env"
+  # BH Versand tools (skills/bh-dispatch), same secret. No tool sends anything.
+  printf 'BH_DISPATCH_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/dispatch/app.json 2>/dev/null)" >>"$D/nas.env"
   # BH Immobilien tools (skills/bh-properties); same secret.
   printf 'BH_PROPERTIES_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/properties/app.json 2>/dev/null)" >>"$D/nas.env")
 docker build -q -t mcp-gateway:current /opt/bh-skill-library/services/bh-mcp-gateway

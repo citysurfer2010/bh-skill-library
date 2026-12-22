@@ -40,7 +40,7 @@ Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integrat
 | `03_Notar` | `01_Kaufvertrag` | Kaufvertrag, Notarschreiben, Kaufpreisfälligkeit |
 | `04_Finanzamt_Steuer` | | Schreiben des Finanzamts, Grunderwerbsteuer |
 | `05_WEG-Verwaltung` | | Schreiben der Hausverwaltung: Einladungen, Hausgeld-Lastschrift, Rundschreiben |
-| `06_Vermietung` | je Mietverhältnis `JJMMTT[_JJMMTT]_Nachname, Vorname` mit `01_Mieterakte`, `02_Mietvertrag`, `03_Übergabeprotokolle`, `04_Nebenkostenabrechnung`, `05_Sonstiges`; bei WG-Zimmern erst `0n_Zimmer n` | Alles zu einem Mieter; Vorlage `YYMMTT_Mieter` |
+| `06_Vermietung` | je Mietverhältnis `JJMMTT[_JJMMTT]_Nachname, Vorname` mit `01_Mieterakte`, `02_Mietvertrag`, `03_Übergabeprotokolle`, `04_Nebenkostenabrechnung`, `05_Sonstiges`; bei WG-Zimmern erst `0n_Zimmer n`, bei mehreren Wohnungen in einem Ordner erst `WE n` bzw. `Stellplatz` | Alles zu einem Mieter; Vorlage `YYMMTT_Mieter` |
 | `07_Buchhaltung` | `01_Rechnungen` (teils mit Jahresordnern), `02_Kontoauszüge` (je Jahr), teils `03_Verträge` | Rechnungen aller Art (auch zu Sanierungen), Mietkonto, laufende Verträge (Internet, Strom, Rundfunkbeitrag) |
 | `08_Sanierung` (teils `08_Sanierung, Instandhaltung`) | | Angebote, Planung, Fotos von Arbeiten |
 | `09_Sonstiges` | | Was sonst nirgends passt |
@@ -51,7 +51,9 @@ Vorgabe: „Das muss immer leicht gefunden werden für die Google-Drive-Integrat
 
 **Arten (`kind`):** `rechnung`, `kontoauszug`, `vertrag` (fehlt `03_Verträge`: `sonstiges`), `darlehen`, `darlehen_kontoauszug`, `notar`, `steuer`, `weg`, `etv_protokoll`, `hausgeld` (auch Wirtschaftsplan, Betriebskostenabrechnung der WEG und Heizkostenabrechnung des Messdienstes), `teilungserklaerung`, `energieausweis`, `grundbuch`, `grundriss`, `grundsteuer`, `bilder`, `bewertung`, `mieter` (mit `tenant`), `sanierung`, `sonstiges`; Pfade und Stichworte je Art in `filing-rules.js`. Die Zuordnung einer Dokumentart eines Fachsystems zur Art bleibt dort (DMS: `lib/property-folders.js`, Zottel: das Modell wählt die Art).
 
-**Treffer:** Der Immobilienordner muss eindeutig sein; bei keinem Treffer (`not_found`, mit Liste der vorhandenen) oder mehreren (`unclear`, mit Kandidaten) liefert `drive_filing_target` ein `problem`, nie einen geratenen Ordner. Ohne hinterlegte Wurzeln: `no_roots`.
+**Treffer:** Straße und Hausnummer müssen gleich sein (Stadt, PLZ oder eine gleiche Straße mit anderer Nummer genügen nie). Liegen mehrere Ordner im selben Haus, entscheidet nur die Wohnungsnummer (WE), ohne sie ist es `unclear`; ein Ordner einer anderen WE kommt nie in Frage. Der Immobilienordner muss eindeutig sein; bei keinem Treffer (`not_found`, mit Liste der vorhandenen) oder mehreren (`unclear`, mit Kandidaten) liefert `drive_filing_target` ein `problem`, nie einen geratenen Ordner. Ohne hinterlegte Wurzeln: `no_roots`.
+
+**Mieterordner:** Alle Namensteile aus `tenant` müssen im Ordnernamen stehen (ganze Wörter, jeder Buchstabe zählt: „Böse“ ist nicht „Bö“); Namenszusätze wie „von“, „van“, „de“, „zu“ allein sind kein Treffer. Passen mehrere Ordner, oder nennt ein Ordner nur einen Teil (z. B. einen von zwei Nachnamen), antwortet das Werkzeug `unclear_tenant` mit den Kandidaten und wählt nie selbst, auch nicht den neuesten. Passt gar keiner, bleibt das Dokument in `06_Vermietung`, mit Hinweis.
 
 **Dateinamen:** `JJMMTT_Absender_Art Nummer_Objekt.pdf`, Datum = Datum des Dokuments (Rechnungsdatum, nicht Eingang), z. B. `261106_Beispiel GmbH_Rechnung 4711_WE 05, Musterstraße 1, Berlin.pdf`. Bezahlte Rechnungen bekommen `_Paid`, unterschriebene Verträge `_Signed`.
 

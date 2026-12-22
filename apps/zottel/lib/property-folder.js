@@ -11,6 +11,7 @@ function words(r) {
   if (r.code === 'unknown_kind') return `Fehler: kind muss eins davon sein: ${r.kinds.join(', ')}.`;
   if (r.code === 'not_found') return `${r.problem}. Vorhanden: ${r.available.join('; ')}`;
   if (r.code === 'unclear') return `Mehrere Immobilien passen, bitte genauer (Straße und WE): ${r.candidates.join('; ')}`;
+  if (r.code === 'unclear_tenant') return `${r.problem}: ${r.candidates.join('; ')}. Nicht raten, die Person fragen.`;
   if (r.problem) return `Fehler: ${r.problem}`;
   return [`Immobilie: ${r.property.label}`, `Ablage (${r.what}): ${r.path}`, `folderId: ${r.id}`, ...r.notes, `Dateiname: ${r.fileNameRule}`, 'Mail-Anhang ablegen: file_attachment mit messageId, filename, folderId und fileName.'].join('\n');
 }

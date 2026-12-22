@@ -71,6 +71,7 @@ test('property_folder: right flat by street and WE, year folder, kinds, tenants,
   assert.doesNotMatch(await propertyFolder.find(ME, { property: 'Irgendwo 9', kind: 'rechnung' }), /#_Vorlage/);
   assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'vertrag' }), /09_Sonstiges\nfolderId: P3-09/);
   assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'mieter', tenant: 'Erika Beispiel' }), /06_Vermietung \/ 01_Zimmer 1 \/ 250501_Beispiel, Erika\nfolderId: P3-T1/);
+  assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'mieter', tenant: 'Mustermann' }), /unklar: 240101_Mustermann, Max; 250501_Mustermann, Erika\. Nicht raten/);
   assert.match(await propertyFolder.find(ME, { property: 'x', kind: 'quatsch' }), /kind muss/);
   assert.match(await propertyFolder.find('fremd@beispiel.de', { property: 'Musterstraße 1', kind: 'rechnung' }), /keine Immobilienordner hinterlegt/);
   assert.match(await propertyFolder.find(ME, { property: 'Beispielweg 3A WE 99', kind: 'rechnung' }), /Dateiname: JJMMTT_Absender_Art Nummer_Objekt\.pdf, Datum = Datum des Dokuments\. Beispiel: „261106_Beispiel GmbH/);

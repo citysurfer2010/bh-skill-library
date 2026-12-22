@@ -9,20 +9,31 @@ const realDrive = require('./filing-drive.js');
 
 const problem = (code, text, extra = {}) => ({ problem: text, code, ...extra });
 
-async function tenantFolder(drive, trail, tenant, notes) {
+/** Folders one level above the tenancies: rooms of a shared flat, single flats or parking spaces of one property (never „200101_Zimmerer, Max“). */
+const GROUP = /^(?:[\d_\s.-]*zimmer|(?:we|whg|sp|tg)\s*\d|stellplatz)(?!\p{L})/iu;
+
+/** Adds the tenancy folder to the trail. One folder has to name everybody; more than one, or only some names, is never guessed. */
+async function tenantFolder(drive, trail, tenant, sub, notes) {
   const inside = await drive.children(trail.at(-1).id);
-  const rooms = inside.filter((f) => /zimmer/i.test(f.name));
-  const pool = (await Promise.all(rooms.map((r) => drive.children(r.id).then((l) => l.map((f) => ({ ...f, room: r }))))).catch(() => [])).flat().concat(inside);
-  const t = match.tokens(tenant);
-  const who = pool.filter((f) => !/^#|yymmtt/i.test(f.name) && t.some((w) => match.tokens(f.name).includes(w)));
-  if (!who.length) { notes.push(`Kein Mieterordner für „${tenant}“. Neue Mietverhältnisse bekommen einen Ordner JJMMTT_Nachname, Vorname (bei WG im Zimmerordner), Vorlage ist der Ordner YYMMTT_Mieter.`); return; }
-  const latest = who.sort((a, b) => b.name.localeCompare(a.name))[0];
-  if (latest.room) trail.push(latest.room);
-  trail.push(latest);
+  const rooms = inside.filter((f) => GROUP.test(f.name));
+  const pool = (await Promise.all(rooms.map((r) => drive.children(r.id).then((l) => l.map((f) => ({ ...f, room: r })))))).flat().concat(inside);
+  const { full, near } = match.tenants(pool.filter((f) => !/^#|yymmtt/i.test(f.name)), tenant);
+  const doubt = full.length > 1 ? full : full.length ? [] : near;
+  if (doubt.length) {
+    const candidates = doubt.map((f) => f.name);
+    return problem('unclear_tenant', `Mieterordner für „${tenant}“ unklar`, { candidates });
+  }
+  const [hit] = full;
+  if (!hit) { notes.push(`Kein Mieterordner für „${tenant}“. Neue Mietverhältnisse bekommen einen Ordner JJMMTT_Nachname, Vorname (bei WG im Zimmerordner), Vorlage ist der Ordner YYMMTT_Mieter.`); return null; }
+  if (hit.room) trail.push(hit.room);
+  trail.push(hit);
+  const inner = sub && (await drive.children(hit.id)).find((f) => match.tokens(f.name).some((w) => w.startsWith(match.tokens(sub)[0])));
+  if (inner) trail.push(inner);
+  return null;
 }
 
 /** roots = [{ id }], kind from filing-rules KINDS, drive = { children(id), create(name, parentId) } (tests hand in a fake) */
-async function target({ roots, property, kind, year, tenant, create = false, drive = realDrive, kinds }) {
+async function target({ roots, property, kind, year, tenant, sub, create = false, drive = realDrive, kinds }) {
   const spec = kinds[kind];
   if (!spec) return problem('unknown_kind', `kind muss eins davon sein: ${Object.keys(kinds).join(', ')}`, { kinds: Object.keys(kinds) });
   if (!roots?.length) return problem('no_roots', 'Keine Immobilienordner hinterlegt');
@@ -38,8 +49,11 @@ async function target({ roots, property, kind, year, tenant, create = false, dri
     if (!next) { notes.push(`Unterordner „${level.words[0]}“ fehlt dort.`); break; }
     trail.push(next);
   }
-  if (trail.length - 1 < spec.path.length && spec.fallback) return target({ roots, property, kind: spec.fallback, year, tenant, create, drive, kinds });
-  if (kind === 'mieter' && tenant && trail.length > 1) await tenantFolder(drive, trail, tenant, notes);
+  if (trail.length - 1 < spec.path.length && spec.fallback) return target({ roots, property, kind: spec.fallback, year, tenant, sub, create, drive, kinds });
+  if (kind === 'mieter' && tenant && trail.length > 1) {
+    const doubt = await tenantFolder(drive, trail, tenant, sub, notes);
+    if (doubt) return doubt;
+  }
   if (year && trail.length > 1) {
     const y = (await drive.children(trail.at(-1).id)).find((f) => f.name.trim() === String(year));
     if (y) { trail.push(y); notes.push(`Jahresordner ${year} genommen.`); } else if (create) { trail.push(await drive.create(String(year), trail.at(-1).id)); notes.push(`Jahresordner ${year} angelegt.`); } else notes.push(`Kein Jahresordner ${year}: direkt in diesen Ordner, das Datum vorn im Dateinamen trägt das Jahr.`);

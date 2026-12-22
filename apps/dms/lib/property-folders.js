@@ -13,9 +13,9 @@ const DOC_KIND = { purchase_contract: 'notar', land_register: 'grundbuch', decla
 const kindOf = (docType) => DOC_KIND[docType] || 'sonstiges';
 
 /** → { id, path, property: { key, label } } | { problem } ; kind = kindOf(doc_type), year = "2026". The person's roots are kept by the skill (google_drive_places). */
-async function find(email, { property, kind, year }) {
+async function find(email, { property, kind, year, tenant, sub }) {
   if (!property) return { problem: 'Immobilie fehlt' };
-  const r = JSON.parse(await gateway.callTool(email, 'google_drive_filing_target', { property, kind, year: year || undefined }));
+  const r = JSON.parse(await gateway.callTool(email, 'google_drive_filing_target', { property, kind, year: year || undefined, tenant: tenant || undefined, sub: sub || undefined }));
   if (r.problem) return { problem: r.candidates?.length ? `${r.problem}: ${r.candidates.join('; ')}` : r.problem };
   return { id: r.id, path: r.path, property: r.property };
 }
