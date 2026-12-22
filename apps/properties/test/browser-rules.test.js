@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { skip, me, data, last, errors, visit, overflow, payments, repairs } = require('./browser-stubs');
+const { goto } = require('./browser-app');
 
 let filled = null;
 const fill = () => { filled = filled || (require('./seed').more(me), repairs(me), payments(me)); return filled; };
@@ -46,23 +47,28 @@ test('Freigabe ohne Heizkostenposten nur mit Grund', { skip }, async () => {
   fill();
   records().create('cost_statement', { unit: 'U-0001', period_from: `${last - 1}-01-01`, period_to: `${last - 1}-12-31`, source: 'weg', status: 'complete', children: { cost_item: [{ cost_type: 'water', amount_cents: 38650 }] } }, me);
   const page = await visit(`/statements/RA-0001/${last - 1}`, 390, 844);
-  await page.locator('.pr-nk-step [data-go="save"]').click();
+  await page.locator('.pr-nk-foot [data-go="save"]').click();
   await page.getByText('Freigabe nur mit Grund').first().waitFor();
-  await page.locator('.pr-nk-step [data-go="approve"]').click();
-  const dialog = page.locator('.bh-modal');
-  assert.ok(await dialog.locator('.bh-modal-body > *').first().evaluate((el) => el.matches('.pr-hint.is-blocking')), 'the red hint first');
+  await page.locator('.pr-nk-foot [data-step="attachments"]').waitFor(); // saved
+  await goto(page, 'approve');
+  const pane = page.locator('[data-pane="approve"]');
+  const submit = page.locator('.pr-nk-foot [data-go="approve"]:enabled');
+  await submit.waitFor();
+  assert.ok(await pane.locator(':scope > *').first().evaluate((el) => el.matches('.pr-hint.is-blocking')), 'the red hint first');
   for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
     await page.setViewportSize({ width, height });
-    const at = await dialog.locator('[type="submit"]').boundingBox();
-    assert.ok(at.y >= 0 && at.y + at.height <= height, `the buttons are in view at ${width}×${height}: ${JSON.stringify(at)}`);
+    const at = await submit.boundingBox();
+    assert.ok(at.y >= 0 && at.y + at.height <= height, `the button is in view at ${width}×${height}: ${JSON.stringify(at)}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await dialog.locator('input[type="checkbox"]').count(), 0, 'nothing to tick, only the reason is asked');
-  await dialog.locator('[type="submit"]').click();
-  await dialog.getByText('Bitte den Grund angeben.').waitFor();
-  await dialog.locator('textarea[name="missing_reason"]').fill('Heizung zahlt der Mieter direkt');
+  assert.equal(await pane.locator('input[type="checkbox"]').count(), 0, 'nothing to tick, only the reason is asked');
+  await submit.click();
+  await pane.getByText('Bitte den Grund angeben.').waitFor();
+  await pane.locator('textarea[name="missing_reason"]').fill('Heizung zahlt der Mieter direkt');
   assert.deepEqual(await overflow(page), []);
-  await dialog.locator('[type="submit"]').click();
+  await submit.click();
+  await page.locator('[aria-current="step"][data-step="send"]').waitFor({ state: 'attached' });
+  await goto(page, 'check'); // the phone shows one step at a time
   await page.getByText('Ohne fehlende Posten freigegeben, weil: Heizung zahlt der Mieter direkt').waitFor();
   await done(page);
 });

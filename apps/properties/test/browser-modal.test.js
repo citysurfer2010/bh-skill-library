@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('./browser-stubs'); // contacts with an address for e-mail, as the preview needs them
-const { skip, me, errors, visit, overflow, more, step, base } = require('./browser-app');
+const { skip, me, errors, visit, overflow, more, step, goto, base } = require('./browser-app');
 
 const last = new Date().getFullYear() - 1;
 let filled = false;
@@ -17,7 +17,8 @@ function fill() {
 }
 const modal = (page) => page.locator('dialog.bh-rm');
 const gone = (page) => modal(page).waitFor({ state: 'detached' });
-const path = (page) => new URL(page.url()).pathname + new URL(page.url()).search;
+// the step in the address is checked by browser-steps.test.js; here only what is shown counts
+const path = (page) => new URL(page.url()).pathname + new URL(page.url()).search.replace(/\?step=\w+$/, '');
 const rows = (page) => page.locator('.bhdt tbody tr a');
 const openRow = async (page, name) => { await rows(page).filter({ hasText: name }).first().click(); await modal(page).locator('.pr-calc').waitFor(); };
 
@@ -56,14 +57,14 @@ test('Link: Liste des Jahres mit dem Modal, auch nach Neuladen; Schließen bleib
   await modal(page).locator('.pr-calc').waitFor();
   assert.equal(path(page), `/properties/statements/RA-0001/${last}`);
   await step(page, 'Als Entwurf speichern').click();
-  await step(page, 'Freigeben').waitFor();
+  await step(page, 'Weiter zu Anlagen').waitFor();
   assert.match(path(page), /^\/properties\/statements\/NK-\d{4}$/, 'the saved statement has its own address');
   const own = path(page);
   await page.reload();
-  await step(page, 'Freigeben').waitFor();
+  await step(page, 'Weiter zu Anlagen').waitFor();
   assert.equal(path(page), own);
   await page.goto(`${base()}/properties/statements/RA-0001/${last}`);
-  await step(page, 'Freigeben').waitFor();
+  await step(page, 'Weiter zu Anlagen').waitFor();
   assert.equal(path(page), own, 'the address of the year leads to the statement');
   await page.keyboard.press('Escape');
   await gone(page);
@@ -134,29 +135,31 @@ test('Pfeile gehen durch die Liste, Zurück schließt danach trotzdem; „Link k
 test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus bleibt im Modal', { skip }, async () => {
   fill();
   const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
-  const release = step(page, 'Freigeben');
-  await release.click();
+  await step(page, 'Weiter zu Anlagen').waitFor();
+  const menu = page.locator('.pr-nk-menu > summary');
+  await more(page, 'Entwurf verwerfen');
   const small = page.locator('dialog.bh-modal[open]');
   await small.waitFor();
   await page.keyboard.press('Escape');
   await small.waitFor({ state: 'detached' });
   assert.equal(await modal(page).count(), 1, 'the statement dialog stays');
-  assert.equal(await release.evaluate((b) => b === document.activeElement), true, 'focus is back on the button');
-  assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 1, 'exactly one main button');
+  assert.equal(await menu.evaluate((b) => b === document.activeElement), true, 'focus is back on the menu');
+  assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 1, 'exactly one main button');
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => !!document.activeElement.closest('dialog.bh-rm')), true, `Tab ${i}`);
   }
-  await release.click();
-  assert.equal(await small.locator('input[type="checkbox"]').count(), 0, 'the scheduled advances stand there as a hint');
-  assert.match(await small.textContent(), /nach Soll abgerechnet/);
-  await small.locator('[type="submit"]').click();
-  await small.waitFor({ state: 'detached' });
+  await goto(page, 'approve');
+  const approve = page.locator('[data-pane="approve"]');
+  await approve.getByText('nach Soll abgerechnet', { exact: false }).waitFor();
+  assert.equal(await approve.locator('input[type="checkbox"]').count(), 0, 'the scheduled advances stand there as a hint');
+  await step(page, 'Freigeben').click();
   await step(page, 'Jetzt verschicken').waitFor(); // one click released the statement and the letter
-  assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 1);
-  assert.equal(await page.locator('[aria-current="step"]').textContent(), '2. Verschicken');
+  assert.equal(await page.locator('dialog.bh-modal').count(), 0);
+  assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 1);
+  assert.equal(await page.locator('[aria-current="step"]').getAttribute('data-step'), 'send');
   // BH Versand sends a blocked letter here: the new version is open at once, released by the person
-  await page.goto(`${page.url()}?letter=new`);
+  await page.goto(`${page.url().split('?')[0]}?letter=new`);
   await step(page, 'Neue Brieffassung freigeben').waitFor();
   await page.context().close();
 });
@@ -165,17 +168,13 @@ test('schon der gespeicherte Entwurf hat Dokument und Text, ohne eigene Brief-Fr
   fill();
   const page = await visit(`/statements/RA-0001/${last - 1}`, 1440, 900);
   await modal(page).locator('.pr-calc').waitFor();
-  await page.locator('.pr-nk-empty').getByText('Noch kein Dokument').waitFor();
-  assert.equal(await page.locator('.pr-nk-pdf').count(), 0, 'nothing saved, nothing to look at');
-  await page.locator('.pr-nk-empty').getByRole('button', { name: 'Als Entwurf speichern' }).click();
-  await page.locator('[data-mail] strong').first().waitFor();
+  await page.locator('[data-tab="letter"]').click().catch(() => {}); // without receipts the letter is all there is
+  await page.locator('.pr-nk-empty').getByText('Noch kein Brief').waitFor();
+  assert.equal(await page.locator('[data-letter-pane] .pr-nk-pdf').count(), 0, 'nothing saved, nothing to look at');
+  await step(page, 'Als Entwurf speichern').click();
+  await step(page, 'Weiter zu Anlagen').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Brief freigeben' }).count(), 0);
-  assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 1);
-  await page.locator('[data-pages]', { hasText: 'Entwurf,' }).waitFor();
-  await page.locator('.pr-nk-pdf canvas').first().waitFor(); // drawn by the document viewer of the platform, not by the browser
-  assert.equal(await page.locator('.bh-rm iframe').count(), 0);
-  assert.ok(await page.locator('[data-mail] strong').first().evaluate((e) => Number(getComputedStyle(e).fontWeight) >= 600));
-  assert.notEqual(await modal(page).evaluate((d) => d === document.activeElement && getComputedStyle(d).outlineStyle !== 'none'), true, 'no ring around the whole dialog');
+  assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 1);
   const blocking = await page.locator('[data-result] .pr-hint.is-blocking:visible').count();
   const fold = page.locator('[data-hints]');
   if (await fold.count()) {
@@ -186,7 +185,14 @@ test('schon der gespeicherte Entwurf hat Dokument und Text, ohne eigene Brief-Fr
     assert.equal(await fold.getAttribute('open'), '', 'stays open when computed anew');
   }
   assert.equal(await page.locator('[data-result] .pr-hint.is-blocking:visible').count(), blocking);
-  assert.ok(await fold.count(), 'the example has more than two hints');
+  assert.ok(await page.locator('[data-result] .pr-hint.is-warning:visible').count(), 'warnings are never folded away');
+  await goto(page, 'send');
+  await page.locator('[data-mail] strong').first().waitFor();
+  await page.locator('[data-pages]', { hasText: 'Entwurf,' }).waitFor();
+  await page.locator('[data-letter-pane] .pr-nk-pdf canvas').first().waitFor(); // drawn by the document viewer of the platform, not by the browser
+  assert.equal(await page.locator('.bh-rm iframe').count(), 0);
+  assert.ok(await page.locator('[data-mail] strong').first().evaluate((e) => Number(getComputedStyle(e).fontWeight) >= 600));
+  assert.notEqual(await modal(page).evaluate((d) => d === document.activeElement && getComputedStyle(d).outlineStyle !== 'none'), true, 'no ring around the whole dialog');
   assert.deepEqual(errors, []);
   await page.context().close();
 });
@@ -202,8 +208,8 @@ test('eine ersetzte Fassung nennt ihre Nachfolgerin und verlinkt sie', { skip },
   await page.reload();
   await modal(page).getByText(`Ersetzt durch ${draft.number}`).waitFor();
   assert.equal(path(page), `/properties/statements/${first}`);
-  assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 0);
-  await modal(page).locator('.pr-nk-card').getByRole('link', { name: draft.number }).click();
+  assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 0);
+  await modal(page).locator('.pr-nk-work').getByRole('link', { name: draft.number, exact: true }).click();
   await step(page, 'Brief freigeben').waitFor();
   assert.equal(path(page), `/properties/statements/${draft.number}`);
   await more(page, 'Vorlagentext');
@@ -215,18 +221,19 @@ test('eine ersetzte Fassung nennt ihre Nachfolgerin und verlinkt sie', { skip },
 });
 
 for (const [width, height] of [[390, 844], [844, 390]]) {
-  test(`Handy ${width}×${height}: bildschirmfüllend, nächster Schritt oben, 44 px, nichts läuft über`, { skip }, async () => {
+  test(`Handy ${width}×${height}: bildschirmfüllend, Schritt zuerst, 44 px, nichts läuft über`, { skip }, async () => {
     fill();
     const page = await visit(`/statements/RA-0001/${last - 2}`, width, height);
     await modal(page).locator('.pr-calc').waitFor();
     const box = await modal(page).boundingBox();
     assert.deepEqual([box.x, box.y, box.width, box.height].map(Math.round), [0, 0, width, height]);
-    const [next, doc, main, mail, foot] = await Promise.all(['.pr-nk-step', '.pr-nk-doc', '.pr-nk-calc', '.pr-nk-text', '.bh-rm-foot'].map((s) => page.locator(s).boundingBox()));
-    assert.ok(next.y < doc.y && doc.y < main.y && main.y < mail.y && Math.abs(next.width - width) < 2, 'one column: next step, document, calculation, e-mail');
+    const [steps, work, foot] = await Promise.all(['.pr-nk-steps', '.pr-nk-work', '.bh-rm-foot'].map((s) => page.locator(s).boundingBox()));
+    assert.ok(steps.y < work.y && Math.abs(work.width - width) < 2, 'one column: stepper, then the step');
+    assert.equal(await page.locator('.pr-nk-doc').isVisible(), false, 'the document only on request');
     assert.ok(Math.abs(foot.y + foot.height - height) < 2, 'the foot stays');
-    await page.locator('.bh-rm-body').evaluate((b) => { b.scrollTop = b.scrollHeight; });
+    await page.locator('.pr-nk-work').evaluate((b) => { b.scrollTop = b.scrollHeight; });
     assert.deepEqual(await page.locator('.bh-rm-foot').boundingBox(), foot);
-    const small = await page.locator('dialog.bh-rm button, dialog.bh-rm a.bh-btn, dialog.bh-rm summary').evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.getAttribute('aria-label')));
+    const small = await page.locator('dialog.bh-rm button, dialog.bh-rm a.bh-btn, dialog.bh-rm summary').evaluateAll((els) => els.filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.getAttribute('aria-label')));
     assert.deepEqual(small, []);
     assert.deepEqual(await overflow(page), []);
     assert.deepEqual(errors, []);
@@ -240,29 +247,28 @@ for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]]) {
     const u = require('../lib/utility');
     u.saveDraft('RA-0001', { year: last - 1, version: u.preview('RA-0001', { year: last - 1 }).statement?.version }, me);
     const page = await visit(`/statements/RA-0001/${last - 1}`, width, height);
-    await page.locator('.pr-nk-pdf').waitFor();
     await modal(page).locator('.pr-calc').waitFor();
+    await goto(page, 'attachments'); // the letter is on the left from step 2 on
+    await page.locator('[data-letter-pane] .pr-nk-pdf').waitFor();
     const box = await modal(page).boundingBox();
     assert.ok(box.width >= Math.min(1760, width * 0.94) - 1, `width ${box.width}`);
     assert.ok(Math.abs(box.height - (height - 48)) < 2, `height ${box.height}`);
     assert.equal(await modal(page).evaluate((d) => getComputedStyle(d).borderTopWidth), '0px');
-    const [doc, calc, ship, pdf, main, sum] = await Promise.all(['.pr-nk-doc', '.pr-nk-calc', '.pr-nk-ship', '.pr-nk-pdf', '.pr-nk-step [data-main] .bh-btn', '.pr-calc li >> nth=0'].map((s) => page.locator(s).boundingBox()));
-    assert.ok(doc.x < calc.x && Math.abs(doc.y - calc.y) < 2, 'side by side');
-    assert.ok(doc.width / (doc.width + calc.width) > 0.5 && doc.width / (doc.width + calc.width) < 0.6, `split ${doc.width} ${calc.width}`);
+    const [doc, work, pdf, main] = await Promise.all(['.pr-nk-doc', '.pr-nk-work', '[data-letter-pane] .pr-nk-pdf', '.pr-nk-foot [data-main] .bh-btn'].map((s) => page.locator(s).boundingBox()));
+    assert.ok(doc.x < work.x && Math.abs(doc.y - work.y) < 2, 'side by side');
+    assert.ok(doc.width / (doc.width + work.width) > 0.5 && doc.width / (doc.width + work.width) < 0.6, `split ${doc.width} ${work.width}`);
     assert.ok(pdf.width >= 540 && pdf.height >= 240, `pdf ${pdf.width}×${pdf.height}`);
-    for (const part of [pdf, main, sum]) assert.ok(part.y >= box.y && part.y + part.height <= box.y + box.height + 1, `in sight ${JSON.stringify(part)}`);
-    assert.ok(ship.height >= 196 && ship.height <= 241 && Math.abs(ship.y + ship.height - box.y - box.height) < 2, `bar ${JSON.stringify(ship)}`);
-    assert.ok(main.y >= ship.y && sum.y < ship.y);
-    assert.equal(await page.locator('.pr-nk-step .pr-nk-tools').count(), 1, '„Weitere“ and „Schließen“ in the same bar');
-    assert.equal(await page.locator('.bh-rm-foot').isVisible(), false, 'no second foot');
-    assert.equal(await modal(page).locator('[role="tab"]').count(), 0, 'no tabs');
+    for (const part of [pdf, main]) assert.ok(part.y >= box.y && part.y + part.height <= box.y + box.height + 1, `in sight ${JSON.stringify(part)}`);
+    assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 1, 'one main button');
+    assert.equal(await modal(page).locator('.pr-nk-steps [aria-current="step"]').count(), 1);
+    await goto(page, 'check');
     await page.locator('[data-inputs] > summary').click();
     const tops = await page.evaluate(() => {
-      const [body, left, right] = ['.bh-rm-body', '.pr-nk-docscroll', '.pr-nk-calc'].map((s) => document.querySelector(s));
+      const [body, right] = ['.bh-rm-body', '.pr-nk-work'].map((s) => document.querySelector(s));
       right.scrollTop = 200;
-      return { right: right.scrollTop, left: left.scrollTop, body: body.scrollHeight - body.clientHeight, overflow: getComputedStyle(left).overflowY };
+      return { right: right.scrollTop, body: body.scrollHeight - body.clientHeight, overflow: getComputedStyle(right).overflowY };
     });
-    assert.ok(tops.right > 0 && tops.left === 0 && tops.body <= 0 && tops.overflow === 'auto', JSON.stringify(tops));
+    assert.ok(tops.right > 0 && tops.body <= 0 && tops.overflow === 'auto', JSON.stringify(tops));
     assert.deepEqual(await overflow(page), []);
     // the divider can be dragged
     const handle = await page.locator('.pr-nk-doc > .bh-sbr-handle').boundingBox();

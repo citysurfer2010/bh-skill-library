@@ -7,7 +7,7 @@ window.DispatchLetter = (() => {
 
   const field = (name, label, value, type = 'text', more = '') => `<label class="bh-field"><span class="bh-label">${label}</span><input class="bh-input" type="${type}" name="${name}" value="${esc(value)}"${more}></label>`;
   const person = (key, p, mail) => `${field(`${key}-name`, 'Name', p.name)}${field(`${key}-street`, 'Straße und Hausnummer', p.street)}
-    <div class="vs-two">${field(`${key}-zip`, 'PLZ', p.zip)}${field(`${key}-city`, 'Ort', p.city)}</div>${mail ? field(`${key}-email`, 'E-Mail', p.email, 'email') : ''}`;
+    <div class="vs-two">${field(`${key}-zip`, 'PLZ', p.zip)}${field(`${key}-city`, 'Ort', p.city)}</div>${mail ? `${field(`${key}-country`, 'Land', p.country || 'Deutschland')}${field(`${key}-email`, 'E-Mail', p.email, 'email')}` : ''}`;
   const way = (key, label, sub, on) => `<div class="vs-setting"><div><div class="vs-setting-name">${label}</div><div class="vs-muted">${sub}</div></div><button type="button" class="vs-switch" data-letter-way="${key}" aria-pressed="${on}" aria-label="${label}"></button></div>`;
   const complete = (p) => !!(p.name && p.street && p.zip && p.city);
 
@@ -25,7 +25,7 @@ window.DispatchLetter = (() => {
       <div class="vs-block vs-approve"><p class="vs-bad" role="alert" data-problem hidden></p><a class="bh-btn" href="/dispatch/${s ? `s/${esc(s.number)}` : ''}">Abbrechen</a><button type="submit" class="bh-btn bh-btn-primary">${s ? 'Brief speichern' : 'Brief erstellen'}</button></div></form>`;
   }
 
-  const read = (form, key) => Object.fromEntries(['name', 'street', 'zip', 'city', 'email'].filter((k) => form[`${key}-${k}`]).map((k) => [k, form[`${key}-${k}`].value.trim()]));
+  const read = (form, key) => Object.fromEntries(['name', 'street', 'zip', 'city', 'country', 'email'].filter((k) => form[`${key}-${k}`]).map((k) => [k, form[`${key}-${k}`].value.trim()]));
   const state = (form) => JSON.stringify([...form.elements].filter((el) => el.name).map((el) => [el.name, el.value]));
   const dirty = (host) => { const form = host.querySelector('.vs-letterform'); return !!form && state(form) !== start; };
 
@@ -51,14 +51,14 @@ window.DispatchLetter = (() => {
     const to = s ? s.recipients[0] : known(contact) || none;
     const from = s ? s.letter.sender : known(picked.from) || none;
     host.innerHTML = html({ s, to, from, l: s ? s.letter : { subject: '', salutation: to.salutation || GENERAL, text: '' } });
-    const form = host.querySelector('form');
+    const form = host.querySelector('form'); let sent = { key: '', body: '' }; // the same letter sent twice (connection lost) stays one shipment
     const ways = s ? null : { email: false, post: false }; let chosen = false; // chosen by hand: the preselection stays out of the way
     const showWays = () => ways && Object.keys(ways).forEach((k) => form.querySelector(`[data-letter-way="${k}"]`).setAttribute('aria-pressed', ways[k]));
     const propose = () => { if (!ways || chosen) return; const p = read(form, 'to'); ways.email = !!p.email; ways.post = !p.email && complete(p); showWays(); };
     propose();
     start = state(form);
 
-    const fill = (key, c) => ['name', 'street', 'zip', 'city', 'email'].forEach((k) => { if (form[`${key}-${k}`]) form[`${key}-${k}`].value = c[k] || ''; });
+    const fill = (key, c) => ['name', 'street', 'zip', 'city', 'country', 'email'].forEach((k) => { if (form[`${key}-${k}`]) form[`${key}-${k}`].value = c[k] || (k === 'country' ? 'Deutschland' : ''); });
     const pick = (key, list, label) => BHSelectCore.create(form.querySelector(`[data-pick="${key}"]`), { value: picked[key], label, placeholder: 'Bitte wählen', searchPlaceholder: 'Name suchen',
       options: [...(key === 'to' ? [{ value: '', label: 'Nicht im Adressbuch, selbst eingeben' }] : []), ...list.map((c) => ({ value: c.contact, label: c.name, hint: c.city }))],
       onChange: (v) => {
@@ -79,9 +79,11 @@ window.DispatchLetter = (() => {
       const button = form.querySelector('[type="submit"]'); const label = button.textContent;
       const side = (key) => ({ ...read(form, key), ...(picked[key] ? { contact: picked[key] } : {}) });
       const body = { recipient: side('to'), sender: side('from'), subject: form.subject.value, salutation: form.salutation.value, text: form.text.value };
+      const whole = JSON.stringify([body, ways]);
+      if (sent.body !== whole) sent = { key: `letter:${crypto.randomUUID()}`, body: whole };
       button.disabled = true; button.textContent = 'Brief wird erstellt …';
       try {
-        const out = s ? await DispatchApi.changeLetter(s.number, { ...body, version: s.version }) : await DispatchApi.writeLetter({ ...body, email_on: ways.email, post_on: ways.post });
+        const out = s ? await DispatchApi.changeLetter(s.number, { ...body, version: s.version }) : await DispatchApi.writeLetter({ ...body, email_on: ways.email, post_on: ways.post, external_key: sent.key });
         start = state(form); done(out.number);
       } catch (x) { button.disabled = false; button.textContent = label; say(x.message); }
     });

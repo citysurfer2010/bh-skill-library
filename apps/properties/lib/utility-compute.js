@@ -69,6 +69,7 @@ function compute(agreement, period, query, base, repairs) {
   const settled = settle.operating || settle.heating;
   const block = (text) => { result.blockers.push(text); result.documents.push(text); };
   if (!repairsOnly && !agreement.heating_arrangement) block(HEATING_OPEN);
+  if (settled && data.statements.some((s) => s.paper_note)) result.warnings.push('Beim Einlesen der Hausgeldabrechnung blieb etwas offen, siehe „Berechnung prüfen“.');
   if (data.skipped && settled) result.warnings.push('Hausgeldabrechnungen mit anderem Zeitraum werden nicht mitgerechnet.');
   if (agreement.draft) result.blockers.push('Das Mietverhältnis ist noch ein Entwurf.');
   if (!data.units.length) block('Dem Mietverhältnis ist keine Einheit zugeordnet.');

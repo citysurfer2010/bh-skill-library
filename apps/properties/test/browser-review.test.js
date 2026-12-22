@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('./browser-stubs'); // contacts with an address: "Freigeben" releases the letter too
-const { skip, me, errors, visit, shot, overflow, more, step, base } = require('./browser-app');
+const { skip, me, errors, visit, shot, overflow, more, step, goto, base } = require('./browser-app');
 
 /** The draft of last year for the seeded flat; its cost statement is complete from here on. */
 const lastYear = new Date().getFullYear() - 1;
@@ -15,14 +15,17 @@ function completeCosts() {
   if (s.status !== 'complete') r.update('cost_statement', s.number, { status: 'complete', version: s.version }, me);
 }
 
-test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und Soll im Dialog, danach Korrektur', { skip }, async () => {
+test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und Soll im Schritt, danach Korrektur', { skip }, async () => {
   const page = await visit(`/statements/RA-0001/${lastYear}`, 1440, 900);
   const refresh = () => page.evaluate(() => PropStatementModal.refresh());
   const save = step(page, 'Als Entwurf speichern');
   const release = step(page, 'Freigeben');
   await save.click();
   await page.getByText('Freigabe gesperrt: Wohnung WE 1: Die Hausgeldabrechnung ist noch nicht vollständig.').waitFor();
-  assert.equal(await release.isDisabled(), true);
+  await step(page, 'Weiter zu Anlagen').waitFor(); // saved
+  const approve = page.locator('[data-step="approve"]');
+  assert.equal(await approve.isDisabled(), true);
+  assert.match(await approve.getAttribute('title'), /Freigabe gesperrt/);
   completeCosts();
   await refresh();
   await page.getByText('Freigabe gesperrt: Wohnung WE 1').waitFor({ state: 'detached' });
@@ -34,14 +37,16 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   assert.equal(await release.count(), 0, 'a stale draft cannot be released: the one main button saves it anew');
   await save.click();
   await page.getByText('Entwurf veraltet, bitte neu speichern').waitFor({ state: 'detached' });
-  await release.click();
-  const dialog = page.locator('.bh-modal');
-  assert.match(await dialog.textContent(), /Die Vorauszahlungen werden nach Soll abgerechnet/);
-  assert.equal(await dialog.locator('input').count(), 0, 'what only informs is a hint, nothing to tick');
-  assert.match(await dialog.textContent(), /Guthaben des Mieters \d[\d.]*,\d\d\s€/);
-  assert.doesNotMatch(await dialog.textContent(), /-\d[\d.]*,\d\d\s€/);
+  await goto(page, 'approve');
+  const pane = page.locator('[data-pane="approve"]');
+  await pane.getByText('Die Vorauszahlungen werden nach Soll abgerechnet').waitFor();
+  assert.equal(await pane.locator('input:not([type="hidden"])').count(), 0, 'what only informs is a hint, nothing to tick');
+  assert.match(await pane.textContent(), /Guthaben des Mieters \d[\d.]*,\d\d\s€/);
+  assert.doesNotMatch(await pane.textContent(), /-\d[\d.]*,\d\d\s€/);
   await shot(page, 'desktop-freigabe');
-  await dialog.locator('[type="submit"]').click();
+  await release.click();
+  await step(page, 'Jetzt verschicken').waitFor();
+  await goto(page, 'check');
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
   await more(page, 'Korrektur erstellen');
   await page.getByText(/^Korrektur zu NK-\d+/).waitFor();
@@ -55,6 +60,8 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   await page.getByText(/^Korrektur zu NK-\d+/).waitFor();
   await more(page, 'Entwurf verwerfen');
   await page.locator('.bh-modal [type="submit"]').click();
+  await page.locator('.pr-nk-steps [data-step="approve"].is-done, .pr-nk-steps li.is-done [data-step="approve"]').waitFor({ state: 'attached' });
+  await goto(page, 'check');
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
   await more(page, 'Stornieren');
   await page.locator('.bh-modal textarea[name="reason"]').fill('Falscher Zeitraum');

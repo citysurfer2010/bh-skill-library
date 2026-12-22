@@ -1,0 +1,73 @@
+/* The statement dialog: head, stepper, document beside one step, foot. From 1100 px two columns, else one and the document on request. */
+.pr-nk { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.pr-nk [hidden], .pr-nk-foot [hidden] { display: none !important; }
+.pr-nk p, .pr-nk h3, .pr-nk h4, .pr-nk ul, .pr-nk ol, .pr-nk dl, .pr-nk dd { margin: 0; }
+.pr-nk ul, .pr-nk ol { padding: 0; list-style: none; }
+.bh-rm .pr-badge, .bh-rm .bh-rm-pos, .bh-rm .bhdv-zoom { font-size: 13px; }
+.pr-nk-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; row-gap: 2px; }
+.pr-nk-head h2 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.pr-nk-head .pr-muted { min-width: 0; }
+.pr-nk-result { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pr-nk-cols { display: flex; flex: 1; min-height: 0; }
+.pr-nk-work { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px 24px 20px; font-size: 14px; }
+.pr-nk-title { font-size: 20px; line-height: 1.3; }
+.pr-nk-lead { margin: 4px 0 16px !important; color: var(--bh-muted); font-size: 14px; }
+.pr-nk-panes, .pr-nk-panes > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.pr-nk-panes [data-result] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pr-nk-panes > div > div:empty, .pr-nk-panes > div:empty { display: none; }
+.pr-nk-work .pr-hint { font-size: 14px; }
+.pr-nk-work .pr-muted { font-size: 13px; }
+.pr-nk-h { font-size: 15px; font-weight: 700; }
+.pr-nk-doc { --bh-sb-width: 52%; position: relative; display: flex; flex: 0 1 var(--bh-sb-width); flex-direction: column; min-width: 420px; padding: 8px 16px 12px 24px; gap: 8px; border-right: 1px solid var(--bh-border); }
+.pr-nk-docbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pr-nk-docbar:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+.pr-nk-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-nk-tabs button { min-height: 44px; padding: 0 12px; border: 1px solid var(--bh-border); border-radius: 999px; background: var(--bh-surface); color: var(--bh-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pr-nk-tabs button[aria-selected="true"] { border-color: var(--bh-primary); background: var(--bh-primary-soft); color: var(--bh-primary); }
+.pr-nk-stack { display: grid; flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.pr-nk-pane { display: flex; grid-area: 1 / 1; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; visibility: hidden; }
+.pr-nk-pane.is-on { visibility: visible; }
+.pr-nk-dochead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.pr-nk-dochead:empty { display: none; }
+.pr-nk-dochead .pr-muted { flex: 1 1 200px; min-width: 0; }
+.pr-nk-dochead .pr-hint { flex: 1 0 100%; }
+.pr-nk-docbody, .pr-nk-pdfhost { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.pr-nk-pdf { box-sizing: border-box; flex: 1; width: 100%; min-height: 0; }
+.pr-nk-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px 16px; border: 1px dashed var(--bh-border-mid); border-radius: var(--bh-radius); text-align: center; }
+.pr-nk-empty strong { font-size: 16px; }
+.pr-nk-empty .pr-muted { max-width: 36ch; }
+.pr-nk-showdoc, .pr-nk-close { display: none !important; }
+.pr-nk-foot { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.pr-nk-foot [data-main] { display: flex; justify-content: flex-end; min-width: 0; margin-left: auto; }
+.pr-nk-foot .bh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; }
+.pr-nk-foot [data-main] .bh-btn { height: auto; min-width: 220px; padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+.pr-nk-menu { position: relative; }
+.pr-nk-menu > summary { list-style: none; cursor: pointer; }
+.pr-nk-menu > div { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 6; display: grid; gap: 6px; width: max-content; max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); box-shadow: var(--bh-shadow-md); }
+.bh-modal.pr-send { width: min(640px, calc(100vw - 24px)); }
+.pr-send .pr-nk-mail { max-height: 180px; overflow-y: auto; }
+.pr-send .pr-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-send .pr-ways [aria-pressed="true"] { border-color: var(--bh-primary); background: var(--bh-primary-soft); color: var(--bh-primary); }
+.pr-send dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; }
+.pr-send dd { margin: 0; overflow-wrap: anywhere; }
+.pr-send p { margin: 0; }
+@media (max-width: 1099px), (max-height: 500px) {
+  .pr-nk-doc { position: absolute; inset: 0; z-index: 5; min-width: 0; padding: 8px 12px; border: 0; background: var(--bh-surface); visibility: hidden; }
+  .pr-nk.is-doc .pr-nk-doc { visibility: visible; }
+  .pr-nk:not(.is-doc) .pr-nk-pane { visibility: hidden; }
+  .pr-nk-docbar:not(:has(> :not([hidden]):not(:empty))) { display: flex; }
+  .pr-nk-showdoc, .pr-nk-close { display: inline-flex !important; align-items: center; justify-content: center; }
+  .pr-nk-showdoc { width: 100%; margin-bottom: 12px; }
+  .pr-nk-work { padding: 12px 12px 20px; }
+  .pr-nk-title { font-size: 18px; }
+  .pr-nk-foot [data-main] { flex: 1; }
+  .pr-nk-foot [data-main] .bh-btn { width: 100%; min-width: 0; }
+}
+@media (max-width: 720px) { .pr-nk-result { font-size: 16px; } }
+@media (max-height: 500px) {
+  .pr-nk-head { column-gap: 12px; }
+  .pr-nk-result { font-size: 16px; }
+  .pr-nk-lead { margin-bottom: 8px !important; }
+  /* lying phone: the document gets the whole height */
+  .bh-rm:has(.pr-nk.is-doc) .bh-rm-top, .bh-rm:has(.pr-nk.is-doc) .bh-rm-foot, .pr-nk.is-doc .pr-nk-steps { display: none; }
+}

@@ -19,9 +19,16 @@ window.PropStatementRoute = (() => {
       const to = (x) => () => app.go(PropLists.statements.href(x));
       return { position: `${at + 1} von ${order.length}`, prev: at > 0 ? to(order[at - 1]) : null, next: at < order.length - 1 ? to(order[at + 1]) : null };
     }
+    /** The next statement of the list that is still to be done, behind the shown one first; null: there is none. */
+    function nextOpen() {
+      const rest = order && at >= 0 ? [...order.slice(at + 1), ...order.slice(0, at)] : [];
+      const found = rest.find((x) => x.state !== 'done' && !x.sent);
+      return found ? () => app.go(PropLists.statements.href(found)) : null;
+    }
     const context = {
-      neighbors,
-      close: () => (history.state?.depth ? history.back() : app.go(app.listUrl(), true)),
+      neighbors, nextOpen,
+      // every step is an entry of the history: closing goes back past all of them
+      close: () => (history.state?.depth ? history.go(-(1 + (history.state.inner || 0))) : app.go(app.listUrl(), true)),
       /** The list behind follows what was changed; a record in the side panel is drawn again on the way back. */
       changed: async () => { if (!BHSideDrawer.isOpen()) await app.reload(); },
       async background(year) {

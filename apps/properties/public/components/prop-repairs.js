@@ -23,6 +23,8 @@ window.PropRepairs = (() => {
     const decide = (decision, label) => `<button type="button" class="bh-btn" data-decide="${decision}"${idle}>${label}</button>`;
     if (view.status !== 'ok') return `<section class="pr-part" data-repairs><h4>Reparaturen</h4>${hint(view.message)}</section>`;
     const earlier = view.earlier_paid.map((e) => `${e.year}: ${euro(e.amount_cents)}`).join(', ');
+    // nothing to decide: one quiet line
+    if (!view.items.length && !earlier) return '<p class="pr-muted" data-repairs>Keine Reparaturkosten in diesem Zeitraum.</p>';
     return `<section class="pr-part" data-repairs><h4>Reparaturen</h4>
       ${earlier ? hint(`Dieser Mieter hat schon Reparaturen bezahlt (${earlier}).`, 'info') : ''}
       ${view.items.length ? `<ul class="pr-repairs">${view.items.map((x) => proposal(x, chosen, editable)).join('')}</ul>` : '<p class="pr-muted">Keine Reparaturkosten in diesem Zeitraum.</p>'}

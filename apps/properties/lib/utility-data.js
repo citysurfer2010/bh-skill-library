@@ -15,10 +15,11 @@ function gather(agreement, period) {
   const marks = units.map(() => '?').join(', ') || 'NULL';
   const ids = units.map((u) => u.unit);
   // only statements for exactly this period count; others would need a split nobody has decided
-  const statements = all(`SELECT id, unit, period_from AS "from", period_to AS "to", status, source, document_ref FROM cost_statement WHERE unit IN (${marks}) AND archived_at IS NULL AND period_from <= ? AND period_to >= ?`, ...ids, period.to, period.from);
+  const statements = all(`SELECT id, unit, period_from AS "from", period_to AS "to", status, source, document_ref, paper_sum_cents, paper_note FROM cost_statement WHERE unit IN (${marks}) AND archived_at IS NULL AND period_from <= ? AND period_to >= ?`, ...ids, period.to, period.from);
   const exact = statements.filter((s) => s.from === period.from && s.to === period.to);
   const items = exact.length ? all(`SELECT s.unit, s.source, i.cost_type, coalesce(nullif(trim(i.title), ''), t.label) AS label, t.heating, i.allocatable, i.amount_cents, i.heating_part_cents, i.co2_landlord_cents, i.co2_deducted, i.allocation_key,
-    i.total_cents, i.key_share, i.key_total, i.document_ref, s.document_ref AS statement_ref FROM cost_item i
+    i.total_cents, i.key_share, i.key_total, i.document_ref, s.document_ref AS statement_ref,
+    i.id, i.number, i.version, i.external_key, i.paper_cents, t.allocatable AS type_allocatable FROM cost_item i
     JOIN cost_statement s ON s.id = i.cost_statement JOIN cost_types t ON t.key = i.cost_type WHERE i.archived_at IS NULL AND s.id IN (${exact.map(() => '?').join(', ')}) ORDER BY s.unit, t.betrkv_no, i.id`, ...exact.map((s) => s.id)) : [];
   const notices = all(`SELECT unit, valid_from AS "from", valid_to AS "to", annual_cents FROM tax_notice WHERE unit IN (${marks}) AND archived_at IS NULL ORDER BY valid_from`, ...ids);
   const terms = all('SELECT kind, amount_cents, valid_from AS "from", valid_to AS "to" FROM term WHERE agreement = ? AND archived_at IS NULL ORDER BY kind, valid_from', agreement.id);

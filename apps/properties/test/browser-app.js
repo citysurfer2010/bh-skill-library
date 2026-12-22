@@ -42,8 +42,10 @@ const overflow = (page) => page.evaluate(() => {
   return [...new Set(out)].slice(0, 8);
 });
 
-/** The one main button of the statement dialog stands in the step „Nächster Schritt“. */
-const step = (page, name) => page.locator('.pr-nk-step').getByRole('button', { name, exact: true });
+/** The one main button of the statement dialog stands at its foot. */
+const step = (page, name) => page.locator('.pr-nk-foot [data-main]').getByRole('button', { name, exact: true });
+/** A step of the statement dialog by its number in the stepper. */
+const goto = (page, key) => page.locator(`.pr-nk-steps [data-step="${key}"]`).click();
 
 /** What is rarely needed stands under "Weitere" in the statement dialog. */
 async function more(page, name) {
@@ -51,4 +53,4 @@ async function more(page, name) {
   await page.locator('.pr-nk-menu').getByRole('button', { name }).click();
 }
 
-module.exports = { skip, me, errors, visit, shot, overflow, more, step, routes, base: () => t.base };
+module.exports = { skip, me, errors, visit, shot, overflow, more, step, goto, routes, base: () => t.base };

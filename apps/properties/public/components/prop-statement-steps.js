@@ -1,70 +1,82 @@
 'use strict';
-/** The statement dialog: its head, the two steps with their one main button and the menu of what is rarely needed. */
+/** The four steps of a statement: which are done or reachable, where to start, the head, the stepper and the menu. */
 window.PropSteps = (() => {
   const { esc, date, badge } = PropUI;
+  const KEYS = ['check', 'attachments', 'approve', 'send'];
+  const TITLES = { check: 'Berechnung prüfen', attachments: 'Anlagen', approve: 'Freigeben', send: 'Verschicken' };
+  const LEADS = { check: 'Vergleiche die Posten mit dem Beleg und sieh die Hinweise an.', attachments: 'Diese Belege werden hinter den Brief geheftet, damit der Mieter die Kosten nachvollziehen kann.',
+    approve: 'Sieh die Angaben an. „Freigeben“ speichert Abrechnung und Brief fest, versendet wird dabei nichts.', send: 'So geht der Brief an den Mieter.' };
 
-  /** 0: no step (replaced, cancelled, not computed), 1 release, 2 send, 3 sent */
-  const stepOf = (p, letter, viewing, ship) => (viewing || p.cancelled ? 0 : !p.released || !letter?.letter ? 1 : ship?.kind === 'sent' ? 3 : 2);
+  /** m: the state of the dialog → what the steps depend on */
+  function facts(m) {
+    const { p, status } = m;
+    const released = !!p.released; const letter = released && !!status?.letter && !m.newLetter;
+    const saved = !!p.statement && !p.stale;
+    // a line being typed or a paper being read: the letter would not be the one that was seen
+    const open = released ? '' : m.form ? 'Erst die Zeile speichern' : m.reading === 'busy' ? 'Beleg wird gelesen' : '';
+    const asked = !!m.reading?.problems || (m.receipts?.receipts || []).some((r) => r.paper_note);
+    return { released, letter, saved, open, asked, blocked: !released && PropPreview.blocked(p), sent: m.ship?.kind === 'sent' || !!(letter && p.statement?.sent_on) };
+  }
 
-  function stateLabel(p, step, viewing) {
+  /** → { check: { done, off: reason or '' }, … } */
+  function info(m) {
+    const f = facts(m);
+    const save = 'Erst den Entwurf speichern';
+    const off = f.open ? { check: '', attachments: f.open, approve: f.open, send: f.open }
+      : { check: '', attachments: f.released || f.saved ? '' : save, approve: f.released || (f.saved && !f.blocked) ? '' : f.saved ? 'Freigabe gesperrt' : save, send: f.released || f.saved ? '' : save };
+    const done = { check: f.released || (f.saved && !f.blocked && !f.open && !f.asked && m.passed.has('check')), attachments: f.letter || (f.saved && m.passed.has('attachments')), approve: f.letter, send: f.sent };
+    return Object.fromEntries(KEYS.map((k) => [k, { done: done[k], off: off[k] }]));
+  }
+
+  /** Where the dialog opens when the address names no step it can show. */
+  function start(m) {
+    const f = facts(m);
+    if (f.letter) return 'send';
+    return (m.newLetter && f.saved) || f.released ? 'approve' : 'check';
+  }
+
+  const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
+
+  function stepper(m, now) {
+    const all = info(m);
+    const items = KEYS.map((k, i) => {
+      const { done, off } = all[k];
+      const said = `Schritt ${i + 1}: ${TITLES[k]}${done ? ', erledigt' : ''}${off ? `. ${off}` : ''}`;
+      return `<li class="${done ? 'is-done' : ''}"><button type="button" data-step="${k}" aria-label="${esc(said)}" title="${esc(off || TITLES[k])}"${k === now ? ' aria-current="step"' : ''}${off ? ' disabled' : ''}>
+        <span class="pr-nk-num">${done ? CHECK : i + 1}</span><span>${esc(TITLES[k])}${off ? `<small>${esc(off)}</small>` : ''}</span></button></li>`;
+    }).join('');
+    return `<p class="pr-nk-now" aria-hidden="true">Schritt ${KEYS.indexOf(now) + 1} von ${KEYS.length}: ${TITLES[now]}</p><ol>${items}</ol>`;
+  }
+
+  function stateLabel(m) {
+    const { p, viewing } = m; const f = facts(m);
     if (viewing) return ['Ersetzt', 'warn'];
     if (p.cancelled) return ['Storniert', 'bad'];
     if (p.released && p.statement?.done) return ['Erledigt', 'ok'];
-    if (step === 3) return ['Versendet', 'ok'];
-    if (step === 2) return ['Brief freigegeben', 'ok'];
+    if (f.sent) return ['Versendet', 'ok'];
+    if (f.letter) return ['Brief freigegeben', 'ok'];
     if (p.released) return ['Freigegeben', 'ok'];
     return p.statement ? ['Entwurf', 'warn'] : ['Noch nicht gespeichert', ''];
   }
 
-  function head(p, { step, viewing }) {
+  function head(m) {
+    const { p, viewing } = m;
     const cents = p.total_cents ?? p.result_cents;
-    const [label, tone] = stateLabel(p, step, viewing);
+    const [label, tone] = stateLabel(m);
     return `<div class="pr-nk-head"><h2 id="bh-rm-title">${esc(p.tenant_names || 'Nebenkostenabrechnung')}</h2>
       <span class="pr-muted">${esc([p.address, `${date(p.period_from)} bis ${date(p.period_to)}`, p.statement && !viewing ? p.statement.number : viewing?.number].filter(Boolean).join(' · '))}</span>
-      <div class="pr-nk-line"><span class="pr-nk-result" data-result-head>${esc(p.cancelled ? 'Keine Abrechnung' : PropUI.outcome(cents) || 'Keine Abrechnung')}</span><span data-state>${badge(label, tone)}</span></div></div>`;
+      <span class="pr-nk-result" data-result-head>${esc(p.cancelled ? 'Keine Abrechnung' : PropUI.outcome(cents) || 'Keine Abrechnung')}</span><span data-state>${badge(label, tone)}</span></div>`;
   }
 
-  function progress(step) {
-    return `<ol class="pr-nk-steps" aria-label="Fortschritt">${['Freigeben', 'Verschicken'].map((n, i) => `<li class="${step > i + 1 ? 'is-done' : step === i + 1 ? 'is-now' : ''}"${step === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${n}</li>`).join('')}</ol>`;
-  }
-
-  const main = (go, label, off = false) => `<button type="button" class="bh-btn bh-btn-primary" data-go="${go}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
-  const to = (number) => PropPaths.statement(number);
-  const nkLink = (number) => `<a class="pr-link" href="${esc(to(number))}">${esc(number)}</a>`;
-  const note = (text) => `<p class="pr-muted">${esc(text)}</p>`;
-
-  /**
-   * The next step: what to know about it and exactly one main button; a replaced version shows what replaced it instead.
-   * → { info, action } (html)
-   */
-  function card(p, { step, viewing, draftLetter, ready, problems, blocked, letter, ship, notice }) {
-    if (viewing) {
-      const { latest, newest } = viewing;
-      const valid = newest.number === viewing.number;
-      return { info: `<p class="pr-hint is-warning">${valid ? `Korrektur in Arbeit: ${nkLink(latest.number)}. Diese Fassung gilt, bis die Korrektur freigegeben ist.` : `${newest.cancelled ? 'Storniert durch' : 'Ersetzt durch'} ${nkLink(newest.number)}`}</p>`,
-        action: latest.status === 'draft' ? `<a class="bh-btn" href="${esc(to(latest.number))}">Zurück zum Entwurf</a>` : '' };
-    }
-    if (p.cancelled) return { info: note('Die Abrechnung ist storniert.'), action: main('correct', 'Neue Abrechnung erstellen') };
-    const said = notice ? PropUI.hint(notice, 'warning') : '';
-    const credit = letter?.total_cents < 0 ? '<div class="pr-nk-credit"><span class="bh-label">Guthaben</span><div data-credit></div></div>' : '';
-    const held = problems ? '<p class="pr-hint is-blocking">Brief gesperrt, siehe Hinweise bei der Berechnung.</p>' : '';
-    if (!p.released) {
-      if (!p.statement || p.stale) return { info: note('Erst den Entwurf speichern, dann freigeben.'), action: main('save', 'Als Entwurf speichern') };
-      return { info: `${said}${blocked ? note('Freigabe gesperrt, siehe Hinweise.') : `${held}${credit}${note('Es wird noch nichts versendet.')}`}`, action: main('approve', 'Freigeben', blocked || !ready) };
-    }
-    const state = `<p class="pr-muted" data-letter-state>${esc(letter ? PropLetter.state(letter) : '')}</p>`;
-    if (draftLetter) return { info: `${said}${state}${held}${credit}`, action: main('approve', letter.letter ? 'Neue Brieffassung freigeben' : 'Brief freigeben', !ready) };
-    const sent = PropSend.card(ship, letter.letter);
-    return { info: `${said}${state}${sent.info}`, action: sent.action === 'send' ? main('ship', 'Jetzt verschicken', sent.off) : sent.action };
-  }
-
-  function menu(p, { step, viewing, letter }) {
+  /** What is rarely needed. */
+  function menu(m) {
+    const { p, viewing, status } = m;
     if (viewing || p.cancelled) return '';
     const item = (go, label, cls = '') => `<button type="button" class="bh-btn ${cls}" data-go="${go}">${esc(label)}</button>`;
     if (!p.released) return p.statement ? item('discard', 'Entwurf verwerfen') : '';
-    return `${step === 2 && !letter.letter.shipment ? item('handover', 'Nur übergeben, später senden') : ''}${item('correct', 'Korrektur erstellen')}${item('cancel', 'Stornieren', 'bh-btn-danger')}${letter?.letter ? item('new-letter', 'Neue Brieffassung') : ''}
-      ${letter ? `${item('year', `Alle offenen Briefe ${letter.year} übergeben`)}${item('template', 'Vorlagentext')}` : ''}`;
+    return `${facts(m).letter && !status.letter.shipment ? item('handover', 'Nur übergeben, später senden') : ''}${item('correct', 'Korrektur erstellen')}${item('cancel', 'Stornieren', 'bh-btn-danger')}${status?.letter ? item('new-letter', 'Neue Brieffassung') : ''}
+      ${status ? `${item('year', `Alle offenen Briefe ${status.year} übergeben`)}${item('template', 'Vorlagentext')}` : ''}`;
   }
 
-  return { stepOf, head, progress, card, menu };
+  return { KEYS, TITLES, LEADS, facts, info, start, stepper, head, menu };
 })();

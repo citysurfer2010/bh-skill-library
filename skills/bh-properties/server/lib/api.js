@@ -20,10 +20,10 @@ async function call(method, route, { query = {}, body } = {}) {
   return data;
 }
 
-const PARAM = { ':list': 'list', ':object': 'object', ':ref': 'number' };
+const PARAM = { ':list': 'list', ':object': 'object', ':ref': 'number', ':item': 'item' };
 
 /**
- * A tool for one route: `:list`, `:object` and `:ref` come from args.list, args.object and args.number; args.fields and args.filter are spread
+ * A tool for one route: `:list`, `:object`, `:ref` and `:item` come from args.list, args.object, args.number and args.item; args.fields and args.filter are spread
  * out. GET and DELETE send the rest as query, others as body.
  */
 function tool(name, method, route, description, properties = {}, required = []) {

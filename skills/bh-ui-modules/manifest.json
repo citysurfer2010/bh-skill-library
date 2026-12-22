@@ -1,6 +1,6 @@
 {
   "name": "bh-ui-modules",
-  "version": "26.12.2",
+  "version": "26.12.3",
   "description": "Gemeinsame Oberflächen-Bausteine der BH Apps",
   "modules": {
     "bh-side-drawer": { "js": ["bh-side-drawer.js"] },

@@ -46,13 +46,16 @@
 - Die Oberfläche zeigt die neuen Ansichten und Schritte noch nicht vollständig.
 - Abrechnungsbrief: Inhalte außerhalb des sichtbaren Seitenbereichs oder auf ausgeblendeten Ebenen eines Anhangs lassen sich nicht entfernen; dafür die geschwärzte Fassung neu drucken und als eigenes Dokument ablegen. Schrift: Liberation Sans. Zusammenfassung ohne Trennung in Betriebs- und Heizkosten: dafür fehlt an der gespeicherten Zeile ein Feld für die Seite (`utility_line.side`: operating oder heating).
 
-## Modal der Abrechnung (26.12.5)
+## Modal der Abrechnung (26.12.10)
 
-- Das PDF ist nur auf breiten Bildschirmen ohne Touch eingebettet (PDF-Anzeige des Browsers); am Handy, quer und auf Touch-Geräten öffnet ein Knopf die Datei.
+- „Im Beleg zeigen“ sucht den Betrag als Text (1.234,56, ersatzweise 1234,56). Gescannte Belege ohne Text ergeben keinen Treffer; ein Treffer kann auch Teil einer größeren Zahl oder eine andere Position sein und belegt nichts.
+- Die Zuordnung einer Rechenzeile zu ihrem Posten läuft über Bezeichnung und Betrag; zwei gleich benannte Posten mit gleichem Betrag sind nicht unterscheidbar.
+- Die Kostenzeilen einer freigegebenen Fassung sind ihr fester Stand; „Nicht in der Abrechnung“ zeigt daneben den heutigen Stand der Posten.
+- Umbenennen, Ändern und Ausblenden schreibt den Posten der Wohnung und wirkt damit auf jede noch nicht freigegebene Abrechnung desselben Zeitraums, auch die eines Mieterwechsels.
 - Die Wege unter „Weg und Empfänger“ sind der Vorschlag (Versandweg vom Mietverhältnis, Vorgaben von BH Versand: 250 €, Einwurf-Einschreiben). Maßgeblich ist, was die Bestätigung „Jetzt verschicken“ aus BH Versand zeigt.
 - „Jetzt verschicken“ übergibt schon beim Öffnen der Bestätigung (Porto und Text kommen aus BH Versand); Abbrechen lässt die ungesendete Sendung dort liegen. Braucht BH Versand unter `/dispatch` auf derselben Web-Adresse, mindestens 26.12.4.
 - Scheitert die Prüfung in BH Versand (Anschrift, Guthaben) und wird die Seite währenddessen neu geladen, steht die Meldung nicht mehr da: die Abrechnung zeigt wieder „Jetzt verschicken“.
 - Die E-Mail geht als HTML raus; eine zusätzliche Textfassung kann das Gmail-Werkzeug nicht. BH Versand muss vor BH Immobilien ausgerollt sein, sonst stehen die Sterne im Text.
 - Die Pfeile gehen durch die Liste „Nebenkosten je Jahr“, wie sie beim Öffnen war; aus einem Datensatz heraus gibt es keine.
 - Ein offener Teil eines Jahres neben einer gespeicherten Abrechnung hat keine eigene Adresse: `/statements/<RA>/<Jahr>` rechnet das ganze Jahr (wie zuvor).
-
+- Einlesen der Hausgeldabrechnung: nur die ersten 12 Seiten, höchstens 6 davon mit Inhalt; Scans dauern bis zu zwei Minuten. Was gelesen, aber nicht übernommen ist, geht beim Neustart verloren und wird neu gelesen.

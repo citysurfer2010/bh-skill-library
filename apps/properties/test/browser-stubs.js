@@ -13,7 +13,7 @@ const { before, after } = require('node:test');
 const app = require('./browser-app');
 
 const last = new Date().getFullYear() - 1;
-const data = { bookings: [], costs: [], shipments: [], down: false };
+const data = { bookings: [], costs: [], shipments: [], papers: {}, down: false };
 /** What the page did in the fake BH Versand, and what it answers with: run = a failed run, outcome = state of the deliveries. */
 const versand = { calls: [], balance: 1000, run: null, outcome: 'gesendet' };
 
@@ -59,7 +59,7 @@ const stub = http.createServer((req, res) => {
     const person = /\/contacts\/(C\d{6})$/.exec(url.pathname);
     if (person) out = contact(person[1]);
     const file = /\/documents\/(D\d{6})\/file$/.exec(url.pathname);
-    if (file) out = { number: file[1], name: `${file[1]}.pdf`, base64: await paper() };
+    if (file) out = { number: file[1], name: `${file[1]}.pdf`, base64: data.papers[file[1]] || await paper() };
     if (url.pathname === '/api/external/contacts') out = { items: [{ number: 'C000021', name: 'Neue Beispielverwaltung' }] };
     res.writeHead(data.down ? 500 : 200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(data.down ? { error: 'Die andere App ist gerade nicht erreichbar' } : out));

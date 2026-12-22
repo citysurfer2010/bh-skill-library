@@ -5,6 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { skip, me, data, iban, last, errors, visit, shot, overflow, payments, repairs } = require('./browser-stubs');
+const { goto } = require('./browser-app');
 
 const SIZES = [['1440', 1440, 900], ['1280', 1280, 800], ['390', 390, 844], ['844', 844, 390]];
 let ids = null;
@@ -81,6 +82,7 @@ test('Versand-Block der freigegebenen Abrechnung in allen Größen', { skip }, a
   utility.release(draft.number, { version: draft.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Heizung zahlt der Mieter direkt' }, me);
   for (const [device, width, height] of SIZES) {
     const page = await visit(`/statements/RA-0001/${last - 1}`, width, height);
+    await goto(page, 'send');
     await page.locator('[data-delivery]').waitFor();
     await page.locator('[data-delivery]').scrollIntoViewIfNeeded();
     assert.deepEqual(await overflow(page), []);
@@ -99,8 +101,8 @@ test('Freigabedialog, zwei Heizquellen, rückwirkende Zahl und „Neues Konto ab
   statement(last, 'meter', { cost_type: 'heating', amount_cents: 90000, co2_landlord_cents: 0 });
   r.create('charge', { unit: 'U-0001', kind: 'house_money', amount_cents: 35500, valid_from: `${last + 1}-01-01`, status: 'resolved', resolved_on: `${last + 1}-03-15`, document_ref: 'D000001' }, me);
   const more = [
-    ['freigabe', `/statements/RA-0001/${last - 2}`, '[data-go="approve"]', async (p) => { await p.locator('[data-go="approve"]').click(); await p.locator('.bh-modal textarea[name="missing_reason"]').waitFor(); }],
-    ['heizquelle', `/statements/RA-0001/${last}`, '[data-source-amounts] div', (p) => p.locator('[data-source-amounts]').scrollIntoViewIfNeeded()],
+    ['freigabe', `/statements/RA-0001/${last - 2}`, '[data-step="approve"]:enabled', async (p) => { await goto(p, 'approve'); await p.locator('textarea[name="missing_reason"]').waitFor(); }],
+    ['heizquelle', `/statements/RA-0001/${last}`, '[data-inputs] > summary', async (p) => { await p.locator('[data-inputs] > summary').click(); await p.locator('[data-source-amounts] div').first().scrollIntoViewIfNeeded(); }],
     ['rueckwirkend', '/payments', '[data-settled]', (p) => p.locator('[data-settled]').first().scrollIntoViewIfNeeded()],
     ['neues-konto', `/accounts/${known.weg}`, '[data-block="account"]', async (p) => { await p.getByRole('button', { name: 'Neues Konto ab …' }).click(); await p.locator('.bh-modal input[name="from"]').waitFor(); }],
   ];

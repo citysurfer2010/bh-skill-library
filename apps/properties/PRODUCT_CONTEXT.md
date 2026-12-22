@@ -20,6 +20,8 @@ Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und F
 
 ## Änderungen
 
+- 26.12.11: Die Zeilen kommen von selbst aus der hinterlegten Hausgeldabrechnung (`lib/house-money-*.js`, Werkzeug `statement_read_house_money`).
+- 26.12.11: Die Abrechnung ist ein geführter Ablauf in vier Schritten (Berechnung prüfen, Anlagen, Freigeben, Verschicken) mit Schritt in der Adresse; Freigeben ohne zweites Fenster. In Schritt 1 steht der Beleg neben den Zeilen; Zeilen lassen sich im Entwurf ein- und ausblenden, umbenennen, ändern und hinzufügen.
 - 26.12.5: Abrechnungsfenster fast bildschirmfüllend mit Dokument, Berechnung und Versand zugleich, ohne Reiter; nur noch zwei Schritte („Freigeben“, „Jetzt verschicken“), kein Häkchen mehr außer dem Grund bei fehlenden Kosten.
 - 26.12.4: Alle Adressen ausgeschrieben und englisch (`/statements/NK-…`, `/units/U-…`); die kurzen Pfade leiten weiter.
 - 26.12.3: Eine Abrechnung öffnet ein großes Modal mit eigener, teilbarer Adresse statt der rechten Leiste; drei Schritte mit je einem Hauptknopf; Vorschau von PDF mit Anlagen und E-Mail vor dem Freigeben; der Reiter „Nebenkosten“ ist eine Übersicht der Jahre; E-Mail mit Vorgangsnummer im Betreff und Zahlungsdaten als Liste.

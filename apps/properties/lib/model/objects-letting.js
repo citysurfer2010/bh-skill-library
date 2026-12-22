@@ -49,6 +49,7 @@ module.exports = {
     unit: f.ref('Einheit', { ref: 'unit', required: true }), period_from: f.date('Zeitraum von', { required: true }), period_to: f.date('Zeitraum bis', { required: true }),
     source: f.enum('Quelle', { values: { weg: 'Hausgeldabrechnung der WEG', meter: 'Messdienst', own: 'Eigene Belege' }, required: true }), statement_date: f.date('Datum der Abrechnung'), document_ref: f.doc('Beleg (DMS)'),
     status: f.enum('Status', { values: { open: 'Offen', partial: 'Teilweise', complete: 'Vollständig' }, required: true }), house_money_due_cents: f.cents('Hausgeld-Soll'), resolved_on: f.date('Beschlossen am'),
+    paper_sum_cents: f.cents('Summe laut Beleg', { signed: true }), paper_note: f.text('Offen nach dem Einlesen'),
     // positive = the owner pays; what is paid or asked for is the balance, not the peak
     peak_cents: f.cents('Abrechnungsspitze', { signed: true }), paid_difference_cents: f.cents('Zahlungsdifferenz gezahlt gegen Soll (positiv = Rückstand)', { signed: true }), balance_cents: f.cents('Saldo der Hausgeldabrechnung', { signed: true }), note: f.text('Notiz'),
   } },
@@ -58,6 +59,8 @@ module.exports = {
     total_cents: f.cents('Gesamtkosten der Anlage', { signed: true }), key_share: f.real('Anteil am Schlüssel', { min: 0 }), key_total: f.real('Schlüssel gesamt', { min: 0 }),
     co2_landlord_cents: f.cents('CO2-Anteil Vermieter'), co2_deducted: f.bool('Betrag ist bereits ohne CO2-Anteil'),
     heating_part_cents: f.cents('Davon Heizung (bei Sammelposten)', { signed: true }), document_ref: f.doc('Beleg (DMS)'), note: f.text('Notiz'),
+    // as read from the paper, whatever a person has made of the line since
+    paper_title: f.text('Bezeichnung im Beleg'), paper_cents: f.cents('Betrag im Beleg', { signed: true }),
   } },
   utility_statement: { prefix: 'NK', label: 'Nebenkostenabrechnung', title: period, unique: [['agreement', 'period_from', 'period_to', 'revision', 'repairs_only'], ['corrects']], readonly: true, fields: {
     agreement: f.ref('Mietverhältnis', { ref: 'agreement', required: true }), period_from: f.date('Zeitraum von', { required: true }), period_to: f.date('Zeitraum bis', { required: true }),

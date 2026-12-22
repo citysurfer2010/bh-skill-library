@@ -179,7 +179,8 @@
   const go = (href, replace = false) => {
     // inside the statement dialog (arrows, other versions) the step back stays "close"
     const stays = replace || (PropStatementRoute.isDialog(path()) && href.startsWith(`${BASE}/statements/`));
-    history[stays ? 'replaceState' : 'pushState']({ depth: stays ? history.state?.depth || 0 : (history.state?.depth || 0) + 1 }, '', href);
+    const entry = stays ? { depth: history.state?.depth || 0, inner: history.state?.inner || 0 } : { depth: (history.state?.depth || 0) + 1 };
+    history[stays ? 'replaceState' : 'pushState'](entry, '', href);
     route().catch(fail);
   };
   AppShell.links(`${BASE}/`, (href) => go(href));

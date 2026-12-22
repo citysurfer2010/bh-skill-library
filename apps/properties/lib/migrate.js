@@ -144,6 +144,8 @@ const STEPS = [
   { to: 6, run: (db) => { for (const key of ['utility_statement', 'charge', 'repair_decision']) rebuild(db, OBJECTS[key]); } },
   // the wording of the owners' statement per item
   { to: 7, run: (db) => { if (!columnsOf(db, 'cost_item').includes('title')) add(db, 'cost_item', 'title', 'TEXT'); } },
+  // what was read from the owners' statement beside what a person made of it
+  { to: 8, run: (db) => { for (const [table, name, type] of [['cost_item', 'paper_title', 'TEXT'], ['cost_item', 'paper_cents', 'INTEGER'], ['cost_statement', 'paper_sum_cents', 'INTEGER'], ['cost_statement', 'paper_note', 'TEXT']]) if (!columnsOf(db, table).includes(name)) add(db, table, name, type); } },
 ];
 const LATEST = STEPS[STEPS.length - 1].to;
 

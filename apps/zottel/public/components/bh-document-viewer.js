@@ -2,7 +2,7 @@
 /**
  * BHDocumentViewer — shared viewer for PDF, JPEG and PNG (source: skills/bh-ui-modules, copies are written by scripts/sync-ui-modules.sh).
  *   const viewer = BHDocumentViewer.mount(host, { documents: [{ title, url, mime?, pages?, fileName? }], active, onReady, onError, user, pdfjsBase })
- *   viewer.show(i) · viewer.page(n) · viewer.destroy() · viewer.attach(newHost) keeps a loaded document across a redraw of the page
+ *   viewer.show(i) · viewer.page(n) · viewer.find(text) → hits · viewer.destroy() · viewer.attach(newHost) keeps a loaded document across a redraw of the page
  * The parts (bh-document-viewer-*.js) register on window.BHDocViewerParts and may load in any order. pdf.js is loaded with the first PDF only.
  */
 (() => {
@@ -43,6 +43,14 @@
       return undefined;
     }
 
+    /** Searches from outside with the search bar open. → number of hits; null: there is nothing to search in */
+    async function find(text) {
+      if (v.dead || !v.cur?.pdf) return null;
+      v.findBar.hidden = false; v.searchInput.value = text;
+      await P.search.find(v, text);
+      return v.dead ? null : v.hits.length;
+    }
+
     function destroy() {
       if (v.dead) return;
       v.dead = true; v.gen += 1;
@@ -54,6 +62,7 @@
     v.api = {
       show, destroy,
       page: (n) => P.pages.goTo(v, n),
+      find,
       attach(next) { if (v.dead) return false; next.appendChild(v.root); v.scroller.scrollTop = v.scrollTop; return true; },
       get element() { return v.root; },
     };

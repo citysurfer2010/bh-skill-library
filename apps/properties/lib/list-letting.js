@@ -85,7 +85,7 @@ function statementRow(a, year, { from, to, stored, open_part }, index, now) {
   const deadline = addMonths(to, 12);
   const on = a.end_on && a.end_on < to ? a.end_on : to;
   return { number: `${a.number}/${year}${index ? `/${index + 1}` : ''}`, agreement: a.number, year, ...parties(a, on), period_from: from, period_to: to, open_part,
-    state, state_label: STATES[state], reasons, notes, statement: stored?.number || null, result_cents: result, deadline, overdue: state !== 'done' && deadline < now };
+    state, state_label: STATES[state], reasons, notes, statement: stored?.number || null, sent: !!stored?.sent_on, result_cents: result, deadline, overdue: state !== 'done' && deadline < now };
 }
 
 function yearOf(query) {

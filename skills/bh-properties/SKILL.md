@@ -20,8 +20,10 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | `create`, `update`, `archive`, `restore` | Schreiben (archivieren statt löschen) |
 | `deposit_reverse`, `deposit_settlement_reverse` | Kautionsbewegung bzw. Kautionsabrechnung stornieren |
 | `preview`, `statement_save`, `statement_release`, `statement_cancel` | Nebenkosten: rechnen, als Entwurf speichern, festschreiben, stornieren |
+| `statement_item`, `statement_item_add`, `statement_item_remove` | Zeilen eines Abrechnungs-Entwurfs ein- und ausblenden, umbenennen, ändern, hinzufügen, selbst hinzugefügte entfernen; der Entwurf wird neu gerechnet |
 | `repair_decide` | Vorgeschlagene Kleinreparaturen übernehmen oder ablehnen |
 | `statement_delivery`, `statement_dispatch`, `statement_dispatch_year` | Versand und Zugang festhalten; freigegebenen Brief (PDF) einzeln oder je Jahr an BH Versand übergeben (versendet nichts) |
+| `statement_read_house_money` | Zeilen aus der hinterlegten Hausgeldabrechnung in den Entwurf lesen; geht es nicht auf, wird nichts eingetragen |
 | `statement_letter`, `statement_attachments` | Brief und Anlagen einer Abrechnung; Freigeben nur in der App |
 | `letter_template`, `letter_template_save` | feste Texte des Briefs |
 | `document_templates`, `document_fields`, `document_create` | Verträge und Schreiben aus unseren Vorlagen (Drive-Ordner `03_Vorlagen`): Ein Skript setzt die Werte des Mietverhältnisses ein, gefragt wird nur nach fehlenden Angaben; es wird nichts versendet |
@@ -65,5 +67,6 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
+26.12.5 (`statement_item*`, `statement_read_house_money`)
 26.12.2 (Listenansichten `list_view`, Datensätze `get_dossier`, neue Felder, Kaution als eigenes Objekt mit Abrechnung, Zähler)
 26.12.1 (erste Fassung)

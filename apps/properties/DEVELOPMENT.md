@@ -24,7 +24,8 @@ public/components/prop-lists*.js   Spalten, Handy-Zeile, Leerzustand und „Neu�
 public/components/prop-record.js   Aufbau jeder Datensatzseite; prop-rec-*.js Kopf, Details, Verwandt je Objekt
 public/components/prop-*.js        Formulare, Buchungen der Kaution, Nebenkosten
 public/components/bh-record-modal.js   allgemeine Hülle: großes Modal auf <dialog> (Kopf und Fuß fest, Handy bildschirmfüllend); BHModal liegt darüber
-public/components/prop-statement-*.js  Modal einer Abrechnung: -route (Adressen, Pfeile), -modal (Steuerung), -layout (Aufteilung, Stile), -steps (Kopf, Schritte), -ship (Schritt 2)
+public/components/prop-statement-*.js  Modal einer Abrechnung: -route (Adressen, Pfeile), -modal (Steuerung), -layout (Aufteilung), -view (Zeichnen), -steps (Kopf, Fortschritt), -check, -items, -item-edit (Schritt 1, Kostenzeilen), -receipts (Belege links), -attach (Anlagen), -approve (Freigabe), -send und -ship (Versand), -actions (Knöpfe); Stile css/statement*.css
+lib/receipts.js, routes/receipt-routes.js  Belege und Seitenzahlen, nur lesend, nur Browser; lib/statement-items.js  Kostenzeilen eines Entwurfs
 public/components/prop-send.js         „Jetzt verschicken“ über die Browser-Adressen von BH Versand (/dispatch/api)
 public/components/prop-preview.js      Rechnung, Eingaben, Rückfragen; prop-letter*.js Vorschau und Brief (PDF nur über mountPdf in prop-letter-view.js)
 lib/letter-mail.js, mail-markup.js     E-Mail zur Abrechnung (mail-markup.js steht gleich in apps/dispatch/lib, ein Test vergleicht)

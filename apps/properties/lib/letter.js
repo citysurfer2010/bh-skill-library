@@ -86,7 +86,7 @@ async function preview(ref, query, user) {
   const row = statementOf(ref);
   const { content, files, problems, hints } = await prepare(row, options(query), user);
   const out = await render(content, files, { draft: true });
-  return { bytes: out.bytes, pages: out.pages, problems: [...problems, ...out.problems], hints, recipient: content.recipient, check: checkOf(content), send: sendInfo(content),
+  return { bytes: out.bytes, pages: out.pages, problems: [...problems, ...out.problems], hints, recipient: content.recipient, due_on: content.due_on, check: checkOf(content), send: sendInfo(content),
     attachments: content.attachments.map(({ document_ref, pages, label }) => ({ document_ref, pages, label })) };
 }
 

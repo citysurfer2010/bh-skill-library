@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { skip, me, data, versand, errors, visit, overflow, repairs, last } = require('./browser-stubs');
-const { more, step } = require('./browser-app');
+const { more, step, goto } = require('./browser-app');
 
 const utility = () => require('../lib/utility');
 const records = () => require('../lib/records');
@@ -56,8 +56,7 @@ const sends = () => versand.calls.filter(([p]) => p === '/send');
 test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang und Zugang: „Erledigt“', { skip }, async () => {
   fill();
   const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
-  const letter = page.locator('[data-letter]');
-  const state = page.locator('[data-letter-state]');
+  const state = page.locator('[data-letter-state]:visible');
   const box = page.locator('[data-delivery]');
   const dialog = page.locator('.bh-modal');
   const release = step(page, 'Brief freigeben');
@@ -65,20 +64,23 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   // released only beside the loaded preview: while it loads the button is off
   let go; const held = new Promise((r) => { go = r; });
   await page.route('**/letter-preview.pdf*', async (r) => { await held; await r.fallback(); });
-  await state.getByText('Noch kein Brief freigegeben.').waitFor();
+  await page.locator('[data-pane="approve"]').getByText('Der Brief wird geprüft').waitFor();
   assert.equal(await release.isDisabled(), true);
   go();
+  await state.getByText('Noch kein Brief freigegeben.').waitFor();
   assert.equal(await send.count(), 0, 'nothing to send without a released letter');
   await watermarked(page, page.locator('[data-pdf-link]'));
-  await letter.getByRole('button', { name: /\(D000001\)/ }).click();
-  await letter.locator('li input[data-field="label"]').waitFor();
-  await page.locator('[data-pages]', { hasText: 'D000001' }).waitFor();
-  await page.locator('[data-doc-head]').getByText('keine Daten anderer Eigentümer').waitFor();
-  await release.click();
-  assert.match(await dialog.textContent(), /keine Daten anderer Eigentümer/);
-  assert.equal(await dialog.locator('input').count(), 0, 'nothing to tick');
-  await dialog.locator('[type="submit"]').click();
-  await dialog.waitFor({ state: 'detached' });
+  await goto(page, 'attachments');
+  await page.locator('[data-att="add"][data-ref="D000001"]').click();
+  await page.locator('.pr-att[data-ref="D000001"]').waitFor();
+  await page.locator('[data-total]', { hasText: 'mit Anlagen' }).waitFor();
+  await page.locator('[data-pane="attachments"]').getByText('keine Daten anderer Eigentümer').waitFor();
+  await goto(page, 'approve');
+  assert.match(await page.locator('[data-pane="approve"]').textContent(), /keine Daten anderer Eigentümer/);
+  assert.equal(await page.locator('[data-pane="approve"] input[type="checkbox"]').count(), 0, 'nothing to tick');
+  await release.click(); // no second window
+  await send.waitFor();
+  assert.equal(await dialog.count(), 0);
   await state.getByText(/Brief NB-0001, Fassung 1/).waitFor();
   await page.locator('[data-pages]', { hasText: 'Freigegebener Brief' }).waitFor();
 
@@ -99,7 +101,7 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   assert.deepEqual([sends().length, data.shipments.length], [0, 1]);
   await page.reload();
   await page.getByText('Liegt in BH Versand, noch nicht gesendet.').waitFor();
-  assert.equal(await page.locator('[aria-current="step"]').textContent(), '2. Verschicken');
+  assert.equal(await page.locator('[aria-current="step"]').getAttribute('data-step'), 'send');
 
   await send.click();
   await dialog.getByRole('button', { name: 'Verbindlich versenden' }).dblclick();
@@ -113,7 +115,7 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   await page.reload();
   await page.locator('.pr-nk-ways').getByText(/E-Mail: Versendet am/).waitFor();
   assert.equal(await send.count(), 0, 'sent: the one main button is the link to the shipment');
-  assert.equal(await page.locator('.pr-nk-step a.bh-btn-primary').getAttribute('href'), '/dispatch/s/VS-0001');
+  assert.equal(await page.locator('.pr-nk-foot [data-main] a.bh-btn-primary').getAttribute('href'), '/dispatch/s/VS-0001');
   await require('../lib/letter').handOver(require('../lib/records').list('utility_statement', { agreement: 'RA-0001' }).items[0].number, {}, me);
   assert.equal(data.shipments.length, 1, 'handed over twice makes no second shipment');
 
@@ -152,7 +154,7 @@ test('Versand, der scheitert oder unklar bleibt, steht im Klartext da; unklar wi
   await confirm();
   await page.locator('.pr-nk-ways').getByText(/E-Mail: Ausgang unklar/).waitFor();
   assert.equal(await step(page, 'Jetzt verschicken').count(), 0);
-  await page.locator('.pr-nk-step').getByRole('link', { name: 'In BH Versand klären' }).waitFor();
+  await page.locator('.pr-nk-foot [data-main]').getByRole('link', { name: 'In BH Versand klären' }).waitFor();
   versand.outcome = 'gesendet';
   assert.ok(agreement);
   assert.deepEqual(errors, []);
@@ -174,18 +176,14 @@ test('„Freigeben“: ändert sich der Brief oder scheitert er, steht da, was e
     changed = true; // only the check of the release differs: the page then loads the preview anew by itself
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ check: 'anders' }) });
   });
+  await goto(page, 'approve');
+  await page.locator('textarea[name="missing_reason"]').fill('Heizung rechnet der Mieter selbst ab');
   await step(page, 'Freigeben').click();
-  const dialog = page.locator('.bh-modal');
-  await dialog.locator('textarea[name="missing_reason"], input[name="missing_reason"]').fill('Heizung rechnet der Mieter selbst ab');
-  await dialog.locator('[type="submit"]').click();
-  await dialog.waitFor({ state: 'detached' });
   await page.getByText('Die Abrechnung ist freigegeben, der Brief noch nicht: Der Brief hat sich seit der Vorschau geändert').waitFor();
   assert.equal(require('../lib/letter').status(draft).letter, null);
-  assert.equal(await step(page, 'Brief freigeben').count(), 1);
+  await step(page, 'Brief freigeben').waitFor();
   assert.equal(await step(page, 'Freigeben').count(), 0);
   await step(page, 'Brief freigeben').click();
-  await dialog.locator('[type="submit"]').click();
-  await dialog.waitFor({ state: 'detached' });
   await step(page, 'Jetzt verschicken').waitFor();
   assert.deepEqual(errors, []);
   await page.context().close();
@@ -200,10 +198,11 @@ test('Alle offenen Briefe des Jahres übergeben: Rückfrage und Ergebnis je Miet
   const page = await visit(`/statements/RA-0001/${last}`, 390, 844);
   const all = () => more(page, `Alle offenen Briefe ${last} übergeben`);
   const dialog = page.locator('.bh-modal');
-  await page.locator('[data-pages]').waitFor();
-  await page.locator('.pr-nk-pdf canvas').first().waitFor(); // the viewer shows the pages on the phone too
+  await page.locator('[data-doc-open]').click();
+  await page.locator('[data-letter-pane] .pr-nk-pdf canvas').first().waitFor(); // the viewer shows the pages on the phone too
+  await page.locator('[data-doc-close]').click();
   const low = await page.locator('.bh-rm button, .bh-rm a.bh-btn, .bh-rm .bh-input, .bh-rm summary').evaluateAll((els) => els
-    .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.textContent || e.name));
+    .filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height < 44).map((e) => e.textContent || e.name));
   assert.deepEqual(low, [], 'every control at least 44 px on the phone');
   await all();
   await dialog.getByText('Dort wird geprüft und abgesendet.', { exact: false }).waitFor();
