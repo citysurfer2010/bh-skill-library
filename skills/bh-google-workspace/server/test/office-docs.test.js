@@ -37,6 +37,7 @@ test('a letter in the German layout: sender line, address, date right, subject b
   const { html } = letterHtml({ sender: 'Max Muster\nWeg 1\n10115 Berlin', recipient: ['Verlag GmbH', 'Kundenservice', 'Straße 2', '09111 Chemnitz'], place: 'Berlin', date: '08.12.2026', subject: 'Kündigung Abo 517035', body: 'hiermit kündige ich.\n\n- Punkt eins\n- Punkt zwei', enclosures: 'Vollmacht' });
   assert.match(html, /<u>Max Muster · Weg 1 · 10115 Berlin<\/u>/);
   assert.match(html, /text-align:right">Berlin, 08\.12\.2026/);
+  assert.match(html, /font-size:10pt;line-height:1">Verlag GmbH/, 'the address stays inside the window');
   assert.match(html, /<b>Kündigung Abo 517035<\/b>/);
   assert.match(html, /Sehr geehrte Damen und Herren,/); assert.match(html, /Mit freundlichen Grüßen/);
   assert.match(html, /<li[^>]*>Punkt eins<\/li>/); assert.match(html, /Anlagen/);

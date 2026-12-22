@@ -32,7 +32,8 @@ const CELL = 'border:none;padding:0;vertical-align:top';
 /** Address left, and on the right the contact person with phone and e-mail and the date (DIN 5008 info block). */
 // Address lines up to six, padded: the subject then always starts below the window field, whatever the address length.
 const ADDRESS_LINES = 6;
-const addressHtml = (to) => [...to, ...Array(Math.max(0, ADDRESS_LINES - to.length)).fill('')].map((t) => `<p style="${P}">${t ? esc(t) : '&nbsp;'}</p>`).join('');
+// 10 pt and single spacing, so that five lines end above 90 mm, six with a little less spacing.
+const addressHtml = (to) => [...to, ...Array(Math.max(0, ADDRESS_LINES - to.length)).fill('')].map((t) => `<p style="margin:0;font-family:Arial,sans-serif;font-size:10pt;line-height:${to.length >= ADDRESS_LINES ? 0.88 : 1}">${t ? esc(t) : '&nbsp;'}</p>`).join('');
 function contactBlock(to, l, place) {
   const date = `${place}${esc(l.date || today())}`;
   const c = l.contact && typeof l.contact === 'object' && !Array.isArray(l.contact) ? l.contact : null;
