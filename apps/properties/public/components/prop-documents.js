@@ -12,13 +12,15 @@ window.PropDocuments = (() => {
   }
   /** Open ones first and visible, what we know folded away but changeable. */
   function form(fields) {
-    const open = fields.filter((f) => !f.value); const known = fields.filter((f) => f.value);
+    const open = fields.filter((f) => !f.value || f.proposed); const known = fields.filter((f) => f.value && !f.proposed);
     return `${open.length ? open.map(field).join('') : '<p>Alle Angaben sind da.</p>'}${known.length ? `<details class="pr-more"><summary>Aus BH Immobilien übernommen (${known.length})</summary>${known.map(field).join('')}</details>` : ''}`;
   }
 
   function done(out) {
-    BHModal.open({ title: 'Dokument erstellt', submitLabel: 'In Google öffnen', body: `<p>${esc(out.name)}</p><p class="pr-muted">Abgelegt in: ${esc(out.folder)}. Es wurde nichts versendet.</p>${out.hint ? PropUI.hint(out.hint, 'warning') : ''}`,
-      onSubmit: () => { window.open(out.link, '_blank', 'noopener'); } });
+    const google = `<p><a class="pr-link" href="${esc(out.link)}" target="_blank" rel="noopener">In Google Docs öffnen</a></p>`;
+    BHModal.open({ title: 'Dokument erstellt', submitLabel: out.shipment ? 'Ansehen und versenden' : 'In Google öffnen',
+      body: `<p>${esc(out.name)}</p><p class="pr-muted">Abgelegt in: ${esc(out.folder)}. Es wurde nichts versendet.</p>${out.shipment ? `<p>Der Brief liegt als Entwurf ${esc(out.shipment)} in BH Versand.</p>${google}` : ''}${[out.hint, out.dispatch_problem].filter(Boolean).map((x) => PropUI.hint(x, 'warning')).join('')}`,
+      onSubmit: () => { if (out.shipment) window.location.assign(`/dispatch/s/${encodeURIComponent(out.shipment)}`); else window.open(out.link, '_blank', 'noopener'); } });
   }
 
   async function open(ref) {

@@ -61,8 +61,8 @@ function options(input) {
 async function prepare(row, opts, user) {
   const { facts, problems, hints } = await data.facts(row, opts, user);
   const chosen = attachmentsOf(row.id);
-  const content = data.compose({ ...facts, attached: chosen.length > 0 }, template.get().texts);
-  if (!chosen.length && data.hasWegSum(facts)) hints.push('Die Einzelaufstellung zu „Betriebskosten laut WEG-Abrechnung“ fehlt: bitte als Anlage beifügen.');
+  const content = data.compose(facts, template.get().texts);
+  if (data.hasWegSum(facts)) problems.push('Die Betriebskosten stehen nur als eine Summe im Brief. Bitte die umlagefähigen Posten der Hausgeldabrechnung einzeln erfassen und neu rechnen.');
   const files = [];
   content.attachments = [];
   for (const a of chosen) {

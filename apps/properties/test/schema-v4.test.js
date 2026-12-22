@@ -29,7 +29,7 @@ test('removed purposes and the reserve kind stop the start and change nothing', 
 });
 
 test('house money hangs on a contract of its unit, which says how it is paid', () => {
-  assert.equal(db.one('PRAGMA user_version').user_version, 6);
+  assert.equal(db.one('PRAGMA user_version').user_version, 7);
   const [contract, ...more] = db.all("SELECT * FROM contract WHERE subtype = 'house_money'");
   assert.equal(more.length, 0);
   assert.deepEqual([contract.type, contract.unit, contract.title, contract.payment_method, contract.pay_account, contract.provider_label], ['service', 1, 'Hausgeld', 'transfer', 1, 'WEG Musterstraße 3a']);

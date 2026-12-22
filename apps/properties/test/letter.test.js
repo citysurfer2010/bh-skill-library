@@ -174,7 +174,9 @@ test('attachments: suggestion, chosen pages, inside the letter file, limit of 4 
   const r = released();
   const cs = records.list('cost_statement', { unit: r.unit }).items[0];
   records.update('cost_statement', cs.number, { document_ref: 'D000001', version: cs.version }, me);
-  assert.deepEqual(letter.status(r.nk).suggestions.map((s) => [s.document_ref, s.label]), [['D000001', 'Hausgeld-Einzelabrechnung 2025']]);
+  assert.deepEqual(letter.status(r.nk).suggestions, [], 'the owners’ statement shows more than the tenant pays: not proposed');
+  records.update('cost_statement', cs.number, { source: 'meter', version: cs.version + 1 }, me);
+  assert.deepEqual(letter.status(r.nk).suggestions.map((s) => [s.document_ref, s.label]), [['D000001', 'Heizkostenabrechnung 2025']]);
   assert.throws(() => letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: 'x', label: 'a' }] }, me), /Seiten/);
   letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: '1', label: 'Hausgeld-Einzelabrechnung 2025' }] }, me);
   // nothing to tick for the pages (26.12.5); a page loaded before that still sends the field, which is ignored

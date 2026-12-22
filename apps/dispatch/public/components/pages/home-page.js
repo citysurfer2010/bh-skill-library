@@ -2,6 +2,7 @@
 /**
  * BH Versand
  *   /            Zu prüfen · /sent Versendet · /open Offen/Fehler · /all Alle
+ *   /new         write a letter (?contact=C000001) · /s/<VS-0001>/letter change it
  *   /s/<VS-0001> one shipment (?from=due|sent|open|all) · /settings
  * Loading standard: frame at once, placeholders only when the data takes longer than 100 ms.
  */
@@ -15,13 +16,14 @@
 
   const path = () => location.pathname.slice(BASE.length).replace(/\/$/, '') || '/';
   const number = () => /^\/s\/(VS-\d{4,})$/i.exec(path())?.[1]?.toUpperCase() || null;
+  const letterOf = () => (path() === '/new' ? 'new' : /^\/s\/(VS-\d{4,})\/letter$/i.exec(path())?.[1]?.toUpperCase() || null);
   const from = () => { const f = new URLSearchParams(location.search).get('from'); return DispatchList.TITLES[f] ? f : 'due'; };
   const hrefOf = (view) => `${BASE}/${view === 'due' ? '' : view}`;
 
   function sidebar(active) {
-    const item = (id, label, icon, count) => ({ id, label, href: ['settings', 'credit'].includes(id) ? `${BASE}/${id}` : hrefOf(id), icon, ...(count ? { count } : {}) });
+    const item = (id, label, icon, count) => ({ id, label, href: ['settings', 'credit', 'new'].includes(id) ? `${BASE}/${id}` : hrefOf(id), icon, ...(count ? { count } : {}) });
     ModuleSidebar.show({ title: 'Versand', active, storageKey: 'dispatch-sidebar-collapsed', items: [
-      item('due', 'Zu prüfen', 'inbox', counts.due), item('sent', 'Versendet', 'send', 0), item('open', 'Offen/Fehler', 'clock', counts.open), item('all', 'Alle', 'list', 0), item('credit', 'Guthaben aufladen', 'euro', 0), item('settings', 'Einstellungen', 'settings', 0)] });
+      item('new', 'Brief schreiben', 'plus', 0), item('due', 'Zu prüfen', 'inbox', counts.due), item('sent', 'Versendet', 'send', 0), item('open', 'Offen/Fehler', 'clock', counts.open), item('all', 'Alle', 'list', 0), item('credit', 'Guthaben aufladen', 'euro', 0), item('settings', 'Einstellungen', 'settings', 0)] });
   }
 
   /** While something is being sent the view reloads itself. */
@@ -95,6 +97,16 @@
     if (slot && linked) slot.innerHTML = `<span class="vs-muted">${DispatchUI.esc(linked.status_label)}</span>${linked.can_mark ? ' <button type="button" class="bh-btn bh-btn-sm" data-case-sent>Vorgang auf „Versendet“ setzen</button>' : ''}`;
   }
 
+  async function showLetter(which) {
+    const mine = ++ticket; shown = 'letter'; list = null; record = null; poll(false); sidebar(which === 'new' ? 'new' : 'due');
+    AppShell.crumbs([['BH Versand', `${BASE}/`], ...(which === 'new' ? [['Brief schreiben']] : [[which, `${BASE}/s/${which}`], ['Brief ändern']])]);
+    host.innerHTML = AppShell.skeleton('form');
+    const s = which === 'new' ? null : await DispatchApi.get(which);
+    if (mine !== ticket) return;
+    if (s && (!s.letter?.text || s.locked)) { move(`${BASE}/s/${which}`); return; }
+    await DispatchLetter.mount(host, { s, contact: new URLSearchParams(location.search).get('contact') || '', done: (n) => { credit.refresh(); move(`${BASE}/s/${n}`); } });
+  }
+
   async function route() {
     const n = number();
     const view = n ? from() : path() === '/' ? 'due' : path().slice(1);
@@ -111,6 +123,7 @@
       await DispatchSettings.render(host);
       return;
     }
+    if (letterOf()) { await showLetter(letterOf()); return; }
     if (n) { await showRecord(n); return; }
     sidebar(view);
     AppShell.crumbs([['BH Versand', `${BASE}/`], [DispatchList.TITLES[view]]]);
@@ -118,12 +131,12 @@
   }
 
   const fail = (e) => Toast.show(e.message || 'Fehler beim Laden', 'error');
-  const unsaved = () => !!record && DispatchRecord.dirty(host);
+  const unsaved = () => (!!record && DispatchRecord.dirty(host)) || DispatchLetter.dirty(host);
   let here = location.href;
   const move = (href) => { document.querySelector('dialog.bh-modal')?.close(); host.querySelector('.vs-rec')?.removeAttribute('data-number'); history.pushState(null, '', href); here = location.href; route().catch(fail); };
   const go = (href) => {
     if (!unsaved()) { move(href); return; }
-    BHModal.open({ title: 'Änderungen verwerfen?', body: '<p>Die Eingaben sind noch nicht gespeichert.</p>', submitLabel: 'Verwerfen', danger: true, onSubmit: async () => { record = null; setTimeout(() => move(href), 0); return null; } });
+    BHModal.open({ title: 'Änderungen verwerfen?', body: '<p>Die Eingaben sind noch nicht gespeichert.</p>', submitLabel: 'Verwerfen', danger: true, onSubmit: async () => { record = null; host.innerHTML = ''; setTimeout(() => move(href), 0); return null; } });
   };
   AppShell.links(`${BASE}/`, go);
   window.addEventListener('popstate', () => {

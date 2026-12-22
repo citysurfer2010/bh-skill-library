@@ -15,6 +15,7 @@ Ausgehende Post vorbereiten: Sendung mit Empfänger, Text und PDF anlegen; die P
 |---|---|
 | `list`, `get` | Lesen: Ansichten `due`, `sent`, `open`, `all`; eine Sendung mit Versandstand |
 | `create` | Entwurf anlegen (PDF als `base64`, `drive_file_id` oder DMS-Nummer) |
+| `letter`, `letterUpdate` | Brief schreiben und ändern: Text wird aus „Brief Blanko“ zum fertigen Brief mit PDF |
 | `update` | Ändern mit `version` aus `get`; hebt „Geprüft“ auf |
 | `discard` | Nicht versendete Sendung verwerfen |
 | `balance` | Postguthaben in Cent |
@@ -35,5 +36,6 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `dispatch`) mit 
 
 ## Version
 
+26.12.5 (`letter`, `letterUpdate`)
 26.12.3 (`body_format`: formatierte E-Mail)
 26.12.1 (erste Fassung)

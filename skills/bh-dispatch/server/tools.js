@@ -52,11 +52,19 @@ const fields = {
   color: { type: 'boolean' }, duplex: { type: 'boolean' },
 };
 
+const who = (what) => ({ type: 'object', description: `${what}: {contact:"C000001"} oder {name,street,zip,city,email}` });
+const letter = {
+  recipient: who('Empfänger'), sender: who('Absender'), subject: str('Betreff'), text: str('Text ohne Anrede und Grußformel, Leerzeile = Absatz'),
+  salutation: str('Anrede, sonst automatisch'), email_text: str('Text der E-Mail, sonst automatisch'),
+};
+
 const TOOL_LIST = [
   tool('list', 'GET', '/shipments', 'Sendungen (BH Versand) ansehen', { view: str('due, sent, open, all'), q: str('Suche') }, [], short),
   tool('get', 'GET', '/shipments/:ref', 'Eine Sendung mit Versandstand und Verlauf', { number }, ['number']),
   tool('create', 'POST', '/shipments', 'Sendung als Entwurf anlegen (sendet nichts)', { ...fields, unit_key: str('Objekt für die Ablage'), external_key: str('verhindert Doppelanlage') }),
   tool('update', 'PATCH', '/shipments/:ref', 'Sendung ändern (version aus get; hebt „Geprüft“ auf)', { number, version: { type: 'integer' }, ...fields }, ['number', 'version']),
+  tool('letter', 'POST', '/letters', 'Brief schreiben: Text wird aus der Vorlage „Brief Blanko“ zum fertigen Brief und als Entwurf angelegt (sendet nichts)', { ...letter, email_on: fields.email_on, post_on: fields.post_on, registered: fields.registered, case_ref: fields.case_ref, unit_key: str('Objekt für die Ablage') }, ['recipient', 'sender', 'subject', 'text']),
+  tool('letterUpdate', 'PATCH', '/letters/:ref', 'Text, Empfänger oder Absender eines so geschriebenen Briefs ändern (version aus get)', { number, version: { type: 'integer' }, ...letter }, ['number', 'version']),
   tool('discard', 'POST', '/shipments/:ref/discard', 'Nicht versendete Sendung verwerfen', { number }, ['number']),
   tool('balance', 'GET', '/balance', 'Postguthaben in Cent', {}),
 ];

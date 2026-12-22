@@ -125,9 +125,8 @@ function figures(f) {
   const prefixes = new Set(own.map((l) => /^([^:]+): /.exec(l.label)?.[1]).filter(Boolean));
   const short = (label) => (prefixes.size < 2 ? label.replace(/^[^:]+: /, '') : label);
   const time = (l) => (l.numerator !== null ? `${l.numerator}/${l.denominator}` : /Gradtagsanteile/.test(l.way || '') ? 'Gradtage' : '');
-  const rows = own.map((l) => [short(l.label), l.total_cents !== null ? euro(l.total_cents) : '', KEYED(l) || (isWegSum(l) && f.attached ? 'siehe Anlage' : ''), l.base_cents !== null && l.kind !== 'co2' ? euro(l.base_cents) : '', time(l), euro(l.amount_cents)]);
+  const rows = own.map((l) => [short(l.label), l.total_cents !== null ? euro(l.total_cents) : '', KEYED(l), l.base_cents !== null && l.kind !== 'co2' ? euro(l.base_cents) : '', time(l), euro(l.amount_cents)]);
   const notes = own.filter((l) => /Gradtagsanteile|Schätzung|laut Ablesung|Ablesewert/.test(l.way || '')).map((l) => `${short(l.label)}: ${l.way}`);
-  if (f.attached && own.some(isWegSum)) notes.push(`${WEG_SUM}: Die Einzelaufstellung liegt als Anlage bei.`);
   const sum = (kinds) => f.lines.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + l.amount_cents, 0);
   const costs = sum(['cost', 'heating']); const tax = sum(['tax']); const co2 = sum(['co2']); const paid = sum(['prepayment']);
   const summary = [['Umlagefähige Betriebs- und Heizkosten', euro(costs)], tax && ['Grundsteuer', euro(tax)], co2 && ['abzüglich CO2-Anteil Vermieter', euro(co2)], ['Ihr Kostenanteil', euro(costs + tax + co2)], ['abzüglich Vorauszahlungen', euro(paid)]].filter(Boolean);

@@ -35,7 +35,7 @@ test.before(() => new Promise((r) => stub.listen(0, '127.0.0.1', r)));
 test.after(() => stub.close());
 
 test('there is no tool that sends, checks, confirms or cancels', async () => {
-  assert.deepEqual(Object.keys(TOOLS).sort(), ['balance', 'create', 'discard', 'get', 'list', 'update']);
+  assert.deepEqual(Object.keys(TOOLS).sort(), ['balance', 'create', 'discard', 'get', 'letter', 'letterUpdate', 'list', 'update']);
   for (const x of Object.values(TOOLS)) assert.doesNotMatch(x.route[1], /send|review|confirm|release|cancel|preview|check/, x.name);
   const [res] = await rpc({}, [call('send', { number: 'VS-0001' })]);
   assert.match(res.error.message, /Unbekanntes Tool/);
@@ -47,7 +47,7 @@ test('every route of the app has exactly one tool and the other way round', (t) 
   if (!fs.existsSync(table)) return t.skip('apps/dispatch is not next to the skill');
   const routes = [...fs.readFileSync(table, 'utf8').matchAll(/^\s*\['(\w+)', '([^']+)', '(\w+)'/gm)].map((m) => `${m[3]} ${m[1]} ${m[2]}`);
   const tools = Object.values(TOOLS).map((x) => `${x.name} ${x.route[0]} ${x.route[1]}`);
-  assert.equal(routes.length, 6);
+  assert.equal(routes.length, 8);
   return assert.deepEqual(tools.sort(), routes.sort());
 });
 

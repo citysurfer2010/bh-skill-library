@@ -17,7 +17,11 @@ const { PDFDocument } = require('pdf-lib');
 const ME = 'admin@beispiel.de';
 const gateway = require('../lib/gateway');
 
-const fx = { calls: [], balance: 100, price: { none: 0.96, einwurf: 3.31, einschreiben: 4.81 }, read: 'Erika Mustermann\nMusterstraße 3a\n12345 Musterstadt', fail: {}, hold: null, gmailFound: false, jobs: [], job: null, dms: [], caseCalls: [], dmsDown: false };
+const entry = (name, id, type) => `1 Datei(en):\n\n• ${name}\n  id: ${id}\n  application/vnd.google-apps.${type} — 2026-12-22T10:00:00.000Z`;
+const CARD = { number: 'C000001', name: 'Erika Mustermann', salutation: 'Frau', last_name: 'Mustermann', email: 'erika@beispiel.de', street: 'Musterstraße 3a', zip: '12345', city: 'Musterstadt', country: 'Deutschland' };
+const OTHER = { ...CARD, number: 'C000002', name: 'Max Muster', salutation: 'Herr', last_name: 'Muster', email: '', street: 'Beispielweg 1' };
+
+const fx = { docs: [], trashed: [], calls: [], balance: 100, price: { none: 0.96, einwurf: 3.31, einschreiben: 4.81 }, read: 'Erika Mustermann\nMusterstraße 3a\n12345 Musterstadt', fail: {}, hold: null, gmailFound: false, jobs: [], job: null, dms: [], caseCalls: [], dmsDown: false };
 
 /** fx.fail[tool] = Error | () => Error: that tool fails; fx.hold = { tool, promise }: that tool waits. */
 gateway.setRpc(async (email, method, { name, arguments: a }) => {
@@ -42,6 +46,10 @@ gateway.setRpc(async (email, method, { name, arguments: a }) => {
   if (name === 'letterxpress_job') return out(fx.job);
   if (name === 'letterxpress_cancel_job') return out(`Brief ${a.id} storniert.`);
   if (name === 'google_drive_pdfBytes') return out({ filename: 'Aus Drive.pdf', size: fx.driveBytes.length, base64: fx.driveBytes.toString('base64') });
+  // Drive with the template folder; fx.docs = the Docs made from the blank letter
+  if (name === 'google_drive_search') return out(/03_Vorlagen/.test(a.query) ? entry('03_Vorlagen', 'folder-1', 'folder') : /Brief Blanko/.test(a.query) ? (fx.noTemplate ? '0 Datei(en):' : entry('Brief Blanko', 'blank-1', 'document')) : entry('Erstellte Dokumente', 'folder-2', 'folder'));
+  if (name === 'google_docs_fillTemplate') { const id = `doc-${String(n).padStart(20, '0')}`; fx.docs.push({ id, ...a }); return out({ id, link: `https://docs.google.com/document/d/${id}/edit` }); }
+  if (name === 'google_drive_trash_file') { fx.trashed.push(a.fileId); return out('ok'); }
   throw new Error(`unknown tool ${name}`);
 });
 
@@ -61,7 +69,9 @@ const other = http.createServer((req, res) => {
       return send(201, { number: doc.number, duplicate: false });
     }
     if (url === '/documents/D000042') return send(200, { number: 'D000042', drive_id: 'drive-42' });
-    if (url === '/contacts/C000001') return send(200, { number: 'C000001', name: 'Erika Mustermann', email: 'erika@beispiel.de', street: 'Musterstraße 3a', zip: '12345', city: 'Musterstadt', country: 'Deutschland' });
+    if (url === '/contacts/C000001') return send(200, CARD);
+    if (url === '/contacts/C000002') return send(200, OTHER);
+    if (url === '/contacts') return send(200, { items: [CARD, OTHER] });
     if (url.startsWith('/contacts/match')) return send(200, { contact: /Erika/.test(decodeURIComponent(url)) ? { number: 'C000001', name: 'Erika Mustermann', phone: '+49 30 123', email: 'erika@beispiel.de', street: fx.contactStreet || 'Musterstr. 3A', zip: '12345', city: 'Musterstadt' } : null });
     if (url === '/case-types') return send(200, { types: [{ key: 'utility_statement', statuses: [{ key: 'approved' }, { key: 'sent' }], fields: [{ key: 'send_method' }, { key: 'sent_on' }] }] });
     if (url.startsWith('/cases?')) return send(200, { items: [{ number: 'V000001', title: 'NKA Musterstraße', status_label: 'Freigegeben' }] });
@@ -127,6 +137,6 @@ async function run(list, channels) {
 }
 const get = async (s) => (await web(`/api/shipments/${s.number}`)).data;
 const sent = (tool) => fx.calls.filter(([n]) => n === tool);
-function reset() { Object.assign(fx, { calls: [], balance: 100, read: 'Erika Mustermann\nMusterstraße 3a\n12345 Musterstadt', fail: {}, hold: null, gmailFound: false, jobs: [], job: null, dmsDown: false, caseCalls: [], sendStatus: '', dmsHold: null, hitToken: undefined }); forgetRecent(); }
+function reset() { Object.assign(fx, { docs: [], trashed: [], noTemplate: false, calls: [], balance: 100, read: 'Erika Mustermann\nMusterstraße 3a\n12345 Musterstadt', fail: {}, hold: null, gmailFound: false, jobs: [], job: null, dmsDown: false, caseCalls: [], sendStatus: '', dmsHold: null, hitToken: undefined }); forgetRecent(); }
 
 module.exports = { fx, ME, SECRET, PERSON, pdf, setup, teardown, web, app, make, ready, review, item, run, get, sent, reset, age, forgetRecent };

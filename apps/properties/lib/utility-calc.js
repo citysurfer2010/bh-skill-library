@@ -90,7 +90,8 @@ function calculate(input) {
     const entered = input.items.filter((i) => i.unit === u.unit && i.allocatable);
     for (const text of missingCosts(u, statements, entered, settle.heating && override === null)) tell(missing, text, documents);
     for (const [label, from] of sources) if (from.size > 1) warnings.push(`${u.label}: „${label}“ steht in zwei Quellen und wird doppelt gerechnet. Bitte prüfen.`);
-    // a lump sum of the owners' statement refers to its breakdown, which goes with the letter
+    // the tenant has to see each allocatable item with its total, key and share; a lump sum hides them
+    if (itemsOf(u).some((i) => i.cost_type === 'weg_operating')) tell(warnings, `${u.label}: Die Betriebskosten stehen nur als eine Summe. Bitte die umlagefähigen Posten der Hausgeldabrechnung einzeln erfassen.`, documents);
     const unkeyed = itemsOf(u).filter((i) => i.cost_type !== 'weg_operating' && i.allocation_key !== 'direct' && !keyOfItem(i).complete);
     if (unkeyed.length) warnings.push(`${u.label}: Gesamtkosten und Verteilerschlüssel der Anlage fehlen bei ${[...new Set(unkeyed.map((i) => i.label))].join(', ')}. Ohne sie kann der Mieter die Verteilung nicht nachvollziehen.`);
     for (const item of itemsOf(u)) {

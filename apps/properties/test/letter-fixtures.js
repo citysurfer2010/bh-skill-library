@@ -57,6 +57,7 @@ async function handle(req, res) {
   const url = req.url.replace('/api/external', '');
   let m;
   if ((m = /^\/contacts\/(C\d{6})$/.exec(url))) return contacts[m[1]] ? send(200, contacts[m[1]]) : send(404, { error: 'Kontakt fehlt' });
+  if (url === '/letters/document') { const body = await read(req); state.letters = [...(state.letters || []), body]; return state.dispatchDown ? send(503, { error: 'nicht da' }) : send(200, { number: 'VS-0077' }); }
   if ((m = /^\/documents\/(D\d{6})\/file$/.exec(url))) {
     if (state.dmsDown || !documents[m[1]]) return send(404, { error: 'Dokument nicht gefunden' });
     return send(200, { number: m[1], name: `${m[1]}.pdf`, base64: documents[m[1]].toString('base64') });

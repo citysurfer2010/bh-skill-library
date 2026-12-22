@@ -179,20 +179,21 @@ test('a shipment discarded in BH Versand is made anew, also by the handover of a
   assert.ok(!(await handOverYear({ year: 2025 }, me)).handed_over.some((x) => x.statement === r.nk));
 });
 
-test('the lump sum of the owners’ statement: no missing-key warning, the letter refers to the attachment', async () => {
-  const r = released({ items: [{ cost_type: 'weg_operating', amount_cents: 60000 }] });
-  const { warnings } = r;
-  assert.ok(!warnings.some((w) => /Verteilerschlüssel/.test(w)), warnings.join(' '));
-  assert.match((await check(r.nk)).hints.join(' '), /Einzelaufstellung .* fehlt/);
-  await letter.setAttachments(r.nk, { attachments: [{ document_ref: 'D000001', pages: '', label: 'Einzelaufstellung der WEG-Abrechnung' }] }, me);
-  assert.ok(!(await check(r.nk)).hints.some((h) => /Einzelaufstellung/.test(h)));
+test('a lump sum of the owners’ statement keeps the letter back; its allocatable items stand in the letter one by one', async () => {
+  const lump = released({ items: [{ cost_type: 'weg_operating', amount_cents: 60000 }] });
+  assert.match(lump.warnings.join(' '), /nur als eine Summe/);
+  assert.match((await check(lump.nk)).problems.join(' '), /einzeln erfassen/);
+  await assert.rejects(lettered(lump.nk), /einzeln erfassen/);
+  const r = released({ items: [
+    { cost_type: 'street_waste', title: 'Winterdienst', amount_cents: 2100, total_cents: 44952, allocation_key: 'area', key_share: 29.8, key_total: 637.9 },
+    { cost_type: 'street_waste', title: 'Müllkosten', amount_cents: 8748, total_cents: 187265, allocation_key: 'area', key_share: 29.8, key_total: 637.9 },
+    { cost_type: 'management_fee', title: 'Verwaltergebühr', amount_cents: 30000, allocatable: false }] });
+  assert.ok(!r.warnings.some((w) => /Summe|Verteilerschlüssel/.test(w)), r.warnings.join(' '));
   const done = await lettered(r.nk);
-  const stored = JSON.parse(one('SELECT content FROM utility_letter WHERE number = ?', done.letter.number).content);
-  const text = JSON.stringify(stored);
-  assert.match(text, /Betriebskosten laut WEG-Abrechnung/);
-  assert.match(text, /siehe Anlage/);
-  assert.match(text, /Die Einzelaufstellung liegt als Anlage bei/);
-  assert.doesNotMatch(text, /WE 1: Betriebskosten/, 'one unit: no prefix');
+  const { rows } = JSON.parse(one('SELECT content FROM utility_letter WHERE number = ?', done.letter.number).content).page.costs;
+  assert.deepEqual(rows.find((x) => x[0] === 'Winterdienst').slice(1, 4), ['449,52 €', 'Wohnfläche: 29,8 von 637,9', '21,00 €']);
+  assert.ok(rows.some((x) => x[0] === 'Müllkosten') && !JSON.stringify(rows).includes('Verwaltergebühr'), 'what the owner bears stays out');
+  assert.ok(!letter.suggestions({ ...one('SELECT * FROM utility_statement WHERE number = ?', r.nk) }).some((x) => /Hausgeld/.test(x.label)), 'the owners’ statement is not proposed');
 });
 
 test('the new cost type arrives in an existing database at the start', () => {

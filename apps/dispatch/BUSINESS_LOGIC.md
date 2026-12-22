@@ -18,6 +18,13 @@
 - Die Anschrift im Fenster des Briefs wird beim Öffnen der Sendung von selbst geprüft und vor dem Versand noch einmal verlangt. Bei Einschreiben zählt auch, ob der Code von LetterXpress Text im Fenster überdecken würde (Regel in `skills/bh-letterxpress`).
 - Vorgang und Wohnung lassen sich ändern, solange nichts versendet ist; die Wohnung bestimmt die Ablage im DMS.
 
+## Brief schreiben
+
+- Der Brief entsteht per Skript aus „Brief Blanko“; ohne Vorlage oder bei fehlenden Angaben entsteht nichts. Gesendet wird wie immer erst nach dem Klick einer Person.
+- Ändern ersetzt Google-Dokument und PDF zusammen, das alte Dokument kommt in den Papierkorb, „Geprüft“ fällt weg. Nach dem ersten Versand bleibt der Brief unverändert.
+- Der E-Mail-Text folgt dem Brief, solange ihn niemand von Hand geändert hat.
+- Wurde das Google-Dokument von Hand geändert und übernommen, warnt das Formular, dass Speichern dort diese Änderungen ersetzt.
+
 ## E-Mail-Text
 
 `body_format` je Sendung: `text` (Standard, auch alle älteren Sendungen) geht unverändert als reiner Text raus. `markup` (BH Immobilien ab 26.12.3) wird beim Senden zu HTML (`lib/mail-markup.js`: `**fett**`, Zeilen mit „- “ als Liste; alles andere wird maskiert). Die Sendung zeigt „So kommt die E-Mail an“, der Bestätigungsdialog denselben Stand samt PDF je Anhang; der Versandnachweis enthält die Textfassung. Die Signatur hängt Gmail an.

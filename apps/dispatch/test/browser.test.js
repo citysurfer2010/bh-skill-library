@@ -37,6 +37,36 @@ run('Liste: Auswahl zählt in der Leiste, zu wenig Guthaben wird genannt, „Nur
   await page.context().close();
 });
 
+run('Brief schreiben: Empfänger wählen, Text, erstellen, Text ändern', async () => {
+  const shot = (p, name, more) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png`, ...more });
+  const page = await app.page(); await page.go('/');
+  await page.getByRole('link', { name: 'Brief schreiben' }).first().click();
+  await page.waitForURL('**/dispatch/new');
+  await page.locator('[data-pick="to"] button').click(); await page.getByRole('option', { name: /Erika Mustermann/ }).click();
+  assert.equal(await page.inputValue('[name="salutation"]'), 'Sehr geehrte Frau Mustermann,');
+  assert.equal(await page.getAttribute('[data-letter-way="email"]', 'aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Brief erstellen' }).click();
+  assert.match(await page.textContent('[data-problem]'), /Betreff/);
+  await page.fill('[name="subject"]', 'Termin'); await page.fill('[name="text"]', 'Wir kommen am Montag.');
+  await page.click('[data-letter-way="post"]');
+  await shot(page, 'letter-1440');
+  await page.getByRole('button', { name: 'Brief erstellen' }).click();
+  await page.waitForURL(/\/s\/VS-\d+/); await page.getByRole('link', { name: 'Text ändern' }).waitFor();
+  await shot(page, 'letter-record-1440');
+  await page.getByRole('link', { name: 'Text ändern' }).click();
+  await page.locator('[name="text"]').waitFor();
+  assert.equal(await page.inputValue('[name="text"]'), 'Wir kommen am Montag.');
+  await page.fill('[name="text"]', 'Wir kommen am Dienstag.');
+  await page.getByRole('button', { name: 'Brief speichern' }).click();
+  await page.waitForURL(/\/s\/VS-\d+$/);
+  assert.equal(app.fx.docs.at(-1).values.Text, 'Wir kommen am Dienstag.');
+  await page.context().close();
+  const phone = await app.page(390, 844); await phone.go('/new');
+  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot(phone, 'letter-390', { fullPage: true });
+  await phone.context().close();
+});
+
 run('Liste: Umschalter in der Zeile wird gespeichert', async () => {
   const page = await app.page(); await page.go('/');
   const row = `[data-number="${made.b.number}"][data-way="post"]`;

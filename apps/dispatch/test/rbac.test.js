@@ -13,7 +13,7 @@ fs.writeFileSync(process.env.BH_ACT_AS_FILE, SECRET);
 const { ROUTES } = require('../routes/table');
 const { PERSON } = require('../routes/shipments');
 
-const PAGES = ['/', '/sent', '/open', '/all', '/s/VS-0001', '/settings', '/credit', '/app.html'];
+const PAGES = ['/', '/sent', '/open', '/all', '/s/VS-0001', '/s/VS-0001/letter', '/new', '/settings', '/credit', '/app.html'];
 const url = (p) => `/api${p.replace(':ref', 'VS-0001').replace(':id', '1')}`;
 const API = [['GET', '/api/me'], ...[...ROUTES, ...PERSON].map(([m, p]) => [m.toUpperCase(), url(p)])];
 const user = { as: 'u@beispiel.de', role: 'user' };

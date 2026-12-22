@@ -3,9 +3,10 @@
  * Documents from our templates: Google Docs in the Drive folder "03_Vorlagen" with {{…}} for the values. A script fills them,
  * so nobody (and no model) has to read or write the text. Nothing is sent; the result is a Doc to check.
  */
+const apps = require('./apps');
 const gateway = require('./gateway');
 const events = require('./events');
-const { valuesOf, LABELS } = require('./document-values');
+const { valuesOf, LABELS, PROPOSALS } = require('./document-values');
 const { only } = require('./values');
 const { today } = require('./dates');
 const { fail } = require('./errors');
@@ -47,7 +48,7 @@ async function pick(wanted, user) {
 async function fields(ref, query, user) {
   const template = await pick(query.template, user);
   const [found, { values }] = await Promise.all([gateway.callTool(user.email, 'google_docs_templateFields', { documentId: template.id }).then(JSON.parse), valuesOf(ref, user)]);
-  return { template: { id: template.id, name: template.name }, fields: found.fields.map((name) => ({ name, label: LABELS[name] || '', value: values[name] || '' })) };
+  return { template: { id: template.id, name: template.name }, fields: found.fields.map((name) => ({ name, label: LABELS[name] || '', value: values[name] || PROPOSALS[name] || '', ...(!values[name] && PROPOSALS[name] ? { proposed: true } : {}) })) };
 }
 
 /** The folder of the tenancy, else the drafts beside the templates. */
@@ -61,6 +62,18 @@ async function target(data, template, user) {
   return { id: drafts?.id || template.folder_id, path: drafts ? `${FOLDER} / ${DRAFTS}` : FOLDER };
 }
 
+/** A letter goes to BH Versand as a draft at once, so that it can be looked at and sent there; a contract is signed, not posted. */
+async function toDispatch(out, template, data, values, user) {
+  const [, zip = '', city = ''] = /^(\d{4,5})\s+(.+)$/.exec(values.Mieter_Ort || '') || [];
+  const recipients = data.tenants.map((t) => ({ contact: t.number || '', name: t.name, email: t.email || '', street: values.Mieter_Strasse || '', zip, city }));
+  const title = `${template.name.replace(/^Brief\s+/, '')}${data.flat ? `, ${data.flat.street}, ${data.unit.unit_no}` : ''}`;
+  const body = `${values.Mieter_Anrede || 'Sehr geehrte Damen und Herren,'}\n\nanbei erhalten Sie unser Schreiben als PDF.\n\nMit freundlichen Grüßen\n${values.Vermieter_Name || ''}`.trim();
+  try {
+    const s = await apps.post('dispatch', '/letters/document', { document_id: out.id, link: out.link, title, body, recipients, context: data.agreement.number, unit_key: data.unit?.finance_unit_key || data.unit?.number || '', external_key: `document:${out.id}` }, user);
+    return { shipment: s.number };
+  } catch (e) { return { dispatch_problem: `Der Brief ist fertig, liegt aber noch nicht in BH Versand: ${e.message}` }; }
+}
+
 /** input: { template (name or id), values: { Name: text } }; typed values win over recorded ones. */
 async function create(ref, input, user) {
   only(input, ['template', 'values']);
@@ -69,17 +82,18 @@ async function create(ref, input, user) {
   const template = await pick(input.template, user);
   const data = await valuesOf(ref, user);
   const to = await target(data, template, user);
+  const letter = /^Brief\b/.test(template.name); const values = { ...data.values, ...typed };
   const name = `${today().slice(2).replace(/-/g, '')}_${template.name}_${data.values.Mieter_Name || data.agreement.number}`;
   let out;
   try {
-    out = JSON.parse(await gateway.callTool(user.email, 'google_docs_fillTemplate', { templateId: template.id, values: { ...data.values, ...typed }, name, parentId: to.id, letter: /^Brief\b/.test(template.name) }));
+    out = JSON.parse(await gateway.callTool(user.email, 'google_docs_fillTemplate', { templateId: template.id, values, name, parentId: to.id, letter }));
   } catch (e) {
     const missing = /es fehlen Werte: (.+)/.exec(e.message)?.[1];
     if (missing) throw fail(`Nicht erstellt, diese Angaben fehlen: ${missing.trim()}`, 409, { code: 'missing', fields: missing.trim().split(', ') });
     throw fail(`Das Dokument ließ sich nicht erstellen: ${e.message}`.slice(0, 300), 502);
   }
   events.add('agreement', data.agreement.id, user, { kind: 'change', field: 'document', next: out.name });
-  return { id: out.id, name: out.name, link: out.link, folder: to.path, template: template.name, ...(out.hint ? { hint: out.hint } : {}) };
+  return { id: out.id, name: out.name, link: out.link, folder: to.path, template: template.name, ...(out.hint ? { hint: out.hint } : {}), ...(letter ? await toDispatch(out, template, data, values, user) : {}) };
 }
 
 module.exports = { templates, fields, create };

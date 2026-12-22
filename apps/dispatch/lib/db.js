@@ -52,6 +52,8 @@ function migrate(conn) {
   // how the letter is printed; black and white on one side as before (22.12.2026)
   const known = new Set(conn.prepare('PRAGMA table_info(shipments)').all().map((c) => c.name));
   for (const name of ['color', 'duplex']) if (!known.has(name)) conn.exec(`ALTER TABLE shipments ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+  // a letter written here: what was typed and its Google Doc (26.12.8)
+  if (!known.has('letter')) conn.exec("ALTER TABLE shipments ADD COLUMN letter TEXT NOT NULL DEFAULT ''");
   // shipments of earlier versions stay plain text and go out as before
   if (!known.has('body_format')) conn.exec("ALTER TABLE shipments ADD COLUMN body_format TEXT NOT NULL DEFAULT 'text'");
 }

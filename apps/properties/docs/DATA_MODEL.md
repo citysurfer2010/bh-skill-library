@@ -57,7 +57,7 @@ erDiagram
 | `bank_account` BA- | Inhaber, Bezeichnung, IBAN (Prüfsumme), Institut, BIC (8 oder 11 Zeichen), Kontoart (Girokonto, Kautionskonto, Sparbuch, Rücklage, Konto der WEG), gültig von/bis, Notiz | |
 | `account_assignment` BZ- | Zweck (Mieteingang, Hausgeld, Kaution, Rücklage der WEG), gültig von/bis | bank_account und genau eines: property, building, unit, agreement |
 | `cost_statement` CS- | Zeitraum, Quelle, Datum, Beleg, Status (Offen, Teilweise, Vollständig), Hausgeld-Soll | unit |
-| `cost_item` CI- | Kostenart, Betrag, umlagefähig, Verteilerschlüssel, CO2-Anteil Vermieter, Betrag bereits ohne CO2, davon Heizung (bei Sammelposten), Beleg | cost_statement |
+| `cost_item` CI- | Kostenart, Betrag, umlagefähig, Verteilerschlüssel, CO2-Anteil Vermieter, Betrag bereits ohne CO2, davon Heizung (bei Sammelposten), Bezeichnung laut Abrechnung (`title`, ab 26.12.10), Beleg | cost_statement |
 | `utility_statement` NK- | Zeitraum, Fassung, korrigierte Fassung, tatsächlich gezahlt, Ablesewerte Heizung, Warmwasser, Kaltwasser (mit „bereits ohne CO2“), Heizkosten-Methode, Mieter und Anschrift, Storno-Grund, Status (Entwurf, Freigegeben), Ergebnis | agreement |
 | `utility_line` NL- | Reihenfolge, Art, Bezeichnung, Ausgangsbetrag, Zähler und Nenner (Tage), Betrag, Rechenweg | utility_statement |
 | `link` LK- | Art (Dokument, Vorgang, Drive-Datei oder Ordner, Link), Kennung, Bezeichnung | genau eines: property, building, unit, agreement |

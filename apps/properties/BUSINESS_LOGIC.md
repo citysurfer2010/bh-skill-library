@@ -147,3 +147,9 @@ Nur bei abgeglichener Finanz-Kennung: offene Vorgänge aus BH Vorgänge, Dokumen
 ## Rechte
 
 Nur Admins. Von außen nur mit App-Schlüssel (act-as).
+
+## Einzelposten der Hausgeldabrechnung
+
+- Der Mieter muss jede umgelegte Kostenart mit Gesamtkosten, Verteilerschlüssel und Anteil sehen. Je Zeile der Hausgeldabrechnung ein Kostenposten, `title` = Bezeichnung im Original (ohne Doppelpunkt), Kostenart nach BetrKV.
+- „Betriebskosten laut WEG-Abrechnung“ (`weg_operating`) bleibt zum Erfassen möglich, damit gibt es aber keinen Brief.
+- Nicht umlagefähige Posten erscheinen nie beim Mieter. Die Hausgeldabrechnung selbst ist keine Anlage: Sie zeigt auch Kosten des Eigentümers. Anlage ist die Abrechnung des Messdienstes.

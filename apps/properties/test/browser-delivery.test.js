@@ -17,8 +17,8 @@ let filled = false;
 function fill() {
   if (filled) return;
   repairs(me);
-  const statement = records().list('cost_statement', { unit: 'U-0001' }).items[0];
-  records().update('cost_statement', statement.number, { document_ref: 'D000001', version: statement.version }, me);
+  // a paper of its own: the owners' statement is never proposed as an attachment
+  records().create('cost_statement', { unit: 'U-0001', period_from: `${last}-01-01`, period_to: `${last}-12-31`, source: 'own', status: 'complete', document_ref: 'D000001' }, me);
   records().create('link', { agreement: 'RA-0001', kind: 'case', ref: 'V000001', label: 'Nebenkosten' }, me);
   released('RA-0001');
   filled = true;

@@ -73,7 +73,7 @@ window.DispatchRecord = (() => {
     host.innerHTML = `<div class="vs-rec" data-number="${s.number}" data-version="${s.version}" data-tab="${tab}">${head(s, ctx)}
       <div class="vs-tabs" role="tablist">${[['data', 'Angaben'], ['pdf', 'PDF']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       <div class="vs-rec-grid"><section class="vs-rec-pdf" data-src="${pdfSrc}" aria-label="Dokument"></section>
-      <div class="vs-rec-panel"><section class="vs-rec-side" aria-label="Angaben">${P.deliveries(s)}${P.recipients(s)}${P.settings(s, ctx.quote)}${P.mail(s)}${DispatchFiling.html(s)}${P.history(s)}${P.approve(s)}</section></div></div></div>`;
+      <div class="vs-rec-panel"><section class="vs-rec-side" aria-label="Angaben">${P.deliveries(s)}${P.recipients(s)}${DispatchLetter.block(s)}${P.settings(s, ctx.quote)}${P.mail(s)}${DispatchFiling.html(s)}${P.history(s)}${P.approve(s)}</section></div></div></div>`;
     if (keep) host.querySelector('.vs-rec-pdf').replaceWith(keep); else viewer(host.querySelector('.vs-rec-pdf'), s);
     restore(host, s, typed, before);
     lock(host);
@@ -105,6 +105,7 @@ window.DispatchRecord = (() => {
         const id = t('[data-delivery]').dataset.id;
         open({ title: 'Als gesendet werten?', body: '<p>Die gefundene E-Mail hat keine Kennung. War es wirklich diese Sendung?</p>', submitLabel: 'Ja, das war diese E-Mail', onSubmit: async () => { await DispatchApi.delivery(s.number, id, 'confirm', { similar: true }); run(null, async () => {}); } });
       } else if (t('[data-delivery]')) { const b = t('[data-delivery]'); run(b, async () => { await DispatchApi.delivery(s.number, b.dataset.id, b.dataset.delivery); if (b.dataset.delivery === 'release') send([s.number]); }); }
+      else if (t('[data-letter-refresh]')) run(t('[data-letter-refresh]'), () => DispatchApi.refreshLetter(s.number, s.version));
       else if (t('[data-archive]')) run(t('[data-archive]'), () => DispatchApi.archive(s.number));
       else if (t('[data-case-sent]')) run(t('[data-case-sent]'), () => DispatchApi.caseSent(s.number));
       else if (t('[data-discard]')) open({ title: 'Sendung verwerfen?', body: `<p>${esc(s.title)}</p><p>Sie wird nicht verschickt und verschwindet aus „Zu prüfen“. Unter „Alle“ bleibt sie zum Nachsehen.</p>`, submitLabel: 'Verwerfen', danger: true, onSubmit: async () => { await DispatchApi.discard(s.number); run(null, async () => {}); } });

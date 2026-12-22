@@ -79,7 +79,7 @@ require('./lib/bh-pdfjs-assets').mount(app); // pdf.js for the document viewer, 
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-app.get(['/', '/sent', '/open', '/all', '/s/:number', '/settings', '/credit'], (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/sent', '/open', '/all', '/s/:number', '/s/:number/letter', '/new', '/settings', '/credit'], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;

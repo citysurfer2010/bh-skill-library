@@ -53,7 +53,7 @@ module.exports = {
     peak_cents: f.cents('Abrechnungsspitze', { signed: true }), paid_difference_cents: f.cents('Zahlungsdifferenz gezahlt gegen Soll (positiv = Rückstand)', { signed: true }), balance_cents: f.cents('Saldo der Hausgeldabrechnung', { signed: true }), note: f.text('Notiz'),
   } },
   cost_item: { prefix: 'CI', label: 'Kostenposten', title: (r) => euro(r.amount_cents), partOf: 'cost_statement', fields: {
-    cost_statement: f.ref('Hausgeldabrechnung', { ref: 'cost_statement', required: true }), cost_type: f.master('Kostenart', { master: 'cost_types', required: true }),
+    cost_statement: f.ref('Hausgeldabrechnung', { ref: 'cost_statement', required: true }), cost_type: f.master('Kostenart', { master: 'cost_types', required: true }), title: f.text('Bezeichnung laut Abrechnung'),
     amount_cents: f.cents('Betrag', { required: true, signed: true }), allocatable: f.bool('Umlagefähig', { auto: 'laut Kostenart' }), allocation_key: f.enum('Verteilerschlüssel', { values: ALLOCATION_KEYS }),
     total_cents: f.cents('Gesamtkosten der Anlage', { signed: true }), key_share: f.real('Anteil am Schlüssel', { min: 0 }), key_total: f.real('Schlüssel gesamt', { min: 0 }),
     co2_landlord_cents: f.cents('CO2-Anteil Vermieter'), co2_deducted: f.bool('Betrag ist bereits ohne CO2-Anteil'),

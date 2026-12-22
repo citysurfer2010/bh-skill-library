@@ -31,7 +31,7 @@ function contractProblem(row) {
 }
 
 const RULES = {
-  cost_item: (row) => itemProblem(row) || (has(row.key_total) && !(row.key_total > 0) ? 'Schlüssel gesamt: größer als 0' : null)
+  cost_item: (row) => itemProblem(row) || (String(row.title || '').includes(':') ? 'Bezeichnung: ohne Doppelpunkt' : null) || (has(row.key_total) && !(row.key_total > 0) ? 'Schlüssel gesamt: größer als 0' : null)
     || (has(row.key_share) && has(row.key_total) && row.key_share > row.key_total ? 'Anteil am Schlüssel: nicht größer als der Schlüssel gesamt' : null),
   meter: meter.problem,
   unit: (row) => (row.legal_form && !['parking', 'cellar'].includes(row.kind) ? 'Rechtsform: nur bei Stellplatz oder Keller' : null),

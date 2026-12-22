@@ -43,7 +43,7 @@ function statementOf(ref) {
 /** Only the latest released version of its period leaves the house (lib/utility-data.currentRelease). */
 const current = (ref) => currentRelease(statementOf(ref));
 
-/** The papers the statement was computed from, as proposals for attachments. */
+/** The papers the statement was computed from, as proposals for attachments; not the owners' statement: it also shows what a tenant does not pay, its allocatable items stand in the letter. */
 function suggestions(row) {
   const year = row.period_to.slice(0, 4);
   const out = new Map();
@@ -51,8 +51,8 @@ function suggestions(row) {
   const units = all('SELECT unit FROM agreement_unit WHERE agreement = ? AND archived_at IS NULL', row.agreement).map((u) => u.unit);
   const marks = units.map(() => '?').join(', ') || 'NULL';
   if (!row.repairs_only) {
-    for (const s of all(`SELECT document_ref, source FROM cost_statement WHERE unit IN (${marks}) AND archived_at IS NULL AND period_from = ? AND period_to = ? ORDER BY source DESC`, ...units, row.period_from, row.period_to)) {
-      add(s.document_ref, `${{ weg: 'Hausgeld-Einzelabrechnung', meter: 'Heizkostenabrechnung', own: 'Kostenbelege' }[s.source]} ${year}`);
+    for (const s of all(`SELECT document_ref, source FROM cost_statement WHERE unit IN (${marks}) AND archived_at IS NULL AND period_from = ? AND period_to = ? AND source <> 'weg' ORDER BY source DESC`, ...units, row.period_from, row.period_to)) {
+      add(s.document_ref, `${{ meter: 'Heizkostenabrechnung', own: 'Kostenbelege' }[s.source]} ${year}`);
     }
     for (const i of all(`SELECT i.document_ref, t.label, t.heating FROM cost_item i JOIN cost_statement s ON s.id = i.cost_statement JOIN cost_types t ON t.key = i.cost_type
       WHERE i.archived_at IS NULL AND s.archived_at IS NULL AND i.allocatable = 1 AND s.unit IN (${marks}) AND s.period_from = ? AND s.period_to = ? ORDER BY i.id`, ...units, row.period_from, row.period_to)) {

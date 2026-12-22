@@ -36,7 +36,7 @@ function detail(ref) {
   const stored = s.check_json ? JSON.parse(s.check_json) : null;
   const check = stored && main && stored.key === postage.checkKey(main, all.recipients, s.registered) ? { ok: stored.ok, read: stored.read, problem: stored.problem } : null;
   return {
-    ...brief(all), body: s.body, body_format: s.body_format, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, unit_key: s.unit_key, check, renew_url: renewUrl(s), archive_error: s.archive_error, proof_ref: s.proof_ref, case_noted: !!s.case_noted, created_by: s.created_by, created_at: s.created_at,
+    ...brief(all), body: s.body, body_format: s.body_format, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, unit_key: s.unit_key, check, renew_url: renewUrl(s), letter: s.letter ? JSON.parse(s.letter) : null, archive_error: s.archive_error, proof_ref: s.proof_ref, case_noted: !!s.case_noted, created_by: s.created_by, created_at: s.created_at,
     attachments: attachments.map((a) => ({ id: a.id, name: a.name, size: a.size, pages: a.pages, sha256: a.sha256, document_ref: a.document_ref, main: !!a.main })),
     deliveries: deliveries.map((d) => ({ id: d.id, channel: d.channel, registered: d.registered, state: d.state, to_name: d.to_name, to_address: d.to_address, external_id: d.external_id, tracking: d.tracking, price_cents: d.price_cents, sent_at: d.sent_at, delivered_at: d.delivered_at, error: d.state === 'unklar' ? UNCLEAR : d.error, actor: d.actor, looked_at: d.looked_at, lookup: d.lookup,
       retry_at: d.state === 'unklar' ? new Date(Date.parse(d.started_at || d.created_at) + rules.RETRY_MS).toISOString() : null,

@@ -1,6 +1,6 @@
 'use strict';
 /** Pure rules: which ways are preselected, who gets what, and the status of a shipment (computed, never stored). */
-const { euro } = require('./format');
+const { berlinDay, euro } = require('./format');
 
 const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const hasAddress = (r) => !!(r.street && r.zip && r.city);
@@ -119,4 +119,7 @@ function status(s, recipients, attachments, deliveries) {
   return 'Teilweise versendet';
 }
 
-module.exports = { providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };
+/** JJMMTT of today in Berlin, as our file names start. */
+const fileDay = () => berlinDay(new Date().toISOString()).slice(2).replace(/-/g, '');
+
+module.exports = { fileDay, providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };

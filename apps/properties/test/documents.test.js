@@ -49,6 +49,14 @@ test('not living there (yet): the address of the contact, never the flat', async
   assert.equal((await valuesOf(gone.agreement, me)).values.Mieter_Strasse, 'Musterstraße 3a');
 });
 
+test('the blank letter: sender and recipient are landlord and tenant; proposals are marked, the first year is computed', async () => {
+  const { values } = await valuesOf(f.agreement, me);
+  assert.deepEqual([values.Absender_Name, values.Empfaenger_Name, values.Anrede, values.Mindestlaufzeit_Ende], ['Max Vermieter', 'Erika Mustermann', 'Sehr geehrte Frau Mustermann,', '31.12.2020']);
+  FIELDS.push('Anzahl_Balkon');
+  const r = await documents.fields(f.agreement, { template: 't1' }, me); FIELDS.pop();
+  assert.deepEqual(r.fields.at(-1), { name: 'Anzahl_Balkon', label: '', value: '-', proposed: true });
+});
+
 test('templates and fields: notes are no templates, open fields are empty', async () => {
   assert.deepEqual((await documents.templates(me)).items.map((t) => t.name), ['Brief Kündigungsbestätigung', 'Mietvertrag Zimmer']);
   const r = await documents.fields(f.agreement, { template: 'kündigungs' }, me);
@@ -62,9 +70,17 @@ test('create: names what is missing, typed values win, tenant folder or drafts, 
   assert.equal(out.link, 'https://docs/neu'); assert.match(out.name, /^\d{6}_Brief Kündigungsbestätigung_Erika Mustermann$/); assert.match(out.folder, /Erstellte Dokumente/);
   const [, sent] = calls.at(-1);
   assert.deepEqual([sent.values.Kaltmiete, sent.letter, sent.parentId], ['710,00 €', true, 'entwuerfe']);
+  // a letter waits in BH Versand at once
+  assert.equal(out.shipment, 'VS-0077');
+  const handed = fx.state.letters.at(-1);
+  assert.deepEqual([handed.document_id, handed.recipients[0].name, handed.recipients[0].zip, handed.context, handed.external_key], ['neu', 'Erika Mustermann', '10115', f.agreement, 'document:neu']);
+  fx.state.dispatchDown = true;
+  const alone = await documents.create(f.agreement, { template: 't1', values: { Auszug_am: '31.01.2027' } }, me);
+  assert.ok(alone.link && !alone.shipment); assert.match(alone.dispatch_problem, /noch nicht in BH Versand/); fx.state.dispatchDown = false;
   folder = { id: 'mieterordner', path: '06_Vermietung/200101_Mustermann, Erika' };
   await documents.create(f.agreement, { template: 'Mietvertrag Zimmer', values: { Auszug_am: '-' } }, me);
   assert.deepEqual([calls.at(-1)[1].parentId, calls.at(-1)[1].letter], ['mieterordner', false]);
+  assert.equal(fx.state.letters.length, 2, 'a contract does not go to BH Versand');
   await assert.rejects(documents.create(f.agreement, { template: 't1', values: { x: {} } }, me), /je Platzhalter ein Text/);
 });
 

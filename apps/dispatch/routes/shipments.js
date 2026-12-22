@@ -19,6 +19,7 @@ const assignments = require('../lib/assignments');
 const contactLinks = require('../lib/contact-links');
 const credit = require('../lib/credit');
 const files = require('../lib/files');
+const letters = require('../lib/letters');
 const { fail } = require('../lib/errors');
 
 const admin = requireRole('admin');
@@ -50,7 +51,7 @@ const wrap = (handler, userOf, creates = false) => async (req, res, next) => {
 };
 
 function mount(router, guards, userOf) {
-  for (const [method, path, tool, handler] of ROUTES) router[method](path, ...guards, wrap(handler, userOf, tool === 'create'));
+  for (const [method, path, tool, handler] of ROUTES) router[method](path, ...guards, wrap(handler, userOf, method === 'post' && ['create', 'letter'].includes(tool)));
   return router;
 }
 
@@ -78,6 +79,8 @@ const PERSON = [
   ['get', '/shipments/:ref/case', async (req, user) => { const c = await caseLink.state(req.params.ref, user); return c ? { ref: c.ref, title: c.title, status_label: c.status_label, can_mark: c.can_mark } : {}; }],
   ['post', '/shipments/:ref/case/sent', async (req, user) => { await caseLink.markSent(req.params.ref, user); return { ok: true }; }],
   ['get', '/shipments/:ref/contacts', (req, user) => contactLinks.of(shipments.load(req.params.ref).recipients, user)],
+  ['get', '/letter-options', (_req, user) => letters.options(user)],
+  ['post', '/letters/:ref/refresh', (req, user) => letters.refresh(req.params.ref, req.body || {}, user)],
   ['get', '/assignments', (_req, user) => assignments.options(user)],
   ['get', '/run', (req) => runs.status(req.query.id)],
   ['get', '/credit', (req, user) => credit.overview(user)],
@@ -90,7 +93,7 @@ const PERSON = [
 /** For the page: signed-in admins. */
 function buildRouter() {
   const guards = [admin, sameOrigin];
-  const userOf = (req) => ({ email: req.user.email, role: 'admin', via: 'web' });
+  const userOf = (req) => ({ email: req.user.email, name: req.user.name, role: 'admin', via: 'web' });
   const r = express.Router();
   for (const [method, path, handler] of PERSON) r[method](path, ...guards, personOnly, wrap(handler, userOf));
   return mount(r, guards, userOf);

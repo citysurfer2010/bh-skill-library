@@ -6,7 +6,7 @@
 window.DispatchList = (() => {
   const { esc, euro, amount, day, badge, names, ways, toggle } = DispatchUI;
   const TITLES = { due: 'Zu prüfen', sent: 'Versendet', open: 'Offen/Fehler', all: 'Alle' };
-  const EMPTY = { due: 'Nichts zu prüfen.', sent: 'Noch nichts versendet.', open: 'Nichts offen und keine Fehler.', all: 'Noch keine Sendungen. Sie werden per Werkzeug angelegt.' };
+  const EMPTY = { due: 'Nichts zu prüfen.', sent: 'Noch nichts versendet.', open: 'Nichts offen und keine Fehler.', all: 'Noch keine Sendungen. Mit „Brief schreiben“ anfangen.' };
   const narrow = () => window.matchMedia('(max-width: 900px), (max-height: 500px)').matches;
   const sendable = (view) => view === 'due' || view === 'open';
 
@@ -60,7 +60,7 @@ window.DispatchList = (() => {
   /** ctx = { view, q, onSend(numbers), reload() } → { set(items, quote) } */
   function mount(host, ctx) {
     const state = { items: [], quote: null };
-    const page = BHListPage.render(host, { title: TITLES[ctx.view], countLabel: ['Sendung', 'Sendungen'], search: { placeholder: 'Empfänger, Betreff, Nummer …', value: ctx.q, onInput: (q) => ctx.onSearch(q) },
+    const page = BHListPage.render(host, { title: TITLES[ctx.view], countLabel: ['Sendung', 'Sendungen'], topActions: [{ label: 'Brief schreiben', href: '/dispatch/new', primary: true }], search: { placeholder: 'Empfänger, Betreff, Nummer …', value: ctx.q, onInput: (q) => ctx.onSearch(q) },
       chips: Object.entries(TITLES).map(([key, label]) => ({ key, label, href: `/dispatch/${key === 'due' ? '' : key}` })), chipActive: ctx.view });
     page.root.classList.add('vs-list');
     const body = document.createElement('div'); body.className = 'vs-body'; page.contentEl.appendChild(body);

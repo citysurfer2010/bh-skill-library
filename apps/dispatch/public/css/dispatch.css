@@ -83,3 +83,12 @@ nav.bhs-crumbs a:hover { text-decoration: none; }
 /* one shipment: the whole text before the click */
 .vs-confirm li:only-child .vs-mailtext { max-height: 55vh; }
 .vs-confirm a.bh-btn { text-decoration: none; }
+/* writing a letter */
+.vs-letterform { display: grid; gap: 16px; max-width: 1180px; }
+.vs-letterform > p { margin: 0; }
+.vs-letter-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.vs-letterform input.bh-input, .vs-letterform textarea.bh-input { font-weight: 400; border-color: var(--bh-input-border); }
+.vs-letter-side { display: grid; gap: 16px; }
+.vs-letterform .vs-approve { bottom: 0; }
+.vs-letterform [data-problem] { flex: 1; margin: 0; }
+@media (max-width: 900px) { .vs-letter-grid { grid-template-columns: minmax(0, 1fr); } }

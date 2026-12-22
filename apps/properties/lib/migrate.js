@@ -142,6 +142,8 @@ const STEPS = [
   { to: 5, check: (db) => refuseRemoved(db, REMOVED_MONEY), run: toFive },
   // chosen heating source, reason of a release without costs, done mark of a retroactive difference, clause note of a repair
   { to: 6, run: (db) => { for (const key of ['utility_statement', 'charge', 'repair_decision']) rebuild(db, OBJECTS[key]); } },
+  // the wording of the owners' statement per item
+  { to: 7, run: (db) => { if (!columnsOf(db, 'cost_item').includes('title')) add(db, 'cost_item', 'title', 'TEXT'); } },
 ];
 const LATEST = STEPS[STEPS.length - 1].to;
 
