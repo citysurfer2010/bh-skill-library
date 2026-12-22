@@ -22,7 +22,7 @@ window.DocForm = (() => {
   const group = (title, inner) => `<section class="dm-group"><h3 class="dm-group-title">${esc(title)}</h3><div class="dm-grid">${inner}</div></section>`;
 
   function html(d) {
-    const state = { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: d.in_progress ? 'In Arbeit: wird gelesen und abgelegt' : `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
+    const state = d.retrying ? 'In Arbeit: wird erneut geprüft' : { filed: `Abgelegt in ${esc(d.folder_path)}`, review: `Zu prüfen: ${esc(d.problem)}`, error: d.in_progress ? 'In Arbeit: wird gelesen und abgelegt' : `Fehler: ${esc(d.problem)}`, new: 'Neu' }[d.status];
     const ext = [d.drive_url && `<a href="${esc(d.drive_url)}" target="_blank" rel="noopener">In Drive öffnen</a>`, d.mail_url && `<a href="${esc(d.mail_url)}" target="_blank" rel="noopener">In Gmail öffnen</a>`, d.sender_contact && `<span><a href="/contacts/c/${esc(d.sender_contact)}">Absender: ${esc(d.sender_name || d.sender_contact)}</a> <span class="dm-sub">${esc(d.sender_contact)}</span></span>`].filter(Boolean).join('');
     return `<div class="dm-form">
       <p class="dm-state is-${esc(d.status)}">${esc(d.number)} · ${state}${d.confidential ? ' · Vertraulich' : ''}</p>
@@ -38,7 +38,7 @@ window.DocForm = (() => {
       ${DocLinks.html(d)}
       ${group('Beträge', `${field(d, 'gross_cents', 'Brutto in €', { money: true })}${field(d, 'net_cents', 'Netto in €', { money: true })}${field(d, 'tax_cents', 'Steuer in €', { money: true })}${field(d, 'tax_rate', 'Steuersatz in %', { type: 'number' })}${field(d, 'labor_cents', 'Lohnanteil in € (§ 35a)', { money: true })}${field(d, 'due_on', 'Fällig am', { type: 'date' })}`)}
       <section class="dm-group"><h3 class="dm-group-title">Datei</h3><dl class="dm-facts"><dt>Eingang</dt><dd>${esc(d.channel_label)}, ${esc(date(d.received_at))}</dd>${d.mail_subject || d.mail_from ? `<dt>E-Mail</dt><dd>${esc([d.mail_subject, d.mail_from && `von ${d.mail_from}`].filter(Boolean).join(' '))}</dd>` : ''}<dt>Größe</dt><dd>${esc(size(d.size_bytes))}</dd></dl>${field(d, 'file_name', 'Dateiname', { wide: true })}<p class="dm-hint">${d.file_name_manual ? 'Von Hand gesetzt, wird nicht mehr nach Vorlage umbenannt. Leeren gibt ihn an die Vorlage zurück.' : 'Kommt aus der Vorlage (Einstellungen, Bezeichnungen). Ändern setzt ihn fest.'}</p></section>
-      <div class="dm-actions">${d.sender_name && !d.sender_contact ? '<button type="button" class="bh-btn" data-sender>Absender als Kontakt anlegen</button>' : ''}<button type="button" class="bh-btn bh-btn-primary" data-file>${d.status === 'filed' ? 'Neu ablegen' : 'Ablegen'}</button></div>
+      <div class="dm-actions">${d.sender_name && !d.sender_contact ? '<button type="button" class="bh-btn" data-sender>Absender als Kontakt anlegen</button>' : ''}${['review', 'error'].includes(d.status) && d.channel !== 'import' && !d.in_progress ? `<button type="button" class="bh-btn" data-retry${d.retrying ? ' disabled' : ''}>Erneut prüfen</button>` : ''}<button type="button" class="bh-btn bh-btn-primary" data-file${d.retrying ? ' disabled' : ''}>${d.status === 'filed' ? 'Neu ablegen' : 'Ablegen'}</button></div>
     </div>`;
   }
 
@@ -62,8 +62,28 @@ window.DocForm = (() => {
     const busy = (b, fn) => async () => { b.disabled = true; try { await fn(); } catch (e) { Toast.error(e.message); } finally { b.disabled = false; } };
     const fileBtn = root.querySelector('[data-file]');
     fileBtn.addEventListener('click', busy(fileBtn, async () => { const next = await DmsApi.file(d.number); onChange(next, true); if (next.status === 'filed') Toast.success(`Abgelegt in ${next.folder_path}`); else Toast.error(next.problem); }));
+    const again = root.querySelector('[data-retry]');
+    if (again) again.addEventListener('click', busy(again, async () => { onChange(await DmsApi.retry(d.number), true); }));
+    if (d.retrying) watch(root, d.number, onChange);
     const cr = root.querySelector('[data-sender]');
     if (cr) cr.addEventListener('click', busy(cr, async () => { const next = await DmsApi.newSenderContact(d.number); Toast.success(`${next.sender_contact} angelegt`); onChange(next, true); }));
+  }
+
+  /** While a document is read again the panel looks after it, as long as it shows this document */
+  function watch(root, number, onChange) {
+    const marker = root.querySelector('.dm-form');
+    const look = async () => {
+      if (!marker.isConnected) return;
+      try {
+        const next = await DmsApi.get(number);
+        if (next.retrying) { setTimeout(look, 4000); return; }
+        onChange(next, true);
+        if (next.status === 'filed') Toast.success(`Abgelegt in ${next.folder_path}`); else Toast.error(next.problem);
+      } catch (e) {
+        if (e.status === 404) { Toast.success('Die Datei wurde in mehrere Dokumente aufgeteilt'); window.location.assign(`${BASE}/`); } else setTimeout(look, 8000);
+      }
+    };
+    setTimeout(look, 4000);
   }
 
   return { html, bind, money, date };

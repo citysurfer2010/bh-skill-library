@@ -11,6 +11,7 @@ const gateway = require('../lib/gateway');
 const imports = require('../lib/imports');
 const propertyFolders = require('../lib/property-folders');
 const nameApply = require('../lib/name-apply');
+const retry = require('../lib/retry');
 const nameRoutes = require('./name-templates');
 
 function sameOrigin(req, res, next) {
@@ -48,21 +49,34 @@ function buildRouter() {
   r.get('/properties', wrap((req) => ({ items: documents.properties(user(req)) })));
   // a document the person may not see does not exist for them (confidential: admins and the owner)
   const visible = (req) => { const d = documents.get(req.params.ref, user(req)); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; };
-  r.get('/documents/:ref', wrap((req) => visible(req)));
+  const withState = (d) => (d && { ...d, retrying: retry.isRunning(d.id) });
+  const idle = (d) => { if (retry.isRunning(d.id)) throw Object.assign(new Error('Das Dokument wird gerade erneut geprüft'), { status: 409 }); return d; };
+  // what a person sets by hand is remembered: reading the document again leaves it alone
+  const MARK = { unit: 'unit', building: 'unit', contact: 'contact', contract: 'contract', tax_year: 'tax_year' };
+  r.get('/documents/:ref', wrap((req) => withState(visible(req))));
+  r.post('/documents/:ref/retry', wrap((req, res) => {
+    const d = visible(req);
+    retry.start(user(req), d);
+    res.status(202);
+    return withState(documents.get(d.id, user(req)));
+  }));
   r.patch('/documents/:ref', wrap(async (req) => {
-    const current = visible(req);
+    const current = idle(visible(req));
     const b = { ...(req.body || {}) }; for (const k of ['file_name_manual', 'status', 'drive_id', 'drive_url', 'folder_id', 'folder_path', 'text_excerpt', 'original_id', 'parent_id', 'pages', 'source_ref', 'plan_name', 'plan_path', 'plan_problem', 'channel', 'content_hash', 'keep_until', 'title_manual', 'hints', 'uncertain', 'size_bytes', 'mime', 'finance_sent', 'finance_tries', 'mail_url', 'mail_subject', 'mail_from', 'mail_id', 'mail_part', 'mail_payment', 'mail_own_scan', 'origin_key']) delete b[k];
     if (b.file_name !== undefined) Object.assign(b, await nameApply.setByHand(current, b.file_name)); // a name typed by hand is never renamed by a template
     const d = documents.update(req.params.ref, b, user(req));
+    // the type emptied along with a new category is no choice of the person
+    documents.markManual(d.id, Object.keys(b).filter((k) => !['title', 'file_name', 'file_name_manual'].includes(k) && !(k === 'doc_type' && !b.doc_type && b.main_cat !== undefined)));
     return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; // a waiting takeover shows its new plan
   }));
-  r.post('/documents/:ref/links', wrap(async (req) => { visible(req); const d = documents.addLink(req.params.ref, { kind: req.body?.kind, ref: req.body?.ref, label: req.body?.label }, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
-  r.delete('/documents/:ref/links/:kind/:linkRef', wrap(async (req) => { visible(req); const d = documents.removeLink(req.params.ref, req.params.kind, req.params.linkRef, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
-  r.post('/documents/:ref/file', wrap(async (req) => { const d = await intake.place(user(req), visible(req)); return documents.get(d.id, user(req)); }));
+  r.post('/documents/:ref/links', wrap(async (req) => { const at = idle(visible(req)); documents.markManual(at.id, [MARK[req.body?.kind]].filter(Boolean)); const d = documents.addLink(req.params.ref, { kind: req.body?.kind, ref: req.body?.ref, label: req.body?.label }, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
+  r.delete('/documents/:ref/links/:kind/:linkRef', wrap(async (req) => { const at = idle(visible(req)); documents.markManual(at.id, [MARK[req.params.kind]].filter(Boolean)); const d = documents.removeLink(req.params.ref, req.params.kind, req.params.linkRef, user(req)); return d.status === 'new' && d.channel === 'import' ? imports.plan(req.user.email, d) : d; }));
+  r.post('/documents/:ref/file', wrap(async (req) => { const d = await intake.place(user(req), idle(visible(req))); return documents.get(d.id, user(req)); }));
   r.post('/documents/:ref/sender-contact', wrap(async (req) => {
     const d = visible(req);
     if (!d.sender_name) throw Object.assign(new Error('Absender fehlt'), { status: 400 });
     const c = await apps.createContact(user(req), { type: 'company', name: d.sender_name, iban: d.sender_iban, roles: ['creditor'] }).catch(async (e) => { if (/IBAN/.test(e.message)) return apps.createContact(user(req), { type: 'company', name: d.sender_name, roles: ['creditor'] }); throw e; });
+    documents.markManual(d.id, ['sender_contact']);
     return documents.update(d.id, { sender_contact: c.number }, user(req));
   }));
   r.get('/lookup/contacts', wrap(async (req) => ({ items: await apps.contacts(user(req)) })));

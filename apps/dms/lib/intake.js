@@ -121,7 +121,8 @@ async function handle(user, w, f, result, defaults = {}) {
       await gateway.callTool(email, 'google_drive_move_file', { fileId: f.id, newParentId: aside, oldParentId: w.inbox_id });
       return tally(result, 'duplicate');
     }
-    const { text, missing } = await extract.textOf({ email, name, base64: pdf.toString('base64'), fileId }); // read in Drive when Drive holds these bytes
+    const { text, missing, technical } = await extract.textOf({ email, name, base64: pdf.toString('base64'), fileId }); // read in Drive when Drive holds these bytes
+    if (technical && (known?.tries || 0) < MAX_TRIES - 1) throw new Error(`Text unvollständig: ${missing}`); // a technical cause: it waits for a person only after the automatic tries
     const saved = splitStore.get(email, f.id); // the plan of a run that broke off counts, the model is not asked again
     if (missing && saved) throw new Error(`Text unvollständig: ${missing}`); // the ranges of a broken run are not redone on half a text
     // no cutting apart of a whole mail, and none with wrong borders when pages are missing
@@ -172,4 +173,4 @@ async function tick(at = new Date()) {
   } finally { running = false; }
 }
 
-module.exports = { run, tick, handle, active, busy, place, load, record, duplicateOf, watchOf, berlinHour };
+module.exports = { run, tick, handle, active, busy, place, load, record, duplicateOf, watchOf, berlinHour, mailOf };

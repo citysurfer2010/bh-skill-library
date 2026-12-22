@@ -30,7 +30,7 @@ test('Mehrere Dokumente in einer Datei: Paket bleibt ganz mit Auszügen, Stapel 
   const whole = await json(`/api/documents/${etv.number}`);
   assert.equal(drive.f4.parent, 'O2'); assert.deepEqual(whole.links, [{ kind: 'unit', ref: 'U-10', label: 'Musterstraße 1 WE 10' }]);
   assert.deepEqual(whole.children.map((c) => [c.title, c.pages, c.type_label]), [['Hausgeldabrechnung 2025 – Musterstraße 1 WE 10', '3', 'Hausgeldabrechnung'], ['Wirtschaftsplan 2027 – Musterstraße 1 WE 10', '4', 'Wirtschaftsplan']]);
-  assert.equal(whole.title, 'Einladung Eigentümerversammlung – Musterstraße 1 WE 10');
+  assert.equal(whole.title, 'Einladung Eigentümerversammlung 2026 – Musterstraße 1 WE 10'); // the year of the letter (26.12.12)
   const plan = await json(`/api/documents/${whole.children[1].number}`); // sorted by page
   assert.equal(plan.parent.number, whole.number); assert.deepEqual(plan.links, whole.links); // the extract is about the same flat
   assert.equal(plan.folder_id, 'O3');

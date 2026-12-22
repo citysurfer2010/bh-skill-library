@@ -64,7 +64,13 @@ test('Dateiname ist Drive-sicher', () => {
 // the former fixed rules (copied from lib/title.js and lib/filing.js before they were removed), only for this comparison
 const oldClean = (s) => String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 const ORDER = ['unit', 'building', 'contract', 'contact'];
-function oldTitle(doc) {
+// since 26.12.12 the statements, minutes and invitations of a property carry the year instead of an administrator's number
+const PAPERS = ['hoa_statement', 'heating_costs', 'operating_costs', 'business_plan', 'meeting_minutes', 'meeting_invitation'];
+function oldTitle(input) {
+  const paper = input.main_cat === 'immobilien' && PAPERS.includes(input.doc_type);
+  const meeting = paper && input.doc_type.startsWith('meeting_');
+  const year = String((input.period_to || input.period_from || '').slice(0, 4) || input.tax_year || (input.doc_date || input.received_at || '').slice(0, 4));
+  const doc = paper ? { ...input, invoice_no: meeting ? year : '', contract_no: '' } : input;
   const type = docTypes.get(doc.main_cat, doc.doc_type); const subject = String(doc.subject || '').trim();
   if (type && docTypes.isInvoice(type.code) && subject) return subject.slice(0, 200);
   const yearOf = (d) => String((d.period_to || d.period_from || '').slice(0, 4) || d.tax_year || '');

@@ -67,6 +67,15 @@ test('POST /api/documents/upload: ohne Anmeldung 401, als user 403, fremde Herku
   assert.equal(mine.status, 409, 'admin gets through to the work (no inbox folder yet)');
 });
 
+// read a document again: admins only, from the own origin (that it must be an own one: regression-first-real-run.test.js)
+test('POST /api/documents/:id/retry: ohne Anmeldung 401, als user 403, fremde Herkunft 403, als admin geprüft', async () => {
+  const url = '/api/documents/D999999/retry'; // a number no other suite makes (the coverage run shares one database)
+  assert.equal((await t.call(url, { method: 'POST' })).status, 401);
+  assert.equal((await t.call(url, { method: 'POST', as: 'u@beispiel.de', role: 'user' })).status, 403);
+  assert.equal((await t.call(url, { method: 'POST', as: 'a@beispiel.de', role: 'admin', headers: { origin: 'http://evil.example' } })).status, 403);
+  assert.equal((await t.call(url, { method: 'POST', as: 'a@beispiel.de', role: 'admin', headers: { origin: t.base } })).status, 404, 'admin gets through to the work (no such document)');
+});
+
 test('ohne TRUST_PROXY_AUTH=1 werden die Kopfzeilen ignoriert', async () => {
   for (const flag of [undefined, '0', 'true', '']) {
     resetAuthEnv(flag === undefined ? {} : { TRUST_PROXY_AUTH: flag });

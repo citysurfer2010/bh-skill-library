@@ -48,7 +48,7 @@ test('Bezeichnung: <Dokumentart> [<Nummer>] – <Bezug>, Rechnung = Leistung', (
   documents.addLink(d.id, { kind: 'unit', ref: 'U-27', label: 'Musterstraße 3a WE 27' }); assert.equal(documents.get(d.id).title, 'Hausgeldabrechnung 2025 – Musterstraße 3a WE 27');
   assert.equal(documents.update(d.id, { title: 'Meine Bezeichnung' }).title, 'Meine Bezeichnung');
   assert.equal(documents.update(d.id, { invoice_no: 'A1' }).title, 'Meine Bezeichnung');
-  assert.equal(documents.update(d.id, { title: '' }).title, 'Hausgeldabrechnung A1 – Musterstraße 3a WE 27');
+  assert.equal(documents.update(d.id, { title: '' }).title, 'Hausgeldabrechnung 2025 – Musterstraße 3a WE 27'); // a number is no part of a statement's title (26.12.12)
 });
 
 test('Bezüge: mehrere je Dokument, feste Kennungen, Filter „alles zu Wohnung X“', () => {

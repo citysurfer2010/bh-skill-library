@@ -80,16 +80,17 @@ const doubtOf = (list) => (list.length ? `${DOUBT} ${list.map((h) => `${h.label}
 async function plan(text, pageCount) {
   const pages = pagesOf(text);
   if (pages.length < 2 || pages.some((p, i) => p.page !== i + 1)) return null;
-  const wanted = headlines.others(pages);
   const ask = async (note) => {
     try { return ranges(await chat({ model: 'tier:balanced', temperature: 0, messages: [{ role: 'system', content: PROMPT + note }, { role: 'user', content: outline(text, pages) }] }), pages.length); } catch { return null; }
   };
-  const missed = (r) => wanted.filter((h) => !r?.parts.some(([from]) => h.page === from || (from > 1 && h.page === from + 1)));
+  const missed = (r) => headlines.uncovered(pages, r?.parts || []);
   let r = await ask('');
   if (missed(r).length) {
     const again = await ask(`\nCheck again: ${missed(r).map((h) => `page ${h.page} carries the headline "${h.label}"`).join(', ')}. Each of these is a document of its own unless it is only mentioned there.`);
     if (again && (!r || missed(again).length < missed(r).length)) r = again;
   }
+  const extra = headlines.annex(pages, r?.parts || [], r?.mode);
+  if (extra) r = r ? { ...r, parts: [...r.parts, extra] } : { mode: 'package', what: 'Hausgeldabrechnung', parts: [extra] };
   const left = missed(r);
   if (!r) return left.length ? { mode: null, parts: [], doubt: doubtOf(left) } : null;
   if (r.mode === 'separate' && pageCount > pages.length) for (const p of r.parts) if (p[1] === pages.length) p[1] = pageCount; // pages nobody read stay with the last document
@@ -110,4 +111,4 @@ const pagesText = (p) => (p.from === p.to ? `${p.from}` : `${p.from}-${p.to}`);
 const partName = (name, i, n, p) => `${String(name).replace(/\.pdf$/i, '')} (Teil ${i + 1} von ${n}, Seite ${pagesText(p)}).pdf`;
 const extractName = (name, p) => `${String(name).replace(/\.pdf$/i, '')} (Auszug Seite ${pagesText(p)}).pdf`;
 
-module.exports = { withText, plan, cut, pageCount, pagesOf, ranges, partName, extractName, pagesText, setChat };
+module.exports = { withText, doubtOf, plan, cut, pageCount, pagesOf, ranges, partName, extractName, pagesText, setChat };

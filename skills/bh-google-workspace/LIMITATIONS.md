@@ -21,7 +21,7 @@
 
 ## Lange Scans über files.text (21.12.2026)
 
-- Je Aufruf höchstens 8 Seiten Texterkennung bzw. 70 s und 60000 Zeichen; weiter mit `fromPage` (`nextPage`). Mit `base64` etwa bis 10 MB, mit `fileId` (PDF, Bilder) bis 30 MB; eine Datei bleibt je Prozess 5 Minuten im Speicher. Gelesene Seiten werden nirgends gemerkt: nach Abbruch oder Neustart wird neu gelesen. `gmail.attachmentText` liest nur den ersten Block und nennt, ab welcher Seite nichts gelesen ist.
+- Je Aufruf höchstens 8 Seiten Texterkennung (nach 70 s beginnt keine weitere, nach 95 s endet alles) und 60000 Zeichen; eine Seite, die bei 200 dpi zu lange dauert (40 s), wird einmal mit 120 dpi gelesen (25 s), scheitert auch das, ist nur sie ungelesen (`unread` im JSON, im Text „[Seite nicht gelesen]“); weiter mit `fromPage` (`nextPage`). Mit `base64` etwa bis 10 MB, mit `fileId` (PDF, Bilder) bis 30 MB; eine Datei bleibt je Prozess 5 Minuten im Speicher. Gelesene Seiten werden nirgends gemerkt: nach Abbruch oder Neustart wird neu gelesen. `gmail.attachmentText` liest nur den ersten Block und nennt, ab welcher Seite nichts gelesen ist.
 
 ## Mail als PDF (21.12.2026)
 

@@ -79,4 +79,4 @@ function match(units, text, { loose = false } = {}) {
   return own.length === 1 ? { unit: own[0] } : own.length ? { building: hits[0].street } : null;
 }
 
-module.exports = { match };
+module.exports = { match, tokens, distance, ENDING, NUMBER };

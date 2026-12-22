@@ -54,7 +54,7 @@ function fields(input, current = {}) {
 
 function create(input, owner) {
   if (!input.drive_id) throw fail('Drive-Datei fehlt');
-  const at = nowIso(); const f = { ...fields(input), owner, received_at: input.received_at || at, created_at: at, updated_at: at };
+  const at = nowIso(); const f = { ...fields(input), owner, received_at: input.received_at || at, created_at: at, updated_at: at, manual: '[]' };
   if (f.confidential === undefined && f.doc_type) f.confidential = docTypes.get(f.main_cat, f.doc_type)?.confidential_default || 0;
   f.keep_until = docTypes.keepUntil({ ...f, tax_year: f.tax_year }); // before the insert: no document yet to read
   const keys = Object.keys(f); const db = getDb();
@@ -111,6 +111,19 @@ const addHint = (id, text) => {
   getDb().prepare('UPDATE documents SET hints = ? WHERE id = ?').run(JSON.stringify([...d.hints, text]), id);
 };
 
+/** What a person set by hand: null for a row from before this was recorded (it stays unknown then) */
+const manualOf = (id) => { const r = getDb().prepare('SELECT manual FROM documents WHERE id = ?').get(id); return r?.manual ? JSON.parse(r.manual) : null; };
+function markManual(id, keys) {
+  const was = manualOf(id);
+  if (was) getDb().prepare('UPDATE documents SET manual = ? WHERE id = ?').run(JSON.stringify([...new Set([...was, ...keys])]), id);
+}
+const dropHints = (id, gone) => {
+  const d = row(getDb().prepare('SELECT hints FROM documents WHERE id = ?').get(id));
+  if (d) getDb().prepare('UPDATE documents SET hints = ? WHERE id = ?').run(JSON.stringify(d.hints.filter((h) => !gone(h))), id);
+};
+/** The row of a file that turned out to be several documents when it was read again: its parts replace it (the file stays in Drive) */
+const discard = (id) => getDb().prepare('DELETE FROM documents WHERE id = ?').run(id);
+
 /** ref = D000001 or id; viewer = who asks (confidential ones stay hidden from others), none = the system */
 function get(ref, viewer) {
   const s = String(ref || '').toUpperCase(); const db = getDb();
@@ -158,4 +171,4 @@ const KIND_SQL = { mail: " AND mail_id <> ''", upload: " AND mail_id = '' AND ch
 /** kind = 'mail' | 'upload': the drop folder the file lies in only takes its own placeholders; without kind (the inbox itself) a mail placeholder wins over an upload one */
 const pendingByKey = (owner, key, kind = '') => row(getDb().prepare(`SELECT * FROM documents WHERE owner = ? AND drive_id LIKE 'pending:%' AND substr(drive_id, -16) = ?${KIND_SQL[kind] ?? ''} ORDER BY (mail_id <> '') DESC, id LIMIT 1`).get(String(owner), String(key)));
 
-module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, byMailPart, isPending, byContentKey, byOriginKey, huskOf, takeOver, pendingByKey, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields };
+module.exports = { create, update, get, retitle, addLink, removeLink, addHint, markError, discardError, byDrive, byHash, bySourceRef, byMailPart, isPending, byContentKey, byOriginKey, huskOf, takeOver, pendingByKey, bySourcePrefix, list: query.list, properties: query.properties, numberOf, CHANNELS, DIRECTIONS, TAX_USES, fields, manualOf, markManual, dropHints, discard };

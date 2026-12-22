@@ -14,7 +14,7 @@ const DOUBT = 'Enthält vermutlich auch:';
 
 /** d = the stored document → why it waits for a person, '' when it may be filed */
 function reviewReason(d) {
-  const doubt = (d.hints || []).find((h) => h.startsWith(DOUBT) || h.startsWith('Text unvollständig') || h === pdfWork.BROKEN);
+  const doubt = (d.hints || []).find(isMachineHint);
   if (doubt) return doubt;
   if (d.main_cat !== 'immobilien' || !(ANNUAL.has(d.doc_type) || HOUSE.has(d.doc_type))) return '';
   const linked = links.list(d.id); const count = (kind) => linked.filter((l) => l.kind === kind).length;
@@ -22,7 +22,10 @@ function reviewReason(d) {
   return clear ? '' : 'Wohnung fehlt oder ist nicht eindeutig';
 }
 
+/** A hint the reading itself sets: it is made again when the document is read again */
+const isMachineHint = (h) => h.startsWith(DOUBT) || h.startsWith('Text unvollständig') || h === pdfWork.BROKEN;
+
 /** Yearly statements need their period: missing dates are marked for checking */
 const unsurePeriod = (fields) => (ANNUAL.has(fields.doc_type) ? ['period_from', 'period_to'].filter((k) => !fields[k]) : []);
 
-module.exports = { reviewReason, unsurePeriod, ANNUAL, DOUBT };
+module.exports = { reviewReason, unsurePeriod, isMachineHint, ANNUAL, DOUBT };

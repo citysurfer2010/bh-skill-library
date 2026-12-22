@@ -56,6 +56,7 @@ window.DmsApi = (() => {
     get: (ref) => req('GET', `/api/documents/${enc(ref)}`),
     update: (ref, body) => req('PATCH', `/api/documents/${enc(ref)}`, body),
     file: (ref) => req('POST', `/api/documents/${enc(ref)}/file`),
+    retry: (ref) => req('POST', `/api/documents/${enc(ref)}/retry`),
     newSenderContact: (ref) => req('POST', `/api/documents/${enc(ref)}/sender-contact`),
     addLink: (ref, body) => req('POST', `/api/documents/${enc(ref)}/links`, body),
     removeLink: (ref, kind, linkRef) => req('DELETE', `/api/documents/${enc(ref)}/links/${enc(kind)}/${enc(linkRef)}`),

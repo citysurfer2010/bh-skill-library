@@ -50,7 +50,7 @@ Bei `Access token expired or revoked` zuerst `auth.refreshToken()` aufrufen.
 
 | Tool | Zweck |
 |---|---|
-| `files.text` | Text einer mitgegebenen Datei (base64), für Uploads aus Apps. Speichert nichts. `fromPage` liest weiter, `format: "json"` liefert `{text,totalPages,nextPage}`. |
+| `files.text` | Text einer mitgegebenen Datei (base64), für Uploads aus Apps. Speichert nichts. `fromPage` liest weiter, `format: "json"` liefert `{text,totalPages,nextPage}`, dazu `unread` (Seitenzahlen), wenn die Texterkennung einzelne Seiten nicht schafft. |
 | `gmail.saveToDrive` | Legt einen Mail-Anhang direkt in einen Drive-Ordner (ohne Umweg über den Chat). `check: true` prüft nur Anhang, Ordnerpfad und gleichen Namen. |
 | `gmail.attachmentText` | Liest den Text in den Anhängen einer Mail: PDF (Scans mit Texterkennung), Bilder, Word, Excel, Text. |
 | `gmail.createDraft` | Erstellt einen E-Mail-Entwurf. Mit `replyToMessageId` als Antwort im Mailverlauf, mit Zitat. |

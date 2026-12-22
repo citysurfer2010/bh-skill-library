@@ -6,7 +6,9 @@ const ocr = require('./pdf-ocr.js');
 const { run } = ocr;
 
 const OCR_PAGES = 8;
-const OCR_BUDGET_MS = 70_000;
+const OCR_BUDGET_MS = 70_000; // no further page is started after this
+const CALL_MS = 95_000; // every time limit ends here: below the 110 s an app waits for one call
+const UNREAD = '[Seite nicht gelesen]';
 const MAX_UNPACKED = 20_000_000;
 const XML = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' };
 const decodeXml = (s) => s.replace(/&(lt|gt|quot|apos|amp);/g, (e) => XML[e]).replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { try { return String.fromCodePoint(parseInt(n, x ? 16 : 10)); } catch { return ''; } });
@@ -56,55 +58,61 @@ const pagesOfLayer = (text) => { const pages = text.split('\f'); if (pages.lengt
 
 /** Text PDF: whole pages from fromPage, as many as fit into maxChars (at least one), up to but not including page `stop`.
  *  With more than one page each gets „Seite N:“ like the OCR path (the DMS splits files by it). */
-function textPages(text, fromPage, maxChars, pages = pagesOfLayer(text), stop = null) {
+function textPages(text, fromPage, maxChars, pages = pagesOfLayer(text), stop = null, unread = []) {
   const out = []; let size = 0; let p = fromPage;
   for (; p <= pages.length && p !== stop; p++) {
     const block = pages.length > 1 ? `Seite ${p}:\n${pages[p - 1].trim()}` : text;
     if (out.length && size + block.length > maxChars) break;
     out.push(block); size += block.length + 2;
   }
-  return { text: out.join('\n\n').slice(0, maxChars), how: 'PDF-Text', totalPages: pages.length, nextPage: p <= pages.length ? p : null };
+  return { text: out.join('\n\n').slice(0, maxChars), how: 'PDF-Text', totalPages: pages.length, nextPage: p <= pages.length ? p : null, ...skipped(unread.filter((u) => u < p)) };
 }
+const skipped = (unread) => (unread.length ? { unread } : {});
 /** Mixed files (21.12.2026): pages with next to no text are read by OCR, within the budget of one call; the first one left out ends
- *  this part. A page that is empty after OCR is read. */
-async function mixedPages(buf, text, fromPage, maxChars) {
+ *  this part. A page that is empty after OCR is read. A page that runs out of time as the first of a call is reported as unread. */
+async function mixedPages(buf, text, fromPage, maxChars, hard) {
+  const unread = [];
   const pages = pagesOfLayer(text); const until = Date.now() + OCR_BUDGET_MS; let slowest = 0; let done = 0; let stop = null;
   for (let p = fromPage, size = 0; pages.length > 1 && p <= pages.length && size <= maxChars; size += pages[p - 1].length, p++) {
     if (pages[p - 1].replace(/\s+/g, '').length >= SPARSE) continue;
     const start = Date.now();
     if (done >= OCR_PAGES || (done && start + slowest > until)) { stop = p; break; }
     try {
-      const seen = (await ocr.ocrPdfPage(buf, p)).trim();
+      const seen = (await ocr.ocrPdfPage(buf, p, undefined, hard)).trim();
       if (seen.length > pages[p - 1].trim().length) pages[p - 1] = seen;
     } catch (e) {
-      if (p === fromPage) throw e;
-      stop = p; break;
+      if (p !== fromPage) { stop = p; break; } // the next call starts here and has the whole time for it
+      if (!e.timeout) throw e;
+      unread.push(p); pages[p - 1] = pages[p - 1].trim() || UNREAD;
     }
     done += 1; slowest = Math.max(slowest, Date.now() - start);
   }
-  return textPages(text, fromPage, maxChars, pages, stop);
+  return textPages(text, fromPage, maxChars, pages, stop, unread);
 }
 const pageLabels = (text) => textPages(text, 1, Infinity).text;
 
-/** Scan: at most OCR_PAGES pages from fromPage, one after the other. A page is only started when it is likely to end within the budget. */
-async function ocrPages(buf, fromPage, total) {
-  const out = []; const until = Date.now() + OCR_BUDGET_MS; let slowest = 0; let p = fromPage;
+/** Scan: at most OCR_PAGES pages from fromPage, one after the other. A page is only started when it is likely to end within the budget.
+ *  A page that runs out of time as the first of a call (with both attempts) is reported as unread, the rest is still read. */
+async function ocrPages(buf, fromPage, total, hard) {
+  const unread = []; const out = []; const until = Date.now() + OCR_BUDGET_MS; let slowest = 0; let p = fromPage;
   for (; (!total || p <= total) && p < fromPage + OCR_PAGES; p++) {
     const start = Date.now();
     if (out.length && start + slowest > until) break;
-    try { out.push(`Seite ${p}:\n${(await ocr.ocrPdfPage(buf, p)).trim()}`); } catch (e) {
-      if (!out.length) throw e;
-      return { text: out.join('\n\n'), how: 'Texterkennung', totalPages: total, nextPage: total ? p : null }; // without a page count the error is the end of the file
+    try { out.push(`Seite ${p}:\n${(await ocr.ocrPdfPage(buf, p, undefined, hard)).trim()}`); } catch (e) {
+      if (e.timeout && total && p === fromPage) { out.push(`Seite ${p}:\n${UNREAD}`); unread.push(p); }
+      else if (!out.length) throw e;
+      else return { text: out.join('\n\n'), how: 'Texterkennung', totalPages: total, nextPage: total ? p : null, ...skipped(unread) }; // without a page count the error is the end of the file
     }
     slowest = Math.max(slowest, Date.now() - start);
   }
-  return { text: out.join('\n\n'), how: 'Texterkennung', totalPages: total, nextPage: !total || p <= total ? p : null };
+  return { text: out.join('\n\n'), how: 'Texterkennung', totalPages: total, nextPage: !total || p <= total ? p : null, ...skipped(unread) };
 }
 
 async function pdf(buf, fromPage, maxChars) {
+  const hard = Date.now() + CALL_MS;
   const text = (await run(PDFTOTEXT, ['-layout', '-', '-'], buf, 45, 'pdftotext')).toString('utf8');
-  if (text.replace(/\s+/g, '').length >= 100) return mixedPages(buf, text, fromPage, maxChars);
-  return ocrPages(buf, fromPage, text.split('\f').length - 1); // pdftotext ends every page with a form feed, scans included: the page count
+  if (text.replace(/\s+/g, '').length >= 100) return mixedPages(buf, text, fromPage, maxChars, hard);
+  return ocrPages(buf, fromPage, text.split('\f').length - 1, hard); // pdftotext ends every page with a form feed, scans included: the page count
 }
 
 const kindOf = (name, mime) => {

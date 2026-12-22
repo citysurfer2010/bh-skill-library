@@ -2,9 +2,9 @@
 /** Lists of documents (21.12.2026): search, filters (also by reference), counts, properties. Confidential ones only for those who may see them. */
 const { getDb } = require('./db');
 const links = require('./links');
-const { row, visibleSql } = require('./doc-row');
+const { row, visibleSql, RETRIED_SQL } = require('./doc-row');
 
-const COLS = 'id, number, status, main_cat, doc_type, direction, confidential, title, subject, sender_name, sender_contact, doc_date, received_at, period_from, period_to, tax_year, keep_until, gross_cents, plan_name, plan_path, plan_problem, parent_id, pages, file_name, channel, mail_url, size_bytes, drive_url, uncertain, problem, owner, '
+const COLS = 'id, number, status, main_cat, doc_type, direction, confidential, title, subject, sender_name, sender_contact, doc_date, received_at, period_from, period_to, tax_year, keep_until, gross_cents, plan_name, plan_path, plan_problem, parent_id, pages, file_name, channel, mail_url, size_bytes, drive_url, uncertain, problem, tries, owner, '
   + "(SELECT group_concat(label, ' · ') FROM document_links l WHERE l.document_id = documents.id AND l.kind IN ('unit', 'building')) AS place_labels";
 
 /** filters: q, main, status, type, sender (C-number), link ("unit:<unit_key>", all documents about this flat) */
@@ -14,7 +14,7 @@ function list({ q = '', main = '', status = '', type = '', sender = '', link = '
   if (type) { where.push('doc_type = ?'); args.push(type); }
   // documents of a takeover waiting for approval only show on the control page
   if (!status) where.push("NOT (status = 'new' AND channel = 'import')");
-  if (status) { const st = String(status).split(',').filter(Boolean); where.push(`status IN (${st.map(() => '?').join(', ')})`); args.push(...st); }
+  if (status) { const st = String(status).split(',').filter(Boolean); where.push(`status IN (${st.map(() => '?').join(', ')})`); args.push(...st); if (st.includes('review')) where.push(`NOT ${RETRIED_SQL}`); }
   if (sender) { where.push('sender_contact = ?'); args.push(sender); }
   if (link) {
     const l = links.parse(link); if (!l) throw Object.assign(new Error('Bezug: Form art:kennung'), { status: 400 });
@@ -26,7 +26,7 @@ function list({ q = '', main = '', status = '', type = '', sender = '', link = '
   }
   const db = getDb();
   const items = db.prepare(`SELECT ${COLS} FROM documents WHERE ${where.join(' AND ')} ORDER BY coalesce(doc_date, substr(received_at, 1, 10)) DESC, id DESC LIMIT 3000`).all(...args).map(row).map(({ owner, ...d }) => d);
-  const c = db.prepare(`SELECT sum(NOT (status = 'new' AND channel = 'import')) AS n, sum(status = 'review') AS review, sum(status = 'error') AS error, sum(status = 'new' AND channel = 'import') AS pending FROM documents WHERE ${vis.sql}`).get(...vis.args);
+  const c = db.prepare(`SELECT sum(NOT (status = 'new' AND channel = 'import')) AS n, sum(status = 'review') AS review, sum(status = 'error' AND NOT ${RETRIED_SQL}) AS error, sum(status = 'new' AND channel = 'import') AS pending FROM documents WHERE ${vis.sql}`).get(...vis.args);
   const perMain = Object.fromEntries(db.prepare(`SELECT main_cat, count(*) AS n FROM documents WHERE NOT (status = 'new' AND channel = 'import') AND ${vis.sql} GROUP BY main_cat`).all(...vis.args).map((r) => [r.main_cat || '', r.n]));
   return { items, counts: { all: c.n || 0, review: c.review || 0, error: c.error || 0, pending: c.pending || 0, main: perMain } };
 }

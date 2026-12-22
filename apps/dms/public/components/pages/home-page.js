@@ -40,7 +40,7 @@
 
   // tiles follow the filter: on the page of one flat or category they count its documents, not all of them
   function kpisOf(view) {
-    const open = (r) => r.status === 'review' || r.status === 'error';
+    const open = (r) => r.status === 'review' || (r.status === 'error' && !r.in_progress);
     return view.filter.link || view.filter.main ? [{ key: 'all', label: 'Dokumente', value: loaded ? rows.length : '–' }, { key: 'review', label: 'Zu prüfen', value: loaded ? rows.filter(open).length : '–' }]
       : [{ key: 'all', label: 'Dokumente', value: counts.all ?? '–' }, { key: 'review', label: 'Zu prüfen', value: (counts.review || 0) + (counts.error || 0) }];
   }

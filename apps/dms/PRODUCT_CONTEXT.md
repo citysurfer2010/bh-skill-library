@@ -50,6 +50,14 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
   3. **Freigeben:** Erst dann wird umbenannt und verschoben. „Nicht übernehmen“ lässt die Datei, wo sie ist.
 - Nie löschen: das DMS verschiebt und benennt um, mehr nicht.
 
+- Zugeordnete Wohnung (Matti, erster Echtlauf 21.12.2026): das Modell nennt dasselbe Objekt oft mehrfach. Ist genau eine Wohnung verknüpft, ist sie sicher, solange kein nicht zugeordneter Text eine andere Straße, Hausnummer oder Wohnungsnummer nennt („07“ = „7“ = „0007“; Nummern von Verwaltungen und Messdiensten zählen nicht). Nie die einzige eigene Wohnung annehmen, wenn eine andere Nummer genannt ist.
+- Titel von Hausgeld-, Heizkosten-, Betriebskostenabrechnung, Wirtschaftsplan, Protokoll und Einladung zu Immobilien: ohne Verwalter- und Objektnummern, dafür Jahr bzw. Zeitraum.
+- Kein Zweifel an einer Abrechnung, die schon als eigener Teil angelegt ist (gleiche Art, Jahr, Wohnung); Informationsblätter sind keine Abrechnung, Seiten mit Beschlussanträgen kein Protokoll. Die Einzelblätter zur Rücklage heißen „Abrechnung Rücklage“ bzw. „Plan Rücklage“.
+- Keine Überschrift sind Summenzeilen (Eurobetrag am Ende) und Erwähnungen („lt.“, „laut“, „gemäß“, „nach“, „aus“). Die Seiten eines Messdienstes in einer Hausgeld-/Wohngeldabrechnung werden immer zusätzlich als eigene Heizkostenabrechnung angelegt, auch wenn das Modell sie nicht abtrennt.
+- Schriftverkehr: nennt der Inhalt kein eigenes Objekt, zählt der Mail-Betreff, wenn er genau ein eigenes Haus nennt; die Empfängeranschrift ist nie das Objekt, eine fremde Liegenschaft bleibt „Zu prüfen“.
+- Technische Ursachen (Zeitüberschreitung, unvollständiger Text) kommen erst nach den automatischen Wiederholungen auf „Zu prüfen“.
+- „Erneut prüfen“ (`POST /api/documents/:id/retry`, nur eigene unter „Zu prüfen“ oder mit Fehler, Knopf im Panel): dieselbe Zeile wird neu gelesen (nie gelesene Dateien gehen wie neu durch den Eingang), von Hand Gesetztes bleibt, keine Doppel, Mail-Belege nie an die Finanzen.
+
 ## 5. Integrationen
 - Google Drive über das MCP-Gateway, immer im Namen der Person (lesen, Text mit OCR, umbenennen, verschieben, Ordner anlegen).
 - LLM-Gateway (`tier:balanced`) für die Metadaten.
@@ -62,7 +70,7 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Eigene App statt Teil der Finanz-App (Matti, 21.12.2026): Kontakte, DMS und Verträge (in den Finanzen) getrennt.
 
 ## 7. Lessons Learned
-_(noch keine)_
+- Sobald ein Text nicht zugeordnet ist, heißt das nicht „unsicher“: erst ein Widerspruch zählt (`test/regression-first-real-run.test.js`).
 
 ## 8. Bewusst nicht umgesetzt
 - Kein eigener Dateispeicher: Drive bleibt die Ablage, das DMS hält nur Metadaten und Links.
@@ -73,6 +81,7 @@ _(noch keine)_
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|
+| 21.12.2026 | Erster Echtlauf: weniger unnötig „Zu prüfen“, lange Scans bis 120 Seiten, „Erneut prüfen“ | Richtige Dokumente lagen wegen Mehrfachnennungen, Fehlalarm und fehlender Seiten zur Prüfung |
 | 21.12.2026 | App angelegt: Eingang, Metadaten, Ablage, Kreditor, Vertrag, Zahlung | Mattis Auftrag: alle Dokumente erfassen, mit Link in Drive |
 | 22.12.2026 | Hochladen im DMS (Kanal Hochgeladen, Unterordner Upload, Sofortverarbeitung) | Matti: Dokumente direkt in der App hochladen, auch per Handy-Kamera |
 | 21.12.2026 | Gmail-Anhänge ins DMS (Kanal E-Mail, Route für Plattform-Apps) | Matti: Gmail-Rechnungen auch ins DMS; die Dateien liegen ohnehin im Drive |

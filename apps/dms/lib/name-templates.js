@@ -15,6 +15,8 @@ const BUILTIN = {
   file_tpl: '{Datum:JJMMTT}_{Absender:60}_{Art:60}_{Bezug:80}',
 };
 const YEAR_TITLE = BUILTIN.title_tpl.replace('{Rechnungsnummer|Vertragsnummer}', '{Rechnungsnummer|Vertragsnummer|Zeitraum:JJJJ}');
+// minutes and invitations have no billing period: the year of the date stands for it
+const MEETING_TITLE = BUILTIN.title_tpl.replace('{Rechnungsnummer|Vertragsnummer}', '{Zeitraum:JJJJ|Datum:JJJJ}');
 const INVOICE_TITLE = (base) => `{Betreff} || ${base}`;
 const FIELDS = ['title_tpl', 'file_tpl'];
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -68,12 +70,12 @@ const renderTitle = (doc, over = {}) => templates.render(over.title_tpl || resol
 const renderFile = (doc, over = {}) => templates.render(over.file_tpl || resolve(doc.main_cat, doc.doc_type).file_tpl.value, doc, { file: true });
 
 // Types added after the first seed get their start value once of their own; a row a person has is left alone
-const LATER = ['immobilien/heating_costs'];
+const LATER = [['immobilien/heating_costs', YEAR_TITLE], ['immobilien/meeting_minutes', MEETING_TITLE], ['immobilien/meeting_invitation', MEETING_TITLE]];
 function seedLater(conn) {
-  for (const key of LATER) {
+  for (const [key, tpl] of LATER) {
     const mark = `name_templates_seed:${key}`;
     if (conn.prepare('SELECT 1 FROM meta WHERE key = ?').get(mark)) continue;
-    conn.prepare("INSERT OR IGNORE INTO name_templates (scope, key, title_tpl, file_tpl, updated_by, updated_at) VALUES ('doc_type', ?, ?, NULL, 'system', ?)").run(key, YEAR_TITLE, nowIso());
+    conn.prepare("INSERT OR IGNORE INTO name_templates (scope, key, title_tpl, file_tpl, updated_by, updated_at) VALUES ('doc_type', ?, ?, NULL, 'system', ?)").run(key, tpl, nowIso());
     conn.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(mark, nowIso());
   }
 }

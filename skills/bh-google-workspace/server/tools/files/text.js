@@ -14,9 +14,9 @@ module.exports = { name: 'files.text', description: 'Extracts the text of a file
     const refused = fileId && await refuseProtectedFile(fileId, toBlockSet(_blockProtectedDrives));
     if (refused) return refused;
     const file = fileId ? await driveCache.read(fileId) : { content: Buffer.from(base64, 'base64') };
-    const { text, totalPages = null, nextPage = null } = await fileText(file.content, { name: String(name || file.name), mime: file.mimeType, fromPage, maxChars: MAX_TEXT });
-    if (format === 'json') return okJson({ text: text.slice(0, MAX_TEXT), totalPages, nextPage });
+    const { text, totalPages = null, nextPage = null, unread } = await fileText(file.content, { name: String(name || file.name), mime: file.mimeType, fromPage, maxChars: MAX_TEXT });
+    if (format === 'json') return okJson({ text: text.slice(0, MAX_TEXT), totalPages, nextPage, ...(unread ? { unread } : {}) });
     if (!text) return err('In der Datei wurde kein Text gefunden');
-    return ok(`${text.slice(0, MAX_TEXT)}${nextPage ? `\n\n[Unvollständig: ab Seite ${nextPage} nicht gelesen, weiter mit fromPage=${nextPage}]` : ''}`);
+    return ok(`${text.slice(0, MAX_TEXT)}${unread ? `\n\n[Unvollständig: Seite ${unread.join(', ')} nicht gelesen]` : ''}${nextPage ? `\n\n[Unvollständig: ab Seite ${nextPage} nicht gelesen, weiter mit fromPage=${nextPage}]` : ''}`);
   } catch (e) { return err(e.message); }},
 };

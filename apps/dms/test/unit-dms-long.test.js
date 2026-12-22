@@ -23,12 +23,12 @@ const paged = (total, id, breakAt = 0) => (a) => {
   const to = Math.min(from + 7, total); return { text: pages(from, to, id), totalPages: total, nextPage: to < total ? to + 1 : null };
 };
 
-test('long files are read in several calls up to 60 pages; a failed first call is an error, no text is not', async () => {
+test('long files are read in several calls up to 120 pages; a failed first call is an error, no text is not', async () => {
   const ask = () => textOf({ email: ME, name: 'a.pdf', base64: 'eA==' });
   fx.textOverride = paged(19, 'x'); calls.length = 0;
   const all = await ask(); assert.equal(all.missing, ''); assert.match(all.text, /Seite 19:\nText von x 19$/);
   assert.deepEqual(calls.map(([, a]) => a.fromPage), [1, 9, 17]);
-  fx.textOverride = paged(80, 'x'); const cut = await ask(); assert.match(cut.missing, /ersten 60 Seiten|ab Seite 65/); assert.doesNotMatch(cut.text, /Seite 61:/);
+  fx.textOverride = paged(130, 'x'); const cut = await ask(); assert.match(cut.missing, /ersten 120 Seiten|ab Seite 121/); assert.doesNotMatch(cut.text, /Seite 121:/);
   fx.textOverride = paged(19, 'x', 9); assert.match((await ask()).missing, /ab Seite 9 nicht gelesen \(Zeitueberschreitung\)/);
   fx.textOverride = paged(19, 'x', 1); await assert.rejects(ask(), /Zeitueberschreitung/);
   fx.textOverride = () => { throw new Error('In der Datei wurde kein Text gefunden'); }; assert.deepEqual(await ask(), { text: '', missing: '' });
@@ -40,7 +40,10 @@ test('missing pages: hint and no splitting; a failed reading is tried again inst
   const d = await PDFDocument.create(); d.addPage([203, 203]); d.addPage([204, 204]); const bytes = Buffer.from(await d.save());
   let asked = 0; split.setChat(async () => { asked += 1; return '{}'; });
   answers('h1', {}); fx.textOverride = paged(19, 'h1', 9);
-  const a = await doc((await post(attach('msgh1', bytes))).number);
+  const sent = (await post(attach('msgh1', bytes))).number;
+  assert.deepEqual([(await doc(sent)).status, (await doc(sent)).in_progress], ['error', true]); // tried again on its own first
+  await cleanup.run(ME); await cleanup.run(ME);
+  const a = await doc(sent);
   assert.equal(asked, 0); assert.match(a.hints.join(' '), /Text unvollständig: ab Seite 9/);
   fx.textOverride = paged(19, 'h2', 1);
   const b = await doc((await post(attach('msgh2', pdf('h2')))).number);

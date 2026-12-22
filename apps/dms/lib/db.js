@@ -74,7 +74,9 @@ function migrate(conn) {
     ['mail_payment', "TEXT NOT NULL DEFAULT ''"], // the payment Zottel made of this mail attachment, kept for work done later
     ['mail_own_scan', 'INTEGER NOT NULL DEFAULT 0'], // mail.own_scan: from the person's scanner, its address and name are no sender
     // first 16 hex of the sha256 of the FILE a document was made from (also on its parts and package): the same file again is found even when the original row is gone
-    ['origin_key', "TEXT NOT NULL DEFAULT ''"]]) {
+    ['origin_key', "TEXT NOT NULL DEFAULT ''"],
+    // the fields and references a person set by hand (JSON), kept when the document is read again; NULL = a row from before, nothing is known
+    ['manual', 'TEXT']]) {
     if (!cols.has(c)) conn.exec(`ALTER TABLE documents ADD COLUMN ${c} ${def}`);
   }
   if (!hadOrigin) conn.exec("UPDATE documents SET origin_key = substr(content_hash, 1, 16) WHERE content_hash <> ''"); // earlier documents: their own file
