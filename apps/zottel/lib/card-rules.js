@@ -8,7 +8,8 @@ const { BOARD } = require('./tool-policy');
 const FOREIGN = /^(google_gmail|google_drive|google_docs|google_sheets|web|browser|icloud_mail|nas|files)_/;
 // Cases can carry such text too, but not the person's own additions to the board (types, create, sub case, comment).
 // After reading them the board stays without a card, every other action gets one (22.12.2026).
-const CASE_TEXT = /^cases_(?!(types|create|createSub|comment)$)/;
+// properties_related (BH Immobilien) repeats the titles of the cases of a flat.
+const CASE_TEXT = /^(cases_(?!(types|create|createSub|comment)$)|properties_related$)/;
 /** Was a tool of this kind read since the person's last message? A batch names its tools in "## name" lines. */
 function wasRead(chat, pattern) {
   const list = store.activeMessages(chat.id); const since = list.findLastIndex((m) => m.role === 'user');

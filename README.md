@@ -30,6 +30,7 @@ Kanonische Skills und Server-Einrichtung der BH Platform. Dieses Repo ist oeffen
 | `bh-browser` | Zentraler Browser für Online-Formulare: lesen, ausfüllen, Aufträge im Hintergrund, Absenden nur mit Freigabe; Portal-Anmeldung aus BH Keys und Herunterladen von PDF/Bildern (`browser_*` über das Gateway) |
 | `bh-cases` | BH Vorgänge: gemeinsames Board (was ist offen, wer ist dran, bis wann), App `apps/cases` |
 | `bh-finance` | Private Haushaltsfinanzen: Bankabruf, Import, Kategorien, Auswertung, Investments |
+| `bh-properties` | BH Immobilien: Stammdaten vermieteter Wohnungen und Nebenkosten-Vorschau, App `apps/properties` |
 | `bh-github` | Git, GitHub und Pull Requests |
 | `bh-google-workspace` | Gmail, Drive, Docs, Sheets, Slides, Kalender und Chat |
 | `bh-webapp-skeleton` | Neue Web-App im BH-Standard anlegen |

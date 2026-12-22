@@ -1,6 +1,7 @@
 'use strict';
 /** The conversation loop: stream the answer, run tools, pause for confirmation cards, resume. */
 const mailCard = require('./mail-card');
+const { ALWAYS_CARD } = require('./tool-policy');
 const { editable, run, finalVersion, replaces } = require('./card-action');
 const store = require('./store');
 const gateway = require('./gateway');
@@ -151,7 +152,7 @@ async function decide(shown, email, decision, edits) {
     store.addMessage(card.chat_id, { role: 'tool', content: 'Der User hat das abgelehnt. Führe es nicht aus und frage nach, was stattdessen passieren soll.', toolCallId: card.tool_call_id, toolName: card.tool });
   } else {
     // A mail is always shown before it goes out: "always" counts as once there.
-    if (decision === 'always' && !mailCard.isMail(card.tool) && card.tool !== 'zottel_post_letter' && card.tool !== 'zottel_submit_form') store.trust(email, card.tool);
+    if (decision === 'always' && !mailCard.isMail(card.tool) && card.tool !== 'zottel_post_letter' && card.tool !== 'zottel_submit_form' && !ALWAYS_CARD.has(card.tool)) store.trust(email, card.tool);
     if (changed) store.setCardArgs(card.id, card.args);
     store.finishCard(card.id, 'running', null);
     const chat = store.chatOf(email, card.chat_id);

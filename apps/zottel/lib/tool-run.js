@@ -2,7 +2,7 @@
 /** Runs the tool calls of one round. Reading runs in parallel, everything else one after the other. */
 const store = require('./store');
 const gateway = require('./gateway');
-const { isSafe, isOwnWork, BOARD } = require('./tool-policy');
+const { isSafe, isOwnWork, BOARD, ALWAYS_CARD } = require('./tool-policy');
 const { runLocal } = require('./local-tools');
 const { publish } = require('./events');
 const draftCheck = require('./draft-check');
@@ -155,7 +155,7 @@ async function runCall(chat, email, call) {
   const quotes = draftCheck.isMail(name, toolArgs) ? await draftCheck.unsupported(chat, toolArgs) : [];
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look or others' text was read in this task.
-  if (store.isTrusted(email, name) && !mailCard.isMail(name) && !quotes.length && !agent && !caseText && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  if (store.isTrusted(email, name) && !ALWAYS_CARD.has(name) && !mailCard.isMail(name) && !quotes.length && !agent && !caseText && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }

@@ -3,7 +3,7 @@
 const WRITE = /(^|_)(create|update|delete|remove|send|set|add|move|trash|share|merge|close|play|power|write|upload|copy|append|clear|modify|draft|reply|forward|new|save|start|stop|run|execute|insert|rename|mark|label|batch|replace|respond|accept|decline|connect|disconnect|login|reset|revoke|publish|post|volume|key|remote|mood|radio|press|open|home|show|style|duplicate|mirror|refresh|answer|layout|keep|highlights|cancel)(_|$)/;
 const READ = /(^|_)(list|get|search|read|find|status|info|upcoming|rooms|board|departures|stops|alerts|calendars|events|folders|day|days|radar|describe|export|query|fetch|preview|usage|shares|today|lookup|download|extract|metadata|health|state|requests|manifest|tabs|range|cells|text|me|profile|thread|attachment|on_this_day|contacts_search|balance|price|jobs|job)(_|$)/;
 // Reading tools whose name has no reading verb.
-const ALSO_READ = new Set(['cases_types']);
+const ALSO_READ = new Set(['cases_types', ...['schema', 'overview', 'portfolio', 'unit', 'place', 'related', 'suggestions'].map((n) => `properties_${n}`)]);
 
 // Google writes listEvents, others list_events: both become list_events.
 const words = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
@@ -27,4 +27,7 @@ const SHARE_ARGS = /^(email|emails|email_address|share_with|role|permission|perm
 const BOARD = new Set(['cases_create', 'cases_createSub', 'cases_comment']);
 const isOwnWork = (name, args) => BOARD.has(String(name)) && args?.assignee_kind !== 'agent' || OWN.test(String(name)) && !OUTWARD.test(words(name)) && !Object.keys(args && typeof args === 'object' ? args : {}).some((k) => SHARE_ARGS.test(words(k)));
 
-module.exports = { isSafe, isOwnWork, words, BOARD };
+// Never without a card, also when the person chose "immer erlauben": a cancelled settlement cannot be taken back.
+const ALWAYS_CARD = new Set(['properties_statement_cancel']);
+
+module.exports = { isSafe, isOwnWork, words, BOARD, ALWAYS_CARD };

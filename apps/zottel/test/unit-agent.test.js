@@ -229,6 +229,8 @@ test('own Drive work runs without a card, deleting, sharing and mail keep it (20
   // BH Vorgänge: reading runs, adding to the board runs without a card, changing and removing keep the card
   const { isSafe } = require('../lib/tool-policy');
   for (const n of ['cases_list', 'cases_get', 'cases_types', 'cases_search_targets']) assert.equal(isSafe(n, {}), true, n);
+  for (const n of ['schema', 'overview', 'portfolio', 'unit', 'place', 'related', 'suggestions', 'list', 'get', 'preview', 'search_targets']) assert.equal(isSafe(`properties_${n}`, {}), true, n);
+  for (const n of ['create', 'update', 'archive', 'restore', 'statement_save', 'statement_release', 'take_over']) assert.equal(isSafe(`properties_${n}`, {}) || isOwnWork(`properties_${n}`, {}), false, n);
   for (const n of ['cases_create', 'cases_createSub', 'cases_comment']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, { assignee_kind: 'me' }), true, n); }
   assert.equal(isOwnWork('cases_create', { assignee_kind: 'agent' }), false);
   for (const n of ['cases_update', 'cases_document', 'cases_link', 'cases_unlink', 'cases_delete']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
@@ -270,4 +272,33 @@ test('BH Vorgänge: which calls need a card, by what was read before (22.12.2026
   assert.deepEqual(await cardsAfter(['cases_update', { number: 'V000001', version: 1, next_step: 'x' }]), []);
   assert.deepEqual(await cardsAfter(list, ['cases_update', { number: 'V000001', version: 1, next_step: 'x' }]), ['cases_update']);
   assert.deepEqual(await cardsAfter(list, create), []);
+});
+
+test('system prompt: the properties line appears exactly once and the prompt stays small', () => {
+  const { systemPrompt } = require('../lib/prompt');
+  const text = systemPrompt('anna@beispiel.de', { kind: 'chat', mode: 'act' });
+  assert.equal(text.split('BH Immobilien holds the rented flats').length - 1, 1);
+  const lines = text.split('\n').filter((l) => l.startsWith('- '));
+  assert.equal(new Set(lines).size, lines.length, 'no rule twice');
+  assert.ok(text.length < 25_000, `prompt has ${text.length} characters`);
+});
+
+test('case titles read through BH Immobilien count as case text', () => {
+  const { CASE_TEXT } = require('../lib/card-rules');
+  assert.equal(CASE_TEXT.test('properties_related'), true);
+  assert.equal(CASE_TEXT.test('properties_overview'), false);
+});
+
+test('cancelling a settlement is always a card, also after "immer erlauben"', async () => {
+  const chat = store.createChat(ME);
+  gateway.setRpc(async (email, method) => (method === 'tools/list' ? { tools: [{ name: 'properties_statement_cancel', description: 'x', inputSchema: {} }] } : { content: [{ type: 'text', text: 'ok' }] }));
+  const ask = () => script({ calls: [call('1', 'use_tool', { name: 'properties_statement_cancel', arguments: { number: 'NK-0001', version: 2, reason: 'x' } })] }, { content: 'ok' });
+  ask();
+  await agent.sendMessage(chat, ME, 'storniere');
+  await agent.decide(store.cardsOf(chat.id)[0], ME, 'always');
+  assert.equal(store.isTrusted(ME, 'properties_statement_cancel'), false);
+  store.trust(ME, 'properties_statement_cancel');
+  ask();
+  await agent.sendMessage(store.chatOf(ME, chat.id), ME, 'nochmal');
+  assert.equal(store.cardsOf(chat.id).length, 2);
 });

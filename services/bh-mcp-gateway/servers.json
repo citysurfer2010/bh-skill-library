@@ -18,6 +18,7 @@
   {"id": "workcal", "command": ["node", "/opt/skills/bh-family-calendar/server/server.js"], "users": ["matti", "bh-apps"], "env": {"BH_CAL_TOOLS": "work", "HOME": "/var/lib/mcp-gateway/users/matti", "GOOGLE_CLIENT_SECRET_FILE": "/etc/mcp-gateway/google/client_secret.json"}, "envFrom": ["BH_WORK_CALENDAR_ID", "BH_WORK_CALENDAR_OWNER"]},
   {"id": "finance", "command": ["node", "/opt/skills/bh-finance/server/server.js"], "users": ["matti"], "envFrom": ["BH_FINANCE_URL", "BH_FINANCE_KEY"]},
   {"id": "cases", "command": ["node", "/opt/skills/bh-cases/server/server.js"], "users": ["matti"], "envFrom": ["BH_CASES_URL", "BH_ACT_AS_SECRET"]},
+  {"id": "properties", "command": ["node", "/opt/skills/bh-properties/server/server.js"], "users": ["matti"], "envFrom": ["BH_PROPERTIES_URL", "BH_ACT_AS_SECRET"]},
   {"id": "web", "command": ["node", "/opt/skills/bh-websearch/server/server.js"], "envFrom": ["BH_TAVILY_API_KEY"]},
   {"id": "letterxpress", "command": ["node", "/opt/skills/bh-letterxpress/server/server.js"], "users": ["matti", "anne"], "envFrom": ["BH_LETTERXPRESS_USER", "BH_LETTERXPRESS_KEY"]},
   {"id": "browser", "command": ["node", "/opt/skills/bh-browser/server/server.js"], "services": ["bh-apps"], "envFrom": ["BH_BROWSER_URL", "BH_BROWSER_TOKEN"]}

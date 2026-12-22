@@ -1,0 +1,42 @@
+'use strict';
+/** Browser setup of the two browser test files: seeded app, pages under /properties, screenshots (SHOTS=<folder>), overflow. */
+const { before, after } = require('node:test');
+const path = require('node:path');
+const { startApp, tmpDir } = require('./helpers');
+
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+const skip = chromium ? false : 'Playwright ist nicht installiert';
+
+process.env.DATA_DIR = tmpDir();
+const me = { email: 'erika@beispiel.de' };
+const headers = { 'x-user-email': me.email, 'x-user-name': 'Erika Mustermann', 'x-user-role': 'admin' };
+let t; let browser; const errors = [];
+
+before(async () => {
+  if (!chromium) return;
+  require('./seed')(me);
+  t = await startApp();
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+});
+after(async () => { await browser?.close(); await t?.close(); });
+
+// the app is mounted under /properties behind the proxy; here the prefix is stripped on the way
+async function visit(url, width, height) {
+  const context = await browser.newContext({ viewport: { width, height }, extraHTTPHeaders: headers, hasTouch: width < 500, isMobile: width < 500 });
+  await context.route('**/properties/**', (route) => route.continue({ url: route.request().url().replace('/properties', '') }));
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${t.base}/properties${url}`);
+  return page;
+}
+const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }) : null);
+/** Elements that stick out to the side, except in areas that are meant to scroll. */
+const overflow = (page) => page.evaluate(() => {
+  const wide = document.documentElement.clientWidth;
+  const out = [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > wide + 1).map((el) => el.className || el.tagName);
+  for (const el of document.querySelectorAll('.bhdt-scroll, .bh-sd-body, .bhlp-toolbar, .bhs-main')) if (el.scrollWidth > el.clientWidth + 1) out.push(`scroll ${el.className}`);
+  return [...new Set(out)].slice(0, 8);
+});
+
+module.exports = { skip, me, errors, visit, shot, overflow, base: () => t.base };
