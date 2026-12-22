@@ -207,7 +207,9 @@ test('the new cost type arrives in an existing database at the start', () => {
   assert.deepEqual({ ...find() }, { label: 'Betriebskosten laut WEG-Abrechnung', betrkv_no: null, allocatable: 1, heating: 0 });
 });
 
-test('the nightly backup takes the released letters along', () => {
-  const script = fs.readFileSync(path.join(__dirname, '../../../platform/host/bh-backup.sh'), 'utf8');
+// the script lies outside the app: the release copies only the app folder and skips this one
+const BACKUP = path.join(__dirname, '../../../platform/host/bh-backup.sh');
+test('the nightly backup takes the released letters along', { skip: !fs.existsSync(BACKUP) && 'only in the whole repository' }, () => {
+  const script = fs.readFileSync(BACKUP, 'utf8');
   assert.match(script, /^FOLDERS=\(.*\/srv\/bh-apps\/properties\/data\/letters\)/m);
 });
