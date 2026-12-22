@@ -201,6 +201,16 @@ test('Zuordnung: Vorgänge und Wohnungen kommen aus ihren Apps', async () => {
   assert.deepEqual([r.cases.items[0].value, r.units.items[0]], ['V000001', { value: 'W1', label: 'Musterstraße 3a, WE 1' }]);
 });
 
+test('Empfänger: Kontakt aus dem Adressbuch nur bei gleichem Namen und gleicher E-Mail oder PLZ; andere Anschrift wird gemeldet', async () => {
+  const s = await ready({ amount_cents: 40000 }); const ask = async (n) => (await web(`/api/shipments/${n}/contacts`)).data;
+  const [c] = (await ask(s.number)).items;
+  assert.deepEqual([c.number, c.phone, c.moved], ['C000001', '+49 30 123', false], 'another spelling is the same address');
+  fx.contactStreet = 'Neuer Weg 9';
+  try { assert.equal((await ask(s.number)).items[0].moved, true); } finally { fx.contactStreet = ''; }
+  const other = await ready({ recipients: [{ name: 'Erika Mustermann', email: 'andere@beispiel.de', street: 'Weg 1', zip: '99999', city: 'Ort' }] });
+  assert.deepEqual((await ask(other.number)).items, [null], 'the same name alone is not enough');
+});
+
 test('Einschreiben: überdeckt der Code die Anschrift, ist der Brief gesperrt; als Standardbrief geht er', async () => {
   const s = await ready({ amount_cents: 40000 }); fx.read = 'Frau Erika Mustermann, Musterstr. 3 a, 12345 Musterstadt';
   fx.windowProblem = 'Der Code für das Einschreiben würde Text im Fenster überdecken';

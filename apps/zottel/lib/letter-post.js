@@ -51,7 +51,7 @@ async function propose(chat, email, call, args, lookOnly) {
     }
     if (check.problem) {
       publish(chat.id, { type: 'tool', state: 'failed', name: TOOL, action: false });
-      return { content: `Fehler: ${check.problem}. Nicht gesendet. Lege den Brief mit google_docs_createLetter neu an (gleicher Inhalt), dann passt die Anschrift.` };
+      return { content: `Fehler: ${check.problem}. Nicht gesendet. Rufe google_docs_fitLetter mit der ID des Google-Dokuments auf (der Text bleibt gleich), dann passt die Anschrift, und sende danach das neue PDF.` };
     }
     const [price, balance] = await Promise.all([
       gateway.callTool(email, 'letterxpress_price', { pages, ...options, registered: reg }).then(parse),

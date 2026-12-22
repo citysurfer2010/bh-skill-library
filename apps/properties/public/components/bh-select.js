@@ -32,7 +32,7 @@
 
     function drawBtn() {
       const cur = o.options.find((x) => x.value === o.value);
-      btn.className = 'bhs__btn' + (o.triggerText ? ' bhs__btn--link' : '') + (o.size === 'sm' ? ' bhs__btn--sm' : '') + (!cur && !o.triggerText ? ' is-empty' : '');
+      btn.className = 'bhs__btn' + (o.triggerText ? ' bhs__btn--link' : '') + (o.size === 'sm' ? ' bhs__btn--sm' : '') + (!cur && !o.triggerText ? ' is-empty' : '') + (cur && cur.value !== '' && cur.value != null && !o.triggerText ? ' has-value' : '');
       btn.disabled = !!o.disabled; btn.setAttribute('aria-expanded', String(isOpen));
       if (o.label) btn.setAttribute('aria-label', o.label); else btn.removeAttribute('aria-label');
       if (o.testId) btn.setAttribute('data-testid', o.testId); else btn.removeAttribute('data-testid');

@@ -47,7 +47,7 @@ window.PropStatementModal = (() => {
       shell.el.addEventListener('submit', (e) => { e.preventDefault(); attempt(async () => { m.over = read(); await draw(); }); });
     }
     m?.letter?.destroy();
-    const mine = { ticket: 0, pinned: null, repairs: false, over: {}, choices: {}, correcting: false, chosen: new Set(), docMode: '', ship: null, notice: '', p: null, status: null, viewing: null };
+    const mine = { ticket: 0, pinned: null, repairs: false, over: {}, choices: {}, correcting: false, chosen: new Set(), docMode: new URLSearchParams(location.search).get('letter') === 'new' ? 'draft' : '', ship: null, notice: '', p: null, status: null, viewing: null };
     m = mine;
     frame();
     shell.nav({});

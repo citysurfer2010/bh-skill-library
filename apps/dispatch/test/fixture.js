@@ -62,9 +62,10 @@ const other = http.createServer((req, res) => {
     }
     if (url === '/documents/D000042') return send(200, { number: 'D000042', drive_id: 'drive-42' });
     if (url === '/contacts/C000001') return send(200, { number: 'C000001', name: 'Erika Mustermann', email: 'erika@beispiel.de', street: 'Musterstraße 3a', zip: '12345', city: 'Musterstadt', country: 'Deutschland' });
+    if (url.startsWith('/contacts/match')) return send(200, { contact: /Erika/.test(decodeURIComponent(url)) ? { number: 'C000001', name: 'Erika Mustermann', phone: '+49 30 123', email: 'erika@beispiel.de', street: fx.contactStreet || 'Musterstr. 3A', zip: '12345', city: 'Musterstadt' } : null });
     if (url === '/case-types') return send(200, { types: [{ key: 'utility_statement', statuses: [{ key: 'approved' }, { key: 'sent' }], fields: [{ key: 'send_method' }, { key: 'sent_on' }] }] });
     if (url.startsWith('/cases?')) return send(200, { items: [{ number: 'V000001', title: 'NKA Musterstraße', status_label: 'Freigegeben' }] });
-    if (url === '/units') return send(200, { items: [{ unit_key: 'W1', label: 'Musterstraße 3a, WE 1' }] });
+    if (url === '/units') return send(200, { items: [{ unit_key: 'W1', label: 'Musterstraße 3a, WE 1, WE 1' }] });
     if (url.startsWith('/cases/V000001')) {
       fx.caseCalls.push([req.method, url, body]);
       return send(200, { number: 'V000001', title: 'NKA Musterstraße', type: 'utility_statement', status: 'approved', status_label: 'Freigegeben', version: 3 });

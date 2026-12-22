@@ -9,7 +9,7 @@ window.DispatchParts = (() => {
   /** To whom it goes, to read first; the fields open to change them. What the window of the letter shows is checked without a click. */
   function recipients(s) {
     if (!s.recipients.length) return block('Empfänger', '<p class="vs-bad">Kein Empfänger.</p>');
-    const read = s.recipients.map((r) => `<address class="vs-address">${[r.name, r.street, `${r.zip} ${r.city}`.trim(), r.email].filter(Boolean).map(esc).join('<br>')}</address>`).join('');
+    const read = s.recipients.map((r) => `<address class="vs-address">${[r.name, r.street, `${r.zip} ${r.city}`.trim(), r.email].filter(Boolean).map(esc).join('<br>')}</address><div data-contact></div>`).join('');
     const rows = s.recipients.map((r, i) => `<div class="vs-person">${field(`name-${i}`, 'Name', r.name, s.locked)}${field(`email-${i}`, 'E-Mail', r.email, s.locked, 'email')}
       ${field(`street-${i}`, 'Straße und Hausnummer', r.street, s.locked)}<div class="vs-two">${field(`zip-${i}`, 'PLZ', r.zip, s.locked)}${field(`city-${i}`, 'Ort', r.city, s.locked)}</div></div>`).join('');
     const note = s.post_on ? '<p class="vs-muted">Der Brief selbst ändert sich dadurch nicht: Er geht an die Anschrift, die im PDF steht.</p>' : '';
@@ -24,7 +24,7 @@ window.DispatchParts = (() => {
     if (error) return `<p class="vs-bad">Anschrift im Brief nicht geprüft: ${esc(error)}</p><button type="button" class="bh-btn bh-btn-sm" data-check>Erneut prüfen</button>`;
     if (!s.check) return `<p class="vs-muted">${DispatchCheck.possible(s) ? 'Anschrift im Brief wird geprüft …' : 'Für den Brief fehlt die Anschrift.'}</p>`;
     if (s.check.ok) return `<p class="vs-ok">Anschrift im Brief stimmt${s.registered === 'none' ? '' : ', der Code für das Einschreiben passt ins Fenster'}.</p>`;
-    return `<p class="vs-bad">Brief gesperrt: ${esc(s.check.problem)}.</p><p>Im Fenster gelesen: ${esc(s.check.read || 'nichts').replace(/\n/g, ', ')}</p>`;
+    return `<p class="vs-bad">Brief gesperrt: ${esc(s.check.problem)}.</p><p>Im Fenster gelesen: ${esc(s.check.read || 'nichts').replace(/\n/g, ', ')}</p>${s.renew_url ? `<a class="bh-btn" href="${esc(s.renew_url)}">Neue Brieffassung erstellen</a>` : ''}`;
   }
 
   const row = (way, label, on, fixed, sub) => `<div class="vs-setting"><div><div class="vs-setting-name">${label}</div><div class="vs-muted">${esc(sub)}</div></div><button type="button" class="vs-switch" data-way="${way}" aria-label="${label}" aria-pressed="${on}"${fixed ? ' disabled' : ''}></button></div>`;
@@ -46,9 +46,18 @@ window.DispatchParts = (() => {
 
   function postage(s, quote, sheets) {
     const q = quote?.items.find((x) => x.number === s.number);
-    const porto = !q ? '…' : q.postage_cents === null ? 'Nicht abrufbar' : q.letter ? euro(q.postage_cents) : s.sent_ways.post ? 'Schon gesendet' : '–';
-    const balance = !quote ? '…' : quote.balance_cents === null ? 'Nicht abrufbar' : euro(quote.balance_cents);
-    return `<dl class="vs-dl"><dt>Umfang</dt><dd>${s.pages} ${s.pages === 1 ? 'Seite' : 'Seiten'} auf ${sheets} Blatt</dd><dt>Porto und Druck</dt><dd data-postage>${esc(porto)}</dd><dt>Dein Guthaben bei LetterXpress</dt><dd>${esc(balance)}</dd></dl>`;
+    const cost = q?.letter ? q.postage_cents : null;
+    const porto = !q ? '…' : q.postage_cents === null ? 'Nicht abrufbar' : q.letter ? euro(cost) : s.sent_ways.post ? 'Schon gesendet' : '–';
+    return `<section class="vs-costs" aria-label="Kosten"><h3>Kosten dieses Briefs</h3>
+      <dl class="vs-dl"><dt>Umfang</dt><dd>${s.pages} ${s.pages === 1 ? 'Seite' : 'Seiten'} auf ${sheets} Blatt</dd><dt>Porto und Druck</dt><dd data-postage>${esc(porto)}</dd></dl>${prepaid(quote, cost)}</section>`;
+  }
+
+  /** LetterXpress is paid in advance: what this letter takes from the account and what is left there (nothing to do with the tenant's credit). */
+  function prepaid(quote, cost) {
+    if (!quote || quote.balance_cents === null || cost === null) return '';
+    const left = quote.balance_cents - cost;
+    if (left < 0) return `<p class="vs-bad">Auf deinem Konto bei LetterXpress sind nur ${esc(euro(quote.balance_cents))}. Bitte mindestens ${esc(euro(-left))} aufladen.</p>`;
+    return `<p class="vs-muted">Wird von deinem Prepaid-Konto bei LetterXpress abgebucht. Dort sind ${esc(euro(quote.balance_cents))} aufgeladen, nach diesem Brief noch ${esc(euro(left))}.</p>`;
   }
 
   // body_html is what the server renders for sending, escaped there; a plain text goes out as typed

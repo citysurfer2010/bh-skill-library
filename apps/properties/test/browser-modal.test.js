@@ -155,6 +155,9 @@ test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus ble
   await step(page, 'Jetzt verschicken').waitFor(); // one click released the statement and the letter
   assert.equal(await page.locator('.pr-nk-card .bh-btn-primary').count(), 1);
   assert.equal(await page.locator('[aria-current="step"]').textContent(), '2. Verschicken');
+  // BH Versand sends a blocked letter here: the new version is open at once, released by the person
+  await page.goto(`${page.url()}?letter=new`);
+  await step(page, 'Neue Brieffassung freigeben').waitFor();
   await page.context().close();
 });
 

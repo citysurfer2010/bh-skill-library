@@ -85,6 +85,7 @@ window.DispatchRecord = (() => {
       onChange: (v) => ctx.save({ registered: v }) });
     DispatchCheck.watch(host, s);
     DispatchFiling.mount(host, s, ctx.save);
+    DispatchPeople.mount(host, s);
   }
 
   const value = (host, name) => host.querySelector(`[name="${name}"]`)?.value;

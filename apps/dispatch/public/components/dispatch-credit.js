@@ -12,7 +12,7 @@ window.DispatchCredit = (() => {
     const { euro, esc } = DispatchUI;
     if (c === undefined) return 'Guthaben wird abgefragt …';
     if (!c || c.balance_cents === null) return '<span class="vs-bad">Guthaben nicht abrufbar</span>';
-    return `<span>Guthaben ${esc(euro(c.balance_cents))} · Stand ${esc(stamp(c.at))}</span>${c.missing_cents ? `<span class="vs-bad">es fehlen ${esc(euro(c.missing_cents))} für alle geplanten Briefe</span>` : ''}`;
+    return `<span>LetterXpress-Guthaben ${esc(euro(c.balance_cents))} · Stand ${esc(stamp(c.at))}</span>${c.missing_cents ? `<span class="vs-bad">es fehlen ${esc(euro(c.missing_cents))} für alle geplanten Briefe</span>` : ''}`;
   }
 
   function figures(c) {

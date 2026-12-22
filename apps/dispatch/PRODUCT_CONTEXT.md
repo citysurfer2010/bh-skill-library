@@ -20,4 +20,5 @@ Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, 
 
 - 26.12.4: „Geprüft“ ist kein eigener Klick mehr, die Bestätigung beim Versenden setzt es; in der Liste wird ausgewählt, was zusammen rausgeht.
 - 26.12.5: der gemeinsame Dokumenten-Viewer (skills/bh-ui-modules) zeigt die Anhänge einer Sendung.
+- 26.12.7: Kosten des Briefs mit eigener Überschrift; das Prepaid-Konto bei LetterXpress in einem Satz erklärt; gesperrter Brief einer Abrechnung führt mit einem Klick zur neuen Brieffassung (`renew_url`); beim Empfänger der Kontakt aus BH Kontakte mit Link, Telefon und Hinweis auf eine andere Anschrift (`lib/contact-links.js`); gewählte Auswahlfelder sind blau hinterlegt.
 - 26.12.6: Seite einer Sendung neu geordnet; Farbe und beidseitig wählbar; Vorgang und Wohnung änderbar; Einschreiben nur, wenn der Code ins Fenster passt.

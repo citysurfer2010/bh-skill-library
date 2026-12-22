@@ -26,11 +26,15 @@
 .vs-person { display: grid; gap: 8px; }
 .vs-person + .vs-person { padding-top: 8px; border-top: 1px solid var(--bh-border); }
 .vs-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.vs-bad ~ .bh-btn { margin-top: 8px; }
+.vs-costs { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--bh-border); }
+.vs-costs h3, .vs-costs p { margin: 0; }
+.vs-costs h3 { font-size: inherit; }
 .vs-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
 .vs-dl dt { color: var(--bh-muted); }
 .vs-dl dd { margin: 0; text-align: right; font-weight: 600; }
 .vs-address { font-style: normal; }
-.vs-address + .vs-address { padding-top: 8px; border-top: 1px solid var(--bh-border); }
+[data-contact] + .vs-address { padding-top: 8px; border-top: 1px solid var(--bh-border); }
 .vs-block .vs-muted { font-size: 14px; }
 .vs-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
 .vs-setting-name { font-weight: 600; }

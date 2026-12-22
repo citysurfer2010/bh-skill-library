@@ -91,6 +91,23 @@ run('Datensatz: die Nachricht ist groß zu lesen, die rechte Spalte lässt sich 
   await page.context().close();
 });
 
+run('Datensatz: Adressbuch-Link, Kosten erklärt, gewählte Felder blau, gesperrter Brief führt zur neuen Brieffassung', async () => {
+  reset(); app.fx.windowProblem = 'Der Code überdeckt Text'; app.fx.balance = 25;
+  const made = await make({ amount_cents: 40000, external_key: 'properties:NK-0011' });
+  const page = await app.page(); await page.setViewportSize({ width: 1440, height: 1400 }); await page.go(`/s/${made.number}`);
+  await page.getByRole('link', { name: 'Im Adressbuch öffnen' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Im Adressbuch öffnen' }).getAttribute('href'), '/contacts/c/C000001');
+  await until(page, async () => /25,00\s€ aufgeladen, nach diesem Brief noch 21,69\s€/.test(await page.textContent('.vs-costs')));
+  assert.equal(await page.getByRole('link', { name: 'Neue Brieffassung erstellen' }).getAttribute('href'), '/properties/statements/NK-0011?letter=new');
+  assert.equal(await page.locator('[data-assign="case"] .has-value').count(), 0, 'nothing chosen stays neutral');
+  assert.equal(await page.locator('[data-registered] .has-value').count(), 1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vs-neu.png` });
+  await page.setViewportSize({ width: 390, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vs-neu-handy.png`, fullPage: true });
+  app.fx.windowProblem = ''; app.fx.balance = 100;
+  await page.context().close();
+});
+
 run('Handy hoch und quer: Karten, PDF als Reiter, 44 px, nichts läuft seitlich über', async () => {
   for (const [w, h] of [[390, 844], [844, 390]]) {
     const page = await app.page(w, h, true); await page.go('/');
