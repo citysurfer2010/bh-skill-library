@@ -52,7 +52,11 @@ Nur über `lib/llm.js`: Gateway `http://llm-gateway:18790/v1`, Token aus `/etc/d
 npm test
 ```
 
-Startet eine Wegwerf-Instanz auf Port + 36000 mit eigenem `DATA_DIR` unter `.test-tmp/`, nie die laufende App. Alle Suiten und die Coverage-Schwelle müssen grün sein, bevor committet wird. Neues Feature oder neuer Endpoint: neue Testzeile im selben Commit. Neue Lesson Learned: `test/regression-<slug>.test.js`.
+Startet eine Wegwerf-Instanz auf Port 23300 (`TEST_PORT`) mit eigenem `DATA_DIR` unter `.test-tmp/`, nie die laufende App. `browser.test.js` braucht Playwright und wird sonst übersprungen. Alle Suiten und die Coverage-Schwelle müssen grün sein, bevor committet wird. Neues Feature oder neuer Endpoint: neue Testzeile im selben Commit. Neue Lesson Learned: `test/regression-<slug>.test.js`.
+
+## Anschriften
+
+`contact_addresses` ist die einzige Quelle. Die Spalten `street/zip/city/country` in `contacts` sind eine Kopie, die bei jedem Schreiben nachgeführt und nie gelesen wird (eine geplante Anschrift wird ohne Schreibvorgang aktuell). Die einmalige Übernahme alter Anschriften läuft beim Start (`PRAGMA user_version = 1`, `lib/db.js`). API-Daten sind `JJJJ-MM-TT`, die Oberfläche zeigt TT.MM.JJJJ.
 
 ## Neue Version
 

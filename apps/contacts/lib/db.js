@@ -48,7 +48,33 @@ function migrate(conn) {
       status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'dismissed')), contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
       updated_at TEXT NOT NULL
     );
+    -- Addresses with history (22.12.2026), see lib/addresses.js. valid_from NULL = start unknown, valid_to = last day,
+    -- ended_on = end set by hand (kept even when a following address moves valid_to earlier).
+    CREATE TABLE IF NOT EXISTS contact_addresses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, street TEXT NOT NULL DEFAULT '', zip TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '', addition TEXT NOT NULL DEFAULT '', valid_from TEXT, valid_to TEXT, ended_on TEXT,
+      note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_addresses_contact ON contact_addresses(contact_id, kind, valid_from);
   `);
+  takeOverAddresses(conn);
+}
+
+/** Once (user_version 1): the addresses kept at the contact become the first entry of its history. Empty ones are skipped. */
+function takeOverAddresses(conn) {
+  if (conn.prepare('PRAGMA user_version').get().user_version >= 1) return;
+  inTransaction(conn, () => {
+    conn.exec(`INSERT INTO contact_addresses (contact_id, kind, street, zip, city, country, created_at, updated_at)
+      SELECT id, 'main', street, zip, city, country, created_at, updated_at FROM contacts
+      WHERE street != '' OR zip != '' OR city != '' OR country NOT IN ('', 'Deutschland')`);
+    conn.exec('PRAGMA user_version = 1');
+  });
+}
+
+function inTransaction(conn, fn) {
+  conn.exec('BEGIN IMMEDIATE');
+  try { const out = fn(); conn.exec('COMMIT'); return out; } catch (e) { conn.exec('ROLLBACK'); throw e; }
 }
 
 function getDb() {
@@ -67,4 +93,6 @@ function closeDb() {
 
 const nowIso = () => new Date().toISOString();
 
-module.exports = { getDb, closeDb, nowIso, DB_PATH };
+const tx = (fn) => inTransaction(getDb(), fn);
+
+module.exports = { getDb, closeDb, tx, nowIso, DB_PATH };

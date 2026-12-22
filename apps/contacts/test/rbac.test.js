@@ -5,6 +5,8 @@
  */
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { startApp, resetAuthEnv } = require('./helpers');
 
 // [method, path, required role]
@@ -42,6 +44,24 @@ for (const [method, url, role] of PROTECTED) {
     });
   }
 }
+
+// Addresses (22.12.2026): read and write are for admins, on the page and for other apps.
+const ADDRESS_ROUTES = [['GET', ''], ['POST', ''], ['PATCH', '/1'], ['POST', '/1/end'], ['DELETE', '/1']];
+test('addresses: 401 without login, 403 as user, on the page and for other apps', async () => {
+  const file = path.join(process.env.DATA_DIR, 'act-as-rbac'); fs.writeFileSync(file, 's'.repeat(40)); process.env.BH_ACT_AS_FILE = file;
+  const app = (role, key = 's') => ({ headers: { 'x-act-as-secret': key.repeat(40), 'x-act-as-email': 'u@beispiel.de', 'x-act-as-role': role } });
+  try {
+    for (const [method, tail] of ADDRESS_ROUTES) {
+      const url = `/contacts/C000001/addresses${tail}`; const label = `${method} ${url}`;
+      assert.equal((await t.call(`/api${url}`, { method })).status, 401, label);
+      assert.equal((await t.call(`/api${url}`, { method, as: 'u@beispiel.de', role: 'user' })).status, 403, label);
+      assert.equal((await t.call(`/api/external${url}`, { method })).status, 401, label);
+      assert.equal((await t.call(`/api/external${url}`, { method, ...app('admin', 'f') })).status, 401, label);
+      assert.equal((await t.call(`/api/external${url}`, { method, ...app('user') })).status, 403, label);
+      if (tail) assert.equal((await t.call(`/api/external${url}`, { method, ...app('admin') })).status, 401, `${label}: not offered to other apps`);
+    }
+  } finally { delete process.env.BH_ACT_AS_FILE; }
+});
 
 test('ohne TRUST_PROXY_AUTH=1 werden die Kopfzeilen ignoriert', async () => {
   for (const flag of [undefined, '0', 'true', '']) {

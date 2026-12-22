@@ -90,7 +90,7 @@ var BHSideDrawerModul = (typeof window !== 'undefined' && window.BHSideDrawer) ?
     else if (b.dataset.bhsd === 'down' && opts.next) opts.next();
   }
   function onKey(e) {
-    if (e.key === 'Escape' && el && !e.defaultPrevented && !document.querySelector('.bh-modal-backdrop')) { e.preventDefault(); close(); }
+    if (e.key === 'Escape' && el && !e.defaultPrevented && !document.querySelector('.bh-modal-backdrop, dialog[open]')) { e.preventDefault(); close(); }
   }
 
   function open(o) {

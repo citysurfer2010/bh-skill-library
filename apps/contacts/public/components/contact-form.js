@@ -19,10 +19,10 @@ window.ContactForm = (() => {
       <button type="button" class="bh-btn bh-btn-sm" data-unlink="${l.id}" aria-label="Verknüpfung mit ${esc(l.contact.name)} lösen">Lösen</button></li>`).join('')}</ul>` : '<p class="ct-muted">Noch keine Verknüpfung.</p>';
     return `<div class="ct-form">
       <p class="ct-number">${esc(c.number)} · ${c.type === 'person' ? 'Person' : 'Firma'}${c.archived ? ' · Archiviert' : ''}</p>
+      <section class="ct-group" id="ct-addresses"></section>
       ${group('Name', `<div class="ct-field"><span class="bh-label">Art</span><div id="ct-type"></div></div>${name}`)}
       <section class="ct-group"><h3 class="ct-group-title">Rollen</h3><div class="ct-roles">${roles}</div></section>
       ${group('Erreichbarkeit', `${field(c, 'email', 'E-Mail', 'email')}${field(c, 'phone', 'Telefon', 'tel')}${field(c, 'mobile', 'Mobil', 'tel')}${field(c, 'website', 'Webseite', 'url')}`)}
-      ${group('Anschrift', `${field(c, 'street', 'Straße und Hausnummer', 'text', true)}${field(c, 'zip', 'PLZ')}${field(c, 'city', 'Ort')}${field(c, 'country', 'Land')}`)}
       ${group('Bank und Steuer', `${field(c, 'iban', 'IBAN', 'text', true)}${field(c, 'bic', 'BIC')}${field(c, 'customer_no', 'Unsere Kundennummer')}${field(c, 'vat_id', 'USt-IdNr.')}${field(c, 'tax_no', 'Steuernummer')}`)}
       ${group('Sonstiges', `${field(c, 'aliases', 'Andere Schreibweisen (Komma getrennt)', 'text', true)}${field(c, 'note', 'Notiz', 'area', true)}`)}
       <section class="ct-group"><h3 class="ct-group-title">Verknüpfungen</h3>${links}
@@ -35,6 +35,7 @@ window.ContactForm = (() => {
     const save = async (body) => {
       try { const next = await ContactsApi.update(c.number, body); Toast.success('Gespeichert'); onChange(next, Object.keys(body).some((k) => ['type', 'archived'].includes(k))); } catch (e) { Toast.error(e.message); }
     };
+    ContactAddresses.mount(root.querySelector('#ct-addresses'), c, meta, (next) => onChange(next, true));
     BHSelectCore.create(root.querySelector('#ct-type'), { value: c.type, label: 'Art', searchable: false, options: [{ value: 'company', label: 'Firma' }, { value: 'person', label: 'Person' }], onChange: (v) => save({ type: v }) });
     root.querySelectorAll('[data-key]').forEach((el) => el.addEventListener('change', () => save({ [el.dataset.key]: el.value })));
     root.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => {

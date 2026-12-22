@@ -51,3 +51,15 @@
   #page-host .bhdt th, #page-host .bhdt td { width: auto !important; }
 }
 [data-for][hidden] { display: none; }
+/* Addresses in the panel (22.12.2026): one left edge, no boxes, a line between entries. */
+.ct-address-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ct-address { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--bh-border-light); overflow-wrap: anywhere; }
+.ct-address p, .ct-address-missing { margin: 0; }
+.ct-address-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ct-address-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-address-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+@media (max-width: 720px), (pointer: coarse) { .ct-address-actions .bh-btn, .ct-address-new, .bh-modal .bh-modal-actions .bh-btn, .bh-modal .bh-input { min-height: 44px; } }
+.ct-choice { margin: 0; padding: 0; border: 0; display: grid; gap: 4px; }
+.ct-choice legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.ct-choice label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
+.ct-choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--bh-primary); }

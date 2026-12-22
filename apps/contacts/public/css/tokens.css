@@ -57,7 +57,7 @@
   --bh-sd-top: 52px;
   --bh-sd-width: 480px;
   --bhs-max: 320px;
-  --bh-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bh-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html[data-theme="dark"] {

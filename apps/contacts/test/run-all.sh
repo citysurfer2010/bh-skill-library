@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Test run for Kontakte: mandatory suites plus coverage threshold.
-# Runs against a throwaway instance (port + 36000, own DATA_DIR), never against the running app.
+# Runs against a throwaway instance (port 23300, own DATA_DIR), never against the running app.
 set -u
 cd "$(dirname "$0")/.."
 
 mkdir -p .test-tmp
 TEST_TMP=$(mktemp -d "$PWD/.test-tmp/run-XXXXXX")
 export TEST_TMP TMPDIR="$TEST_TMP"
-export PORT="${TEST_PORT:-$((3000 + 36000))}"
+# below the ephemeral range (32768 up), outside the ports of the apps
+export PORT="${TEST_PORT:-23300}"
 export DATA_DIR="$TEST_TMP/data"
 export HOST=127.0.0.1 TRUST_PROXY_AUTH=1 NODE_NO_WARNINGS=1
 unset DEV_USER_EMAIL DEV_USER_ROLE
@@ -19,13 +20,14 @@ trap cleanup EXIT INT TERM
 
 is_up() { node -e "fetch('http://127.0.0.1:$PORT/health',{signal:AbortSignal.timeout(2000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; }
 for _ in $(seq 1 30); do is_up && break; sleep 0.5; done
-if ! is_up; then echo "FEHLER: Testinstanz nicht erreichbar. Log:"; tail -20 "$TEST_TMP/server.log"; exit 1; fi
+# an answer alone is not enough: somebody else could hold the port while our own instance has died
+if ! is_up || ! sleep 1 || ! kill -0 "$APP_PID" 2>/dev/null; then echo "FEHLER: Die eigene Testinstanz läuft nicht (Port $PORT). Log:"; tail -20 "$TEST_TMP/server.log"; exit 1; fi
 echo "Testinstanz auf Port $PORT"
 
 FAIL=0
 PASSED=0
-SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Kontakte")
-FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "unit-contacts")
+SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Kontakte" "Anschriften" "Anschriften-Regeln" "Browser" "Run-All-Port")
+FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "unit-contacts" "addresses" "addresses-rules" "browser" "regression-run-all-port")
 TOTAL_OK=0
 for i in "${!FILES[@]}"; do
   log="$TEST_TMP/${FILES[$i]}.log"

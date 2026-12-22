@@ -14,6 +14,7 @@ window.BHModal = (() => {
 .bh-modal-body { display: grid; gap: 8px; font-size: 14px; }
 .bh-modal-body .bh-input { width: 100%; box-sizing: border-box; }
 .bh-modal-error { margin: 0; padding: 8px 10px; border-radius: var(--bh-radius-sm); background: var(--bh-danger-bg); color: var(--bh-danger); font-size: 13px; }
+.bh-modal-foot { position: sticky; bottom: 0; display: grid; gap: 8px; margin: -8px 0; padding: 8px 0; background: var(--bh-surface); }
 .bh-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 @media (max-width: 560px) { .bh-modal-actions .bh-btn { flex: 1 1 0; min-height: 40px; } }`;
   let styled = false;
@@ -27,10 +28,11 @@ window.BHModal = (() => {
 
     function draw(o) {
       d.innerHTML = `<form class="bh-modal-form" novalidate><h2 id="bh-modal-title" class="bh-modal-title">${o.title}</h2><div class="bh-modal-body" id="bh-modal-body">${o.body || ''}</div>
-        <p class="bh-modal-error" id="bh-modal-error" role="alert" hidden></p><div class="bh-modal-actions"><button type="button" class="bh-btn" data-cancel>${o.cancelLabel || 'Abbrechen'}</button>
-        <button type="submit" class="bh-btn ${o.danger ? 'bh-btn-danger' : 'bh-btn-primary'}">${o.submitLabel || 'Speichern'}</button></div></form>`;
+        <div class="bh-modal-foot"><p class="bh-modal-error" id="bh-modal-error" role="alert" hidden></p><div class="bh-modal-actions"><button type="button" class="bh-btn" data-cancel>${o.cancelLabel || 'Abbrechen'}</button>
+        <button type="submit" class="bh-btn ${o.danger ? 'bh-btn-danger' : 'bh-btn-primary'}">${o.submitLabel || 'Speichern'}</button></div></div></form>`;
       // A dangerous follow-up is an alert dialog, so screen readers read the warning, not just the focused button.
       d.setAttribute('role', o.danger ? 'alertdialog' : 'dialog'); d.setAttribute('aria-describedby', 'bh-modal-body');
+      d.scrollTop = 0; // a follow-up question starts at its top
       const form = d.querySelector('form'); const err = d.querySelector('.bh-modal-error'); const submit = form.querySelector('[type=submit]'); const label = submit.textContent;
       d.querySelector('[data-cancel]').addEventListener('click', close);
       form.addEventListener('submit', async (e) => {
@@ -43,8 +45,12 @@ window.BHModal = (() => {
           close();
         } catch (x) {
           err.textContent = x.message || 'Das hat nicht geklappt'; err.hidden = false; submit.disabled = false; submit.textContent = label; form.removeAttribute('aria-busy');
-          const field = form.querySelector('input, select, textarea');
-          if (field) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', 'bh-modal-error'); field.focus(); } else submit.focus();
+          // the field the error is about (by name, from the caller or the server), else the first one
+          const name = x.field || (x.data && x.data.field);
+          const field = (name && form.querySelector(`[name="${name}"]`)) || form.querySelector('input, select, textarea');
+          form.querySelectorAll('[aria-invalid]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+          if (field) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', 'bh-modal-error'); field.focus({ preventScroll: true });
+            d.style.scrollPaddingBottom = `${d.querySelector('.bh-modal-foot').offsetHeight}px`; field.scrollIntoView({ block: 'center' }); } else submit.focus();
         }
       });
       if (o.onOpen) o.onOpen(d);
