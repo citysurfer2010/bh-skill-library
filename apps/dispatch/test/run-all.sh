@@ -26,8 +26,8 @@ echo "Testinstanz auf Port $PORT"
 
 FAIL=0
 PASSED=0
-SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Send" "Rules" "Subject-Ways" "Archive" "Credit" "Review-Findings" "Second-Review" "Typed-Fields" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Browser" "Run-All-Port")
-FILES=("validate" "smoke" "rbac" "restart" "e2e" "send" "rules" "subject-ways" "archive" "credit" "regression-review-findings" "regression-second-review" "regression-typed-fields" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "browser" "regression-run-all-port")
+SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Send" "Mail" "Rules" "Subject-Ways" "Archive" "Credit" "Review-Findings" "Second-Review" "Typed-Fields" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Browser" "Run-All-Port")
+FILES=("validate" "smoke" "rbac" "restart" "e2e" "send" "mail" "rules" "subject-ways" "archive" "credit" "regression-review-findings" "regression-second-review" "regression-typed-fields" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "browser" "regression-run-all-port")
 TOTAL_OK=0
 for i in "${!FILES[@]}"; do
   log="$TEST_TMP/${FILES[$i]}.log"

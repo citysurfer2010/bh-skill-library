@@ -13,6 +13,7 @@ const { fill } = require('./letter-template');
 const { ALLOCATION_KEYS } = require('./model/masters');
 const epc = require('./epc');
 const { movedTarget, basisChanged, rentAccountHint } = require('./letter-checks');
+const { mailOf, outcomeOf } = require('./letter-mail');
 const { COST_TYPES } = require('./model/masters');
 
 /** Due at the end of the month after the letter. */
@@ -152,10 +153,7 @@ function compose(f, texts) {
     address: f.address, salutation, landlord: f.landlord };
   const t = (key) => fill(texts[key], values);
 
-  const outcome = [];
-  if (!f.repairs_only) outcome.push(t(result > 0 ? 'result_payment' : result < 0 ? 'result_credit' : 'result_even'));
-  if (repairs.length) outcome.push(f.repairs_only ? `Die Reparaturkosten betragen ${euro(repairsCents)}.` : t(total >= 0 ? 'repairs_sum' : 'repairs_credit'));
-  values.summary = outcome.join('\n');
+  const outcome = outcomeOf(f, texts, values, repairs.length ? repairsCents : null, total);
 
   const body = t(f.repairs_only ? 'intro_repairs' : 'intro').split(/\n\n+/).map((text) => ({ text }));
   body.push(...outcome.map((text) => ({ text, bold: true })));
@@ -182,7 +180,7 @@ function compose(f, texts) {
       repairs: repairs.length ? { rows: repairs.map((l) => [l.label, euro(l.amount_cents)]), before: f.repairs_only ? null : [result < 0 ? 'Guthaben aus der Nebenkostenabrechnung' : 'Nachzahlung aus der Nebenkostenabrechnung', euro(result < 0 ? result : result || 0)],
         total: [total < 0 ? 'Gesamtbetrag (Guthaben)' : 'Gesamtbetrag', euro(Math.abs(total))] } : null,
     },
-    mail: { subject: t('email_subject').replace(/\s+/g, ' '), body: t('email_body'), recipients: f.tenants.map((x) => ({ contact: x.contact, name: x.name, email: x.email,
+    mail: { ...mailOf(f, texts, values, repairs.length ? repairsCents : null, total), recipients: f.tenants.map((x) => ({ contact: x.contact, name: x.name, email: x.email,
       ...(f.unknown_address ? { street: '', zip: '', city: '' } : { street: f.target?.street || '', zip: f.target?.zip || '', city: f.target?.city || '' }), country: f.target?.country || 'Deutschland' })) },
     amount_cents: total, due_on: total > 0 ? f.due_on : null, delivery: f.delivery, period: f.period, agreement: f.agreement, unit_key: f.unit_key, case_ref: f.case_ref, credit_mode: f.credit_mode,
   };

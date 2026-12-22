@@ -45,3 +45,12 @@
 - Sonderumlagen erscheinen nicht in den laufenden Zahlungen. Der Versandweg kommt vom Mietverhältnis und lässt sich in BH Versand ändern.
 - Die Oberfläche zeigt die neuen Ansichten und Schritte noch nicht vollständig.
 - Abrechnungsbrief: Inhalte außerhalb des sichtbaren Seitenbereichs oder auf ausgeblendeten Ebenen eines Anhangs lassen sich nicht entfernen; dafür die geschwärzte Fassung neu drucken und als eigenes Dokument ablegen. Schrift: Liberation Sans. Zusammenfassung ohne Trennung in Betriebs- und Heizkosten: dafür fehlt an der gespeicherten Zeile ein Feld für die Seite (`utility_line.side`: operating oder heating).
+
+## Modal der Abrechnung (26.12.3)
+
+- Das PDF ist nur auf breiten Bildschirmen ohne Touch eingebettet (PDF-Anzeige des Browsers); am Handy, quer und auf Touch-Geräten öffnet ein Knopf die Datei.
+- Die Wege unter „So wird es verschickt“ sind der Vorschlag (Versandweg vom Mietverhältnis, Vorgaben von BH Versand: 250 €, Einwurf-Einschreiben). Maßgeblich ist die Sendung in BH Versand, auch wenn dort die Grenze oder das Einschreiben geändert wurde.
+- Die E-Mail geht als HTML raus; eine zusätzliche Textfassung kann das Gmail-Werkzeug nicht. BH Versand muss vor BH Immobilien ausgerollt sein, sonst stehen die Sterne im Text.
+- Die Pfeile gehen durch die Liste „Nebenkosten je Jahr“, wie sie beim Öffnen war; aus einem Datensatz heraus gibt es keine.
+- Ein offener Teil eines Jahres neben einer gespeicherten Abrechnung hat keine eigene Adresse: `/nk/<RA>/<Jahr>` rechnet das ganze Jahr (wie zuvor).
+

@@ -15,6 +15,10 @@
 - E-Mail ist Standard, wenn eine Adresse da ist. Ohne Adresse: Post. Nachzahlung über der Grenze (250 €, einstellbar): zusätzlich Post mit Einschreiben (Vorgabe Einwurf), mit Begründung, abwählbar.
 - Wer die Wege selbst setzt (Klick, Schnittstelle, Werkzeug), schlägt die Vorauswahl; die Ansicht zeigt „Von Hand festgelegt“.
 
+## E-Mail-Text
+
+`body_format` je Sendung: `text` (Standard, auch alle älteren Sendungen) geht unverändert als reiner Text raus. `markup` (BH Immobilien ab 26.12.3) wird beim Senden zu HTML (`lib/mail-markup.js`: `**fett**`, Zeilen mit „- “ als Liste; alles andere wird maskiert). Die Sendung zeigt „So kommt die E-Mail an“, der Bestätigungsdialog denselben Stand samt PDF je Anhang; der Versandnachweis enthält die Textfassung. Die Signatur hängt Gmail an.
+
 ## Betreff
 
 Mit Vorgang steht seine Nummer in eckigen Klammern am Ende des Betreffs, nie doppelt (eine vorhandene Klammer wandert ans Ende, die blanke Nummer fällt samt „Zu“, „siehe“, „Vorgang“ und eigener Klammer weg, bei einem Vorgangswechsel auch die alte); beim Speichern und beim Senden (`lib/rules.js` `caseSubject`).

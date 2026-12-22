@@ -54,7 +54,7 @@ window.PropUI = (() => {
       const area = Object.assign(document.createElement('textarea'), { value: text, className: 'pr-offscreen' });
       (document.querySelector('dialog[open]') || document.body).appendChild(area); area.select();
       const ok = document.execCommand('copy'); area.remove();
-      if (!ok) { Toast.show('Kopieren ging nicht: bitte die IBAN markieren und kopieren.', 'error'); return; }
+      if (!ok) { Toast.show('Kopieren ging nicht: bitte markieren und kopieren.', 'error'); return; }
     }
     Toast.show(done, 'success');
   }

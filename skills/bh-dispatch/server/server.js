@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** bh-dispatch MCP server 26.12.1: the protocol; the tools are in tools.js. */
+/** bh-dispatch MCP server 26.12.3: the protocol; the tools are in tools.js. */
 'use strict';
 
 const readline = require('readline');
@@ -24,7 +24,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-dispatch', version: '26.12.1' },
+        serverInfo:      { name: 'bh-dispatch', version: '26.12.3' },
       },
     });
     return;
@@ -60,4 +60,4 @@ rl.on('line', async (line) => {
 rl.on('close', () => process.exit(0));
 process.stdin.on('error', () => {});
 
-process.stderr.write(`[bh-dispatch] v26.12.1 started — ${TOOL_NAMES.length} Tools registriert.\n`);
+process.stderr.write(`[bh-dispatch] v26.12.3 started — ${TOOL_NAMES.length} Tools registriert.\n`);

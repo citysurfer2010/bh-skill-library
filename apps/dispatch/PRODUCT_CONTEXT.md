@@ -8,7 +8,7 @@ Die Versandzentrale der Familie: jede ausgehende Post wird angelegt, in einer An
 
 - **Zu prüfen** (mit Zähler): je Sendung Empfänger, Betreff, Betrag, Umschalter E-Mail / Post / Einschreiben, Porto, Frist, „Geprüft“. Unten: was rausginge, Porto, Guthaben, fehlender Betrag, „Ausgewählte versenden“.
 - **Versendet**, **Offen/Fehler**, **Alle**.
-- **Eine Sendung:** PDF links, rechts Empfänger, Wege, E-Mail-Text, Anschriftprüfung, Kosten, „Geprüft“, Versandstand, Ablage, Vorgang, Verlauf; blättern mit „Vorherige“/„Nächste“. Am Handy zwei Reiter.
+- **Eine Sendung:** PDF links, rechts Empfänger, Wege, E-Mail-Text (formatiert: darunter „So kommt die E-Mail an“), Anschriftprüfung, Kosten, „Geprüft“, Versandstand, Ablage, Vorgang, Verlauf; blättern mit „Vorherige“/„Nächste“. Am Handy zwei Reiter.
 - **Guthaben:** steht über jeder Seite mit Stand der Abfrage; Seite „Guthaben aufladen“ mit Bedarf, fehlendem Betrag und Anleitung.
 - **Einstellungen:** Betragsgrenze, Standard-Einschreiben, Absender für den Versandnachweis.
 

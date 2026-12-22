@@ -7,24 +7,27 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { skip, errors, visit, shot, overflow } = require('./browser-app');
 
-test('nach dem Speichern bleiben Eingabe, Fokus und Panel stehen; nur Berechnetes ändert sich', { skip }, async () => {
+test('nach dem Speichern bleiben Eingabe, Fokus, Panel und Modal stehen; nur Berechnetes ändert sich', { skip }, async () => {
   const page = await visit('/u/U-0001?tab=costs', 1440, 900);
-  const paid = page.locator('input[name="paid"]');
-  await paid.waitFor();
-  await paid.fill('1.2');
-  await page.evaluate(() => { document.querySelector('input[name="paid"]').marker = 'same'; document.querySelector('.bh-sd-body').firstElementChild.marker = 'same'; });
+  await page.locator('.bh-sd-body .pr-box').first().waitFor();
+  await page.evaluate(() => { document.querySelector('.bh-sd-body').firstElementChild.marker = 'same'; });
   await page.locator('.pr-box', { hasText: 'Kostenposten' }).first().getByRole('button', { name: 'Neu' }).click();
   await page.locator('.bh-modal [data-pick="cost_type"] button').click();
   await page.getByRole('option', { name: 'Aufzug' }).click();
   await page.locator('.bh-modal input[name="amount_cents"]').fill('123,45');
   await page.locator('.bh-modal [type="submit"]').click();
   await page.locator('.pr-row', { hasText: 'Aufzug' }).filter({ hasText: '123,45 €' }).waitFor();
-  await page.locator('.pr-calc').getByText('Aufzug').waitFor();
-  assert.equal(await paid.inputValue(), '1.2');
-  assert.equal(await page.evaluate(() => document.querySelector('input[name="paid"]').marker + document.querySelector('.bh-sd-body').firstElementChild.marker), 'samesame');
+  assert.equal(await page.evaluate(() => document.querySelector('.bh-sd-body').firstElementChild.marker), 'same');
+  const lastYear = new Date().getFullYear() - 1;
+  await page.locator(`[data-block^="years"] a[href="/properties/nk/RA-0001/${lastYear}"]`).click();
+  await page.locator('.bh-rm .pr-calc').getByText('Aufzug').waitFor();
+  await page.locator('[data-inputs] > summary').click();
+  const paid = page.locator('input[name="paid"]');
+  await paid.fill('1.2');
   await paid.focus();
-  await page.evaluate(() => document.querySelector('[data-calc-host]').prRefresh());
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'paid');
+  await page.evaluate(() => { document.querySelector('input[name="paid"]').marker = 'same'; return PropStatementModal.refresh(); });
+  assert.equal(await paid.inputValue(), '1.2');
+  assert.equal(await page.evaluate(() => `${document.activeElement.name}${document.activeElement.marker}`), 'paidsame');
   await page.context().close();
 });
 
@@ -58,19 +61,19 @@ test('Auswahl sucht am Server und zeigt den aktuellen Wert', { skip }, async () 
 });
 
 const VIEWS = [['einheiten', '/units'], ['gebaeude', '/buildings'], ['mietverhaeltnisse', '/agreements'], ['kautionen', '/deposits'], ['nebenkosten', '/statements'], ['vertraege', '/contracts'], ['konten', '/accounts'],
-  ['einheit', '/u/U-0001'], ['einheit-verwandt', '/u/U-0001?tab=related'], ['kosten', '/u/U-0001?tab=costs'], ['verlauf', '/u/U-0001?tab=history'], ['gebaeude-detail', '/p/B-0001'], ['mietverhaeltnis', '/ra/RA-0001'],
+  ['einheit', '/u/U-0001'], ['einheit-verwandt', '/u/U-0001?tab=related'], ['kosten', '/u/U-0001?tab=costs'], ['abrechnung', `/nk/RA-0001/${new Date().getFullYear() - 1}`], ['verlauf', '/u/U-0001?tab=history'], ['gebaeude-detail', '/p/B-0001'], ['mietverhaeltnis', '/ra/RA-0001'],
   ['kaution', '/kt/KT-0001'], ['vertrag', '/sc/SC-0001'], ['konto', '/ba/BA-0001']];
 const RECORD = /^\/(u|p|ra|kt|sc|ba)\//;
+const inDialog = (url) => url.startsWith('/nk/');
 for (const [device, width, height] of [['desktop', 1440, 900], ['klein', 1280, 800], ['handy', 390, 844]]) {
   test(`kein Überlauf bei ${width} px`, { skip }, async () => {
     for (const [name, url] of VIEWS) {
       const page = await visit(url, width, height);
-      await page.locator(RECORD.test(url) ? '.bh-sd-body .pr-box' : url === '/buildings' ? '.pr-grid' : '.bhdt tbody tr a').first().waitFor();
-      if (name === 'kosten') await page.locator('.pr-calc').waitFor();
+      await page.locator(inDialog(url) ? '.bh-rm .pr-calc' : RECORD.test(url) ? '.bh-sd-body .pr-box' : url === '/buildings' ? '.pr-grid' : '.bhdt tbody tr a').first().waitFor();
       await page.waitForLoadState('networkidle');
       assert.deepEqual(await overflow(page), [], `${name} ${width}`);
       await shot(page, `${device}-${name}`);
-      if (name === 'kosten') { await page.locator('.pr-calc .pr-result').scrollIntoViewIfNeeded(); await shot(page, `${device}-vorschau`); }
+      if (name === 'abrechnung') { await page.locator('.pr-calc .pr-result').scrollIntoViewIfNeeded(); await shot(page, `${device}-vorschau`); }
       await page.context().close();
     }
     assert.deepEqual(errors, []);

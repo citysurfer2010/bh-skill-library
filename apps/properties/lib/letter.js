@@ -18,7 +18,7 @@ const { only, yes, validDay } = require('./values');
 const { today } = require('./dates');
 const { date } = require('./format');
 const { fail } = require('./errors');
-const { sha256, fileOf, lettersOf, attachmentsOf, statementOf, current, suggestions, status, file } = require('./letter-info');
+const { sha256, fileOf, lettersOf, attachmentsOf, statementOf, current, suggestions, status, file, sendInfo } = require('./letter-info');
 const { handOver, handOverYear } = require('./letter-handover');
 
 const MAX_BYTES = 4 * 1024 * 1024; // the limit of BH Versand per PDF
@@ -86,7 +86,8 @@ async function preview(ref, query, user) {
   const row = statementOf(ref);
   const { content, files, problems, hints } = await prepare(row, options(query), user);
   const out = await render(content, files, { draft: true });
-  return { bytes: out.bytes, pages: out.pages, problems: [...problems, ...out.problems], hints, recipient: content.recipient, check: checkOf(content) };
+  return { bytes: out.bytes, pages: out.pages, problems: [...problems, ...out.problems], hints, recipient: content.recipient, check: checkOf(content), send: sendInfo(content),
+    attachments: content.attachments.map(({ document_ref, pages, label }) => ({ document_ref, pages, label })) };
 }
 
 /** input: { previous: number of the letter seen or null, check: hash of the preview, confirm_pages_checked, date, due_on, credit_mode } — a person only */

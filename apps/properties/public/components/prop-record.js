@@ -22,7 +22,7 @@ window.PropRecord = (() => {
     } catch (e) { if (ctx.alive()) host.innerHTML = PropUI.hint(e.message, 'blocking'); }
   }
 
-  /** ctx: { tab, year, setTab(tab), onData(title, d), onChange(), alive() } */
+  /** ctx: { tab, setTab(tab), onData(title, d), onChange(), alive() } */
   async function show(root, object, number, ctx) {
     const [d, schema] = await Promise.all([PropApi.dossier(object, number), PropForm.load()]);
     if (!ctx.alive()) return;
@@ -40,7 +40,7 @@ window.PropRecord = (() => {
     const r = PropRelated();
     const head = def.head(d, r, rel);
     ctx.onData(head.title, d);
-    const body = tab === 'history' ? PropHistory.html(d.events, schema) : def[tab](d, r, rel, ctx);
+    const body = tab === 'history' ? PropHistory.html(d.events, schema) : def[tab](d, r, rel);
     if (!root.querySelector('[data-body]')) {
       root.innerHTML = `<div class="pr-summary" data-summary></div><div class="pr-tabs" role="tablist">${tabs.map((k) => `<button type="button" role="tab" data-tab="${k}">${LABELS[k]}</button>`).join('')}</div><div class="pr-body" data-body></div>`;
       root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { ctx.tab = b.dataset.tab; ctx.setTab(ctx.tab); show(root, object, number, ctx).catch(fail); }));
@@ -55,7 +55,6 @@ window.PropRecord = (() => {
     root.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const other = host.querySelector('[data-related]');
     if (other && !other.childElementCount) related(other, number, ctx);
-    PropCosts.calculator(host);
     const weg = host.querySelector('[data-weg]');
     if (weg) PropWeg.fill(weg, reload, ctx.alive);
   }

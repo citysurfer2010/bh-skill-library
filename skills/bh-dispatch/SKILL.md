@@ -24,7 +24,7 @@ Ausgehende Post vorbereiten: Sendung mit Empfänger, Text und PDF anlegen; die P
 - Vor dem Anlegen mit `list` prüfen, ob es die Sendung schon gibt; wiederholbare Aufrufe mit `external_key`.
 - Den Weg nur setzen, wenn die Person ihn festgelegt hat, dann `email_on` **und** `post_on` angeben (bei Post auch `registered`). Ohne Angabe gilt die Vorauswahl der App.
 - Bei einer Nebenkostenabrechnung `period_from` und `period_to` mitgeben: danach legt das DMS sie beim Mieter ab.
-- Der E-Mail-Text darf nicht leer sein, er geht genau so raus.
+- Der E-Mail-Text darf nicht leer sein, er geht genau so raus. Mit `body_format: markup` gehen `**fett**` und Zeilen mit „- “ als formatierte E-Mail raus.
 - Keine Signatur in den Text schreiben, sie kommt beim Senden automatisch.
 - Die Vorgangsnummer im Betreff ergänzt die App selbst.
 - Danach den Link nennen: `/dispatch/s/VS-0001`.
@@ -35,4 +35,5 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `dispatch`) mit 
 
 ## Version
 
+26.12.3 (`body_format`: formatierte E-Mail)
 26.12.1 (erste Fassung)

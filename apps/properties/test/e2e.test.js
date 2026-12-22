@@ -22,7 +22,7 @@ test('Seite kommt, jedes verlinkte Asset lädt, tiefe Pfade liefern dieselbe Sei
   const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(urls.length >= 7);
   for (const u of urls) assert.equal((await get(u.split('?')[0].slice('/properties'.length))).status, 200, u);
-  for (const p of ['/buildings', '/agreements?view=ended&q=x', '/deposits', '/statements?year=2025', '/contracts', '/accounts', '/u/U-0001', '/p/P-0001', '/ra/RA-0001', '/kt/KT-0001', '/sc/SC-0001', '/ba/BA-0001']) assert.match(await (await get(p)).text(), /home-page\.js/, p);
+  for (const p of ['/buildings', '/agreements?view=ended&q=x', '/deposits', '/statements?year=2025', '/contracts', '/accounts', '/u/U-0001', '/p/P-0001', '/ra/RA-0001', '/kt/KT-0001', '/sc/SC-0001', '/ba/BA-0001', '/nk/NK-0001', '/nk/RA-0001/2025']) assert.match(await (await get(p)).text(), /home-page\.js/, p);
 });
 
 test('Strecke: Liegenschaft, Gebäude, Einheit, Mietverhältnis, Kosten, Vorschau, Freigabe', async () => {

@@ -32,6 +32,7 @@ function fields(input) {
   const out = {};
   for (const [k, max] of Object.entries({ title: 200, subject: 200, body: 8000, case_ref: 12, context: 200, unit_key: 120, tenant: 80 })) if (input[k] !== undefined) out[k] = text(input[k], max);
   if (out.subject !== undefined) out.subject = out.subject.replace(/[\r\n]+/g, ' ');
+  if (input.body_format !== undefined) { if (!['text', 'markup'].includes(input.body_format)) throw fail('body_format: text oder markup'); out.body_format = input.body_format; }
   if (input.kind !== undefined) { if (!KINDS.includes(input.kind)) throw fail(`Art: ${KINDS.join(', ')}`); out.kind = input.kind; }
   if (out.case_ref && !/^V\d{6}$/.test(out.case_ref)) throw fail('Vorgang wie V000001');
   if (input.amount_cents !== undefined) {

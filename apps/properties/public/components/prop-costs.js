@@ -1,12 +1,27 @@
 'use strict';
-/** The tab "Nebenkosten" of a unit and of an agreement: the preview of one agreement and what it is computed from. */
+/** The tab "Nebenkosten": the years of an agreement, each opening the statement dialog; at a unit also its house money statements. */
 window.PropCosts = (() => {
   const { esc, euro, date, badge, facts } = PropUI;
   const names = (parties) => parties.map((p) => p.title).join(', ');
+  const YEARS = 10;
 
-  const picks = (list) => (list.length > 1 ? `<div class="pr-actions" data-block="picks">${list.map((a) => `<button type="button" class="bh-btn" data-calc="${esc(a.number)}">${esc(a.label || a.number)}</button>`).join('')}</div>` : '');
-  const preview = (list, year) => (list.length ? `${picks(list)}<div data-block="calc" data-calc-host data-first="${esc(list[0].number)}" data-first-year="${esc(year || '')}"></div>`
-    : '<p class="pr-muted" data-block="calc">Ohne Mietverhältnis keine Vorschau. Unter „Verwandt“ ein Mietverhältnis anlegen.</p>');
+  /** Every year of the tenancy up to now, newest first; a stored statement stands in place of its year. */
+  function yearList(a, statements) {
+    const now = Number(PropUI.today().slice(0, 4));
+    const last = Math.min(now, a.end_on ? Number(a.end_on.slice(0, 4)) : now);
+    const years = new Set(statements.map((s) => Number(s.period_to.slice(0, 4))));
+    for (let y = last; y >= Math.max(Number(a.start_on.slice(0, 4)), last - YEARS + 1); y -= 1) years.add(y);
+    const replaced = (s) => statements.some((n) => n.status === 'released' && n.revision > s.revision && n.period_from === s.period_from && n.period_to === s.period_to && n.repairs_only === s.repairs_only);
+    const row = (number, title, sub, amount = '') => `<li><a class="pr-row" href="${esc(`/properties/nk/${number}`)}"><span class="pr-row-text"><span>${esc(title)}</span><span class="pr-muted">${esc(sub)}</span></span><span class="pr-num">${esc(amount)}</span></a></li>`;
+    return [...years].sort((x, y) => y - x).map((year) => {
+      const stored = statements.filter((s) => Number(s.period_to.slice(0, 4)) === year);
+      if (!stored.length) return row(`${a.number}/${year}`, `Abrechnung ${year}`, year === now ? 'Jahr läuft noch, nicht gespeichert' : 'Noch nicht gespeichert');
+      return stored.map((s) => row(s.number, `${date(s.period_from)} bis ${date(s.period_to)}`,
+        [s.number, `Fassung ${s.revision}`, s.cancel_reason ? 'Storno' : replaced(s) ? 'Ersetzt' : s.labels.status, s.repairs_only && 'Nur Reparaturen'].filter(Boolean).join(' · '), s.cancel_reason ? '' : PropUI.outcome(s.result_cents))).join('');
+    }).join('');
+  }
+
+  const overview = (title, a, statements) => `<section class="pr-box" data-block="years ${esc(a.number)}"><h3>${esc(title)}</h3><ul class="pr-list">${yearList(a, statements)}</ul></section>`;
 
   function statements(d, r, rel, unit) {
     const blocks = d.costs.map((s) => `<section class="pr-box" data-block="head ${esc(s.number)}"><header class="pr-box-head"><h3>${esc(s.title)}</h3>${badge(s.labels.status, s.status === 'complete' ? 'ok' : 'warn')}${r.button('Ändern', () => rel.edit('cost_statement', s))}</header>
@@ -18,31 +33,20 @@ window.PropCosts = (() => {
 
   /** d: the dossier of a unit */
   function unit(d, r, rel) {
-    const list = d.agreements.filter((a) => !a.draft).map((a) => ({ number: a.number, label: names(a.parties) || a.number }));
-    return `${preview(list)}${statements(d, r, rel, d.unit.number)}`;
+    const list = d.agreements.filter((a) => !a.draft);
+    const years = list.length ? list.map((a) => overview(`Nebenkosten ${names(a.parties) || a.number}`, a, a.statements)).join('')
+      : '<p class="pr-muted" data-block="calc">Ohne Mietverhältnis keine Abrechnung. Unter „Verwandt“ ein Mietverhältnis anlegen.</p>';
+    return `${years}${statements(d, r, rel, d.unit.number)}`;
   }
 
-  /** d: the dossier of an agreement; year from the address, else last year. */
-  function agreement(d, r, rel, ctx) {
+  /** d: the dossier of an agreement */
+  function agreement(d) {
     const a = d.record;
     const main = d.agreement_units.find((u) => u.role === 'main' || u.role === 'commercial') || d.agreement_units[0];
-    const saved = r.block({ title: 'Gespeicherte Abrechnungen', rows: d.statements, add: false, empty: 'Noch keine. Oben rechnen und „Als Entwurf speichern“.', main: (s) => `${date(s.period_from)} bis ${date(s.period_to)}`,
-      sub: (s) => [s.number, `Fassung ${s.revision}`, s.cancel_reason ? 'Storno' : s.labels.status].join(' · '), amount: (s) => (s.cancel_reason ? '' : PropUI.outcome(s.result_cents)),
-      href: (s) => `${PropUI.href('agreement', a.number)}?tab=costs&year=${s.period_to.slice(0, 4)}` });
+    const years = a.draft ? '<p class="pr-muted" data-block="calc">Ein Entwurf eines Mietverhältnisses wird nicht abgerechnet.</p>' : overview('Abrechnungen nach Jahren', a, d.statements);
     const unitLink = main ? `<p data-block="unit-costs">Hausgeldabrechnungen stehen an der Einheit: <a class="pr-link" href="${esc(`${PropUI.href('unit', main.unit)}?tab=costs`)}">${esc(main.labels.unit)}</a></p>` : '';
-    return `${preview(a.draft ? [] : [{ number: a.number, label: names(d.parties) }], ctx.year)}${saved}${unitLink}`;
+    return `${years}${unitLink}`;
   }
 
-  /** The preview lives as long as its block; choosing another tenant or year starts it anew. */
-  function calculator(root) {
-    const host = root.querySelector('[data-calc-host]');
-    if (!host) return;
-    const show = (agreement, year) => { host.innerHTML = PropPreview.frame(year || undefined); host.prAgreement = agreement; host.prYear = year; host.prRefresh = PropPreview.mount(host, agreement, year || undefined); mark(); };
-    const mark = () => root.querySelectorAll('[data-calc]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.calc === host.prAgreement)));
-    root.querySelectorAll('[data-calc]').forEach((b) => { b.onclick = () => show(b.dataset.calc); });
-    const year = Number(host.dataset.firstYear) || 0;
-    if (host.prRefresh && (!year || year === host.prYear)) { mark(); host.prRefresh(); } else show(host.prAgreement || host.dataset.first, year);
-  }
-
-  return { unit, agreement, calculator };
+  return { unit, agreement };
 })();

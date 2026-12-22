@@ -76,3 +76,11 @@ nav.bhs-crumbs a:hover { text-decoration: none; }
   .vs-root .app-topbar, .vs-root .app-content { padding-inline: 16px; }
   .vs-rec-side { padding-inline: 16px; }
 }
+/* the e-mail as it is sent */
+.vs-mailhtml { white-space: normal; font-size: 13px; overflow-wrap: anywhere; }
+.vs-mailhtml.vs-mailhtml p { margin: 0 0 8px; }
+.vs-mailhtml.vs-mailhtml ul { margin: 0 0 8px; padding-left: 18px; }
+/* one shipment: the whole text before the click */
+.vs-confirm li:only-child .vs-mailtext { max-height: 55vh; }
+.vs-rec-side .vs-mailhtml { padding: 8px 10px; border: 1px solid var(--bh-border-light); border-radius: var(--bh-radius-sm); background: var(--bh-surface); }
+.vs-confirm a.bh-btn { text-decoration: none; }

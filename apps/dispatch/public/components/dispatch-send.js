@@ -5,11 +5,13 @@ window.DispatchSend = (() => {
   const REGISTERED = { einwurf: 'Einwurf-Einschreiben', einschreiben: 'Einschreiben' };
 
   // exactly what goes out: recipient, subject, text and attachment; a letter that is held back says so
+  const files = (q) => q.files.map((f) => `<a class="bh-btn bh-btn-sm" href="${DispatchApi.fileUrl(q.number, f.id)}" target="_blank" rel="noopener">${esc(f.name)} (${f.pages} ${f.pages === 1 ? 'Seite' : 'Seiten'})</a>`).join('');
   const entry = (q, noLetters) => `<li><strong>${esc(q.title)}</strong>
     ${q.emails.map((m) => `<div>E-Mail an ${esc(m.name)} &lt;${esc(m.email)}&gt;</div>`).join('')}
     ${q.letter ? `<div>Post an ${esc(q.letter.name)}, ${esc(q.letter.address)}${REGISTERED[q.registered] ? `, ${REGISTERED[q.registered]}` : ''}${q.postage_cents === null ? '' : ` (${esc(euro(q.postage_cents))})`}${noLetters ? ' – <strong>bleibt geplant</strong>' : ''}</div>` : ''}
-    ${q.emails.length ? `<div>Betreff: ${esc(q.subject)}</div><div class="vs-mailtext">${esc(q.body)}</div>` : ''}
-    <div class="vs-muted">Anhang: ${esc(q.documents.join(', '))}${q.amount_cents == null ? '' : ` · ${esc(amount(q.amount_cents))}`}</div></li>`;
+    ${q.emails.length ? `<div>Betreff: ${esc(q.subject)}</div><div class="${q.body_html ? 'vs-mailtext vs-mailhtml' : 'vs-mailtext'}">${q.body_html || esc(q.body)}</div>` : ''}
+    <div class="vs-muted">Anhang: ${esc(q.documents.join(', '))}${q.amount_cents == null ? '' : ` · ${esc(amount(q.amount_cents))}`}</div>
+    <div class="vs-actions">${files(q)}</div></li>`;
 
   function content(items, balance, mailOnly) {
     const letters = mailOnly ? [] : items.filter((q) => q.letter);

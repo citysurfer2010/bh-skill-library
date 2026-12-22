@@ -42,13 +42,13 @@ const str = (description) => ({ type: 'string', ...(description ? { description 
 const bool = (description) => ({ type: 'boolean', description });
 const number = str('VS-0001');
 const fields = {
-  title: str(), kind: str('Nebenkostenabrechnung, Brief, Kündigung, Rechnung, Sonstiges'), subject: str('E-Mail-Betreff'), body: str('E-Mail-Text ohne Signatur'),
-  amount_cents: { type: ['integer', 'null'], description: 'Cent: positiv Nachzahlung, negativ Guthaben' }, due_on: str('Zugang spätestens, JJJJ-MM-TT'),
-  period_from: str('Abrechnungszeitraum ab, JJJJ-MM-TT'), period_to: str('bis, JJJJ-MM-TT'), tenant: str('Nachname im Mieterordner'),
+  title: str(), kind: str('Nebenkostenabrechnung, Brief, Kündigung, Rechnung, Sonstiges'), subject: str('E-Mail-Betreff'), body: str('Text ohne Signatur'), body_format: { enum: ['text', 'markup'] },
+  amount_cents: { type: ['integer', 'null'], description: 'Cent, negativ = Guthaben' }, due_on: str('Frist, JJJJ-MM-TT'),
+  period_from: str('Abrechnungszeitraum ab, JJJJ-MM-TT'), period_to: str('bis, JJJJ-MM-TT'), tenant: str('Nachname Mieter'),
   case_ref: str('Vorgang V000001'), context: str('z. B. Wohnung'),
   recipients: { type: 'array', description: '[{name,email,street,zip,city} oder {contact:"C000001"}]', items: { type: 'object' } },
   attachments: { type: 'array', description: 'PDF, erstes = Hauptdokument: [{name,base64}|{drive_file_id}|{document:"D000001"}]', items: { type: 'object' } },
-  email_on: bool('per E-Mail'), post_on: bool('per Post; beide setzen = Weg von Hand'), registered: str('none, einwurf, einschreiben'),
+  email_on: bool('per E-Mail'), post_on: bool('per Post; beide = Weg von Hand'), registered: str('none, einwurf, einschreiben'),
 };
 
 const TOOL_LIST = [

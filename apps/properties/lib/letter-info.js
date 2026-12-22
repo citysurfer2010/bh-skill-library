@@ -7,6 +7,7 @@ const { all } = require('./db');
 const { resolve } = require('./values');
 const { currentRelease, linesOf } = require('./utility-data');
 const { DATA_DIR } = require('./config');
+const markup = require('./mail-markup');
 const { fail } = require('./errors');
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -14,8 +15,24 @@ const fileOf = (sha) => path.join(DATA_DIR, 'letters', `${sha}.pdf`);
 
 const lettersOf = (id) => all('SELECT * FROM utility_letter WHERE statement = ? ORDER BY revision DESC', id);
 const attachmentsOf = (id) => all('SELECT document_ref, pages, label FROM letter_attachment WHERE statement = ? ORDER BY position', id);
+/** From this amount BH Versand proposes registered mail on its own (its default threshold). */
+const REGISTERED_ABOVE = 25_000;
+
+/**
+ * How a letter would go out: the ways as lib/letter-handover sets them and BH Versand preselects them, and the e-mail as it
+ * is sent. content: what lib/letter-data.compose made (stored with a released letter).
+ */
+function sendInfo(content) {
+  const { mail, delivery } = content;
+  const recipients = mail.recipients.map((r) => ({ name: r.name, email: r.email, address: [r.street, `${r.zip} ${r.city}`.trim()].filter(Boolean).join(', ') }));
+  const unreached = recipients.filter((r) => !r.email).map((r) => r.name);
+  const post = delivery === 'post' || (delivery !== 'email' && (content.amount_cents > REGISTERED_ABOVE || unreached.length > 0));
+  return { email: recipients.length > unreached.length, post, registered: post, recipients, without_email: unreached, subject: mail.subject,
+    text: markup.toText(mail.body), html: mail.format === 'markup' ? markup.toHtml(mail.body) : null };
+}
+
 const shown = (l) => l && { number: l.number, revision: l.revision, sha256: l.sha256, size: l.size, pages: l.pages, released_by: l.released_by, released_at: l.released_at, shipment: l.shipment,
-  amount_cents: JSON.parse(l.content).amount_cents, attachments: JSON.parse(l.content).attachments };
+  amount_cents: JSON.parse(l.content).amount_cents, attachments: JSON.parse(l.content).attachments, send: sendInfo(JSON.parse(l.content)) };
 
 function statementOf(ref) {
   const row = resolve('utility_statement', ref);
@@ -70,4 +87,4 @@ function file(ref, number = null) {
   return { bytes, name, letter: l, content };
 }
 
-module.exports = { sha256, fileOf, lettersOf, attachmentsOf, statementOf, current, suggestions, status, file };
+module.exports = { REGISTERED_ABOVE, sendInfo, sha256, fileOf, lettersOf, attachmentsOf, statementOf, current, suggestions, status, file };

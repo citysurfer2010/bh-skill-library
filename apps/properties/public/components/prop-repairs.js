@@ -20,20 +20,20 @@ window.PropRepairs = (() => {
   function section(view, chosen, editable) {
     if (!view) return '';
     const idle = view.items?.some((x) => chosen.has(x.cost_ref)) ? '' : ' disabled';
-    const decide = (decision, label, cls = '') => `<button type="button" class="bh-btn ${cls}" data-decide="${decision}"${idle}>${label}</button>`;
+    const decide = (decision, label) => `<button type="button" class="bh-btn" data-decide="${decision}"${idle}>${label}</button>`;
     if (view.status !== 'ok') return `<section class="pr-part" data-repairs><h4>Reparaturen</h4>${hint(view.message)}</section>`;
     const earlier = view.earlier_paid.map((e) => `${e.year}: ${euro(e.amount_cents)}`).join(', ');
     return `<section class="pr-part" data-repairs><h4>Reparaturen</h4>
       ${earlier ? hint(`Dieser Mieter hat schon Reparaturen bezahlt (${earlier}).`, 'info') : ''}
       ${view.items.length ? `<ul class="pr-repairs">${view.items.map((x) => proposal(x, chosen, editable)).join('')}</ul>` : '<p class="pr-muted">Keine Reparaturkosten in diesem Zeitraum.</p>'}
       ${editable && view.items.some((x) => !x.billed) ? `<label class="bh-field"><span class="bh-label">Grund (freiwillig)</span><input class="bh-input" data-reason autocomplete="off"></label>
-      <div class="pr-actions">${decide('accepted', 'Übernehmen', 'bh-btn-primary')}${decide('rejected', 'Ablehnen')}</div>` : ''}</section>`;
+      <div class="pr-actions">${decide('accepted', 'Übernehmen')}${decide('rejected', 'Ablehnen')}</div>` : ''}</section>`;
   }
 
   const year = (x) => (x.done_on || '').slice(0, 4);
   PropLists.repairs = {
     one: 'Reparatur', many: 'Reparaturen', search: 'Einheit, Anbieter, Beschreibung …', year: true, thisYear: true, rowId: (x) => x.number,
-    href: (x) => `${PropUI.href('agreement', x.agreement)}?tab=costs&year=${year(x)}`,
+    href: (x) => `/properties/nk/${x.agreement}/${year(x)}`,
     empty: 'Keine Reparaturkosten in diesem Jahr. Sie kommen aus BH Vorgänge; oben ein anderes Jahr wählen.',
     totals: (summary, data) => (data.message ? hint(data.message) : ''),
     columns: () => {

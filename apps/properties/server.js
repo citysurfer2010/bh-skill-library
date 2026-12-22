@@ -78,7 +78,7 @@ app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set(
 
 // Every view is a real path.
 const LISTS = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/payments', '/repairs', '/suggestions', '/archive'];
-const RECORDS = ['/u/:number', '/p/:number', '/ra/:number', '/kt/:number', '/sc/:number', '/ba/:number', '/z/:number'];
+const RECORDS = ['/u/:number', '/p/:number', '/ra/:number', '/kt/:number', '/sc/:number', '/ba/:number', '/z/:number', '/nk/:number', '/nk/:number/:year'];
 app.get([...LISTS, ...RECORDS], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {

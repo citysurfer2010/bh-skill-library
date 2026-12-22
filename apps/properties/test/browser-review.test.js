@@ -4,7 +4,7 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { skip, me, errors, visit, shot, overflow, base } = require('./browser-app');
+const { skip, me, errors, visit, shot, overflow, more, base } = require('./browser-app');
 
 /** The draft of last year for the seeded flat; its cost statement is complete from here on. */
 const lastYear = new Date().getFullYear() - 1;
@@ -15,21 +15,23 @@ function completeCosts() {
 }
 
 test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und Soll im Dialog, danach Korrektur', { skip }, async () => {
-  const page = await visit('/u/U-0001?tab=costs', 1440, 900);
-  await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+  const page = await visit(`/nk/RA-0001/${lastYear}`, 1440, 900);
+  const refresh = () => page.evaluate(() => PropStatementModal.refresh());
+  const save = page.getByRole('button', { name: 'Als Entwurf speichern' });
+  const release = page.getByRole('button', { name: 'Abrechnung freigeben' });
+  await save.click();
   await page.getByText('Freigabe gesperrt: Wohnung WE 1: Die Hausgeldabrechnung ist noch nicht vollständig.').waitFor();
-  const release = page.getByRole('button', { name: 'Freigeben', exact: true });
   assert.equal(await release.isDisabled(), true);
   completeCosts();
-  await page.evaluate(() => document.querySelector('[data-calc-host]').prRefresh());
-  await page.locator('.pr-warn', { hasText: 'Freigabe gesperrt' }).waitFor({ state: 'detached' });
+  await refresh();
+  await page.getByText('Freigabe gesperrt: Wohnung WE 1').waitFor({ state: 'detached' });
   const r = require('../lib/records');
   const item = r.list('cost_item', { q: 'Wasser' }).items[0];
   r.update('cost_item', item.number, { amount_cents: item.amount_cents + 1000, version: item.version }, me);
-  await page.evaluate(() => document.querySelector('[data-calc-host]').prRefresh());
+  await refresh();
   await page.getByText('Entwurf veraltet, bitte neu speichern').waitFor();
-  assert.equal(await release.isDisabled(), true);
-  await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+  assert.equal(await release.count(), 0, 'a stale draft cannot be released: the one main button saves it anew');
+  await save.click();
   await page.getByText('Entwurf veraltet, bitte neu speichern').waitFor({ state: 'detached' });
   await release.click();
   const dialog = page.locator('.bh-modal');
@@ -43,19 +45,20 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   await shot(page, 'desktop-freigabe');
   await dialog.locator('[type="submit"]').click();
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
-  await page.getByRole('button', { name: 'Korrektur erstellen' }).click();
+  await more(page, 'Korrektur erstellen');
   await page.getByText(/^Korrektur zu NK-\d+/).waitFor();
-  await page.getByRole('button', { name: 'Als Entwurf speichern' }).click();
+  await save.click();
   await page.getByText(/Fassung 1: NK-/).waitFor();
   assert.equal(require('../lib/utility').preview('RA-0001', { year: lastYear }).statement.revision, 2);
   // the valid version stays in sight while the correction is a draft, and the draft can be thrown away
-  await page.getByRole('button', { name: /^Gültige Fassung NK-\d+ ansehen/ }).click();
+  await page.getByRole('link', { name: /^Gültige Fassung NK-\d+ ansehen/ }).click();
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
-  await page.getByRole('button', { name: 'Zurück zum Entwurf' }).click();
-  await page.getByRole('button', { name: 'Entwurf verwerfen' }).click();
+  await page.getByRole('link', { name: 'Zurück zum Entwurf' }).click();
+  await page.getByText(/^Korrektur zu NK-\d+/).waitFor();
+  await more(page, 'Entwurf verwerfen');
   await page.locator('.bh-modal [type="submit"]').click();
   await page.getByText(/^Freigegeben: NK-\d+, Fassung 1/).waitFor();
-  await page.getByRole('button', { name: 'Stornieren' }).click();
+  await more(page, 'Stornieren');
   await page.locator('.bh-modal textarea[name="reason"]').fill('Falscher Zeitraum');
   await shot(page, 'desktop-storno-dialog');
   await page.locator('.bh-modal [type="submit"]').click();
@@ -64,7 +67,7 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   assert.deepEqual(await overflow(page), []);
   await shot(page, 'desktop-storniert');
   for (const [device, width, height] of [['klein', 1280, 800], ['handy', 390, 844]]) {
-    const small = await visit('/u/U-0001?tab=costs', width, height);
+    const small = await visit(`/nk/RA-0001/${lastYear}`, width, height);
     await small.getByText('Storniert: Falscher Zeitraum').scrollIntoViewIfNeeded();
     assert.deepEqual(await overflow(small), []);
     await shot(small, `${device}-storniert`);
@@ -76,14 +79,14 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
 test('Teiljahr: Methode wählen, Gradtage im Rechenweg', { skip }, async () => {
   const r = require('../lib/records');
   const flat = r.create('unit', { building: 'B-0001', unit_no: 'WE 4', kind: 'flat' }, me).number;
-  r.create('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: `${lastYear}-01-01`, end_on: `${lastYear}-03-31`, children: { agreement_unit: [{ unit: flat }], term: [{ kind: 'heating_advance', amount_cents: 9000, valid_from: `${lastYear}-01-01` }] } }, me);
+  const part = r.create('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: `${lastYear}-01-01`, end_on: `${lastYear}-03-31`, children: { agreement_unit: [{ unit: flat }], term: [{ kind: 'heating_advance', amount_cents: 9000, valid_from: `${lastYear}-01-01` }] } }, me).number;
   r.create('cost_statement', { unit: flat, period_from: `${lastYear}-01-01`, period_to: `${lastYear}-12-31`, source: 'meter', status: 'complete', children: { cost_item: [{ cost_type: 'heating', amount_cents: 100000 }] } }, me);
   for (const [device, width, height] of [['desktop', 1440, 900], ['handy', 390, 844]]) {
-    const page = await visit(`/u/${flat}?tab=costs`, width, height);
-    await page.getByText(/Methode für die Heizkosten wählen/).waitFor();
+    const page = await visit(`/nk/${part}/${lastYear}`, width, height);
+    await page.locator('dialog.bh-rm').getByText(/Methode für die Heizkosten wählen/).waitFor();
     await page.locator('[data-method-pick] button').click();
     await page.getByRole('option', { name: /Gradtage/ }).click();
-    await page.getByText(/Gradtagsanteile/).first().waitFor();
+    await page.locator('dialog.bh-rm').getByText(/Gradtagsanteile/).first().waitFor();
     await page.locator('[data-method]').scrollIntoViewIfNeeded();
     assert.deepEqual(await overflow(page), []);
     await shot(page, `${device}-teiljahr`);

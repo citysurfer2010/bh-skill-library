@@ -16,7 +16,7 @@ function migrate(conn) {
       registered TEXT NOT NULL DEFAULT 'none' CHECK (registered IN ('none', 'einwurf', 'einschreiben')), channels_manual INTEGER NOT NULL DEFAULT 0,
       check_json TEXT NOT NULL DEFAULT '', reviewed_by TEXT, reviewed_at TEXT, discarded_at TEXT,
       archive_state TEXT NOT NULL DEFAULT '', archive_error TEXT NOT NULL DEFAULT '', proof_ref TEXT NOT NULL DEFAULT '', proof_stamp TEXT NOT NULL DEFAULT '',
-      case_noted TEXT NOT NULL DEFAULT '', period_from TEXT, period_to TEXT, tenant TEXT NOT NULL DEFAULT '', external_key TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      case_noted TEXT NOT NULL DEFAULT '', body_format TEXT NOT NULL DEFAULT 'text', period_from TEXT, period_to TEXT, tenant TEXT NOT NULL DEFAULT '', external_key TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       version INTEGER NOT NULL DEFAULT 1
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_external ON shipments(created_by, external_key) WHERE external_key IS NOT NULL;
@@ -49,6 +49,8 @@ function migrate(conn) {
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, seen_at TEXT NOT NULL);
   `);
+  // shipments of earlier versions stay plain text and go out as before
+  if (!conn.prepare('PRAGMA table_info(shipments)').all().some((c) => c.name === 'body_format')) conn.exec("ALTER TABLE shipments ADD COLUMN body_format TEXT NOT NULL DEFAULT 'text'");
 }
 
 function getDb() {

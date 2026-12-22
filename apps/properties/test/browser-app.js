@@ -36,8 +36,14 @@ const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.j
 const overflow = (page) => page.evaluate(() => {
   const wide = document.documentElement.clientWidth;
   const out = [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > wide + 1 && !el.closest('.bhlp-chips, .pr-tabs, .bhs-crumbs')).map((el) => el.className || el.tagName);
-  for (const el of document.querySelectorAll('.bhdt-scroll, .bh-sd-body, .bhlp-toolbar, .bhs-main')) if (el.scrollWidth > el.clientWidth + 1) out.push(`scroll ${el.className}`);
+  for (const el of document.querySelectorAll('.bhdt-scroll, .bh-sd-body, .bh-rm-body, .bhlp-toolbar, .bhs-main')) if (el.scrollWidth > el.clientWidth + 1) out.push(`scroll ${el.className}`);
   return [...new Set(out)].slice(0, 8);
 });
 
-module.exports = { skip, me, errors, visit, shot, overflow, base: () => t.base };
+/** What is rarely needed stands under "Weitere" at the foot of the statement dialog. */
+async function more(page, name) {
+  await page.locator('.pr-nk-menu > summary').click();
+  await page.locator('.pr-nk-menu').getByRole('button', { name }).click();
+}
+
+module.exports = { skip, me, errors, visit, shot, overflow, more, base: () => t.base };

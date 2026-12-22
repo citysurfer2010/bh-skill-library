@@ -4,7 +4,8 @@ window.Toast = {
     const el = document.createElement('div');
     el.className = 'toast ' + (kind === 'error' ? 'error' : kind === 'success' ? 'success' : '');
     el.textContent = msg;
-    document.body.appendChild(el);
+    // above a record dialog the page itself lies behind the backdrop
+    (document.querySelector('dialog.bh-rm[open]') || document.body).appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
     setTimeout(() => {
       el.classList.remove('show');

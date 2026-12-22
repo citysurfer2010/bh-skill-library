@@ -4,6 +4,7 @@ const { fail } = require('./errors');
 const rules = require('./rules');
 const postage = require('./postage');
 const shipments = require('./shipments');
+const markup = require('./mail-markup');
 
 const CHANNELS = ['email', 'post'];
 const OPEN = new Set(['geplant', 'fehlgeschlagen', undefined]);
@@ -28,7 +29,7 @@ async function preview(user, input) {
       try { cost = await postage.price(user.email, { pages: attachments[0].pages, registered: s.registered, international: !rules.isGermany(letter.recipient.country) }); } catch { cost = null; }
     }
     items.push({
-      number: s.number, version: s.version, title: s.title, subject: rules.caseSubject(s.subject, s.case_ref), body: s.body, amount_cents: s.amount_cents, reviewed: !!s.reviewed_at, registered: s.registered, documents: attachments.map((a) => a.name),
+      number: s.number, version: s.version, title: s.title, subject: rules.caseSubject(s.subject, s.case_ref), body: s.body, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, amount_cents: s.amount_cents, reviewed: !!s.reviewed_at, registered: s.registered, documents: attachments.map((a) => a.name), files: attachments.map((a) => ({ id: a.id, name: a.name, pages: a.pages })),
       emails: pending.filter((p) => p.channel === 'email').map((p) => ({ name: p.recipient.name, email: p.recipient.email })),
       letter: letter ? { name: letter.recipient.name, address: `${letter.recipient.street}, ${letter.recipient.zip} ${letter.recipient.city}` } : null,
       postage_cents: cost, problems: rules.blockers(s, recipients, attachments),

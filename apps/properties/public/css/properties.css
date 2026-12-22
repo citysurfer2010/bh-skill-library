@@ -65,8 +65,6 @@ a.pr-row > .pr-row-text > span:first-child { color: var(--bh-primary); font-weig
 .pr-options { max-height: 260px; overflow-y: auto; }
 .pr-options[hidden], .pr-form[hidden], .pr-actions [hidden], .pr-actions .bh-btn[hidden], .pr-form [data-method][hidden] { display: none; }
 .pr-form { display: grid; gap: 10px; }
-.pr-year { display: flex; align-items: center; gap: 8px; margin: 0; }
-.pr-year .bh-input { width: 92px; }
 .pr-calc { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .pr-calc li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bh-border-light); overflow-wrap: anywhere; }
 .pr-calc .pr-sum { border-top: 2px solid var(--bh-border); }

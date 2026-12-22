@@ -22,11 +22,15 @@ routes/table.js        Alle Routen einmal, je Route der Name des Werkzeugs (skil
 public/components/pages/home-page.js   Adressen, Listenseite, Seitenpanel
 public/components/prop-lists*.js   Spalten, Handy-Zeile, Leerzustand und „Neu“ je Liste
 public/components/prop-record.js   Aufbau jeder Datensatzseite; prop-rec-*.js Kopf, Details, Verwandt je Objekt
-public/components/prop-*.js        Formulare, Buchungen der Kaution, Nebenkosten-Vorschau
+public/components/prop-*.js        Formulare, Buchungen der Kaution, Nebenkosten
+public/components/bh-record-modal.js   allgemeine Hülle: großes Modal auf <dialog> (Kopf und Fuß fest, Handy bildschirmfüllend); BHModal liegt darüber
+public/components/prop-statement-*.js  Modal einer Abrechnung: -route (Adressen, Pfeile), -modal (Steuerung), -steps (Kopf, Schritte, Stile)
+public/components/prop-preview.js      Rechnung, Eingaben, Rückfragen; prop-letter*.js Vorschau und Brief
+lib/letter-mail.js, mail-markup.js     E-Mail zur Abrechnung (mail-markup.js steht gleich in apps/dispatch/lib, ein Test vergleicht)
 test/                  model, calc ohne Server; browser*.test.js brauchen Playwright (sonst übersprungen)
 ```
 
-Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/u/`, `/p/`, `/ra/`, `/kt/`, `/sc/`, `/ba/<Nummer>` (`?tab=`); jede neue Adresse auch in `server.js`.
+Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/u/`, `/p/`, `/ra/`, `/kt/`, `/sc/`, `/ba/<Nummer>` (`?tab=`), Abrechnungen `/nk/<NK>` oder `/nk/<RA>/<Jahr>`; jede neue Adresse auch in `server.js`. Ein Datensatz bekommt ein Modal mit eigener Adresse über `BHRecordModal` und eine Route wie `prop-statement-route.js`.
 
 Neues Feld: in `lib/model` und in `docs/DATA_MODEL.md`. Die Tabellen entstehen mit `CREATE TABLE IF NOT EXISTS`: ein neues Feld braucht zusätzlich einen Schritt in `lib/migrate.js` (`rebuildAll` bringt jede Tabelle auf die Definition). Neue Route: in `routes/table.js` und als Werkzeug (Test dort vergleicht beides).
 

@@ -62,8 +62,8 @@ window.PropRecords = window.PropRecords || {};
         ${r.block({ title: 'Gebäude', rows: d.buildings, add: false, main: (b) => b.title, sub: (b) => b.number, href: (b) => href('building', b.number) })}
         ${r.block({ title: 'Mieter', object: 'agreement_party', rows: d.parties, preset, main: (x) => x.title, sub: (x) => [x.labels.role, x.contact_ref, span(x)].filter(Boolean).join(' · ') })}
         ${r.block(lists().deposits(d.deposits, { preset, add: !a.no_deposit }))}
-        ${r.block({ title: 'Nebenkostenabrechnungen', rows: d.statements, add: false, empty: 'Noch keine. Der Reiter „Nebenkosten“ rechnet die erste.', main: (s) => `${date(s.period_from)} bis ${date(s.period_to)}`, sub: (s) => [s.number, s.cancel_reason ? 'Storno' : s.labels.status].join(' · '),
-    amount: (s) => (s.cancel_reason ? '' : PropUI.outcome(s.result_cents)), href: (s) => `${href('agreement', a.number)}?tab=costs&year=${s.period_to.slice(0, 4)}` })}
+        ${r.block({ title: 'Nebenkostenabrechnungen', rows: d.statements, add: false, empty: 'Noch keine. Der Reiter „Nebenkosten“ öffnet die erste.', main: (s) => `${date(s.period_from)} bis ${date(s.period_to)}`, sub: (s) => [s.number, s.cancel_reason ? 'Storno' : s.labels.status].join(' · '),
+    amount: (s) => (s.cancel_reason ? '' : PropUI.outcome(s.result_cents)), href: (s) => `/properties/nk/${s.number}` })}
         ${r.block(lists().accounts(d.accounts, { add: false, empty: 'Noch keine. Eine Kontozuordnung verbindet ein Konto.' }))}
         ${r.block({ title: 'Kontozuordnungen', object: 'account_assignment', rows: d.assignments, preset, main: (x) => `${x.labels.purpose}: ${x.labels.bank_account}`, sub: (x) => (x.agreement ? 'Für dieses Mietverhältnis' : x.unit ? `Einheit ${x.labels.unit}` : x.building ? 'Gebäude' : 'Liegenschaft') })}
         ${r.block(lists().contracts(d.contracts, { title: 'Verträge am Objekt', add: false }))}
@@ -72,6 +72,6 @@ window.PropRecords = window.PropRecords || {};
         ${r.block({ title: 'Ausschlüsse von Kostenarten', object: 'cost_exclusion', rows: d.exclusions, preset, main: (x) => x.labels.cost_type, sub: (x) => x.reason })}
         ${r.block(lists().links(d.links, preset))}`;
     },
-    costs: (d, r, rel, ctx) => PropCosts.agreement(d, r, rel, ctx),
+    costs: (d) => PropCosts.agreement(d),
   };
 })();

@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { skip, me, data, errors, visit, overflow, repairs, last } = require('./browser-stubs');
+const { more } = require('./browser-app');
 
 const utility = () => require('../lib/utility');
 const records = () => require('../lib/records');
@@ -50,31 +51,38 @@ async function watermarked(page, link) {
 
 test('Brief freigeben, an Versand übergeben (nur einmal), dann Versand und Zugang: „Erledigt“', { skip }, async () => {
   fill();
-  const page = await visit(`/ra/RA-0001?tab=costs&year=${last}`, 1440, 900);
+  const page = await visit(`/nk/RA-0001/${last}`, 1440, 900);
   const letter = page.locator('[data-letter]');
+  const state = page.locator('[data-letter-state]');
   const box = page.locator('[data-delivery]');
   const dialog = page.locator('.bh-modal');
-  await letter.getByText('Noch kein Brief freigegeben.').waitFor();
+  await state.getByText('Noch kein Brief freigegeben.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'An Versand übergeben' }).count(), 0, 'no handover without a released letter');
-  await watermarked(page, letter.getByRole('link', { name: 'Entwurf ansehen (PDF)' }));
+  assert.equal(await page.getByRole('button', { name: 'Brief freigeben' }).count(), 0, 'released only beside the loaded preview');
+  await page.getByRole('button', { name: 'Brief prüfen und freigeben' }).click();
+  await watermarked(page, page.getByRole('link', { name: 'Entwurf ansehen (PDF)' }));
   await letter.getByRole('button', { name: /\(D000001\)/ }).click();
   await letter.locator('li input[data-field="label"]').waitFor();
-  await letter.getByRole('button', { name: 'Brief freigeben' }).click();
+  await page.locator('[data-pages]', { hasText: 'D000001' }).waitFor();
+  await page.getByRole('button', { name: 'Brief freigeben' }).click();
   await dialog.locator('[type="submit"]').click();
   await dialog.getByRole('alert').getByText('Bitte bestätigen, dass die Seiten geprüft sind').waitFor();
   await dialog.locator('input[name="pages"]').check();
   await dialog.locator('[type="submit"]').click();
   await dialog.waitFor({ state: 'detached' });
-  await letter.getByText(/Brief NB-0001, Fassung 1/).waitFor();
-  const send = letter.getByRole('button', { name: 'An Versand übergeben' });
+  await state.getByText(/Brief NB-0001, Fassung 1/).waitFor();
+  await page.getByRole('link', { name: 'Brief ansehen (PDF)' }).waitFor();
+  const send = page.getByRole('button', { name: 'An Versand übergeben' });
   assert.equal(await send.count(), 1);
   await send.click();
-  await letter.getByText(/An BH Versand übergeben \(VS-0001\)/).waitFor();
+  await state.getByText(/An BH Versand übergeben \(VS-0001\)/).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Sendung in BH Versand öffnen' }).getAttribute('href'), '/dispatch/s/VS-0001');
+  assert.equal(data.shipments.length, 1);
+  assert.equal(await send.count(), 0, 'handed over: the one main button is the link to the shipment');
+  await require('../lib/letter').handOver(require('../lib/records').list('utility_statement', { agreement: 'RA-0001' }).items[0].number, {}, me);
+  assert.equal(data.shipments.length, 1, 'handed over twice makes no second shipment');
+  await page.getByRole('tab', { name: 'Abrechnung' }).click();
   await box.getByText('VS-0001').waitFor(); // without reloading the page
-  assert.equal(data.shipments.length, 1);
-  await send.click();
-  await page.getByText('Schon übergeben: VS-0001').waitFor();
-  assert.equal(data.shipments.length, 1);
   await box.getByRole('button', { name: 'Versand und Zugang eintragen' }).click();
   await dialog.locator('input[name="sent_on"]').fill('01.12.' + (last + 1));
   await dialog.locator('input[name="received_on"]').fill('03.12.' + (last + 1));
@@ -85,7 +93,7 @@ test('Brief freigeben, an Versand übergeben (nur einmal), dann Versand und Zuga
   await box.locator('.pr-badge', { hasText: 'Erledigt' }).waitFor();
   assert.match(await box.textContent(), /Einwendungen bis/);
   assert.deepEqual(await overflow(page), []);
-  await page.goto(page.url().replace(/\/ra\/.*/, `/statements?view=done&year=${last}`));
+  await page.goto(page.url().replace(/\/nk\/.*/, `/statements?view=done&year=${last}`));
   await page.locator('.bhdt tbody tr a').first().waitFor();
   assert.equal(await page.locator('.bhlp-chip.is-active').textContent(), 'Erledigt 1');
   assert.deepEqual(errors, []);
@@ -98,19 +106,21 @@ test('Alle offenen Briefe des Jahres übergeben: Rückfrage und Ergebnis je Miet
   const without = another(12, 'Moritz Beispiel');
   await require('../lib/letter').release(ready, { previous: null, check: (await require('../lib/letter').preview(ready, {}, me)).check }, me);
   const before = data.shipments.length;
-  const page = await visit(`/ra/RA-0001?tab=costs&year=${last}`, 390, 844);
-  const all = page.locator('[data-letter]').getByRole('button', { name: `Alle offenen Briefe ${last} übergeben` });
+  const page = await visit(`/nk/RA-0001/${last}`, 390, 844);
+  const all = () => more(page, `Alle offenen Briefe ${last} übergeben`);
   const dialog = page.locator('.bh-modal');
-  await all.waitFor();
-  const low = await page.locator('[data-letter] button, [data-letter] a.bh-btn, [data-letter] .bh-input, .pr-form .bh-btn, .pr-form .bh-input').evaluateAll((els) => els
+  await page.getByRole('tab', { name: 'Vorschau' }).click();
+  await page.locator('[data-pages]').waitFor();
+  assert.equal(await page.locator('.bh-rm iframe').count(), 0, 'on the phone a button opens the PDF');
+  const low = await page.locator('.bh-rm button, .bh-rm a.bh-btn, .bh-rm .bh-input, .bh-rm summary').evaluateAll((els) => els
     .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.textContent || e.name));
   assert.deepEqual(low, [], 'every control at least 44 px on the phone');
-  await all.click();
+  await all();
   await dialog.getByText('Dort wird geprüft und abgesendet.', { exact: false }).waitFor();
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await dialog.waitFor({ state: 'detached' });
   assert.equal(data.shipments.length, before, 'asked first');
-  await all.click();
+  await all();
   await dialog.getByRole('button', { name: 'Übergeben' }).click();
   await dialog.getByRole('heading', { name: '1 übergeben, 1 offen' }).waitFor();
   const result = await dialog.locator('li').allTextContents();

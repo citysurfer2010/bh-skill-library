@@ -44,7 +44,7 @@ test('Hausgeld: Stand, Beschlussdatum, Protokoll; keine berechneten Felder; der 
 
 test('Vorschau kennt Ablesewerte für Warm- und Kaltwasser', { skip }, async () => {
   fill();
-  const page = await visit(`/u/U-0001?tab=costs`, 1440, 900);
+  const page = await visit(`/nk/RA-0001/${new Date().getFullYear() - 1}`, 1440, 900);
   await page.locator('input[name="hot"]').waitFor({ state: 'attached' });
   assert.equal(await page.locator('input[name="cold_water"]').count(), 1);
   await page.context().close();

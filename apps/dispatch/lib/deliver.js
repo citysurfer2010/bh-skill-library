@@ -8,6 +8,7 @@ const { getDb, tx, nowIso, addEvent } = require('./db');
 const rules = require('./rules');
 const files = require('./files');
 const gateway = require('./gateway');
+const markup = require('./mail-markup');
 const shipments = require('./shipments');
 
 /** "geplant" → "läuft", only for exactly the confirmed version. → the row or null */
@@ -28,7 +29,8 @@ function message({ d, all }) {
   if (d.channel === 'email') {
     const attachments = all.attachments.map((a) => ({ filename: marked(a.name, d.token), mimeType: 'application/pdf', content: files.read(a).toString('base64') }));
     // no signature of our own: google_gmail_send appends the account's signature itself
-    return ['google_gmail_send', { to: d.to_address, subject: d.subject, body: d.body, attachments }];
+    const text = all.s.body_format === 'markup' ? { body: markup.toHtml(d.body), html: true } : { body: d.body };
+    return ['google_gmail_send', { to: d.to_address, subject: d.subject, ...text, attachments }];
   }
   const [main] = all.attachments;
   return ['letterxpress_send_letter', { pdfBase64: files.read(main).toString('base64'), filename: marked(main.name, d.token), color: false, duplex: false,

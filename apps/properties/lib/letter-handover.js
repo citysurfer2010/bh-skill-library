@@ -7,12 +7,9 @@ const { resolve, only } = require('./values');
 const { write } = require('./lifecycle');
 const { OBJECTS } = require('./model');
 const { fail } = require('./errors');
-const { current, lettersOf, file } = require('./letter-info');
+const { current, lettersOf, file, REGISTERED_ABOVE } = require('./letter-info');
 const { discardOld } = require('./letter-discard');
 const { euro } = require('./format');
-
-/** From this amount BH Versand proposes registered mail on its own (its default threshold). */
-const REGISTERED_ABOVE = 25_000;
 
 /**
  * The way chosen at the tenancy. „email“ is a decision for e-mail alone. „post“ adds the letter and leaves e-mail to BH Versand
@@ -46,7 +43,7 @@ async function handOver(ref, input, user) {
   }
   if (input.version !== undefined && Number(input.version) !== row.version) throw fail('Die Abrechnung wurde inzwischen geändert. Bitte neu laden.', 409, { code: 'version' });
   const { bytes, name, content } = file(row.number);
-  const shipment = { title: `${content.mail.subject} (${row.number})`.slice(0, 200), subject: content.mail.subject.slice(0, 200), kind: 'Nebenkostenabrechnung', body: content.mail.body, amount_cents: content.amount_cents,
+  const shipment = { title: `${content.mail.subject} (${row.number})`.slice(0, 200), subject: content.mail.subject.slice(0, 200), kind: 'Nebenkostenabrechnung', body: content.mail.body, body_format: content.mail.format || 'text', amount_cents: content.amount_cents,
     due_on: content.due_on, period_from: row.period_from, period_to: row.period_to, tenant: content.mail.recipients.map((r) => r.name).join(', ').slice(0, 80), recipients: content.mail.recipients, attachments: [{ name, base64: bytes.toString('base64') }],
     context: content.agreement, unit_key: content.unit_key, ...(content.case_ref && /^V\d{6}$/.test(content.case_ref) ? { case_ref: content.case_ref } : {}), ...ways(content.delivery) };
   const update = (s) => apps.patch('dispatch', `/shipments/${s.number}`, { ...shipment, version: s.version }, user);

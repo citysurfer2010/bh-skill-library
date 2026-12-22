@@ -4,6 +4,7 @@
  *   lists    /units (start) /buildings /agreements /deposits /statements /contracts /accounts  (?view=&q=&year=)
  *   records  /u/ /p/ /ra/ /kt/ /sc/ /ba/<number> (?tab=details|related|costs|history) in the side panel, their list behind it
  *   other    /suggestions take over from finance · /archive bring back
+ *   dialog   /nk/NK-… or /nk/RA-…/<year>: one statement above the list or record it was opened from
  * View and search of every list are kept while going to records and back. Loading standard: frame and page head at once,
  * placeholders only when the data takes longer than 100 ms. `opened` counts: an answer for an earlier record never writes into the current one.
  */
@@ -19,7 +20,7 @@
   let me = null; let page = null; let shown = ''; let items = []; let ticket = 0; let opened = 0; let tab = 'details'; let open = 0;
 
   const path = () => location.pathname.slice(BASE.length).replace(/\/$/, '') || '/';
-  const isRecord = () => /^\/(u|p|ra|kt|sc|ba|z)\//.test(path());
+  const isRecord = () => /^\/(u|p|ra|kt|sc|ba|z|nk)\//.test(path());
   const query = (view) => { const s = state[view]; const q = s ? new URLSearchParams(Object.entries(s).filter(([, v]) => v)).toString() : ''; return q ? `?${q}` : ''; };
   const listUrl = (view) => `${BASE}/${view}${query(view)}`;
   /** The address of the shown list follows its view and search, so going back finds both again. */
@@ -122,7 +123,7 @@
     const i = view !== 'statements' && PropLists[view] ? items.findIndex((x) => x.number === number) : -1;
     const mine = ++opened;
     const root = drawer(view, number, i);
-    const ctx = { tab, year: new URLSearchParams(location.search).get('year'), alive: () => mine === opened && root.isConnected, onChange: () => load(view),
+    const ctx = { tab, alive: () => mine === opened && root.isConnected, onChange: () => load(view),
       setTab: (t) => { tab = t; history.replaceState(history.state, '', `${BASE}/${segment}/${number}?tab=${t}`); },
       onData: (name) => {
         root.querySelector('[data-wait]')?.remove();
@@ -137,6 +138,14 @@
   }
 
   async function route() {
+    statement.forward();
+    if (statement.is()) {
+      if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS.statements), PropApi.me()); countSuggestions(); }
+      Navbar.render('home', me);
+      await statement.show();
+      return;
+    }
+    statement.leave();
     const p = path();
     const [, segment, number] = /^\/(u|p|ra|kt|sc|ba|z)\/([A-Z]+-\d+)$/i.exec(p) || [];
     const view = segment ? RECORDS[segment.toLowerCase()][1] : VIEWS[p.slice(1)] ? p.slice(1) : 'units';
@@ -156,9 +165,25 @@
   }
 
   const fail = (e) => Toast.show(e.message || 'Fehler beim Laden', 'error');
+  const statement = PropStatementRoute.create({
+    path, go: (href, replace) => go(href, replace), items: () => items, shown: () => shown, listUrl: () => listUrl('statements'), reload: () => load(shown),
+    /** Opened by a link: the list of the year stands behind the dialog. */
+    async behind(year) {
+      if (page && host.contains(page.root)) return;
+      Object.assign(state.statements, { view: '', q: '', year: String(year) });
+      sidebar('statements'); build('statements');
+      AppShell.crumbs([['BH Immobilien', `${BASE}/`], [VIEWS.statements, listUrl('statements')]]);
+      await load('statements');
+    },
+  });
   /** depth: how many steps back stay inside the app. */
-  const go = (href) => { history.pushState({ depth: (history.state?.depth || 0) + 1 }, '', href); route().catch(fail); };
-  AppShell.links(`${BASE}/`, go);
+  const go = (href, replace = false) => {
+    // inside the statement dialog (arrows, other versions) the step back stays "close"
+    const stays = replace || (path().startsWith('/nk/') && href.startsWith(`${BASE}/nk/`));
+    history[stays ? 'replaceState' : 'pushState']({ depth: stays ? history.state?.depth || 0 : (history.state?.depth || 0) + 1 }, '', href);
+    route().catch(fail);
+  };
+  AppShell.links(`${BASE}/`, (href) => go(href));
   window.addEventListener('popstate', () => route().catch(fail));
   Navbar.render('home', null);
   route().catch(fail);

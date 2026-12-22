@@ -4,6 +4,7 @@
 |---|---|
 | PDF bis 4 MB je Datei, 8 MB je Sendung, höchstens 5 (Gateway 16 MB, base64) | Größeres vorher verkleinern |
 | Per Post nur ein PDF und eine Anschrift je Sendung | Anlagen ins Hauptdokument, je Anschrift eine Sendung |
+| Eine formatierte E-Mail geht nur als HTML raus, ohne zusätzliche Textfassung | `google_gmail_send` nimmt genau einen Text; eine zweite Fassung bräuchte eine Änderung am Werkzeug |
 | `google_gmail_send` kann keine eigene Kopfzeile setzen | Die Kennung `bhv…` steht im Dateinamen des Anhangs; „Nachsehen“ sucht `in:sent filename:<Kennung>` |
 | `letterxpress_jobs` liefert die letzten 30 Aufträge | „Nachsehen“ findet einen sehr alten Brief nicht: beim Anbieter selbst prüfen |
 | Unzustellbare E-Mails werden nicht erkannt | „Gesendet“ heißt: Gmail hat die Mail angenommen. Eine Rückläufer-Mail steht nur im Postfach; dort nachsehen und per Post nachsenden |

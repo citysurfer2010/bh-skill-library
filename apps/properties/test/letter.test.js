@@ -274,12 +274,15 @@ test('routes: release only in the browser; the PDF with its own guard', { skip }
   assert.equal((await app.call(`/api/external/statements/${r.nk}/letter`, { method: 'POST', headers: { 'x-act-as-secret': 'k'.repeat(40), 'x-act-as-email': me.email, 'x-act-as-role': 'admin' }, body: { previous: null } })).status, 404);
   const preview = await app.call(`${url}-preview.pdf`, admin);
   assert.equal(preview.status, 200); assert.equal(preview.headers.get('content-type'), 'application/pdf');
+  assert.match(preview.headers.get('content-disposition'), /^inline;/, 'the embedded preview must not be downloaded');
+  assert.equal(preview.headers.get('x-letter-check'), (await (await app.call(`${url}-check`, admin)).json()).check, 'the hash of exactly this file');
   assert.equal((await app.call(`${url}.pdf`, admin)).status, 404);
   assert.equal((await app.call(`${url}.pdf`, {})).status, 401);
   const { check } = await (await app.call(`${url}-check`, admin)).json();
   const done = await app.call(url, { ...admin, method: 'POST', body: { previous: null, check } });
   assert.equal(done.status, 200);
   const file = await app.call(`${url}.pdf`, admin);
+  assert.match(file.headers.get('content-disposition'), /^inline;/);
   assert.equal(sha(Buffer.from(await file.arrayBuffer())), (await done.json()).letter.sha256);
   const sample = await app.call('/api/letter-template/preview.pdf', { ...admin, method: 'POST', body: { texts: { closing: 'Probe' } } });
   assert.match(fx.textOf(Buffer.from(await sample.arrayBuffer())), /Probe/);

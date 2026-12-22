@@ -9,7 +9,7 @@ window.PropDelivery = (() => {
     const s = p.statement;
     return `<section class="pr-part" data-delivery><h4>Versand und Zugang</h4>${s.done ? `<div>${badge('Erledigt', 'ok')}</div>` : '<p class="pr-muted">Erledigt ist die Abrechnung erst mit dem Zugang beim Mieter.</p>'}
       ${facts([['Versendet am', date(s.sent_on)], ['Versandweg', s.labels.sent_via], ['Zugegangen am', date(s.received_on)], ['Einwendungen bis', date(s.objection_until)], ['Beleg (DMS)', s.delivery_document_ref], ['Sendung in BH Versand', s.dispatch_ref]])}
-      <div class="pr-actions"><button type="button" class="bh-btn bh-btn-primary" data-act="delivery">Versand und Zugang eintragen</button></div></section>`;
+      <div class="pr-actions"><button type="button" class="bh-btn" data-act="delivery">Versand und Zugang eintragen</button></div></section>`;
   }
 
   async function enter(p, done) {

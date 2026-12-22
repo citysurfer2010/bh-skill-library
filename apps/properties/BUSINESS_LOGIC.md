@@ -43,6 +43,20 @@
 - Versand und Zugang: `sent_on`, `sent_via`, `received_on`, Beleg. Erledigt erst mit Zugang; Einwendungsfrist = Zugang + 12 Monate. Nachzahlung nach Fristablauf: Warnung, ein Guthaben bleibt geschuldet.
 - „An BH Versand übergeben“ geht nur mit freigegebenem Brief (siehe unten), legt dort eine Sendung an (`external_key properties:NK-…`), versendet nichts und geht nur einmal.
 
+## Abrechnung in der Oberfläche
+
+- Eine Abrechnung öffnet ein großes Modal über der Liste bzw. dem Datensatz, mit fester Adresse: `/properties/nk/NK-0002`, ohne gespeicherte Abrechnung `/properties/nk/RA-0002/2025`. Die Adresse folgt dem, was zu sehen ist (nach „Als Entwurf speichern“ steht die NK-Nummer da). Alte Adressen `/ra/…?tab=costs&year=…` führen auf dasselbe Modal. Zurück und Schließen führen dorthin, woher man kam.
+- Eine ersetzte Fassung zeigt „ersetzt durch …“ (bzw. „storniert durch …“) mit Link und hat keine Aktionen; läuft erst die Korrektur als Entwurf, steht „Korrektur in Arbeit“ und die alte Fassung gilt weiter.
+- Drei Schritte mit je genau einem Hauptknopf: Abrechnung freigeben (vorher „Als Entwurf speichern“) → Brief prüfen und freigeben → An Versand übergeben; danach der Link zur Sendung in BH Versand. Seltenes steht unter „Weitere“, die Eingaben zum Neurechnen sind eingeklappt.
+- Mehr als zwei Hinweise über der Rechnung sind eingeklappt („5 Hinweise“); was die Freigabe sperrt, bleibt offen.
+- „Vorschau“ (ab gespeichertem Entwurf; „Brief freigeben“ erst nach der Freigabe der Abrechnung): das ganze PDF mit Anlagen (Handy: „Entwurf/Brief ansehen (PDF)“), Seitenzahl und Anlagen, daneben „So wird es verschickt“: Wege, Empfänger mit Adresse bzw. Anschrift, Betreff und E-Mail-Text genau wie er rausgeht. „Brief freigeben“ steht erst neben der geladenen Vorschau und nutzt deren Prüf-Hash (Kopfzeile `X-Letter-Check` des Entwurfs-PDFs).
+
+## E-Mail zur Abrechnung
+
+- Eine Quelle: `lib/letter-data.compose` → `mail` (`lib/letter-mail.js`). Betreff aus der Vorlage; hat das Mietverhältnis einen Vorgang, steht seine Nummer einmal in eckigen Klammern am Ende.
+- Text mit einfachem Markup (`**fett**`, „- “ als Liste, `lib/mail-markup.js`): Ergebnis, Betrag und Zahlungsziel fett; bei Nachzahlung Betrag, Zahlungsziel, Kontoinhaber, IBAN, Verwendungszweck als Liste, bei Guthaben Auszahlung oder Verrechnung; Hinweis auf das PDF. Platzhalter `{payment}`; eine eigene Vorlage ohne ihn bekommt den Block trotzdem.
+- An BH Versand geht `body_format: markup`; Briefe, die vorher freigegeben wurden, gehen weiter als reiner Text.
+
 ## Brief zur Abrechnung (PDF)
 
 - Nur zur freigegebenen, neuesten, nicht stornierten Fassung. Inhalt ausschließlich aus Abrechnung, Zeilen, Mietverhältnis, Konto und Kontakten; nichts wird neu gerechnet.

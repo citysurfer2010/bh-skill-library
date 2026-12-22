@@ -14,8 +14,11 @@ window.DispatchParts = (() => {
 
   const waysBlock = (s) => block('Wege', `${ways(s)}${s.post_on ? '<div class="vs-select" data-registered></div>' : ''}${s.reason ? `<p class="vs-note">${esc(s.reason)}</p>` : ''}${s.blockers.length ? `<p class="vs-bad">${esc(s.blockers.join(' · '))}</p>` : ''}`);
 
-  const mail = (s) => block('E-Mail', `${field('subject', 'Betreff', s.subject, s.locked)}<label class="bh-field"><span class="bh-label">Text (die Signatur kommt automatisch)</span><textarea name="body" rows="7"${s.locked ? ' readonly' : ''}>${esc(s.body)}</textarea></label>
-    ${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-mail>Text speichern</button>'}`);
+  // body_html is what the server renders for sending, escaped there; a plain text goes out as typed
+  const rendered = (s) => (s.body_html ? `<div class="bh-label-micro">So kommt die E-Mail an</div><div class="vs-mailhtml" data-mail-preview>${s.body_html}</div>` : '');
+  const hintFor = (s) => (s.body_format === 'markup' ? 'Text (**fett**, „- “ für Listen; die Signatur kommt automatisch)' : 'Text (die Signatur kommt automatisch)');
+  const mail = (s) => block('E-Mail', `${field('subject', 'Betreff', s.subject, s.locked)}<label class="bh-field"><span class="bh-label">${hintFor(s)}</span><textarea name="body" rows="7"${s.locked ? ' readonly' : ''}>${esc(s.body)}</textarea></label>
+    ${s.locked || off(s) ? '' : '<button type="button" class="bh-btn" data-save-mail>Text speichern</button>'}${rendered(s)}`);
 
   function address(s) {
     if (!s.post_on) return '';

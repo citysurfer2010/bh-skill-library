@@ -8,7 +8,8 @@ const { only, yes } = require('./values');
 const { fail } = require('./errors');
 
 const PLACEHOLDERS = { period: 'Zeitraum', year: 'Jahr', letter_date: 'Datum des Briefs', due_date: 'Zahlungsziel', result: 'Betrag des Ergebnisses', repairs: 'Reparaturkosten', total: 'Gesamtbetrag',
-  co2: 'CO2-Anteil Vermieter', address: 'Anschrift der Wohnung', salutation: 'Anrede', landlord: 'Vermieter', summary: 'Ergebnis in Worten' };
+  co2: 'CO2-Anteil Vermieter', address: 'Anschrift der Wohnung', salutation: 'Anrede', landlord: 'Vermieter', summary: 'Ergebnis in Worten',
+  payment: 'Nur E-Mail: Zahlungsdaten bzw. Guthaben (Liste)' };
 
 const DEFAULTS = {
   subject_operating: ['Überschrift Betriebskosten', 'Betriebskostenabrechnung {period}'],
@@ -38,6 +39,8 @@ Für Rückfragen stehen wir Ihnen selbstverständlich während unseren Sprechzei
 anbei erhalten Sie die Abrechnung für den Zeitraum {period} als PDF.
 
 {summary}
+
+{payment}
 
 Viele Grüße
 {landlord}`],

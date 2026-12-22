@@ -1,0 +1,51 @@
+'use strict';
+/**
+ * The addresses of the statement dialog and what stands behind it: /nk/NK-… or /nk/RA-…/<year>.
+ * app: { path(), go(href, replace?), items(), shown(), listUrl(), behind(year), reload() }
+ *   behind(year) builds the list of the year when nothing is there yet (opened by a link).
+ */
+window.PropStatementRoute = (() => {
+  const BASE = '/properties';
+
+  function create(app) {
+    /** What the arrows walk through: the statements list as it was when the dialog opened. */
+    let order = null; let at = -1;
+    function neighbors({ agreement, year, number }) {
+      if (!order) return {};
+      const i = order.findIndex((x) => (number && x.statement === number) || (!x.statement && x.agreement === agreement && String(x.year) === String(year)));
+      if (i >= 0) at = i;
+      if (at < 0) return {};
+      const to = (x) => () => app.go(PropLists.statements.href(x));
+      return { position: `${at + 1} von ${order.length}`, prev: at > 0 ? to(order[at - 1]) : null, next: at < order.length - 1 ? to(order[at + 1]) : null };
+    }
+    const context = {
+      neighbors,
+      close: () => (history.state?.depth ? history.back() : app.go(app.listUrl(), true)),
+      /** The list behind follows what was changed; a record in the side panel is drawn again on the way back. */
+      changed: async () => { if (!BHSideDrawer.isOpen()) await app.reload(); },
+      async background(year) {
+        await app.behind(year);
+        if (!order && app.shown() === 'statements' && !BHSideDrawer.isOpen()) order = [...app.items()];
+      },
+    };
+
+    /** An address of an earlier version (the tab of an agreement with a year) becomes the address of the dialog. */
+    function forward() {
+      const old = /^\/ra\/(RA-\d+)$/i.exec(app.path()); const asked = new URLSearchParams(location.search);
+      if (old && asked.get('tab') === 'costs' && /^\d{4}$/.test(asked.get('year') || '')) history.replaceState(history.state, '', `${BASE}/nk/${old[1].toUpperCase()}/${asked.get('year')}`);
+    }
+
+    const show = () => {
+      const p = app.path();
+      const [, number] = /^\/nk\/(NK-\d+)$/i.exec(p) || [];
+      const [, agreement, year] = /^\/nk\/(RA-\d+)\/(\d{4})$/i.exec(p) || [];
+      const target = agreement ? { agreement: agreement.toUpperCase(), year } : { number: (number || p.slice(4)).toUpperCase() };
+      return PropStatementModal.show(target, context);
+    };
+    const leave = () => { PropStatementModal.close(); order = null; at = -1; };
+
+    return { forward, is: () => app.path().startsWith('/nk/'), show, leave };
+  }
+
+  return { create };
+})();
