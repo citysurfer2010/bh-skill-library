@@ -94,6 +94,7 @@ test('money of a booking that already paid another order is not free for a cost 
   const id = view.detail(load(c.number, me), me).costs.items[0].id;
   booking = { ...booking, payments: [{ id: 999, amount_cents: 30000 }] };
   assert.equal((await page(`/cases/${c.number}/costs/${id}/bookings`)).body.items.length, 0);
+  assert.equal(stubs.calls.filter((x) => x.path === '/payments/bookings').at(-1).query.days, '180', 'a bill paid after more than two months is found too');
   assert.equal((await page(`/cases/${c.number}/costs/${id}/booking`, 'PUT', { tx_id: 7 })).status, 409);
 });
 

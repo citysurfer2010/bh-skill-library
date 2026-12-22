@@ -131,10 +131,10 @@ function remove(ref, id, actor) {
   });
 }
 
-/** Bookings of BH Finanzen that could pay this row: same amount or payee, 60 days around the invoice. Changes nothing. */
+/** Bookings of BH Finanzen that could pay this row: same amount or payee, 180 days around the invoice (many bills are paid later than 60 days). Changes nothing. */
 async function suggest(ref, id, actor) {
   const c = load(ref, actor); const r = find(c, id);
-  const q = new URLSearchParams({ amount_cents: r.amount_cents, around: r.paid_on || r.invoice_on || r.created_at.slice(0, 10), payee: r.issuer_label });
+  const q = new URLSearchParams({ amount_cents: r.amount_cents, around: r.paid_on || r.invoice_on || r.created_at.slice(0, 10), payee: r.issuer_label, days: '180' });
   const found = await apps.get('finance', `/payments/bookings?${q}`, actor);
   const items = found.items.map((b) => ({ ...b, free_cents: Math.abs(b.amount_cents) - taken(b.id, r.id, b, r) })).filter((b) => b.free_cents >= Math.abs(r.amount_cents));
   return { items };
