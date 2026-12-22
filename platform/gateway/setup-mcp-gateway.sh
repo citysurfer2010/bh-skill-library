@@ -46,7 +46,7 @@ mkdir -p /srv/icloud-photos/inbox
 docker run -d --name mcp-gateway --network name=mcp-gateway-net,gw-priority=100 --restart unless-stopped --env-file "$D/nas.env" \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m \
   --cap-drop ALL --security-opt no-new-privileges \
-  --memory 512m --memory-swap 768m --cpus 0.5 --pids-limit 256 \
+  --memory 896m --memory-swap 1152m --cpus 0.5 --pids-limit 256 \
   -v "$S:/opt/skills:ro" \
   -v /opt/bh-skill-library/services/bh-mcp-gateway:/opt/services/bh-mcp-gateway:ro \
   -v "$D/google:/etc/mcp-gateway/google:ro" \
