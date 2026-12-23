@@ -150,7 +150,7 @@ test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus ble
   }
   await goto(page, 'approve');
   const approve = page.locator('[data-pane="approve"]');
-  await approve.getByText('nach Soll abgerechnet', { exact: false }).waitFor();
+  await approve.getByText('laut Vertrag zu zahlen war (Soll)', { exact: false }).waitFor();
   assert.equal(await approve.locator('input[type="checkbox"]').count(), 0, 'the scheduled advances stand there as a hint');
   await step(page, 'Freigeben').click();
   await step(page, 'Jetzt verschicken').waitFor(); // one click released the statement and the letter

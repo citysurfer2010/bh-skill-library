@@ -39,7 +39,7 @@ test('Freigabe: gesperrt bei „Teilweise“, veralteter Entwurf, Hinweise und S
   await page.getByText('Entwurf veraltet, bitte neu speichern').waitFor({ state: 'detached' });
   await goto(page, 'approve');
   const pane = page.locator('[data-pane="approve"]');
-  await pane.getByText('Die Vorauszahlungen werden nach Soll abgerechnet').waitFor();
+  await pane.getByText('laut Vertrag zu zahlen war (Soll)').waitFor();
   assert.equal(await pane.locator('input:not([type="hidden"])').count(), 0, 'what only informs is a hint, nothing to tick');
   assert.match(await pane.textContent(), /Guthaben des Mieters \d[\d.]*,\d\d\s€/);
   assert.doesNotMatch(await pane.textContent(), /-\d[\d.]*,\d\d\s€/);

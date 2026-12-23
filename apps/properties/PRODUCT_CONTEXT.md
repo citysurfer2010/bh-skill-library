@@ -20,6 +20,7 @@ Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und F
 
 ## Änderungen
 
+- 26.12.14: Schritt „Freigeben“ in benannten Abschnitten: was im Brief steht, was mit dem Guthaben passiert, was bestätigt wird, Hinweise.
 - 26.12.13: Freies Feld „Hinweise“ bei Versand und Zugang (`delivery_note`, Schema 9, nur intern); Eingabefelder nach Art (`bh-field-kinds`): Datum mit Kalender, Beträge mit Euro-Zeichen, IBAN in Viererblöcken.
 - 26.12.12: „Im Beleg zeigen“ als kleiner Knopf mit Lupe; mehr Abstand in der Fußleiste, eine einzelne Aktion steht dort ohne Menü. Anlagen: Klick auf die Karte zeigt sie im Brief, kleine Symbole ändern sie. Verschicken: Empfänger als Karte mit Kontakt-Nummer, Frist, ein Fenster mit Schaltern für E-Mail, Post und Einschreiben, Druck und Papier, Kosten einzeln (`prop-sending.js`).
 - 26.12.11: Die Zeilen kommen von selbst aus der hinterlegten Hausgeldabrechnung (`lib/house-money-*.js`, Werkzeug `statement_read_house_money`).

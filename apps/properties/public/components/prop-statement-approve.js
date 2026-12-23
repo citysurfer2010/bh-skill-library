@@ -3,11 +3,19 @@
 window.PropApprove = (() => {
   const { esc, euro, date } = PropUI;
   const enc = encodeURIComponent;
-  const CREDIT = { payout: 'Das Guthaben wird ausgezahlt.', offset: 'Das Guthaben wird mit dem Mietrückstand verrechnet.' };
-  const info = (text) => PropUI.hint(text, 'info');
+  const CREDIT = { payout: 'Du zahlst es dem Mieter aus. So steht es im Brief.', offset: 'Es wird mit dem Mietrückstand verrechnet. So steht es im Brief.' };
   const row = (name, value) => (value ? `<div><dt>${name}</dt><dd>${value}</dd></div>` : '');
 
-  /** The hints that count as seen with „Freigeben“; what gets confirmed by it always stands open. */
+  const block = (title, inner) => (inner ? `<section class="pr-approve"><h4>${title}</h4>${inner}</section>` : '');
+
+  /** What „Freigeben“ says yes to, each with its name. */
+  function confirmed(p, credit) {
+    const rows = `${row('Guthaben', credit && esc(CREDIT[credit]))}${row('Vorauszahlungen', !p.released && p.scheduled ? 'Abgerechnet wird, was laut Vertrag zu zahlen war (Soll), nicht was wirklich einging.' : '')}
+      ${row('CO2-Kosten', !p.released && p.needs_co2_check ? 'Du hast geprüft, dass der Anteil des Vermieters stimmt.' : '')}`;
+    return rows.trim() ? block('Das bestätigst du mit „Freigeben“', `<dl class="pr-check-list">${rows}</dl>`) : '';
+  }
+
+  /** The other hints; they count as seen with „Freigeben“. */
   function notes(p) {
     if (p.released) return '';
     const seen = p.notices.filter((n) => n.severity !== 'blocking' && !(p.scheduled && /nach Soll/.test(n.text)));
@@ -15,7 +23,7 @@ window.PropApprove = (() => {
     const warned = said(seen.filter((n) => n.severity === 'warning')).join('');
     const other = said(seen.filter((n) => n.severity !== 'warning'));
     const folded = other.length > 2 ? `<details class="pr-hintfold"><summary>${other.length} Hinweise, gelten mit „Freigeben“ als gesehen</summary>${other.join('')}</details>` : other.join('');
-    return `${p.scheduled ? info('Die Vorauszahlungen werden nach Soll abgerechnet.') : ''}${p.needs_co2_check ? info('Mit „Freigeben“ gilt der CO2-Anteil des Vermieters als geprüft.') : ''}${warned}${folded}`;
+    return `${warned}${folded}`;
   }
 
   const problems = (v) => (v?.mode === 'draft' ? v.problems.map((t) => PropUI.hint(t, 'blocking')).join('') : '');
@@ -24,11 +32,12 @@ window.PropApprove = (() => {
   function view(p, s, v, credit) {
     const attached = s.attachments.length ? s.attachments.map((a) => `<div>${esc(`${a.label}${a.pages ? `, S. ${a.pages}` : ''}`)}</div>`).join('') : 'Keine Anlagen';
     const missing = !p.released && p.missing_costs?.length ? `${p.missing_costs.map((t) => PropUI.hint(t, 'blocking')).join('')}<label class="bh-field"><span class="bh-label bh-label-required">Grund, trotzdem freizugeben</span><textarea class="bh-input" name="missing_reason" rows="2" maxlength="2000"></textarea></label><p class="pr-hint is-blocking" data-reason-error hidden>Bitte den Grund angeben.</p>` : '';
-    const choice = s.total_cents < 0 ? `<div class="pr-nk-credit"><span class="bh-label">Guthaben</span><div data-credit></div></div>` : '';
+    const choice = s.total_cents < 0 ? `<div data-credit></div>` : '';
     const list = `<dl class="pr-check-list">${row('Empfänger und Anschrift', esc(v.recipient.join(', ')))}${row('Betrag', esc(PropUI.outcome(s.total_cents) || 'Keine Abrechnung'))}
       ${row('Zahlungsziel', s.total_cents > 0 ? esc(date(v.due_on)) : '')}${row('Anlagen', `${attached}<div class="pr-muted">${esc(`Zusammen ${PropLetterView.pageCount(v.pages)}`)}</div>${s.attachments.length ? `<div class="pr-muted">${esc(PropLetterView.FOREIGN)}</div>` : ''}`)}</dl>`;
     const what = `${p.released ? `Der Brief zu ${s.statement}` : `Abrechnung ${s.statement} und Brief`} ${p.released ? 'wird' : 'werden'} fest gespeichert. Es wird nichts versendet.`;
-    return `${problems(v)}${missing}${list}${choice}${s.total_cents < 0 ? info(CREDIT[credit]) : ''}${notes(p)}${v.hints.map((h) => PropUI.hint(h)).join('')}<p class="pr-muted">${esc(what)}</p>`;
+    return `${problems(v)}${missing}${block('Das steht im Brief', list)}${block('Was passiert mit dem Guthaben?', choice)}${confirmed(p, s.total_cents < 0 ? credit : '')}
+      ${block('Hinweise, bitte ansehen', `${notes(p)}${v.hints.map((h) => PropUI.hint(h)).join('')}`)}<p class="pr-muted">${esc(what)}</p>`;
   }
 
   /** A released letter: nothing left to do here. */

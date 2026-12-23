@@ -99,7 +99,7 @@ test('Anlagen zum Lesen, Ändern auf Klick; Freigeben ohne zweites Fenster; Schr
   await step(page, 'Weiter zur Freigabe').click();
   const approve = page.locator('[data-pane="approve"]');
   await approve.getByText('Empfänger und Anschrift').waitFor();
-  assert.match((await approve.textContent()).replace(/\s+/g, ' '), /Betrag *Guthaben des Mieters.*Anlagen.*Guthaben *Auszahlung.*gilt der CO2-Anteil des Vermieters als geprüft/);
+  assert.match((await approve.textContent()).replace(/\s+/g, ' '), /Das steht im Brief.*Betrag *Guthaben des Mieters.*Anlagen.*Was passiert mit dem Guthaben\? *Auszahlung.*Das bestätigst du mit „Freigeben“.*CO2-Kosten *Du hast geprüft, dass der Anteil des Vermieters stimmt/);
   assert.equal(await approve.locator('input').count(), 0, 'nothing to tick');
   const reason = approve.locator('textarea[name="missing_reason"]');
   if (await reason.count()) {

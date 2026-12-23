@@ -85,7 +85,8 @@ body:has(dialog.bh-rm[open]) .toast { bottom: 96px; }
 .pr-nk-ways { display: grid; gap: 2px; font-weight: 600; }
 .pr-nk-ways .is-ok { color: var(--bh-ok); }
 .pr-nk-ways .is-bad { color: var(--bh-danger); }
-.pr-nk-credit { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.pr-approve { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.pr-approve h4 { font-size: 15px; }
 .pr-nk-mail { padding: 12px 14px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .pr-nk-mail p, .pr-nk-mail ul { margin: 0 0 8px; }
 .pr-nk-work .pr-nk-mail ul { padding-left: 18px; list-style: disc; }
