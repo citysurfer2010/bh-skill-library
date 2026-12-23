@@ -18,7 +18,7 @@ const { load } = require('../lib/access');
 const { getDb, closeDb } = require('../lib/db');
 
 const me = { email: 'erika@beispiel.de', role: 'admin' };
-let inbox = []; let picks = {}; let note; let asked = []; let stubs; let t; let n = 0;
+let inbox = []; let broken = 0; let picks = {}; let note; let asked = []; let stubs; let t; let n = 0;
 gateway.setRpc(async (_email, _method, params) => {
   const lines = inbox.map((m) => `ID: ${m.id} | Von: ${m.from} | Betreff: ${m.subject} | Mon, 21 Dec 2026 10:00:00 +0100 | Thread: ${m.thread || `t-${m.id}`}\n   ${m.snippet ?? 'Guten Tag, ich habe eine Frage zu meinem Auszug.'}`);
   const text = params.name === 'google_gmail_get' ? `Betreff: x\n\n${inbox.find((m) => m.id === params.arguments.messageId).body || 'Hallo'}` : lines.length ? lines.join('\n') : 'Keine Nachrichten gefunden.';
@@ -26,6 +26,7 @@ gateway.setRpc(async (_email, _method, params) => {
 });
 llm.setChat(async (system, user) => {
   asked.push({ system, data: JSON.parse(user) });
+  if (/ordnest/.test(system) && broken > 0) { broken -= 1; return '{"mails":[{"id":"a" "case"'; }
   if (/ordnest/.test(system)) return JSON.stringify({ mails: Object.entries(picks).map(([id, number]) => ({ id, case: number })) });
   if (note instanceof Error) throw note;
   return `Gern:\n${JSON.stringify(note)}`;
@@ -107,6 +108,14 @@ test('no answer of the model: nothing is written, the mail comes again', async (
   const c = make(); arrive({ subject: `[${c.number}]` }); const good = note; note = new Error('aus');
   await intake.run(me.email); assert.equal(notes(c).length, 0);
   note = good; await intake.run(me.email); assert.equal(notes(c).length, 1);
+});
+
+test('broken JSON: asked once more; still broken, the certain mail goes on and the other comes again', async () => {
+  const c = make(); const other = make({ title: 'Heizung' }); const m = arrive({ from: 'x@beispiel.de' }); arrive({ subject: `[${c.number}]` }); picks = { [m.id]: other.number };
+  broken = 2; await intake.run(me.email);
+  assert.equal(notes(c).length, 1); assert.equal((await mail.list(other.number, me)).items.filter((x) => x.state).length, 0);
+  broken = 1; await intake.run(me.email);
+  assert.equal((await mail.list(other.number, me)).items.filter((x) => x.state === 'suggested').length, 1);
 });
 
 test('a closed case gets the note and stays closed; a private case of somebody else is not named', async () => {

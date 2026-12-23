@@ -79,11 +79,12 @@ async function run(email) {
   const rest = fresh.filter((m) => !sure.has(m.id) && m.snippet.length >= MIN_TEXT);
   const cases = rest.length ? openCases(email) : [];
   const senders = rest.length ? await bySender(cases, actor) : new Map();
-  const picked = await read.pick(rest, cases.map((c) => forModel(c, senders)));
+  // no usable answer: the certain mails go on, the others come again in the next run
+  const picked = await read.pick(rest, cases.map((c) => forModel(c, senders))).catch((e) => { console.error(`[cases] E-Mails nicht zugeordnet: ${e.message}`.slice(0, 200)); return null; });
   for (const m of fresh) {
-    const chosen = cases.find((c) => c.number === picked.get(m.id));
+    const chosen = cases.find((c) => c.number === picked?.get(m.id));
     const c = sure.get(m.id) || chosen;
-    if (!c) { save(email, m, null, 'none'); continue; }
+    if (!c) { if (picked) save(email, m, null, 'none'); continue; }
     const own = senders.get(address(m.from)) || [];
     const linked = sure.has(m.id) || (own.length === 1 && own[0].id === c.id);
     let d;

@@ -8,7 +8,7 @@ async function realChat(system, user) {
   const token = fs.readFileSync(process.env.BH_GATEWAY_TOKEN_FILE || '/etc/devbox/llm/token', 'utf8').trim();
   const res = await fetch(URL_LLM, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(90_000),
-    body: JSON.stringify({ model: 'tier:balanced', messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+    body: JSON.stringify({ model: 'tier:balanced', response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
   });
   if (!res.ok) throw new Error(`LLM-Gateway antwortet ${res.status}`);
   return (await res.json()).choices?.[0]?.message?.content || '';
@@ -17,12 +17,12 @@ async function realChat(system, user) {
 let chat = realChat;
 const setChat = (fn) => { chat = fn || realChat; };
 
-/** → the object in the answer; anything else is an error. */
+/** → the object in the answer. Broken JSON is asked for once more, then it is an error. */
 async function askJson(system, data) {
-  const text = await chat(system, JSON.stringify(data));
-  const hit = /\{[\s\S]*\}/.exec(text);
-  if (!hit) throw new Error('Antwort ohne JSON');
-  return JSON.parse(hit[0]);
+  for (let left = 1; ; left -= 1) {
+    const text = await chat(system, JSON.stringify(data));
+    try { return JSON.parse(/\{[\s\S]*\}/.exec(text)?.[0] ?? ''); } catch { if (!left) throw new Error('Sprachmodell antwortet ohne gültiges JSON'); }
+  }
 }
 
 module.exports = { askJson, setChat };
