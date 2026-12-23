@@ -67,6 +67,6 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
-26.12.5 (`statement_item*`, `statement_read_house_money`)
+26.12.6 (`statement_item*`, `statement_read_house_money`)
 26.12.2 (Listenansichten `list_view`, Datensätze `get_dossier`, neue Felder, Kaution als eigenes Objekt mit Abrechnung, Zähler)
 26.12.1 (erste Fassung)

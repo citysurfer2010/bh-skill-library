@@ -10,9 +10,9 @@ window.CasePaymentForm = (() => {
     let payee = null; let reason = p.reason || 'other'; let from = o?.paid_from || ''; let cost = p.cost_id ? String(p.cost_id) : '';
     BHModal.open({ title: 'Zahlung vorbereiten', submitLabel: 'Zur Freigabe',
       body: `<div class="cs-stack" data-p="hints" aria-live="polite"></div>${slot('payee', 'Empfänger (Kontakt)')}${input('payee_name', 'Oder Name des Empfängers', p.payee_ref ? '' : o?.payee || p.prefill?.payee, 'maxlength="140"')}
-        ${input('iban', 'IBAN (leer: aus dem Kontakt)', CaseUI.iban(o?.iban))}${input('bic', 'BIC (optional)', o?.bic)}
-        ${input('amount', 'Betrag in Euro', CaseUI.amount(o?.amount_cents ?? p.prefill?.amount_cents), 'required inputmode="decimal"')}${input('reference', 'Verwendungszweck', o?.reference || p.reference, 'maxlength="140"')}
-        ${input('due_on', 'Fällig am', CaseUI.date(o?.due_on), 'placeholder="TT.MM.JJJJ" inputmode="decimal"')}${slot('from', 'Zahlen von')}${slot('reason', 'Grund')}${p.costs.length ? slot('cost', 'Für Kostenzeile') : ''}`,
+        ${input('iban', 'IBAN (leer: aus dem Kontakt)', CaseUI.iban(o?.iban), 'data-kind="iban"')}${input('bic', 'BIC (optional)', o?.bic)}
+        ${input('amount', 'Betrag in Euro', CaseUI.amount(o?.amount_cents ?? p.prefill?.amount_cents), 'required data-kind="euro"')}${input('reference', 'Verwendungszweck', o?.reference || p.reference, 'maxlength="140"')}
+        ${input('due_on', 'Fällig am', CaseUI.date(o?.due_on), 'data-kind="date"')}${slot('from', 'Zahlen von')}${slot('reason', 'Grund')}${p.costs.length ? slot('cost', 'Für Kostenzeile') : ''}`,
       onOpen: (d) => {
         let hints = null;
         const select = (name, value, label, options, set) => { const s = BHSelectCore.create(d.querySelector(`[data-p="${name}"]`), { value, label, options, onChange: (v) => { s.update({ value: v }); set(v); } }); return s; };

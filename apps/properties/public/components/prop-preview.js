@@ -29,13 +29,13 @@ window.PropPreview = (() => {
 
   const INPUTS = `<details class="pr-more" data-inputs><summary>Angaben ändern und neu rechnen</summary><p class="pr-muted">Gezahlte Vorauszahlungen oder Ablesewerte eintragen; „Neu rechnen“ zeigt das neue Ergebnis, gespeichert wird erst mit dem Entwurf.</p><label class="pr-check"><input type="checkbox" data-only> Nur Reparaturen</label>
     <form class="pr-form" data-override>
-    <label class="bh-field"><span class="bh-label">Tatsächlich gezahlte Vorauszahlungen</span><input class="bh-input" name="paid" inputmode="decimal" autocomplete="off"></label>
+    <label class="bh-field"><span class="bh-label">Tatsächlich gezahlte Vorauszahlungen</span><input class="bh-input" name="paid" data-kind="euro" autocomplete="off"></label>
     <div class="bh-field" data-method><span class="bh-label">Heizkosten im Teiljahr</span><div data-method-pick></div></div>
     <div class="bh-field" data-source hidden><span class="bh-label">Heizkosten aus</span><div data-source-pick></div><div class="pr-muted" data-source-amounts></div></div>
-    <label class="bh-field"><span class="bh-label">Heizkostenanteil laut Zwischenablesung</span><input class="bh-input" name="heating" inputmode="decimal" autocomplete="off" placeholder="kein Ablesewert"></label>
+    <label class="bh-field"><span class="bh-label">Heizkostenanteil laut Zwischenablesung</span><input class="bh-input" name="heating" data-kind="euro" autocomplete="off" placeholder="kein Ablesewert"></label>
     <label class="pr-check"><input type="checkbox" name="without_co2"> Ablesewert ist bereits ohne CO2-Anteil</label>
-    <label class="bh-field"><span class="bh-label">Warmwasser laut Zwischenablesung</span><input class="bh-input" name="hot" inputmode="decimal" autocomplete="off" placeholder="kein Ablesewert"></label>
-    <label class="bh-field"><span class="bh-label">Kaltwasser laut Zwischenablesung</span><input class="bh-input" name="cold_water" inputmode="decimal" autocomplete="off" placeholder="kein Ablesewert"></label>
+    <label class="bh-field"><span class="bh-label">Warmwasser laut Zwischenablesung</span><input class="bh-input" name="hot" data-kind="euro" autocomplete="off" placeholder="kein Ablesewert"></label>
+    <label class="bh-field"><span class="bh-label">Kaltwasser laut Zwischenablesung</span><input class="bh-input" name="cold_water" data-kind="euro" autocomplete="off" placeholder="kein Ablesewert"></label>
     <div class="pr-actions"><button type="submit" class="bh-btn">Neu rechnen</button></div></form></details>`;
 
   const AMOUNTS = [['paid', 'paid_override_cents'], ['heating', 'heating_override_cents'], ['hot', 'hot_water_override_cents'], ['cold_water', 'cold_water_override_cents']];

@@ -74,7 +74,7 @@ module.exports = {
     missing_costs_reason: f.text('Ohne fehlende Posten freigegeben, weil'),
     co2_checked: f.bool('CO2-Anteil geprüft'), repairs_only: f.bool('Nur Reparaturkosten', { required: true, sqlDefault: 0 }),
     sent_on: f.date('Versendet am'), sent_via: f.enum('Versandweg', { values: { email: 'E-Mail', post: 'Post', handover: 'Übergabe' } }), received_on: f.date('Zugegangen am'),
-    delivery_document_ref: f.doc('Beleg zu Versand und Zugang (DMS)'), dispatch_ref: f.text('Sendung in BH Versand'),
+    delivery_document_ref: f.doc('Beleg zu Versand und Zugang (DMS)'), delivery_note: f.text('Hinweise zu Versand und Zugang'), dispatch_ref: f.text('Sendung in BH Versand'),
   } },
   utility_line: { prefix: 'NL', label: 'Position', title: (r) => r.label, partOf: 'utility_statement', readonly: true, fields: {
     utility_statement: f.ref('Nebenkostenabrechnung', { ref: 'utility_statement', required: true }), position: f.int('Reihenfolge', { required: true }), kind: f.text('Art', { required: true }),

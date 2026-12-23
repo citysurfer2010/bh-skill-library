@@ -73,12 +73,18 @@ const other = http.createServer((req, res) => {
     if (url === '/contacts/C000002') return send(200, OTHER);
     if (url === '/contacts') return send(200, { items: [CARD, OTHER] });
     if (url.startsWith('/contacts/match')) return send(200, { contact: /Erika/.test(decodeURIComponent(url)) ? { number: 'C000001', name: 'Erika Mustermann', phone: '+49 30 123', email: 'erika@beispiel.de', street: fx.contactStreet || 'Musterstr. 3A', zip: '12345', city: 'Musterstadt' } : null });
-    if (url === '/case-types') return send(200, { types: [{ key: 'utility_statement', statuses: [{ key: 'approved' }, { key: 'sent' }], fields: [{ key: 'send_method' }, { key: 'sent_on' }] }] });
+    if (url === '/case-types') return send(200, { types: [{ key: 'utility_statement', statuses: [{ key: 'approval' }, { key: 'approved', after: ['approval'] }, { key: 'sent', after: ['approved', 'payment_open'] }, { key: 'payment_open', after: ['sent'] }], fields: [{ key: 'send_method' }, { key: 'sent_on' }] }] });
     if (url.startsWith('/cases?')) return send(200, { items: [{ number: 'V000001', title: 'NKA Musterstraße', status_label: 'Freigegeben' }] });
     if (url === '/units') return send(200, { items: [{ unit_key: 'W1', label: 'Musterstraße 3a, WE 1, WE 1' }] });
     if (url.startsWith('/cases/V000001')) {
       fx.caseCalls.push([req.method, url, body]);
-      return send(200, { number: 'V000001', title: 'NKA Musterstraße', type: 'utility_statement', status: 'approved', status_label: 'Freigegeben', version: 3 });
+      if (req.method === 'PATCH' && fx.caseAt) {
+        // as BH Vorgänge does: no step left out, no change on an old version
+        const wanted = { approved: ['approval'], sent: ['approved'] }[body.status];
+        if (body.version !== fx.caseAt.version || !wanted.includes(fx.caseAt.status)) return send(409, { error: '„Versendet“ geht nur nach „Freigegeben“' });
+        fx.caseAt = { status: body.status, version: body.version + 1 };
+      }
+      return send(200, { number: 'V000001', title: 'NKA Musterstraße', type: 'utility_statement', status: fx.caseAt?.status || 'approved', status_label: 'Freigegeben', version: fx.caseAt?.version || 3 });
     }
     return send(404, { error: 'gibt es nicht' });
   });

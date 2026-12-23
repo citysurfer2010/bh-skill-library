@@ -76,3 +76,16 @@ BHSideColumn.attach({ column: grid.querySelector('.side'), storageKey: 'meineapp
 ```
 
 Der Elternknoten der Spalte braucht `position: relative`. Grenzen, Tasten, Merken und Zurücksetzen wie bei der rechten Leiste; bis 720 px kein Griff. Nach jedem Neuzeichnen der Seite neu aufrufen; der alte Griff verschwindet mit der alten Spalte.
+
+## Feldarten
+
+```html
+<input class="bh-input" name="on" data-kind="date">   <!-- Kalender, 05.01.2027 -->
+<input class="bh-input" name="at" data-kind="time">   <!-- Uhr, 09:30 -->
+<input class="bh-input" name="sum" data-kind="euro">  <!-- Euro-Zeichen, 1.234,50 -->
+<input class="bh-input" name="iban" data-kind="iban"> <!-- Viererblöcke -->
+```
+
+- Wirkt von selbst, auch auf Felder, die erst später gezeichnet werden; `placeholder="TT.MM.JJJJ"` allein zählt als Datum.
+- Beim Verlassen steht der Wert in der üblichen Schreibweise im Feld, bevor die App `change` hört. Was nicht passt, bleibt stehen; prüfen und melden muss weiter die App.
+- `lib/assets.js`: `bh-field-kinds` bei den CSS-Modulen ergänzen.

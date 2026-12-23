@@ -11,6 +11,7 @@ Jeder Baustein hat genau **eine Quelle** in `modules/`. Die Apps halten Kopien (
 |---|---|---|
 | `bh-side-drawer` | Rechte Detailleiste, in der Breite ziehbar | `bh-side-drawer.js` |
 | `bh-side-column` | Rechte Spalte, die Teil der Seite ist, ziehbar machen (noch in keiner App) | `bh-side-column.js` |
+| `bh-field-kinds` | Feldarten: `data-kind="date"`, `time`, `euro`, `iban` mit Auswahl und einheitlicher Schreibweise | `bh-field-kinds.js`, `bh-field-kinds.css` |
 | `bh-document-viewer` | Eigene Dokumentenanzeige statt PDF-Anzeige des Browsers oder Drive-Rahmen | `bh-document-viewer*.js`, `bh-document-viewer.css`, `bh-pdfjs-assets.js` |
 
 ## Regeln

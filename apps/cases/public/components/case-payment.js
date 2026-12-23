@@ -44,7 +44,7 @@ window.CasePayment = (() => {
 
   function paid(p, number, done) {
     BHModal.open({ title: 'Als bezahlt markieren', submitLabel: 'Bezahlt',
-      body: `<p>${esc(`${CaseUI.euro(p.order.amount_cents)} an ${p.order.payee}${p.order.paid_from ? `, von Konto ${p.order.paid_from}` : ''}`)}</p>` + input('on', 'Bezahlt am', CaseUI.date(CaseUI.today()), 'required placeholder="TT.MM.JJJJ" inputmode="decimal"'),
+      body: `<p>${esc(`${CaseUI.euro(p.order.amount_cents)} an ${p.order.payee}${p.order.paid_from ? `, von Konto ${p.order.paid_from}` : ''}`)}</p>` + input('on', 'Bezahlt am', CaseUI.date(CaseUI.today()), 'required data-kind="date"'),
       onSubmit: async (f) => {
         const on = CaseUI.parseDate(f.elements.on.value);
         if (!on) throw new Error('Datum bitte als TT.MM.JJJJ');

@@ -1,12 +1,12 @@
 {
   "apps/beamer": ["bh-side-drawer"],
-  "apps/cases": ["bh-side-drawer"],
-  "apps/contacts": ["bh-side-drawer"],
-  "apps/dispatch": ["bh-document-viewer"],
+  "apps/cases": ["bh-side-drawer", "bh-field-kinds"],
+  "apps/contacts": ["bh-side-drawer", "bh-field-kinds"],
+  "apps/dispatch": ["bh-field-kinds", "bh-document-viewer"],
   "apps/dms": ["bh-side-drawer", "bh-document-viewer"],
   "apps/finance": ["bh-side-drawer"],
   "apps/keys": ["bh-side-drawer"],
-  "apps/properties": ["bh-side-drawer", "bh-document-viewer"],
+  "apps/properties": ["bh-side-drawer", "bh-document-viewer", "bh-field-kinds"],
   "apps/terminal": ["bh-side-drawer"],
   "apps/zottel": ["bh-side-drawer", "bh-document-viewer", "bh-side-column"],
   "skills/bh-webapp-skeleton/templates/new-web-app/app": ["bh-side-drawer"]

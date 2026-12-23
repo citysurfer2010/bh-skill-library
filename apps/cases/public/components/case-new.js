@@ -14,7 +14,7 @@ window.CaseNew = (() => {
       <div class="bh-field" data-new-name hidden><label class="bh-label bh-label-required" for="cs-name">Name</label><input id="cs-name" name="name" class="bh-input" maxlength="100" autocomplete="off"></div>
       <label class="cs-check" data-new-template><input type="checkbox" name="checklist" checked> Schritte aus der Vorlage als Untervorgänge anlegen</label>
       <details class="cs-more"><summary>Mehr Angaben</summary>
-        <div class="bh-field"><label class="bh-label" for="cs-due">Frist</label><input id="cs-due" name="due" class="bh-input" placeholder="TT.MM.JJJJ" inputmode="decimal" autocomplete="off"></div>
+        <div class="bh-field"><label class="bh-label" for="cs-due">Frist</label><input id="cs-due" name="due" class="bh-input" data-kind="date" autocomplete="off"></div>
         <div class="bh-field"><span class="bh-label">Wohnung</span><div data-new-unit></div></div>
         <div class="bh-field"><label class="bh-label" for="cs-step">Nächster Schritt</label><input id="cs-step" name="step" class="bh-input" maxlength="500" autocomplete="off"></div>
       </details>`,

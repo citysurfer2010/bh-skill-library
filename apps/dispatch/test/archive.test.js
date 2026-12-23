@@ -37,6 +37,18 @@ test('Vorgang: „auf Versendet setzen“ ist ein eigener Knopf mit Weg und Datu
   assert.match(patch.fields.sent_on, /^\d{4}-\d{2}-\d{2}$/);
 });
 
+test('Vorgang steht noch auf „Zur Freigabe“: erst Freigegeben, dann Versendet', async () => {
+  const s = await ready({ case_ref: 'V000001' });
+  await run([s]);
+  fx.caseCalls.length = 0; fx.caseAt = { status: 'approval', version: 2 };
+  try {
+    assert.equal((await web(`/api/shipments/${s.number}/case/sent`, 'POST', {})).status, 200);
+    assert.deepEqual(fx.caseAt, { status: 'sent', version: 4 });
+    assert.deepEqual(fx.caseCalls.filter(([m]) => m === 'PATCH').map(([, , b]) => b.status), ['approved', 'sent']);
+    assert.equal((await web(`/api/shipments/${s.number}/case`)).data.can_mark, false);
+  } finally { fx.caseAt = null; }
+});
+
 test('DMS nicht erreichbar: Versand gilt, „Archivierung offen“, wird nachgeholt', async () => {
   fx.dmsDown = true;
   const s = await ready();

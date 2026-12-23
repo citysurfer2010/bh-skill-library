@@ -7,7 +7,7 @@ window.PropWeg = (() => {
   const TAKE = 'Angerufen, neue IBAN übernehmen';
 
   /** When and with whom the number was confirmed on the phone: the fields, and what was typed. */
-  const callFields = () => `<label class="bh-field" data-field="on"><span class="bh-label bh-label-required">Bestätigt am</span><input class="bh-input" name="on" value="${date(today())}" autocomplete="off"></label>
+  const callFields = () => `<label class="bh-field" data-field="on"><span class="bh-label bh-label-required">Bestätigt am</span><input class="bh-input" name="on" data-kind="date" value="${date(today())}" autocomplete="off"></label>
     <label class="bh-field"><span class="bh-label">Bestätigt von (Gesprächspartner)</span><input class="bh-input" name="by" autocomplete="off"></label>`;
   function call(form) {
     const on = parseDate(form.elements.on.value);
@@ -57,7 +57,7 @@ window.PropWeg = (() => {
   function successor(account, reload) {
     const text = (name, label, more = '') => `<label class="bh-field" data-field="${name}"><span class="bh-label">${label}</span><input class="bh-input" name="${name}" autocomplete="off" ${more}></label>`;
     BHModal.open({ title: 'Neues Konto ab …', submitLabel: 'Anlegen',
-      body: `<p>${esc(`Das Konto ${account.iban} endet am Tag davor.`)}</p>${text('from', 'Gültig ab', 'placeholder="TT.MM.JJJJ"')}${text('iban', 'Neue IBAN')}${text('holder', 'Kontoinhaber', `value="${esc(account.holder)}"`)}${text('bank_name', 'Institut')}`,
+      body: `<p>${esc(`Das Konto ${account.iban} endet am Tag davor.`)}</p>${text('from', 'Gültig ab', 'data-kind="date"')}${text('iban', 'Neue IBAN', 'data-kind="iban"')}${text('holder', 'Kontoinhaber', `value="${esc(account.holder)}"`)}${text('bank_name', 'Institut')}`,
       onSubmit: async (form) => {
         const from = parseDate(form.elements.from.value);
         const number = form.elements.iban.value.replace(/\s+/g, '');
@@ -91,7 +91,7 @@ window.PropWeg = (() => {
     const text = (name, label, more = '') => `<label class="bh-field" data-field="${name}"><span class="bh-label">${label}</span><input class="bh-input" name="${name}" autocomplete="off" ${more}></label>`;
     let purpose = 'house_money';
     BHModal.open({ title: 'Verwaltungswechsel', submitLabel: 'Vorschau',
-      body: `${text('from', 'Ab wann', 'placeholder="TT.MM.JJJJ"')}${PropFields.html('manager_ref', manager)}${text('iban', 'Neue IBAN des WEG-Kontos (falls sie wechselt)')}
+      body: `${text('from', 'Ab wann', 'data-kind="date"')}${PropFields.html('manager_ref', manager)}${text('iban', 'Neue IBAN des WEG-Kontos (falls sie wechselt)', 'data-kind="iban"')}
         ${text('holder', 'Kontoinhaber')}${text('bank_name', 'Institut')}<div class="bh-field" data-field="purpose"><span class="bh-label">Zweck des Kontos</span><div data-purpose></div></div>`,
       onOpen: (dialog) => {
         PropFields.mount(dialog, 'manager_ref', manager, null, picked);

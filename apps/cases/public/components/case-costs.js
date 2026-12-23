@@ -30,10 +30,10 @@ window.CaseCosts = (() => {
     const v = { bearer: r?.bearer || '', paid_by: r?.paid_by || '', allocate: r?.allocate || 'open', account: r?.account || '' };
     let issuer = r?.issuer_ref ? { ref: r.issuer_ref, label: r.issuer_label } : null; let doc = r?.document_ref || '';
     BHModal.open({ title: r ? 'Kosten bearbeiten' : 'Kosten erfassen',
-      body: `${input('description', 'Beschreibung', r?.description, 'required maxlength="200"')}${input('amount', 'Betrag brutto in Euro (Erstattung mit Minus)', CaseUI.amount(r?.amount_cents), 'required inputmode="text"')}
-        ${input('invoice_no', 'Rechnungsnummer', r?.invoice_no)}${input('invoice_on', 'Rechnungsdatum', CaseUI.date(r?.invoice_on), 'placeholder="TT.MM.JJJJ" inputmode="decimal"')}
+      body: `${input('description', 'Beschreibung', r?.description, 'required maxlength="200"')}${input('amount', 'Betrag brutto in Euro (Erstattung mit Minus)', CaseUI.amount(r?.amount_cents), 'required data-kind="euro"')}
+        ${input('invoice_no', 'Rechnungsnummer', r?.invoice_no)}${input('invoice_on', 'Rechnungsdatum', CaseUI.date(r?.invoice_on), 'data-kind="date"')}
         ${slot('issuer', 'Rechnungssteller')}${slot('document', 'Beleg im DMS')}${slot('bearer', 'Kostenträger')}${slot('paid_by', 'Bezahlt von')}${input('paid_by_name', 'Name (andere Person)', r?.paid_by_name)}
-        ${input('paid_on', 'Bezahlt am', CaseUI.date(r?.paid_on), 'placeholder="TT.MM.JJJJ" inputmode="decimal"')}${slot('account', 'Konto')}${slot('allocate', 'Auf Mieter umlegen')}
+        ${input('paid_on', 'Bezahlt am', CaseUI.date(r?.paid_on), 'data-kind="date"')}${slot('account', 'Konto')}${slot('allocate', 'Auf Mieter umlegen')}
         ${r ? '<button type="button" class="bh-btn bh-btn-danger" data-remove>Kostenzeile entfernen</button>' : ''}`,
       onOpen: (d) => {
         const select = (name, list, label) => { const s = BHSelectCore.create(d.querySelector(`[data-k="${name}"]`), { value: v[name], label, options: list, onChange: (x) => { v[name] = x; s.update({ value: x }); } }); return s; };

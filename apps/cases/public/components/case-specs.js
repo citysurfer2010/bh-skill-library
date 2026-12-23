@@ -2,7 +2,7 @@
 /** Which fields a case shows: the upper box (status, who, dates) and "Angaben" with the fields of its type. */
 window.CaseSpecs = (() => {
   const text = (key, label, value, save, extra = {}) => ({ key, type: 'text', label, value: value || '', save, ...extra });
-  const date = (key, label, value, save, extra = {}) => text(key, label, CaseUI.date(value), save, { parse: 'date', attrs: 'placeholder="TT.MM.JJJJ" inputmode="decimal"', ...extra });
+  const date = (key, label, value, save, extra = {}) => text(key, label, CaseUI.date(value), save, { parse: 'date', attrs: 'data-kind="date"', ...extra });
   const pick = (key, label, value, options, save, extra = {}) => ({ key, type: 'pick', label, value, options, save, ...extra });
   const entries = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));
 
@@ -33,7 +33,7 @@ window.CaseSpecs = (() => {
     return type.fields.map((f) => {
       const key = `fields.${f.key}`; const value = c.fields[f.key]; const save = (v) => h.save({ fields: { [f.key]: v } });
       if (f.kind === 'date') return date(key, f.label, value, save);
-      if (f.kind === 'money') return text(key, `${f.label} (Euro)`, CaseUI.amount(value), save, { parse: 'amount', attrs: 'inputmode="decimal"' });
+      if (f.kind === 'money') return text(key, `${f.label} (Euro)`, CaseUI.amount(value), save, { parse: 'amount', attrs: 'data-kind="euro"' });
       if (f.kind === 'choice') return pick(key, f.label, value || '', [{ value: '', label: ['location', 'work_kind', 'frequent_use'].includes(f.key) ? 'Unbekannt' : 'Keine Angabe' }, ...f.options.map((o) => ({ value: o, label: o }))], save);
       if (f.kind === 'contact') return { key, type: 'contact', label: f.label, value, save, company: f.create === 'company' };
       if (f.kind === 'sum') {

@@ -27,7 +27,7 @@ window.PropNew = (() => {
     };
     const extra = {
       lead: `${pick('contact_ref', 'Mieter')}${pick('unit', 'Einheit')}`,
-      html: money.map(([n, , label]) => `<label class="bh-field" data-field="${n}"><span class="bh-label">${label} monatlich</span><input class="bh-input" name="${n}" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>`).join(''),
+      html: money.map(([n, , label]) => `<label class="bh-field" data-field="${n}"><span class="bh-label">${label} monatlich</span><input class="bh-input" name="${n}" data-kind="euro" autocomplete="off"></label>`).join(''),
       mount: (dialog) => {
         PropFields.mount(dialog, 'contact_ref', { type: 'contact', label: 'Mieter' }, null, picked);
         PropFields.mount(dialog, 'unit', { type: 'ref', ref: 'unit', label: 'Einheit' }, null, picked, unit && { labels: { unit: unit.unit_no } });

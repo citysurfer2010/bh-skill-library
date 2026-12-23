@@ -10,7 +10,7 @@ const { PAST_DEADLINE } = require('./utility-compute');
 const { currentRelease } = require('./utility-data');
 const { fail } = require('./errors');
 
-const DELIVERY = { sent_on: 'sent_on', sent_via: 'sent_via', received_on: 'received_on', document_ref: 'delivery_document_ref' };
+const DELIVERY = { sent_on: 'sent_on', sent_via: 'sent_via', received_on: 'received_on', document_ref: 'delivery_document_ref', note: 'delivery_note' };
 
 /** How and when a released statement reached the tenant; the only thing that may be added to it. It counts as done with its receipt. */
 function delivery(ref, input, actor) {

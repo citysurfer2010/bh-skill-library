@@ -126,10 +126,11 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   await box.getByRole('button', { name: 'Zugang eintragen' }).click();
   await shot(page, '1440-4-zugang');
   await dialog.locator('input[name="received_on"]').fill(today());
+  await dialog.getByLabel('Hinweise (freiwillig)').fill('Persönlich bestätigt');
   await dialog.locator('[type="submit"]').click();
   await dialog.waitFor({ state: 'detached' });
   await box.locator('.pr-badge', { hasText: 'Erledigt' }).waitFor();
-  assert.match(await box.textContent(), /Einwendungen bis/);
+  assert.match(await box.textContent(), /Einwendungen bis[\s\S]*Persönlich bestätigt/);
   assert.deepEqual(await overflow(page), []);
   await page.goto(page.url().replace(/\/statements\/.*/, `/statements?view=done&year=${last}`));
   await page.locator('.bhdt tbody tr a').first().waitFor();

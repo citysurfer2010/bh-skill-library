@@ -62,14 +62,14 @@ window.PropLists = window.PropLists || {};
     const order = await PropApi.get('standing_order', ref);
     const text = todo.map((n) => n.text).join(' ');
     const sum = change_?.target_cents; const from = date((change_ || receiver)?.from || today());
-    const field = (name, label, value, required = true) => `<label class="bh-field" data-field="${name}"><span class="bh-label${required ? ' bh-label-required' : ''}">${label}</span><input class="bh-input" name="${name}" value="${esc(value)}" ${required ? 'required' : ''} autocomplete="off"></label>`;
+    const field = (name, label, value, kind, required = true) => `<label class="bh-field" data-field="${name}"><span class="bh-label${required ? ' bh-label-required' : ''}">${label}</span><input class="bh-input" name="${name}" data-kind="${kind}" value="${esc(value)}" ${required ? 'required' : ''} autocomplete="off"></label>`;
     const ending = !waiting && !!note('pay_account_ends');
     const own = Object.entries(data.accounts).filter(([n, a]) => n !== r.pay_account && a.kind !== 'weg' && a.state !== 'ended').map(([value, a]) => ({ value, label: `${a.label}, ${a.iban}` }));
     let account = '';
-    const change = waiting ? '' : `${ending ? '<div class="bh-field" data-field="pay_account"><span class="bh-label bh-label-required">Neues Auftragskonto</span><div data-account></div></div>' : ''}${field('amount_cents', `Neuer Betrag (${INTERVAL[order.interval]})`, amount(sum ?? order.amount_cents))}${field('valid_from', 'Gültig ab', from)}
+    const change = waiting ? '' : `${ending ? '<div class="bh-field" data-field="pay_account"><span class="bh-label bh-label-required">Neues Auftragskonto</span><div data-account></div></div>' : ''}${field('amount_cents', `Neuer Betrag (${INTERVAL[order.interval]})`, amount(sum ?? order.amount_cents), 'euro')}${field('valid_from', 'Gültig ab', from, 'date')}
       ${payee ? `<label class="pr-check"><input type="checkbox" name="payee" checked> Neues Empfängerkonto ${esc(payee)} eingetragen</label>` : ''}`;
     BHModal.open({ title: 'In der Bank geändert', submitLabel: 'Bestätigen',
-      body: `<p>${esc(nbsp(text))}</p>${change}${field('changed_on', 'In der Bank geändert am', date(today()))}<p class="pr-muted">Die App ändert nichts bei der Bank.</p>`,
+      body: `<p>${esc(nbsp(text))}</p>${change}${field('changed_on', 'In der Bank geändert am', date(today()), 'date')}<p class="pr-muted">Die App ändert nichts bei der Bank.</p>`,
       onOpen: (dialog) => {
         if (!ending) return;
         const select = BHSelectCore.create(dialog.querySelector('[data-account]'), { value: '', label: 'Neues Auftragskonto', options: own, onChange: (v) => { account = v; select.update({ value: v }); } });

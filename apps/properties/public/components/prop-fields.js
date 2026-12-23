@@ -9,7 +9,7 @@ window.PropFields = (() => {
     if (d.type === 'bool' && !d.auto) return `<label class="pr-check"><input type="checkbox" name="${name}" ${value ? 'checked' : ''}> ${esc(d.label)}</label>`;
     if (PICK.includes(d.type) || d.auto) return `<div class="bh-field" data-field="${name}">${label}<div data-pick="${name}"></div></div>`;
     const shown = d.type === 'cents' ? PropUI.amount(value) : d.type === 'date' ? PropUI.date(value) : d.type === 'real' ? PropUI.number(value) : value ?? '';
-    const hint = d.type === 'date' ? 'placeholder="TT.MM.JJJJ" inputmode="decimal"' : d.type === 'cents' ? 'placeholder="0,00" inputmode="decimal"' : ['int', 'real'].includes(d.type) ? 'inputmode="decimal"' : '';
+    const hint = d.type === 'date' ? 'data-kind="date"' : d.type === 'cents' ? 'data-kind="euro"' : d.type === 'iban' ? 'data-kind="iban"' : ['int', 'real'].includes(d.type) ? 'inputmode="decimal"' : '';
     return `<label class="bh-field" data-field="${name}">${label}<input class="bh-input" name="${name}" value="${esc(shown)}" ${hint} ${d.required ? 'required' : ''} autocomplete="off"></label>`;
   }
 

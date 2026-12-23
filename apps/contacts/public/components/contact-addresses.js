@@ -20,7 +20,7 @@ window.ContactAddresses = (() => {
   /** name is the API key, so an error can point at its field; attrs: further attributes of the input */
   const input = (id, label, value, wide, attrs = '') => `<div class="ct-field${wide ? ' ct-wide' : ''}"><label class="bh-label" for="ca-${id}">${label}</label>
     <input id="ca-${id}" name="${{ from: 'valid_from', to: 'valid_to' }[id] || id}" class="bh-input" value="${esc(value)}" autocomplete="off"${attrs}></div>`;
-  const DATE = ' placeholder="TT.MM.JJJJ" inputmode="decimal"';
+  const DATE = ' data-kind="date"';
 
   function card(a, label) {
     const button = (act, text) => `<button type="button" class="bh-btn bh-btn-sm" data-act="${act}" data-id="${a.id}" aria-label="${esc(`${label} ${text.toLowerCase()}: ${a.street || a.city}`)}">${text}</button>`;

@@ -45,3 +45,4 @@ Kein Löschen; kein automatisches Anlegen aus Vorschlägen; keine Synchronisatio
 | 21.12.2026 | Kontakte als eigene App, Nummern C + 6 Ziffern, Person/Firma verknüpfbar | Gemeinsame Grundlage für DMS (Kreditor) und Verträge (Vertragspartner) |
 | 21.12.2026 | Vorschläge aus den Finanzen nur zum Bestätigen | Keine Dubletten, Matti entscheidet |
 | 22.12.2026 | Mehrere Anschriften je Kontakt mit Verlauf, „Neue Anschrift“ jederzeit möglich | Mieter ziehen aus: die alte Anschrift bleibt erhalten, die neue muss eintragbar sein |
+| 23.12.2026 | 26.12.7: Datumsfelder mit Kalender, IBAN in Viererblöcken | Datum wählen statt tippen |

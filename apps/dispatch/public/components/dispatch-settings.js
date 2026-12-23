@@ -5,7 +5,7 @@ window.DispatchSettings = {
     const { esc } = DispatchUI;
     const s = await DispatchApi.settings();
     host.innerHTML = `<header class="app-topbar"><div><h1>Einstellungen</h1></div></header><form class="app-content vs-form" novalidate>
-      <label class="bh-field"><span class="bh-label">Nachzahlung über diesem Betrag: Post mit Einschreiben vorauswählen (in €)</span><input class="bh-input" name="threshold" inputmode="decimal" value="${esc((s.threshold_cents / 100).toFixed(2).replace('.', ','))}"></label>
+      <label class="bh-field"><span class="bh-label">Nachzahlung über diesem Betrag: Post mit Einschreiben vorauswählen (in €)</span><input class="bh-input" name="threshold" data-kind="euro" value="${esc((s.threshold_cents / 100).toFixed(2).replace('.', ','))}"></label>
       <div class="bh-field"><span class="bh-label">Standard-Einschreiben</span><div data-registered></div></div>
       <label class="bh-field"><span class="bh-label">Absender (steht auf dem Versandnachweis)</span><input class="bh-input" name="sender" value="${esc(s.sender)}"></label>
       <div><button type="submit" class="bh-btn bh-btn-primary">Speichern</button></div></form>`;

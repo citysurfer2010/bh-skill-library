@@ -34,6 +34,13 @@ async function state(number, user) {
   return { ref: s.case_ref, title: c.title, status_label: c.status_label, can_mark: sent && c.status !== 'sent' && !!type?.statuses.some((x) => x.key === 'sent'), case: c, type };
 }
 
+/** The one status the type wants between two others, '' when the way is direct or longer than that. */
+function between(statuses, from, to) {
+  const after = (key) => statuses.find((x) => x.key === key)?.after;
+  const open = (a, b) => !after(b) || after(b).includes(a);
+  return open(from, to) ? '' : after(to).find((key) => open(from, key)) || '';
+}
+
 async function markSent(number, user) {
   const found = await state(number, user);
   if (!found?.can_mark) throw fail('Der Vorgang lässt sich nicht auf „Versendet“ setzen', 409);
@@ -44,7 +51,12 @@ async function markSent(number, user) {
     ...(has('send_method') ? { send_method: sent.some((d) => d.channel === 'post') ? 'Post' : 'E-Mail' } : {}),
     ...(has('sent_on') ? { sent_on: berlinDay(sent.map((d) => d.sent_at).sort()[0]) } : {}),
   };
-  await apps.call('cases', 'PATCH', `/cases/${enc(found.ref)}`, user, { version: found.case.version, status: 'sent', ...(Object.keys(fields).length ? { fields } : {}) });
+  const change = async (version, body) => { await apps.call('cases', 'PATCH', `/cases/${enc(found.ref)}`, user, { version, ...body }); };
+  let { version } = found.case;
+  // "sent" may only follow "approved": a person released the letter before it went out, so the case catches up on that step first
+  const step = between(found.type.statuses, found.case.status, 'sent');
+  if (step) { await change(version, { status: step }); ({ version } = await apps.get('cases', `/cases/${enc(found.ref)}`, user)); }
+  await change(version, { status: 'sent', ...(Object.keys(fields).length ? { fields } : {}) });
 }
 
 module.exports = { note, state, markSent };

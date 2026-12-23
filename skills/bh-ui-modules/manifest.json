@@ -1,9 +1,10 @@
 {
   "name": "bh-ui-modules",
-  "version": "26.12.3",
+  "version": "26.12.4",
   "description": "Gemeinsame Oberflächen-Bausteine der BH Apps",
   "modules": {
     "bh-side-drawer": { "js": ["bh-side-drawer.js"] },
+    "bh-field-kinds": { "js": ["bh-field-kinds.js"], "css": ["bh-field-kinds.css"] },
     "bh-side-column": { "js": ["bh-side-column.js"] },
     "bh-document-viewer": {
       "js": ["bh-document-viewer.js", "bh-document-viewer-input.js", "bh-document-viewer-load.js", "bh-document-viewer-pages.js", "bh-document-viewer-text.js", "bh-document-viewer-ui.js"],

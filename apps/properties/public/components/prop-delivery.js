@@ -8,10 +8,10 @@ window.PropDelivery = (() => {
   function section(p, out) {
     const s = p.statement; const button = (text) => `<div class="pr-actions"><button type="button" class="bh-btn" data-act="delivery">${text}</button></div>`;
     if (!out) {
-      return `<details class="pr-more" data-delivery><summary>Brief selbst verschickt oder übergeben?</summary><p class="pr-muted">Dann hier Datum und Weg eintragen. Bei „Jetzt verschicken“ passiert das von selbst.</p>${button('Versand selbst eintragen')}</details>`;
+      return `<details class="pr-more" data-delivery${s.delivery_note ? ' open' : ''}><summary>Brief selbst verschickt oder übergeben?</summary><p class="pr-muted">Dann hier Datum und Weg eintragen. Bei „Jetzt verschicken“ passiert das von selbst.</p>${facts([['Hinweise', s.delivery_note]])}${button('Versand selbst eintragen')}</details>`;
     }
     return `<section class="pr-nk-box" data-delivery><h4>Zugang beim Mieter</h4>${s.done ? `<div>${badge('Erledigt', 'ok')}</div>` : '<p>Trage ein, wann der Brief angekommen ist. Erst damit ist die Abrechnung erledigt, und ab dann läuft die Frist für Einwendungen.</p>'}
-      ${facts([['Versendet am', date(s.sent_on)], ['Versandweg', s.labels.sent_via], ['Zugegangen am', date(s.received_on)], ['Einwendungen bis', date(s.objection_until)], ['Nachweis', s.delivery_document_ref]])}
+      ${facts([['Versendet am', date(s.sent_on)], ['Versandweg', s.labels.sent_via], ['Zugegangen am', date(s.received_on)], ['Einwendungen bis', date(s.objection_until)], ['Nachweis', s.delivery_document_ref], ['Hinweise', s.delivery_note]])}
       ${button(s.received_on ? 'Angaben ändern' : 'Zugang eintragen')}</section>`;
   }
 
@@ -27,14 +27,15 @@ window.PropDelivery = (() => {
       body: `<p>${out ? 'Wann ist der Brief beim Mieter angekommen? Der Versand ist schon eingetragen.' : 'Nur ausfüllen, wenn du den Brief selbst verschickt oder übergeben hast. Hier wird nichts gesendet.'}</p>
         <section><h3>${out ? 'Versand' : '1. Wann und wie verschickt?'}</h3><div class="pr-delivery-pair">${field(0)}${field(1)}</div></section>
         <section><h3>${out ? 'Zugang' : '2. Wann angekommen?'}</h3>${field(2)}${help(`${out ? '' : 'Noch nicht bekannt? Leer lassen und später nachtragen. '}Bei Post der Tag im Briefkasten, bei E-Mail meist der Tag des Versands.`)}</section>
-        <section>${field(3)}${help('Dokument aus BH Dokumente, z. B. der Zustellnachweis des Einschreibens.')}</section>`,
+        <section>${field(3)}${help('Dokument aus BH Dokumente, z. B. der Zustellnachweis des Einschreibens.')}</section>
+        <label class="bh-field"><span class="bh-label">Hinweise (freiwillig)</span><textarea class="bh-input" name="note" rows="3" maxlength="2000">${PropUI.esc(s.delivery_note || '')}</textarea><span class="pr-muted">Nur für dich, der Mieter sieht das nicht.</span></label>`,
       onOpen: (dialog) => {
         dialog.classList.add('pr-delivery');
         names.forEach(([n, column]) => PropFields.mount(dialog, n, fields[column], schema, picked));
         if (out) dialog.querySelector('[name="received_on"]').setAttribute('autofocus', '');
       },
       onSubmit: async (form) => {
-        const body = { version: p.statement.version };
+        const body = { version: p.statement.version, note: form.elements.note.value.trim() };
         for (const [n, column] of names) {
           try { body[n] = PropFields.read(form, n, fields[column], picked); } catch (e) { e.field = n; throw e; }
         }

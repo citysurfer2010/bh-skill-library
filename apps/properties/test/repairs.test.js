@@ -134,7 +134,8 @@ test('a released statement is done with its receipt and can be handed to BH Vers
   refuses(() => delivery(s.number, { version: s.version, sent_on: today(), received_on: '2026-01-01' }, me), /nicht vor dem Versand/);
   s = delivery(s.number, { version: s.version, sent_on: '2026-02-01', sent_via: 'post' }, me);
   assert.equal(s.done, false);
-  s = delivery(s.number, { version: s.version, received_on: '2026-02-03', document_ref: 'D000001' }, me);
+  s = delivery(s.number, { version: s.version, received_on: '2026-02-03', document_ref: 'D000001', note: 'Schlüssel und Brief übergeben' }, me);
+  assert.equal(s.delivery_note, 'Schlüssel und Brief übergeben');
   assert.deepEqual([s.done, s.objection_until], [true, '2027-02-03']);
   fx.equip(records, me, f);
   const handOver = (number, input) => letter.handOver(number, input, me);

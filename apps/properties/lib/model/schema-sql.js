@@ -64,7 +64,7 @@ const clash = (column) => `EXISTS (SELECT 1 FROM occupancy x JOIN occupancy y ON
   WHERE x.${column} = NEW.id AND x.from_d <= x.to_d AND y.from_d <= y.to_d)`;
 
 const released = (id) => `(SELECT status FROM utility_statement WHERE id = ${id}) = 'released'`;
-const DELIVERY = ['sent_on', 'sent_via', 'received_on', 'delivery_document_ref', 'dispatch_ref'];
+const DELIVERY = ['sent_on', 'sent_via', 'received_on', 'delivery_document_ref', 'delivery_note', 'dispatch_ref'];
 const frozenColumns = () => ['id', 'number', 'external_key', 'archived_at', 'created_by', 'created_at', ...Object.keys(OBJECTS.utility_statement.fields).filter((n) => !DELIVERY.includes(n))];
 const frozen = () => `
 CREATE TRIGGER IF NOT EXISTS utility_statement_starts_as_draft BEFORE INSERT ON utility_statement WHEN NEW.status = 'released' BEGIN SELECT RAISE(ABORT, 'FROZEN'); END;

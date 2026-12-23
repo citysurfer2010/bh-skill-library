@@ -146,6 +146,8 @@ const STEPS = [
   { to: 7, run: (db) => { if (!columnsOf(db, 'cost_item').includes('title')) add(db, 'cost_item', 'title', 'TEXT'); } },
   // what was read from the owners' statement beside what a person made of it
   { to: 8, run: (db) => { for (const [table, name, type] of [['cost_item', 'paper_title', 'TEXT'], ['cost_item', 'paper_cents', 'INTEGER'], ['cost_statement', 'paper_sum_cents', 'INTEGER'], ['cost_statement', 'paper_note', 'TEXT']]) if (!columnsOf(db, table).includes(name)) add(db, table, name, type); } },
+  // free words on how the statement reached the tenant
+  { to: 9, run: (db) => add(db, 'utility_statement', 'delivery_note', 'TEXT') },
 ];
 const LATEST = STEPS[STEPS.length - 1].to;
 

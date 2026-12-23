@@ -49,10 +49,10 @@ window.PropStatementItems = (() => {
 
   /** The same fields for a line that is changed and a new one; hydrate() writes what was typed into them. */
   function form(m, item) {
-    const figures = `${field('Gesamtkosten', 'total', 'inputmode="decimal"')}<div class="bh-field"><span class="bh-label">Schlüssel</span><div data-key-pick></div></div>
+    const figures = `${field('Gesamtkosten', 'total', 'data-kind="euro"')}<div class="bh-field"><span class="bh-label">Schlüssel</span><div data-key-pick></div></div>
       <div class="pr-nk-pair">${field('Anteil', 'share', 'inputmode="decimal"')}${field('von', 'key_total', 'inputmode="decimal"')}</div>`;
-    const head = item ? `${field('Bezeichnung', 'title', 'maxlength="200"')}${field('Betrag', 'amount', 'inputmode="decimal"')}${figures}`
-      : `${field('Bezeichnung', 'title', 'maxlength="200"')}<div class="bh-field"><span class="bh-label">Kostenart</span><div data-type-pick></div></div>${field('Betrag', 'amount', 'inputmode="decimal"')}
+    const head = item ? `${field('Bezeichnung', 'title', 'maxlength="200"')}${field('Betrag', 'amount', 'data-kind="euro"')}${figures}`
+      : `${field('Bezeichnung', 'title', 'maxlength="200"')}<div class="bh-field"><span class="bh-label">Kostenart</span><div data-type-pick></div></div>${field('Betrag', 'amount', 'data-kind="euro"')}
         <details class="pr-more" data-item-more${m.form.more ? ' open' : ''}><summary>Weitere Angaben</summary><div class="pr-nk-fields">${figures}${field('Notiz', 'note')}</div></details>`;
     return `<form class="pr-nk-fields" data-item-form novalidate>${head}<p class="pr-hint is-warning" data-item-differs hidden></p><p class="pr-hint is-blocking" data-item-error role="alert" hidden></p>
       <div class="pr-actions"><button type="submit" class="bh-btn bh-btn-primary">Speichern</button><button type="button" class="bh-btn" data-item-cancel>Abbrechen</button></div></form>`;

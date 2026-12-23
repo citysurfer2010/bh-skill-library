@@ -7,7 +7,7 @@ window.ContactForm = (() => {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const BASE = window.APP_BASE || '';
   const field = (c, key, label, type = 'text', wide = false) => `<div class="ct-field${wide ? ' ct-wide' : ''}"><label class="bh-label" for="ct-${key}">${esc(label)}</label>
-    ${type === 'area' ? `<textarea id="ct-${key}" class="bh-input" data-key="${key}" rows="3">${esc(c[key])}</textarea>` : `<input id="ct-${key}" class="bh-input" data-key="${key}" type="${type}" value="${esc(c[key])}" autocomplete="off">`}</div>`;
+    ${type === 'area' ? `<textarea id="ct-${key}" class="bh-input" data-key="${key}" rows="3">${esc(c[key])}</textarea>` : `<input id="ct-${key}" class="bh-input" data-key="${key}"${key === 'iban' ? ' data-kind="iban"' : ''} type="${type}" value="${esc(c[key])}" autocomplete="off">`}</div>`;
   const group = (title, inner) => `<section class="ct-group"><h3 class="ct-group-title">${esc(title)}</h3><div class="ct-grid">${inner}</div></section>`;
 
   function html(c, meta) {
