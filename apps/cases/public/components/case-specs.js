@@ -53,7 +53,6 @@ window.CaseSpecs = (() => {
       pick('priority', 'Priorität', c.priority, entries(h.meta.priorities), put('priority'), { half: true }),
       text('topic', type.topic_label || 'Thema / Jahr', c.topic, put('topic')),
       ...custom(c, type, h),
-      { key: 'description', type: 'area', label: 'Beschreibung', value: c.description, save: put('description') },
       ...(c.own ? [{ key: 'private', type: 'check', label: 'Privat, nur für mich sichtbar', value: c.private, hint: 'Zahlungen bleiben in BH Finanzen bei Verträgen, Rechnungsarten, Gegenseiten und in der Bankbuchung sichtbar.', save: put('private') }] : []),
     ];
   }

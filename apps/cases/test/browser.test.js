@@ -236,3 +236,74 @@ run('Aktionen: sehen, E-Mail prüfen und senden, abhaken; der Vorgang ist ein Mo
   }
   gateway.setRpc(null);
 });
+
+run('Verknüpfungen: kompakt, entfernen mit Rückgängig, hinzufügen über ein Suchfeld', async () => {
+  const c = await app.api('POST', '/api/cases', { title: 'Mit Unterlagen', type: 'other', assignee_kind: 'me', links: [
+    { kind: 'mail', url: 'https://mail.beispiel.de/1', label: 'Frau Beispiel, 22.10.2026: Antwort zur Frage nach dem neuen Stellplatz' }, { kind: 'drive_file', url: 'https://drive.beispiel.de/1', label: 'Kaufvertrag' }, { kind: 'unit', ref: 'Musterstraße 3a WE 27', label: 'Musterstraße 3a, WE 27, WE 27' }] });
+  for (const [w, h] of [[390, 844], [1440, 900]]) {
+    const page = await app.page(w, h); await page.go(`/c/${c.number}`); const rows = page.locator('.cs-link'); await rows.nth(2).waitFor();
+    assert.match(await rows.first().innerText(), /^Musterstraße 3a, WE 27\s+Wohnung$/);
+    const shot = async (name) => { if (process.env.SHOTS) { await page.locator('[data-link-open]').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
+    await shot('links');
+    await page.getByRole('button', { name: 'Drive-Datei Kaufvertrag entfernen' }).click(); await page.getByRole('button', { name: 'Rückgängig' }).waitFor(); const left = await rows.count();
+    await page.getByRole('button', { name: 'Rückgängig' }).click(); await rows.nth(left).waitFor(); assert.equal(await page.locator('.cs-link a', { hasText: 'Kaufvertrag' }).getAttribute('href'), 'https://drive.beispiel.de/1');
+    const dialog = page.locator('.cs-find-dialog'); const field = page.locator('#cs-find-q'); const pic = async (name) => { if (process.env.SHOTS) { await page.waitForTimeout(150); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
+    await page.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click(); await field.waitFor(); await pic('link-find-empty');
+    // everything at once: other people of the address book and cases; the own case is not offered
+    await field.fill('person'); await dialog.getByRole('button', { name: /Alle \d+ Kontakte zeigen/ }).waitFor(); assert.equal(await dialog.locator('.cs-hit').count(), 5); await pic('link-find-hits'); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await pic('link-find-dark'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await field.fill('Mit Unterlagen'); await dialog.getByText('Keine Treffer').waitFor();
+    // the reason of a refusal is said in the dialog
+    await page.route('**/links', (x) => (x.request().method() === 'POST' ? x.fulfill({ status: 500, json: { error: 'Gerade nicht möglich' } }) : x.continue())); await field.fill('Person 40'); await dialog.getByRole('button', { name: /Person 40/ }).click(); await dialog.getByText('Gerade nicht möglich').waitFor(); await page.unroute('**/links');
+    await dialog.getByRole('button', { name: 'Kontakte', exact: true }).click(); await field.fill(`Person ${w === 390 ? 12 : 13}`); await dialog.locator('.cs-hit').first().waitFor(); await dialog.getByRole('button', { name: new RegExp(`Person ${w === 390 ? 12 : 13}`) }).click();
+    await dialog.waitFor({ state: 'detached' }); await page.locator('.cs-link', { hasText: `Person ${w === 390 ? 12 : 13}` }).waitFor();
+    // an address: recognised, only a name is missing; the same one twice is refused
+    await page.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click(); await field.fill(`https://drive.google.com/file/d/${w}/view`); await dialog.getByText('Drive-Datei erkannt').waitFor(); await pic('link-find-web');
+    await page.fill('#cs-find-label', `Protokoll ${w}`); await field.fill(`drive.google.com/file/d/${w}/view`); assert.equal(await page.inputValue('#cs-find-label'), `Protokoll ${w}`, 'the name stays when the address is corrected'); await dialog.getByRole('button', { name: 'Verknüpfen' }).click(); await dialog.waitFor({ state: 'detached' }); await page.locator('.cs-link', { hasText: `Protokoll ${w}` }).getByText('Drive-Datei').waitFor();
+    await page.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click(); await field.fill(`https://drive.google.com/file/d/${w}/view`); await page.fill('#cs-find-label', 'x'); await dialog.getByRole('button', { name: 'Verknüpfen' }).click(); await dialog.getByText('schon verknüpft').waitFor();
+    await page.context().close();
+  }
+});
+
+run('Beschreibung steht oben und speichert sich; Notiz und Verlauf getrennt, Verlauf durchsuchbar', async () => {
+  const about = Array.from({ length: 9 }, (_, i) => `Absatz ${i + 1} zum Stellplatz.`).join('\n');
+  const c = await app.api('POST', '/api/cases', { title: 'Stellplatz klären', type: 'other', assignee_kind: 'me', description: about });
+  await app.api('POST', `/api/cases/${c.number}/comments`, { text: `**Kurz:** ${'Der Verwalter meldet sich. '.repeat(20)}\nAm Ende: Skizze <b>fehlt</b>.` });
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const page = await app.page(w, h); await page.go(`/c/${c.number}`); const top = page.locator('.cs-about'); const list = page.locator('.cs-history');
+    const shot = async (name, el) => { if (process.env.SHOTS) { await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
+    await top.getByText('Absatz 1').waitFor(); await shot('case-about', top);
+    assert.ok((await top.boundingBox()).y < (await page.locator('[data-r="tasks"]').boundingBox()).y, 'before the actions');
+    await top.getByRole('button', { name: 'Mehr anzeigen' }).click(); await top.getByRole('button', { name: 'Weniger anzeigen' }).waitFor();
+    await top.getByRole('button', { name: 'Bearbeiten' }).click(); await page.fill('#cs-about', 'verworfen'); await top.getByRole('button', { name: 'Abbrechen' }).click(); await top.getByText('Absatz 1').waitFor(); assert.equal((await app.api('GET', `/api/cases/${c.number}`)).description.includes('verworfen'), false);
+    await top.getByRole('button', { name: 'Bearbeiten' }).click(); await page.fill('#cs-about', `${about}\nNachtrag ${w}`);
+    // a failed attempt keeps the text open, the next one goes through
+    await page.route(`**/api/cases/${c.number}`, (x) => (x.request().method() === 'PATCH' ? x.fulfill({ status: 500, json: { error: 'Gerade nicht möglich' } }) : x.continue())); await top.getByRole('button', { name: 'Speichern' }).click(); await page.locator('.toast.error').waitFor(); assert.match(await page.inputValue('#cs-about'), new RegExp(`Nachtrag ${w}`));
+    await page.unroute(`**/api/cases/${c.number}`); await top.getByRole('button', { name: 'Speichern' }).click(); await top.getByText(`Nachtrag ${w}`).waitFor();
+    assert.match((await app.api('GET', `/api/cases/${c.number}`)).description, new RegExp(`Nachtrag ${w}$`));
+    assert.equal(await list.locator('strong').first().innerText(), 'Kurz:'); await list.getByRole('button', { name: 'Mehr anzeigen' }).click(); await list.getByRole('button', { name: 'Weniger anzeigen' }).waitFor(); await shot('case-history', list);
+    await page.fill('[data-history-q]', 'skizze <b>'); await list.locator('mark').waitFor(); assert.equal(await list.locator('.cs-event').count(), 1); assert.equal(await list.locator('mark').innerText(), 'Skizze <b>'); await shot('case-history-search', list); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot('case-history-dark', list); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await page.fill('[data-history-q]', 'gibt es nicht'); await list.getByText('Keine Treffer').waitFor(); await page.fill('[data-history-q]', '');
+    await page.getByRole('button', { name: 'Nur Notizen' }).click(); assert.equal(await list.locator('.cs-event:not(.is-comment)').count(), 0);
+    await page.fill('#cs-note', `Neu ${w}`); await page.getByRole('button', { name: 'Notiz speichern' }).click(); await list.getByText(`Neu ${w}`).waitFor(); assert.equal(await page.inputValue('#cs-note'), '');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing sticks out'); await page.context().close();
+  }
+});
+
+run('Aktionsknöpfe: jeder steht in seinem Bereich, Schreiben geht nach BH Versand, Folgevorgang öffnet sich', async () => {
+  const c = await app.api('POST', '/api/cases', { type: 'termination', title: 'Auszug', assignee_kind: 'me', checklist: false });
+  assert.ok(c.followups?.length, 'the type offers follow-up cases');
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const page = await app.page(w, h); await page.go(`/c/${c.number}`); const panel = page.locator('.bh-sd-panel');
+    for (const name of ['Aktion hinzufügen', 'Zahlung vorbereiten', 'Brief oder E-Mail schreiben', 'Kosten erfassen', 'Wohnungsübergabe anlegen']) await panel.getByRole('button', { name, exact: true }).waitFor(); // strict: exactly one
+    assert.equal(await panel.getByRole('button', { name: 'Schreiben', exact: true }).count(), 0);
+    const write = panel.getByRole('button', { name: 'Brief oder E-Mail schreiben' }); await write.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/case-buttons-${w}.png` });
+    await write.click(); await page.getByText('verschicken kannst du danach in BH Versand').waitFor(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/case-write-${w}.png` });
+    if (w === 390) { await panel.getByRole('button', { name: 'Wohnungsübergabe anlegen' }).evaluate((b) => { document.querySelector('dialog').close(); b.click(); }); await page.waitForURL((u) => !u.pathname.endsWith(c.number)); await page.context().close(); continue; }
+    let sent; await page.route('**/letters', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { number: 'VS-0099', url: '/dispatch/s/VS-0099' } }); }); await page.route('**/dispatch/s/VS-0099', (r) => r.fulfill({ body: 'Versand' }));
+    await page.getByRole('button', { name: 'Weiter in BH Versand' }).click(); await page.getByText('Bitte einen Empfänger angeben').waitFor(); await page.fill('#cs-to', 'Person 1'); await page.locator('dialog .cs-hit').nth(5).waitFor(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/case-write-hits-${w}.png` });
+    await page.locator('dialog .cs-hit').first().click(); await page.getByRole('button', { name: 'Anderen Empfänger wählen' }).click(); await page.fill('#cs-to', 'Erika Mustermann'); await page.getByRole('button', { name: '„Erika Mustermann“ als Name verwenden' }).click(); await page.getByText('Nur Name, kein Kontakt').waitFor(); await page.getByRole('button', { name: 'Weiter in BH Versand' }).click(); await page.waitForURL('**/dispatch/s/VS-0099'); assert.equal(sent.recipient.name, 'Erika Mustermann');
+    // the exact name of a contact, typed only, is that contact
+    await page.go(`/c/${c.number}`); await write.click(); await page.fill('#cs-to', 'Person 12'); await page.getByRole('button', { name: 'Weiter in BH Versand' }).click(); await page.waitForURL('**/dispatch/s/VS-0099'); assert.equal(sent.recipient.contact, 'C000012'); await page.context().close();
+  }
+});

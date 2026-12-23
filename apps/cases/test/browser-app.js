@@ -27,7 +27,7 @@ async function start(handle) {
     });
   });
   const other = `http://127.0.0.1:${await listen(stub)}`;
-  Object.assign(process.env, { TRUST_PROXY_AUTH: '1', BH_FINANCE_URL: other, BH_CONTACTS_URL: other, BH_DMS_URL: other, BH_ACT_AS_FILE: path.join(process.env.DATA_DIR, 'act') });
+  Object.assign(process.env, { TRUST_PROXY_AUTH: '1', BH_FINANCE_URL: other, BH_CONTACTS_URL: other, BH_DMS_URL: other, BH_DISPATCH_URL: other, BH_ACT_AS_FILE: path.join(process.env.DATA_DIR, 'act') });
   fs.writeFileSync(process.env.BH_ACT_AS_FILE, 'x'.repeat(48));
   const appServer = http.createServer(require('../server'));
   const port = await listen(appServer);

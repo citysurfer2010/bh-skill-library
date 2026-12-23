@@ -33,7 +33,55 @@ window.CaseHistory = (() => {
     return e.text ? `${change} (${e.text})` : change;
   }
 
-  const html = (c, meta) => [...c.events].reverse().map((e) => `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${esc(when(e.at))} · ${esc(e.actor_name)}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}</span><span>${esc(text(e, c, meta))}</span></li>`).join('');
+  /** Escaped text with **bold** as bold and what is searched marked. */
+  function rich(raw, q) {
+    const mark = (part) => {
+      if (!q) return esc(part);
+      const low = part.toLowerCase(); let out = ''; let at = 0;
+      for (let hit = low.indexOf(q); hit >= 0; hit = low.indexOf(q, at)) { out += `${esc(part.slice(at, hit))}<mark>${esc(part.slice(hit, hit + q.length))}</mark>`; at = hit + q.length; }
+      return out + esc(part.slice(at));
+    };
+    return raw.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? `<strong>${mark(part)}</strong>` : mark(part))).join('');
+  }
 
-  return { html };
+  const isLong = (t) => t.length > 320 || t.split('\n').length > 5;
+
+  /** view: { q, notes, open: Set of the entries shown in full } */
+  function html(c, meta, view) {
+    const q = view.q.trim().toLowerCase();
+    const rows = c.events.map((e, i) => ({ e, i, said: text(e, c, meta), who: `${when(e.at)} · ${e.actor_name}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}` }))
+      .filter((r) => (!view.notes || r.e.kind === 'comment') && `${r.who}\n${r.said.replaceAll('**', '')}`.toLowerCase().includes(q)).reverse();
+    if (!rows.length) return `<li class="cs-event cs-muted">${q ? 'Keine Treffer.' : 'Noch keine Notizen.'}</li>`;
+    return rows.map(({ e, i, said, who }) => {
+      // a hit in the part that is folded away has to be seen
+      const long = isLong(said) && !q; const short = long && !view.open.has(i);
+      return `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${rich(who, q)}</span><span class="cs-event-text${short ? ' is-short' : ''}">${rich(said, q)}</span>${long ? `<button type="button" class="cs-linkbtn" data-more="${i}">${short ? 'Mehr anzeigen' : 'Weniger anzeigen'}</button>` : ''}</li>`;
+    }).join('');
+  }
+
+  /** Two boxes: writing something new, and below it what has happened. */
+  const frame = () => `<section class="cs-box"><h3><label for="cs-note">Neue interne Notiz</label></h3>
+      <form class="cs-form cs-note" data-comment><textarea id="cs-note" class="bh-input cs-area" name="text" rows="3" placeholder="Was soll im Vorgang festgehalten werden?" required></textarea><button type="submit" class="bh-btn cs-do">Notiz speichern</button></form></section>
+    <section class="cs-box"><div class="cs-title-row"><h3>Verlauf</h3><div class="cs-find-kinds" role="group" aria-label="Verlauf zeigen"><button type="button" data-notes="" aria-pressed="true">Alles</button><button type="button" data-notes="1" aria-pressed="false">Nur Notizen</button></div></div>
+      <div class="cs-find"><span class="cs-find-icon">${BHAppShell.ICONS.search}</span><input type="search" class="bh-input" data-history-q placeholder="Verlauf durchsuchen" aria-label="Verlauf durchsuchen" autocomplete="off"></div>
+      <ul class="cs-list cs-history" data-r="history" tabindex="0" aria-label="Verlauf"></ul></section>`;
+
+  /** → { paint(case) } */
+  function bind(root, ctx, { block, current }) {
+    const view = { q: '', notes: false, open: new Set() };
+    const list = root.querySelector('[data-r="history"]');
+    const paint = (c) => block('history', html(c, ctx.meta, view));
+    const fresh = () => { paint(current()); list.scrollTop = 0; };
+    root.querySelector('[data-history-q]').addEventListener('input', (e) => { view.q = e.target.value; fresh(); });
+    const kinds = root.querySelectorAll('[data-notes]');
+    kinds.forEach((b) => b.addEventListener('click', () => { view.notes = !!b.dataset.notes; kinds.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); fresh(); }));
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-more]'); if (!b) return;
+      const i = Number(b.dataset.more); if (!view.open.delete(i)) view.open.add(i);
+      paint(current());
+    });
+    return { paint };
+  }
+
+  return { frame, bind };
 })();

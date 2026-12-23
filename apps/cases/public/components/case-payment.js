@@ -37,8 +37,8 @@ window.CasePayment = (() => {
   /** Paying is what this case is about, or the first thing to do in it: then its button stands out. */
   const isMain = (c) => c.type === 'payment' || c.tasks.open[0]?.kind === 'payment';
   function html(p, closed, main) {
-    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Zahlung</h3><button type="button" class="bh-btn${main ? ' bh-btn-primary' : ''}" data-prepare>Zahlung vorbereiten</button></div></section>`;
-    const more = !closed && p.all.every((x) => x.linked) ? '<div class="cs-actions"><button type="button" class="bh-btn" data-prepare>Weitere Zahlung</button></div>' : '';
+    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Zahlung</h3>${CaseExtra.action('data-prepare', 'Zahlung vorbereiten', 'plus', main ? 'bh-btn-primary' : 'cs-do')}</div></section>`;
+    const more = !closed && p.all.every((x) => x.linked) ? `<div class="cs-actions">${CaseExtra.action('data-prepare', 'Weitere Zahlung')}</div>` : '';
     return p.all.map((x) => card(one(p, x.order.id), p.all.length > 1, closed, main)).join('') + more;
   }
 
@@ -74,9 +74,6 @@ window.CasePayment = (() => {
           body: `<p>${x.linked ? 'Die Zahlung bleibt in BH Finanzen offen.' : 'Die vorbereitete Zahlung wird storniert.'}</p>`, onSubmit: () => true }).then((yes) => yes && step(() => CasesApi.paymentStep(number, 'cancel', { finance_id: id }))));
       });
       wireCopy(el);
-      // "Zahlen" in the bar only when there is something to pay
-      const jump = el.parentElement.querySelector('[data-pay]');
-      if (jump) jump.hidden = !p.all.some((x) => x.order.status === 'open');
     }
     async function load() {
       const c = tools.current(); const mine = ++ticket;

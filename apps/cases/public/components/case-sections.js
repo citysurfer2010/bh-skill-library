@@ -1,17 +1,14 @@
 'use strict';
-/** Sub cases (add, tick off), links (search in the owning app, or an address) and the history with comments. */
+/** Sub cases (add, tick off), links (adding: case-link-add.js) and the frame for notes and history (case-history.js). */
 window.CaseSections = (() => {
   const esc = (s) => CaseUI.esc(s);
   const WEB = ['url', 'mail', 'drive_file'];
-  const SEARCH = ['unit', 'contact', 'document', 'contract', 'payment', 'building', 'case'];
 
   /** The part that stays: what is typed in these forms survives every save. */
   const frame = () => `<section class="cs-box"><div data-r="subs" class="cs-stack"></div>
-      <form class="cs-add" data-sub><input class="bh-input" name="title" placeholder="Neuer Untervorgang" aria-label="Neuer Untervorgang" maxlength="200" autocomplete="off" required><button type="submit" class="bh-btn">Anlegen</button></form></section>
-    <section class="cs-box"><h3>Verknüpfungen</h3><div data-r="links" class="cs-stack"></div>
-      <form class="cs-form" data-link><div data-link-kind></div><div data-link-target></div><button type="submit" class="bh-btn">Verknüpfen</button></form></section>
-    <section class="cs-box"><h3>Verlauf und interne Notizen</h3><ul class="cs-list cs-history" data-r="history"></ul>
-      <form class="cs-form" data-comment><textarea class="bh-input cs-area" name="text" rows="3" placeholder="Interne Notiz" aria-label="Interne Notiz" required></textarea><button type="submit" class="bh-btn">Notiz speichern</button></form></section>`;
+      <form class="cs-add" data-sub><input class="bh-input" name="title" placeholder="Neuer Untervorgang" aria-label="Neuer Untervorgang" maxlength="200" autocomplete="off" required><button type="submit" class="bh-btn cs-do">${BHAppShell.ICONS.plus}<span>Anlegen</span></button></form><div data-r="followups" class="cs-stack"></div></section>
+    <section class="cs-box"><div class="cs-title-row"><h3>Verknüpfungen</h3>${CaseExtra.action('data-link-open', 'Verknüpfung hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div><div data-r="links" class="cs-stack"></div></section>
+    ${CaseHistory.frame()}`;
 
   function subcases(c) {
     const rows = c.children.map((x) => `<li class="cs-row"><label class="cs-tick"><input type="checkbox" data-tick="${esc(x.number)}" ${x.phase === 'done' ? 'checked' : ''} ${x.phase === 'cancelled' ? 'disabled' : ''} aria-label="${esc(`${x.title} erledigt`)}"></label>
@@ -20,10 +17,20 @@ window.CaseSections = (() => {
       ${rows ? `<ul class="cs-list">${rows}</ul>` : '<p class="cs-muted">Noch keine.</p>'}`;
   }
 
+  const ICON = { unit: 'home', building: 'building', contact: 'users', document: 'page', drive_file: 'page', contract: 'book', payment: 'euro', mail: 'mail', url: 'compass', case: 'folder' };
+  const ORDER = Object.keys(ICON);
+  /** One line per link: icon, name, kind, and a small × to take it off. */
   function links(c) {
-    const rows = c.links.map((l) => `<li class="cs-row"><span class="cs-row-text"><span class="cs-muted">${esc(l.kind_label)}</span><a href="${esc(l.url)}" ${WEB.includes(l.kind) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(l.label || l.ref)}</a></span>
-      <button type="button" class="bh-btn" data-unlink="${esc(l.kind)}" data-ref="${esc(l.ref)}" aria-label="${esc(`${l.kind_label} ${l.label || l.ref} entfernen`)}">Entfernen</button></li>`).join('');
+    const { ICONS } = BHAppShell;
+    const rows = [...c.links].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)).map((l) => `<li class="cs-link">${ICONS[ICON[l.kind]] || ICONS.page}<span class="cs-link-text"><a href="${esc(l.url)}" ${WEB.includes(l.kind) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(l.label || l.ref)}</a><span class="cs-muted">${esc(l.kind_label)}</span></span>
+      <button type="button" class="cs-icon" data-unlink="${esc(l.kind)}" data-ref="${esc(l.ref)}" title="Verknüpfung entfernen" aria-label="${esc(`${l.kind_label} ${l.label || l.ref} entfernen`)}">${ICONS.x}</button></li>`).join('');
     return rows ? `<ul class="cs-list">${rows}</ul>` : '<p class="cs-muted">Noch keine.</p>';
+  }
+
+  /** Off at once, and back by "Rückgängig". */
+  async function unlink(c, l, run) {
+    if (!await run(() => CasesApi.unlink(c.number, l.kind, l.ref), '')) return;
+    Toast.show('Verknüpfung entfernt', 'success', { label: 'Rückgängig', onClick: () => run(() => CasesApi.link(c.number, { kind: l.kind, ref: l.ref, label: l.label })) });
   }
 
   function paint(c, ctx, { block, run }) {
@@ -35,34 +42,12 @@ window.CaseSections = (() => {
         return patch && (await CaseActions.update(child, patch)) ? CasesApi.get(c.number) : null;
       });
     })));
+    // preparing a payment has one way: its own box
+    const next = c.followups.filter((f) => f.type !== 'payment');
+    block('followups', next.length ? `<h3>Folgevorgänge</h3><div class="cs-do-row">${next.map((f) => CaseExtra.action(`data-followup="${esc(f.type)}"`, f.label)).join('')}</div>` : '',
+      (el) => el.querySelectorAll('[data-followup]').forEach((b) => b.addEventListener('click', () => CaseExtra.followup(c, b.dataset.followup, run))));
     document.querySelector('[data-sub]').hidden = c.depth >= 3;
-    block('links', links(c), (el) => el.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', () => run(() => CasesApi.unlink(c.number, b.dataset.unlink, b.dataset.ref)))));
-    block('history', CaseHistory.html(c, ctx.meta));
-  }
-
-  function linkForm(root, ctx, { run, current }) {
-    const form = root.querySelector('[data-link]'); const target = form.querySelector('[data-link-target]');
-    let kind = 'unit'; let chosen = null;
-    const draw = () => {
-      chosen = null;
-      target.innerHTML = '';
-      if (WEB.includes(kind)) {
-        target.innerHTML = '<div class="cs-form"><input class="bh-input" name="url" type="url" placeholder="https://…" aria-label="Adresse" required><input class="bh-input" name="label" placeholder="Bezeichnung" aria-label="Bezeichnung" maxlength="200"></div>';
-        return;
-      }
-      CasePicker.mount(target.appendChild(document.createElement('div')), { kind, label: ctx.meta.link_kinds[kind], placeholder: `${ctx.meta.link_kinds[kind]} wählen`,
-        exclude: kind === 'case' ? (ref) => ref === current().number : null, onPick: (item) => { chosen = item; } });
-    };
-    const s = BHSelectCore.create(form.querySelector('[data-link-kind]'), { value: kind, label: 'Art der Verknüpfung', options: [...SEARCH, ...WEB].map((k) => ({ value: k, label: ctx.meta.link_kinds[k] })),
-      onChange: (v) => { kind = v; s.update({ value: v }); draw(); } });
-    // other apps are asked only when the person starts to link
-    form.addEventListener('focusin', () => { if (!target.childElementCount) draw(); });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const body = WEB.includes(kind) ? { kind, url: form.elements.url.value, label: form.elements.label.value } : chosen && { kind, ref: chosen.ref, label: chosen.label };
-      if (!body) { Toast.show('Bitte zuerst ein Ziel wählen', 'error'); return; }
-      if (await run(() => CasesApi.link(current().number, body))) draw();
-    });
+    block('links', links(c), (el) => el.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', () => unlink(c, c.links.find((l) => l.kind === b.dataset.unlink && l.ref === b.dataset.ref), run))));
   }
 
   /** Wire the forms once. A text is cleared only after it was saved. */
@@ -75,7 +60,8 @@ window.CaseSections = (() => {
     });
     send('[data-sub]', async (title) => { await CasesApi.createSub(current().number, { title }); return reload(); });
     send('[data-comment]', (text) => CasesApi.comment(current().number, text));
-    linkForm(root, ctx, tools);
+    root.querySelector('[data-link-open]').addEventListener('click', () => CaseLinkAdd.open({ links: current().links, number: current().number, // what went wrong is said in the dialog
+      onPick: (link) => new Promise((done, failed) => { run(() => CasesApi.link(current().number, link), 'Verknüpft', failed).then(done); }) }));
   }
 
   return { frame, paint, bind };

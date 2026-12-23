@@ -1,5 +1,5 @@
 'use strict';
-/** "Schreiben" (a shipment in BH Versand) and the mails of the case: with its number in the subject, put there automatically, or suggested. */
+/** Writing (makes a shipment in BH Versand and goes there) and the mails of the case: with its number in the subject, put there automatically, or suggested. */
 window.CaseMail = (() => {
   const esc = (s) => CaseUI.esc(s);
   const input = (name, label, value, extra = '') => `<div class="bh-field"><label class="bh-label" for="cs-m-${name}">${label}</label><input id="cs-m-${name}" name="${name}" class="bh-input" value="${esc(value || '')}" autocomplete="off" ${extra}></div>`;
@@ -8,14 +8,16 @@ window.CaseMail = (() => {
     let subject;
     try { subject = (await CasesApi.subject(c.number)).subject; } catch (e) { Toast.show(e.message, 'error'); return; }
     const known = c.fields.tenant?.ref ? c.fields.tenant : c.fields.company?.ref ? c.fields.company : null;
-    let who = known;
-    BHModal.open({ title: 'Schreiben', submitLabel: 'In BH Versand anlegen', busyLabel: 'Legt an …',
-      body: `<div class="bh-field"><span class="bh-label">Empfänger (Kontakt)</span><div data-to></div></div>${input('name', 'Oder Name', '', 'maxlength="160"')}${input('email', 'E-Mail (optional)', '', 'type="email"')}
-        ${input('subject', 'Betreff', subject, 'required maxlength="200"')}<p class="cs-muted">Gesendet wird nur in BH Versand.</p>`,
-      onOpen: (d) => CasePicker.mount(d.querySelector('[data-to]'), { kind: 'contact', label: 'Empfänger', value: known?.ref, currentLabel: known?.label, none: 'Kein Kontakt', onPick: (x) => { who = x; } }),
+    let to;
+    BHModal.open({ title: 'Brief oder E-Mail schreiben', submitLabel: 'Weiter in BH Versand', busyLabel: 'Legt an …',
+      body: `<p class="cs-muted">Hier legst du nur Empfänger und Betreff fest. Text schreiben, ansehen und verschicken kannst du danach in BH Versand.</p><div class="bh-field"><label class="bh-label" for="cs-to">Empfänger</label><div data-to></div></div>${input('email', 'E-Mail (optional)', '', 'type="email"')}
+        ${input('subject', 'Betreff', subject, 'required maxlength="200"')}`,
+      onOpen: (d) => { to = CaseRecipient.mount(d.querySelector('[data-to]'), known); },
       onSubmit: async (form) => {
         const f = form.elements;
-        const made = await CasesApi.letter(c.number, { subject: f.subject.value, recipient: { ...(who && !f.name.value.trim() ? { contact: who.ref } : {}), name: f.name.value, email: f.email.value } });
+        const who = await to.get();
+        if (!who) throw new Error('Bitte einen Empfänger angeben.');
+        const made = await CasesApi.letter(c.number, { subject: f.subject.value, recipient: { ...who, email: f.email.value } });
         done(made);
       } });
   }
@@ -34,10 +36,10 @@ window.CaseMail = (() => {
     return `${body}<label class="cs-check"><input type="checkbox" data-intake ${data.intake ? 'checked' : ''}> Neue E-Mails aus meinem Postfach automatisch zuordnen</label>`;
   }
 
-  /** → { paint(case), write() } */
+  /** → { paint(case) } */
   function bind(el, tools) {
-    let seen = ''; let made = null;
-    const frame = (body) => `<section class="cs-box cs-stack"><h3>E-Mails</h3>${made ? `<div class="cs-notice"><span>Sendung ${esc(made.number)} angelegt.</span><a class="bh-btn bh-btn-primary" href="${esc(made.url)}">In BH Versand öffnen</a></div>` : ''}${body}</section>`;
+    let seen = '';
+    const frame = (body) => `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Briefe und E-Mails</h3>${CaseExtra.action('data-write', 'Brief oder E-Mail schreiben', 'send', 'cs-do', 'Schreiben')}</div>${body}</section>`;
     async function load() {
       const number = tools.current().number;
       el.innerHTML = frame('<p class="cs-muted">Lädt …</p>');
@@ -46,6 +48,7 @@ window.CaseMail = (() => {
       if (tools.alive()) el.innerHTML = frame(body);
     }
     el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-write]')) { write(tools.current(), (made) => { location.href = made.url; }); return; }
       const b = e.target.closest('[data-mail]'); if (!b) return;
       b.disabled = true;
       try { await CasesApi.decideMail(tools.current().number, b.dataset.mail, !!b.dataset.accept); if (b.dataset.accept) tools.run(() => tools.reload()); } catch (x) { Toast.show(x.message, 'error'); }
@@ -57,7 +60,6 @@ window.CaseMail = (() => {
     });
     return {
       paint(c) { if (seen !== c.number) { seen = c.number; load(); } },
-      write: () => write(tools.current(), (next) => { made = next; load(); tools.run(() => tools.reload()); }),
     };
   }
 

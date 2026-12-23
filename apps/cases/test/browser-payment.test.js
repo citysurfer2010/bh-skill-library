@@ -81,10 +81,10 @@ run('the form opens with a booking filled in; a chosen contact is not overwritte
   await second.context().close();
 });
 
-run('one way to prepare a payment: no second button in the bar', async () => {
+run('one way to prepare a payment: no second button', async () => {
   const page = await open(empty.number);
   await page.getByRole('button', { name: 'Zahlung vorbereiten' }).waitFor();
-  assert.equal(await page.locator('.cs-bar button:visible', { hasText: /Zahl/ }).count(), 0);
+  assert.equal(await page.locator('.bh-sd-panel button:visible', { hasText: /Zahlung (vorbereiten|anlegen)/ }).count(), 1);
   const repair = await app.api('POST', '/api/cases', { type: 'damage', title: 'Rohr', assignee_kind: 'me', checklist: false });
   await page.go(`/c/${repair.number}?from=list`);
   await page.getByRole('button', { name: 'Zahlung vorbereiten' }).waitFor();

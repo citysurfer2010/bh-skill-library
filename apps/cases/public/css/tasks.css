@@ -24,6 +24,42 @@ body.cs-modal-open { overflow: hidden; }
 .cs-quiet:hover { color: var(--bh-primary); }
 .cs-task-text a { color: var(--bh-primary); }
 #page-host a:hover, .bh-sd-panel a:hover { text-decoration: none; }
+/* links of a case */
+.cs-link { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--bh-border-light); }
+.cs-link:last-child { border-bottom: 0; }
+.cs-link > svg { flex: none; color: var(--bh-muted); }
+.cs-link-text { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; overflow-wrap: anywhere; }
+.cs-link-text a { min-width: 0; }
+.cs-link-text .cs-muted { font-size: 12px; }
+.cs-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-muted); cursor: pointer; }
+.cs-icon:hover { background: var(--bh-danger-bg); color: var(--bh-danger); }
+.cs-icon:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.cs-link-text + .cs-icon { margin-right: -6px; }
+/* add a link: one field, hits below it */
+.bh-modal.cs-find-dialog { width: min(640px, calc(100vw - 32px)); height: min(640px, calc(100vh - 32px)); }
+.cs-find-dialog .bh-modal-form { box-sizing: border-box; min-height: 100%; grid-template-rows: auto 1fr auto; }
+.cs-find-dialog .bh-modal-body { align-content: start; gap: 12px; }
+.cs-find { position: relative; }
+.cs-find-icon { position: absolute; top: 0; bottom: 0; left: 12px; display: flex; align-items: center; color: var(--bh-muted); pointer-events: none; }
+.cs-find .bh-input { width: 100%; box-sizing: border-box; padding-left: 40px; }
+.bh-modal .cs-find .bh-input { height: 48px; font-size: 16px; }
+.cs-find-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-find-kinds[hidden] { display: none; }
+.cs-find-kinds button { min-height: 32px; padding: 0 12px; border: 1px solid var(--bh-border); border-radius: 16px; background: var(--bh-surface); color: var(--bh-text); font: inherit; font-size: 13px; cursor: pointer; }
+.cs-find-kinds button[aria-pressed="true"] { border-color: var(--bh-primary); background: var(--bh-primary-soft); color: var(--bh-primary); font-weight: 600; }
+.cs-find-hits, .cs-find-hits section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.cs-find-hits { gap: 16px; }
+.cs-find-hits h3 { margin: 0; color: var(--bh-muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.cs-find-hint { margin: 0; color: var(--bh-muted); }
+.cs-hit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cs-hit > svg, .cs-find-web > svg { flex: none; color: var(--bh-muted); }
+.cs-hit > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.cs-hit:hover:not(:disabled), .cs-hit:focus-visible { background: var(--bh-primary-soft); }
+.cs-hit:disabled { color: var(--bh-muted); cursor: default; }
+.cs-hit:focus-visible, .cs-find-kinds button:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.cs-find-web { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); font-weight: 600; }
+@media (pointer: coarse) { .cs-find-kinds button { min-height: 44px; border-radius: 22px; } .cs-icon { width: 44px; height: 44px; } .cs-link-text a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media (max-width: 720px) { .cs-link-text { flex-direction: column; justify-content: center; } .cs-link-text .cs-muted { padding-bottom: 6px; } }
 /* what can be opened shows an arrow */
 .cs-more summary { gap: 6px; list-style: none; }
 .cs-more summary::-webkit-details-marker { display: none; }

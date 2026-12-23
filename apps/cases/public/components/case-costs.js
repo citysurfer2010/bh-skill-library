@@ -18,7 +18,7 @@ window.CaseCosts = (() => {
       <div class="cs-actions"><button type="button" class="bh-btn" data-edit="${r.id}">Bearbeiten</button><button type="button" class="bh-btn" data-booking="${r.id}">${r.tx_id ? 'Buchung lösen' : 'Buchung zuordnen'}</button></div></li>`;
   }
 
-  const html = (c) => `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Kosten</h3><button type="button" class="bh-btn" data-add>Kosten erfassen</button></div>
+  const html = (c) => `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Kosten</h3>${CaseExtra.action('data-add', 'Kosten erfassen')}</div>
     ${c.costs.items.length || c.costs.with_below?.total ? sumLine(c.costs.sums, 'Dieser Vorgang') : '<p class="cs-muted">Noch keine.</p>'}
     ${c.costs.with_below ? sumLine(c.costs.with_below, 'Mit Untervorgängen') : ''}
     ${c.costs.items.length ? `<ul class="cs-list">${c.costs.items.map(row).join('')}</ul>` : ''}</section>`;

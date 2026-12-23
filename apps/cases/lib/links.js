@@ -5,7 +5,7 @@ const { fail } = require('./errors');
 const { load, canSee } = require('./access');
 const events = require('./events');
 
-const KINDS = { unit: 'Wohnung', building: 'Gebäude', contact: 'Kontakt', document: 'Dokument', contract: 'Vertrag', payment: 'Zahlung', mail: 'Mail', drive_file: 'Drive-Datei', url: 'Link', case: 'Vorgang' };
+const KINDS = { unit: 'Wohnung', building: 'Gebäude', contact: 'Kontakt', document: 'Dokument', contract: 'Vertrag', payment: 'Zahlung', mail: 'E-Mail', drive_file: 'Drive-Datei', url: 'Link', case: 'Vorgang' };
 const SHAPE = { unit: /^[^\u0000-\u001f]{1,120}$/, building: /^[\w-]{10,120}$/, contact: /^C\d{6}$/, document: /^D\d{6}$/, contract: /^V\d{6}$/, payment: /^\d{1,12}$/ };
 const WEB = new Set(['mail', 'drive_file', 'url']);
 const enc = encodeURIComponent;
@@ -38,6 +38,9 @@ function check(input, own, actor) {
 
 const findCase = (number) => getDb().prepare('SELECT * FROM cases WHERE number = ?').get(number);
 
+/** "Straße 3a, WE 27, WE 27" → each part once in a row. */
+const tidy = (label) => String(label).split(', ').filter((p, i, all) => p !== all[i - 1]).join(', ');
+
 /** Own links plus the cases that point here; a case the viewer may not see is left out. */
 function list(c, viewer) {
   const db = getDb();
@@ -47,7 +50,7 @@ function list(c, viewer) {
   for (const l of [...own, ...back]) {
     const other = l.kind === 'case' ? findCase(l.ref) : null;
     if (l.kind === 'case' && !canSee(other, viewer)) continue;
-    out.set(`${l.kind}:${l.ref}`, { kind: l.kind, kind_label: KINDS[l.kind], ref: l.ref, label: other ? `${other.number} ${other.title}` : l.label, url: HREF[l.kind](l.ref) });
+    out.set(`${l.kind}:${l.ref}`, { kind: l.kind, kind_label: KINDS[l.kind], ref: l.ref, label: other ? `${other.number} ${other.title}` : tidy(l.label), url: HREF[l.kind](l.ref) });
   }
   return [...out.values()];
 }

@@ -55,3 +55,6 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.11: Fehlende Daten heißen „Datum eintragen: …“ | Der Titel war holprig |
 | 23.12.2026 | 26.12.12: E-Mail erscheint formatiert, wie sie ankommt, mit Leiste für Fett, Listen und Link; Verwerfen fragt nach | Sternchen statt Formatierung waren nicht lesbar |
 | 23.12.2026 | 26.12.12: „Nicht machen“ mit Pflicht-Begründung an jeder Aktion, im Verlauf und zurücknehmbar | Nicht jede vorgeschlagene Aktion ist richtig |
+| 23.12.2026 | 26.12.13: Verknüpfungen in kompakten Zeilen, kleines × mit Rückgängig, Hinzufügen über ein Suchfeld für alle Apps, eingefügte Links werden erkannt | Große Knöpfe verdeckten den Inhalt |
+| 23.12.2026 | 26.12.13: Beschreibung oben als „Worum geht es?“; neue Notiz und Verlauf getrennt, Verlauf mit Suche und „Nur Notizen“ | Eingabe und Historie waren nicht zu unterscheiden, der Anlass stand weit unten |
+| 23.12.2026 | 26.12.13: Leiste „Kosten / Schreiben“ aufgelöst; jede Aktion steht in ihrem Bereich, einheitlich mit Symbol und Verb; Schreiben führt direkt nach BH Versand | Gleiche Knöpfe taten Verschiedenes: springen, Fenster öffnen |
