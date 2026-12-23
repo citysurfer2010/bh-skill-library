@@ -70,6 +70,13 @@ function migrate(conn) {
       summary TEXT NOT NULL DEFAULT '', todo TEXT NOT NULL DEFAULT '', due_on TEXT, created_at TEXT NOT NULL, PRIMARY KEY (email, message_id)
     );
     CREATE INDEX IF NOT EXISTS idx_case_mail_items_case ON case_mail_items(case_id);
+    -- Aktionen (lib/tasks.js): mail = Entwurf im Gmail der anlegenden Person, link = Seite öffnen, todo = abhaken.
+    CREATE TABLE IF NOT EXISTS case_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('mail', 'link', 'todo')),
+      title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', due_on TEXT, url TEXT NOT NULL DEFAULT '', draft_id TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0,
+      done_at TEXT, done_by TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_case_tasks_case ON case_tasks(case_id);
     -- Verlauf und Kommentare: nur anhängen. Gelöscht wird nur mit dem (leeren) Vorgang selbst.
     CREATE TABLE IF NOT EXISTS case_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,

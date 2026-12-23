@@ -97,7 +97,7 @@ test('Rahmen: Adapter statt eigener Navbar/Sidebar, Listenseite = BHListPage + B
   assert.match(read('components/app-shell.js'), /shell\.setCrumbs\(/);
   const home = read('components/pages/home-page.js');
   assert.match(home, /BHListPage\.render\(/);
-  assert.match(home, /BHSideDrawer/);
+  assert.match(home, /CaseModal/);
 });
 
 test('Fehler laufen über lib/error-page, nie als Inline-HTML', () => {

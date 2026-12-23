@@ -16,6 +16,7 @@ Ein Board für Nutzer, Zottel und Entwicklungs-Agenten: was ist abzuarbeiten, we
 | `list`, `get`, `types` | Lesen: Liste mit Filtern, ein Vorgang mit Verlauf, Vorgangsarten |
 | `create`, `createSub` | Vorgang oder Untervorgang anlegen |
 | `update` | Status, wer ist dran, Frist, nächster Schritt, alle Felder (mit `version` aus `get`) |
+| `actions`, `addAction`, `changeAction` | Was die Person zu tun hat; Aktion anlegen (E-Mail-Entwurf senden, Seite öffnen, abhaken), ändern, erledigen |
 | `comment` | Kommentar in den Verlauf |
 | `document` | Unterlage abhaken oder mit Beleg verknüpfen |
 | `search_targets`, `link`, `unlink` | Verknüpfungen: erst suchen, dann mit genauer Kennung verknüpfen |
@@ -35,6 +36,7 @@ Nur die Einstellungen (Vorgangsarten) gibt es bewusst nicht als Werkzeug.
 ## Regeln für Agenten
 
 - Vor dem Anlegen mit `list` prüfen, ob es den Vorgang schon gibt; wiederholbare Aufrufe mit `external_key`.
+- Ist etwas für die Person zu tun, eine Aktion anlegen: Titel = was, Detail = wie. Einen E-Mail-Entwurf immer als `kind: mail` anhängen; gesendet wird er nur durch ihren Klick.
 - Nie eine Kennung raten. Passen mehrere Treffer, nachfragen.
 - `close_children` nur setzen, wenn die Person zugestimmt hat.
 - Private Vorgänge sieht nur, wer sie angelegt hat.
@@ -45,4 +47,4 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `cases`) mit `BH
 
 ## Version
 
-26.12.3 (vorgeschlagene E-Mails entscheiden)
+26.12.4 (Aktionen)

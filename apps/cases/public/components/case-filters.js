@@ -15,9 +15,9 @@ window.CaseFilters = (() => {
       ['type', 'Art', any('Alle Arten', CaseUI.typeOptions(meta, meta.types))],
       ['subtype', 'Unterart', any('Alle Unterarten', meta.types.flatMap((t) => t.subtypes.map((s) => ({ value: `${t.key}:${s.key}`, label: s.label, group: t.label }))))],
       ['unit', 'Wohnung', any('Alle Wohnungen', meta.units.map((u) => ({ value: u.ref, label: u.label })))],
-      ...(view === 'mine' ? [] : [['who', 'Wer ist dran', any('Alle Personen', [{ value: 'me', label: 'Ich' }, { value: 'zottel', label: 'Zottel' }, { value: 'agent', label: 'Entwicklungs-Agent' }, { value: 'person', label: 'Personen' }, { value: 'external', label: 'Extern' }])]]),
+      ...(['mine', 'actions'].includes(view) ? [] : [['who', 'Wer ist dran', any('Alle Personen', [{ value: 'me', label: 'Ich' }, { value: 'zottel', label: 'Zottel' }, { value: 'agent', label: 'Entwicklungs-Agent' }, { value: 'person', label: 'Personen' }, { value: 'external', label: 'Extern' }])]]),
       ['due', 'Frist', any('Alle Fristen', [{ value: 'overdue', label: 'Überfällig' }, { value: 'week', label: 'In 7 Tagen' }])],
-      ...(view === 'mine' ? [] : [['group', 'Gruppieren', any('Nicht gruppiert', [{ value: 'type', label: 'Nach Art' }, { value: 'subtype', label: 'Nach Unterart' }])]]),
+      ...(['mine', 'actions'].includes(view) ? [] : [['group', 'Gruppieren', any('Nicht gruppiert', [{ value: 'type', label: 'Nach Art' }, { value: 'subtype', label: 'Nach Unterart' }])]]),
       ...(view === 'list' ? [['phase', 'Phase', any('Alle ohne Abgebrochene', Object.entries(meta.phases).map(([value, label]) => ({ value, label })))]] : []),
     ];
     host.innerHTML = `<button type="button" class="bh-btn bh-btn-sm cs-filter-toggle" aria-expanded="false">Filter</button>

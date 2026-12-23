@@ -9,6 +9,7 @@ const rules = require('./rules');
 const checks = require('./checks');
 const events = require('./events');
 const links = require('./links');
+const tasks = require('./tasks');
 const people = require('./people');
 const { notices } = require('./notices');
 const { canSee } = require('./access');
@@ -42,7 +43,7 @@ function deletable(c, viewer) {
   if (c.created_by !== viewer.email || tree.childrenOf(c.id).length) return false;
   if (getDb().prepare('SELECT 1 FROM case_costs WHERE case_id = ? UNION ALL SELECT 1 FROM case_payments WHERE case_id = ?').get(c.id, c.id)) return false;
   if (getDb().prepare("SELECT 1 FROM case_links WHERE case_id = ? OR (kind = 'case' AND ref = ?)").get(c.id, c.number)) return false;
-  if (getDb().prepare('SELECT 1 FROM case_checks WHERE case_id = ?').get(c.id)) return false;
+  if (getDb().prepare('SELECT 1 FROM case_checks WHERE case_id = ? UNION ALL SELECT 1 FROM case_tasks WHERE case_id = ?').get(c.id, c.id)) return false;
   return !getDb().prepare("SELECT 1 FROM case_events WHERE case_id = ? AND (kind = 'comment' OR actor <> ?)").get(c.id, viewer.email);
 }
 
@@ -72,6 +73,7 @@ function detail(row, viewer) {
     documents, documents_label: type.extra.documents_label || 'Unterlagen', notices: notices(type, values, main && canSee(main, viewer) ? JSON.parse(main.fields) : {}),
     followups: type.extra.followups || [], has_payment: !!type.extra.payment, costs: costs.list(c, viewer), suggestion: checks.suggestion(c, type, documents), close_reason: c.close_reason,
     created_by: people.get(c.created_by)?.name || c.created_by, created_at: c.created_at, own: c.created_by === viewer.email, depth: tree.depthOf(c), can_delete: deletable(c, viewer),
+    tasks: tasks.list(c, viewer),
     children: tree.childrenOf(c.id).filter((x) => canSee(x, viewer)).map((x) => brief(x, viewer)),
     links: links.list(c, viewer), events: history(c, viewer),
   };

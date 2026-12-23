@@ -1,17 +1,20 @@
 'use strict';
-/** The side panel of one case: a frame that stays, parts that are updated after every save (case-fields.js). */
+/** The content of one case in its dialog (case-modal.js): a frame that stays, parts that are updated after every save (case-fields.js). */
 window.CasePanel = (() => {
   const esc = (s) => CaseUI.esc(s);
-  // costs, payment and letters are reachable at the top, not at the end of the panel
-  const FRAME = `<div data-r="head" class="cs-stack"></div>
+  // first what is to be done, then two columns: the facts on the right, everything else on the left
+  const frame = () => `<div data-r="head" class="cs-stack"></div>
+    <div data-r="tasks" class="cs-stack"></div>
     <div data-r="bar" class="cs-bar"></div>
     <div data-r="notices" class="cs-stack"></div>
-    <section class="cs-box cs-fields" data-fields="main"></section>
-    <div data-r="payment" class="cs-stack"></div>
-    <div data-r="costs" class="cs-stack"></div>
-    <div data-r="docs" class="cs-stack"></div>
-    <section class="cs-box cs-stack"><h3>Angaben</h3><div class="cs-fields" data-fields="details"></div></section>
-    <div data-r="mails" class="cs-stack"></div>`;
+    <div class="cs-columns"><div class="cs-side"><section class="cs-box cs-fields" data-fields="main"></section>
+      <section class="cs-box cs-stack"><h3>Angaben</h3><div class="cs-fields" data-fields="details"></div></section></div>
+    <div class="cs-main"><div data-r="payment" class="cs-stack"></div>
+      <div data-r="mails" class="cs-stack"></div>
+      <div data-r="costs" class="cs-stack"></div>
+      <div data-r="docs" class="cs-stack"></div>
+      ${CaseSections.frame()}</div></div>
+    <div data-r="actions" class="cs-actions"></div>`;
 
   const head = (c) => `<div class="cs-headline"><span class="cs-muted">${esc(c.number)} · ${esc(c.type_label)}${c.private ? ' · Privat' : ''}</span>${CaseUI.dueBadge(c)}
       ${c.progress ? `<span class="cs-muted">${esc(CaseUI.progress(c))}</span>` : ''}</div>
@@ -28,7 +31,7 @@ window.CasePanel = (() => {
     root.caseBinding = token;
     /** false once the panel shows another case: then nothing of this one may be drawn any more */
     const alive = () => root.caseBinding === token && root.isConnected;
-    root.innerHTML = `${FRAME}${CaseSections.frame()}<div data-r="actions" class="cs-actions"></div>`;
+    root.innerHTML = frame();
     const region = (name) => root.querySelector(`[data-r="${name}"]`);
 
     /** Replace a computed block only when it changed, and keep the focus inside it. */
@@ -78,6 +81,7 @@ window.CasePanel = (() => {
       block('head', head(c));
       CaseFields.sync(root.querySelector('[data-fields="main"]'), CaseSpecs.main(c, h));
       CaseFields.sync(root.querySelector('[data-fields="details"]'), CaseSpecs.details(c, h));
+      CaseTasks.paint(c, tools, { payment });
       CaseExtra.paint(c, tools, { payment, mails });
       CaseCosts.paint(c, tools);
       payment.paint(c);
@@ -91,6 +95,11 @@ window.CasePanel = (() => {
     }
     CaseSections.bind(root, ctx, tools);
     paint();
+    // from "Aktionen" or a link: straight to the payment or the mail of one action
+    const wanted = new URLSearchParams(location.search);
+    if (wanted.get('show') === 'payment') payment.open();
+    const task = c.tasks.open.find((t) => t.kind === 'mail' && String(t.id) === wanted.get('task'));
+    if (task) CaseTaskMail.open(c.number, task).then((next) => next && run(() => next));
   }
 
   return { bind };

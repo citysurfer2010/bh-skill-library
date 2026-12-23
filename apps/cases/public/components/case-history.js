@@ -23,6 +23,7 @@ window.CaseHistory = (() => {
     if (e.kind === 'created') return 'Angelegt';
     if (e.kind === 'hidden') return 'Eintrag zu einem privaten Vorgang';
     if (['comment', 'cost', 'payment', 'letter'].includes(e.kind)) return e.text;
+    if (e.kind === 'task') return `Aktion ${e.new_value.toLowerCase()}: ${e.text}`;
     if (e.kind === 'child') return `Untervorgang ${e.new_value} angelegt: ${e.text}`;
     if (e.kind === 'check') return `Unterlage ${e.field}: ${e.new_value}`;
     if (e.kind === 'link') return `${meta.link_kinds[e.field] || e.field} verknüpft: ${e.new_value}`;

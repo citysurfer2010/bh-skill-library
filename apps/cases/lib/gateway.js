@@ -25,10 +25,11 @@ async function realRpc(email, method, params) {
 let rpc = realRpc;
 const setRpc = (fn) => { rpc = fn || realRpc; };
 
+/** → text of the tool. An error the tool itself reports carries .fromTool. */
 async function callTool(email, name, args) {
   const result = await rpc(email, 'tools/call', { name, arguments: args });
   const text = (result?.content || []).map((c) => c.text || '').join('\n');
-  if (result?.isError) throw new Error(text || 'Werkzeug meldet einen Fehler');
+  if (result?.isError) throw Object.assign(new Error(text || 'Werkzeug meldet einen Fehler'), { fromTool: true });
   return text;
 }
 

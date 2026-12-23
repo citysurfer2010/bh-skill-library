@@ -14,6 +14,7 @@ lib/notices.js, holidays.js, parents.js, followups.js   Fristvorschläge, Hauptv
 lib/costs.js, payment*.js, open-payments.js, subject.js   Kosten, Zahlung
   (payment-core: gemeinsam und Übernahme alter Verknüpfungen; payment: Stand, Bestätigen, Bezahlt; payment-prepare; payment-suggest)
 lib/letters.js, mail.js, gateway.js, jobs.js   BH Versand, E-Mails (MCP-Gateway), 15-Minuten-Lauf
+lib/tasks.js, task-mail.js, mail-text.js       Aktionen, E-Mail-Entwurf lesen und senden
 lib/mail-intake.js, mail-read.js, llm.js       E-Mails zuordnen und zusammenfassen (LLM-Gateway)
 lib/tree.js, access.js, events.js, checks.js, links.js, targets.js, apps.js, people.js
 public/components/     case-*.js (Board, Meine, Liste, Seitenpanel, Neu, Einstellungen), Rahmen aus dem Skeleton
