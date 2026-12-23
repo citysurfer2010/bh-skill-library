@@ -37,20 +37,20 @@ const sent = () => calls.filter(([n]) => n === 'google_gmail_sendDraft').length;
 test('a mail action: read, send unchanged, done and in the history; the number goes into the subject', async () => {
   const c = make(); drafts.r1.subject = `Stellplatz [${c.number}]`; const task = await mailTask(c); const url = `/cases/${c.number}/tasks/${task.id}`;
   const { data: seen } = await api('GET', `${url}/mail`);
-  assert.deepEqual([seen.text, seen.below], ['Guten Tag,\n\n- Punkt **eins**', '--\n**Erika**']);
+  assert.deepEqual([seen.html, seen.below], ['<p>Guten Tag,</p><ul><li>Punkt <strong>eins</strong></li></ul>', '<br><br>-- <br><div><b>Erika</b></div>']);
   const out = await api('POST', `${url}/send`, { rev: seen.rev });
   assert.equal(out.status, 200); assert.equal(sent(), 1); assert.ok(!calls.some(([n]) => n.includes('update')));
-  assert.equal(out.data.tasks.done[0].id, task.id); assert.ok(!out.data.tasks.open.some((x) => x.kind === 'mail'));
+  assert.deepEqual([out.data.tasks.done[0].id, out.data.tasks.done[0].sent], [task.id, true]); assert.equal((await api('PATCH', url, { done: false })).status, 409, 'what was sent stays sent'); assert.ok(!out.data.tasks.open.some((x) => x.kind === 'mail'));
   assert.ok(out.data.events.some((e) => e.text.startsWith('E-Mail gesendet an v@beispiel.de')));
   assert.equal((await api('POST', `${url}/send`, { rev: seen.rev })).status, 409); assert.equal(sent(), 1);
 });
 
-test('changed text: the signature stays, HTML from the field is only text, a missing number is added', async () => {
+test('changed text: the signature stays, only harmless HTML goes out, a missing number is added', async () => {
   const c = make(); const task = await mailTask(c); const url = `/cases/${c.number}/tasks/${task.id}`;
   const { data: seen } = await api('GET', `${url}/mail`);
-  await api('POST', `${url}/send`, { rev: seen.rev, text: 'Neu <script>x</script>\n- a' });
+  await api('POST', `${url}/send`, { rev: seen.rev, html: '<p onclick="x()">Neu <script>x</script><b>fett</b></p><ul><li>a <a href="javascript:1">b</a></li></ul><img src=x onerror=1>' });
   const a = calls.find(([n]) => n === 'google_gmail_updateDraft')[1];
-  assert.equal(a.body, `<p>Neu &lt;script&gt;x&lt;/script&gt;</p><ul><li>a</li></ul>${BELOW}`);
+  assert.equal(a.body, `<p>Neu <b>fett</b></p><ul><li>a <a>b</a></li></ul>${BELOW}`);
   assert.deepEqual([a.signature, a.subject], [false, `Stellplatz [V] [${c.number}]`]);
 });
 
@@ -66,6 +66,14 @@ test('not what was seen, gone, no answer or another person: nothing is marked as
   assert.equal(lost.status, 502); assert.match(lost.data.error, /Gesendet/);
   broken = ''; drafts = {}; assert.equal((await api('GET', `${url}/mail`)).status, 410);
   assert.equal((await api('GET', `/cases/${c.number}`)).data.tasks.open[0].kind, 'mail');
+});
+
+test('sending failed after a change: the second attempt goes through, once', async () => {
+  const c = make(); const task = await mailTask(c); const url = `/cases/${c.number}/tasks/${task.id}`; const { data: seen } = await api('GET', `${url}/mail`);
+  const body = { rev: seen.rev, html: '<p>Neu</p>' };
+  broken = 'google_gmail_sendDraft'; assert.equal((await api('POST', `${url}/send`, body)).status, 502); broken = '';
+  assert.equal((await api('POST', `${url}/send`, body)).status, 200);
+  assert.equal(calls.filter(([n]) => n === 'google_gmail_updateDraft').length, 1);
 });
 
 test('derived actions: next step, planning, date of receipt; stored ones replace the next step', async () => {
@@ -85,13 +93,33 @@ test('derived actions: next step, planning, date of receipt; stored ones replace
   update.update(b.number, { version: b.version, status: 'done' }, me); assert.ok(!(b.number in await kinds()), 'a closed case asks for nothing');
 });
 
+test('"Nicht machen" needs a reason, is in the history and can be taken back, also for derived actions', async () => {
+  const c = make({ next_step: 'Anrufen' }); const url = `/cases/${c.number}/tasks`; const skip = (body) => api('POST', `${url}/skip`, body);
+  const id = (await api('POST', url, { title: 'Anwalt fragen' })).data.tasks.open[0].id;
+  assert.equal((await skip({ action: id, reason: ' ' })).status, 400);
+  let { data } = await skip({ action: id, reason: 'Zu teuer' });
+  assert.deepEqual([data.tasks.done[0].reason, data.tasks.open[0].kind], ['Zu teuer', 'next']);
+  assert.ok(data.events.some((e) => e.new_value === 'Nicht gemacht' && /Grund: Zu teuer/.test(e.text)));
+  assert.equal((await skip({ action: id, reason: 'x' })).status, 409);
+  data = (await skip({ kind: 'next', reason: 'Hat sich erledigt' })).data; assert.deepEqual([data.next_step, data.tasks.open[0].kind], ['', 'plan']);
+  data = (await skip({ kind: 'plan', reason: 'Ruht' })).data; assert.equal(data.tasks.open.length, 0);
+  const row = data.tasks.done.find((x) => x.reason === 'Ruht'); data = (await api('PATCH', `${url}/${row.id}`, { done: false })).data;
+  assert.equal(data.tasks.open[0].kind, 'plan'); assert.ok(!data.tasks.done.some((x) => x.id === row.id));
+  const step = data.tasks.done.find((x) => x.title === 'Anrufen'); data = (await api('PATCH', `${url}/${step.id}`, { done: false })).data;
+  assert.deepEqual(data.tasks.open.map((x) => [x.title, x.reason]), [['Anrufen', '']]);
+  assert.equal((await skip({ kind: 'payment', reason: 'x' })).status, 404);
+});
+
 test('refused: no title, wrong day, script address, mail without draft, action of another case', async () => {
   const c = make(); const other = make(); const add = async (body) => (await api('POST', `/cases/${c.number}/tasks`, body)).status;
   assert.deepEqual([await add({}), await add({ title: 'x', due_on: '2026-02-31' }), await add({ title: 'x', kind: 'link', url: 'javascript:1' }), await add({ title: 'x', kind: 'link', url: '//boese.de' }), await add({ title: 'x', kind: 'mail' })], [400, 400, 400, 400, 400]);
   const task = await mailTask(c); assert.equal((await api('PATCH', `/cases/${other.number}/tasks/${task.id}`, { done: true })).status, 404);
 });
 
-test('text and HTML of a mail: there and back; a quotation of our own is part of the letter', () => {
-  const own = mailText.split('<p>A</p><blockquote>„Verzicht“</blockquote><p>B</p><blockquote type="cite">alt</blockquote>'); assert.equal(mailText.toText(own.own), 'A\n\n„Verzicht“\n\nB');
-  const text = 'Hallo & guten Tag,\nzweite Zeile\n\n- **eins**\n- zwei\n\nGruß'; assert.equal(mailText.toText(mailText.toHtml(text)), text);
+test('the draft: own text, signature and quotation; plain drafts and the words for the history', () => {
+  const own = mailText.split('<p>A</p><blockquote>„Verzicht“</blockquote><p>B</p><blockquote type="cite">alt</blockquote>');
+  assert.equal(own.own, '<p>A</p><blockquote>„Verzicht“</blockquote><p>B</p>', 'a quotation of our own is part of the letter');
+  assert.equal(mailText.toText(`${own.own}<ul><li>eins</li><li>zwei &amp; drei</li></ul>`), 'A\n\n„Verzicht“\n\nB\n\n- eins\n- zwei & drei');
+  assert.equal(mailText.fromPlain('Hallo <x>\nzwei\n\ndrei'), '<p>Hallo &lt;x&gt;<br>zwei</p><p>drei</p>');
+  assert.equal(mailText.sanitize('<p>a<b>b</p><svg onload=1></svg><a href="https://beispiel.de/?a=1&amp;b=2" onclick=1>c</a>'), '<p>a<b>b</b></p><a href="https://beispiel.de/?a=1&amp;b=2">c</a>');
 });

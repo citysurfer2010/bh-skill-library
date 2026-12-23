@@ -16,7 +16,7 @@ Ein Board für Nutzer, Zottel und Entwicklungs-Agenten: was ist abzuarbeiten, we
 | `list`, `get`, `types` | Lesen: Liste mit Filtern, ein Vorgang mit Verlauf, Vorgangsarten |
 | `create`, `createSub` | Vorgang oder Untervorgang anlegen |
 | `update` | Status, wer ist dran, Frist, nächster Schritt, alle Felder (mit `version` aus `get`) |
-| `actions`, `addAction`, `changeAction` | Was die Person zu tun hat; Aktion anlegen (E-Mail-Entwurf senden, Seite öffnen, abhaken), ändern, erledigen |
+| `actions`, `addAction`, `changeAction`, `skipAction` | Was die Person zu tun hat; Aktion anlegen (E-Mail-Entwurf senden, Seite öffnen, abhaken), ändern, erledigen, mit Grund nicht machen |
 | `comment` | Kommentar in den Verlauf |
 | `document` | Unterlage abhaken oder mit Beleg verknüpfen |
 | `search_targets`, `link`, `unlink` | Verknüpfungen: erst suchen, dann mit genauer Kennung verknüpfen |
@@ -47,4 +47,4 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `cases`) mit `BH
 
 ## Version
 
-26.12.4 (Aktionen)
+26.12.5 (Aktionen, auch „Nicht machen“)

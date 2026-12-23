@@ -189,8 +189,8 @@ run('E-Mails am Vorgang: Notiz und Vorschlag, „Zuordnen“ schreibt die intern
 });
 
 run('Aktionen: sehen, E-Mail prüfen und senden, abhaken; der Vorgang ist ein Modal mit eigener Adresse', async () => {
-  const gateway = require('../lib/gateway'); const drafts = { r1: { to: 'verkauf@beispiel.de', cc: '', bcc: '', subject: 'Stellplatz', html: true, body: '<p>Guten Tag,</p><p>bitte <strong>bis 28.12.2026</strong> antworten.</p><br><span class="gmail_signature_prefix">-- </span><div class="gmail_signature">Erika</div>', attachments: [] } };
-  gateway.setRpc(async (_e, _m, { name, arguments: a }) => { const d = drafts[a.draftId]; if (name.endsWith('sendDraft')) delete drafts.r1; return { content: [{ type: 'text', text: name.endsWith('getDraft') ? JSON.stringify(d) : 'Keine Nachrichten gefunden.' }] }; });
+  const gateway = require('../lib/gateway'); let sentBody = ''; let failing = false; const drafts = { r1: { to: 'verkauf@beispiel.de', cc: '', bcc: '', subject: 'Stellplatz', html: true, body: '<p>Guten Tag,</p><p>bitte <strong>bis 28.12.2026</strong> antworten:</p><p><strong>1. Rechtliche Sicherung</strong></p><ul><li>Wie wird das Recht dauerhaft gesichert?</li><li>Bis wann erfolgt die Eintragung und wer trägt die Kosten?</li></ul><p>Folgende Erklärung brauchen wir unterschrieben zurück:</p><blockquote>„Die Verkäuferin verzichtet bis zum 31.12.2027 auf die Einrede der Verjährung.“</blockquote><p>Mit freundlichen Grüßen<br>Erika Mustermann</p><br><span class="gmail_signature_prefix">-- </span><div class="gmail_signature">Erika</div>', attachments: [] } };
+  gateway.setRpc(async (_e, _m, { name, arguments: a }) => { const d = drafts[a.draftId]; if (name.endsWith('updateDraft')) d.body = a.body; if (failing && name.endsWith('sendDraft')) { await new Promise((r) => setTimeout(r, 400)); return { isError: true, content: [{ type: 'text', text: 'gmail.sendDraft Fehler 500' }] }; } if (name.endsWith('sendDraft')) { sentBody = d.body; delete drafts.r1; } return { content: [{ type: 'text', text: name.endsWith('getDraft') ? JSON.stringify(d) : 'Keine Nachrichten gefunden.' }] }; });
   const c = await app.api('POST', '/api/cases', { title: 'Stellplatz sichern', type: 'legal', assignee_kind: 'me', due_on: '2020-01-01' });
   const add = (body) => app.api('POST', `/api/cases/${c.number}/tasks`, body);
   await add({ kind: 'mail', draft_id: 'r1', title: 'E-Mail an den Verkäufer senden', detail: 'Bittet um den unterschriebenen Verzicht auf die Verjährung.' });
@@ -205,16 +205,33 @@ run('Aktionen: sehen, E-Mail prüfen und senden, abhaken; der Vorgang ist ein Mo
     const box = await page.locator('.bh-sd-panel').boundingBox();
     if (w === 1440) { assert.ok(box.x > 100 && box.width > 1000, 'in the middle'); assert.equal(await page.evaluate(() => document.getElementById('page-host').closest('[inert]') !== null), true); }
     await page.locator('.cs-todo').getByRole('button', { name: 'Ansehen und senden' }).click();
-    await page.locator('dialog #cs-t-text').waitFor(); assert.match(page.url(), /task=\d+/); assert.match(await page.inputValue('#cs-t-text'), /\*\*bis 28\.12\.2026\*\*/); await shot(page, `case-mail-send-${w}`);
-    if (w === 390) { await page.goto(page.url(), { waitUntil: 'networkidle' }); await page.locator('dialog #cs-t-text').waitFor(); await page.context().close(); continue; }
+    await page.locator('dialog .cs-editor-text strong', { hasText: 'bis 28.12.2026' }).waitFor(); assert.match(page.url(), /task=\d+/); assert.doesNotMatch(await page.innerText('.cs-editor-text'), /\*\*/); assert.ok(await page.locator('.cs-editor').evaluate((x) => x.scrollWidth <= x.clientWidth + 1)); await shot(page, `case-mail-send-${w}`);
+    if (w === 390) { await page.goto(page.url(), { waitUntil: 'networkidle' }); await page.locator('dialog .cs-editor-text').waitFor(); await page.waitForTimeout(100); assert.equal(await page.locator('dialog').evaluate((d) => d.scrollTop), 0, 'the title is in sight');
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot(page, 'case-mail-send-dark-390'); await page.context().close(); continue; }
+    // change it: bold by button, leaving asks once, Enter in a line does not send
+    const text = page.locator('.cs-editor-text'); await text.click(); await page.keyboard.press('Control+End'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'Fett' }).click();
+    assert.equal(await page.getByRole('button', { name: 'Fett' }).getAttribute('aria-pressed'), 'true'); await page.keyboard.type('Nachtrag'); await shot(page, 'case-mail-edit-1440');
+    await page.getByRole('button', { name: 'Abbrechen', exact: true }).click(); await page.getByRole('button', { name: 'Verwerfen' }).waitFor(); assert.ok(await page.getByText('gehen die Änderungen verloren').isVisible()); assert.equal(await page.getByRole('button', { name: 'Jetzt senden' }).isVisible(), false); await shot(page, 'case-mail-discard-1440');
+    for (let i = 0; i < 5; i += 1) await page.keyboard.press('Escape'); // odd: back in the text, never closed
+    await page.getByRole('button', { name: 'Jetzt senden' }).waitFor(); assert.match(await text.innerText(), /Nachtrag/);
+    await page.locator('#cs-t-subject').press('Enter'); await text.click(); await page.keyboard.press('Control+End'); await page.keyboard.type('.'); await page.getByRole('button', { name: 'Abbrechen', exact: true }).waitFor(); assert.ok(drafts.r1);
+    failing = true; await page.getByRole('button', { name: 'Jetzt senden' }).click(); await page.waitForTimeout(100); for (let i = 0; i < 4; i += 1) await page.keyboard.press('Escape'); assert.equal(await page.locator('dialog').count(), 1, 'stays while it sends');
+    const problem = page.locator('.bh-modal-error'); await problem.waitFor(); assert.match(await problem.innerText(), /nicht gesendet/); await shot(page, 'case-mail-error-1440'); failing = false;
     await page.getByRole('button', { name: 'Jetzt senden' }).click(); await page.locator('.cs-event', { hasText: 'E-Mail gesendet an verkauf@beispiel.de' }).waitFor();
+    assert.match(sentBody, /<(b|strong)>Nachtrag\.?<\/(b|strong)>/); assert.match(sentBody, /gmail_signature/);
     assert.equal(drafts.r1, undefined); assert.doesNotMatch(page.url(), /task=/);
     await page.keyboard.press('Escape'); await page.locator('.bh-sd-panel').waitFor({ state: 'detached' }); assert.match(page.url(), /\/actions$/);
     assert.equal(await page.evaluate(() => !!document.querySelector('[inert], .cs-shade')), false);
-    await page.locator('.cs-task', { hasText: 'Anwalt anrufen' }).getByRole('button', { name: 'Erledigt' }).click();
+    const lawyer = page.locator('.cs-task', { hasText: 'Anwalt anrufen' });
+    await lawyer.getByRole('button', { name: 'Erledigt' }).click(); await shot(page, 'action-undo-1440'); await page.getByRole('button', { name: 'Rückgängig' }).click(); await lawyer.waitFor();
+    await lawyer.getByRole('button', { name: 'Erledigt' }).click(); await lawyer.waitFor({ state: 'detached' });
     await page.locator('.cs-task', { hasText: 'Nächsten Schritt festlegen' }).filter({ hasText: 'Stellplatz sichern' }).getByRole('button', { name: 'Festlegen' }).click();
     await page.fill('#cs-a-what', 'Antwort abwarten'); await page.fill('#cs-a-due', '28.12.2099'); await page.getByRole('button', { name: 'Speichern' }).click();
     await page.locator('.cs-task', { hasText: 'Antwort abwarten' }).getByText('28.12.2099').waitFor();
+    await page.locator('.cs-task', { hasText: 'Antwort abwarten' }).getByRole('button', { name: 'Nicht machen' }).click();
+    await page.fill('#cs-a-why', 'Der Verkäufer hat schon angerufen.'); await shot(page, 'action-skip-1440'); await page.locator('dialog').getByRole('button', { name: 'Nicht machen' }).click();
+    await page.locator('.cs-task', { hasText: 'Antwort abwarten' }).waitFor({ state: 'detached' });
+    await page.go(`/c/${c.number}`); await page.locator('.cs-todo summary').click(); await page.getByText('Nicht gemacht am').first().waitFor(); await shot(page, 'action-done-1440');
     await page.context().close();
   }
   gateway.setRpc(null);

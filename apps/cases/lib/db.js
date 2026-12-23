@@ -97,6 +97,12 @@ function migrate(conn) {
   add('case_types', 'extra', "TEXT NOT NULL DEFAULT '{}'");
   add('cases', 'subtype', "TEXT NOT NULL DEFAULT ''");
   add('people', 'mail_intake', 'INTEGER NOT NULL DEFAULT 0');
+  // not done, and why; skip_key names an action that was derived (lib/tasks.js)
+  add('case_tasks', 'reason', "TEXT NOT NULL DEFAULT ''");
+  add('case_tasks', 'skip_key', "TEXT NOT NULL DEFAULT ''");
+  add('case_tasks', 'sent', 'INTEGER NOT NULL DEFAULT 0');
+  // sent before the column was there: the history knows
+  conn.exec("UPDATE case_tasks SET sent = 1 WHERE kind = 'mail' AND sent = 0 AND done_at IS NOT NULL AND EXISTS (SELECT 1 FROM case_events e WHERE e.case_id = case_tasks.case_id AND e.kind = 'task' AND e.new_value = 'Gesendet' AND e.text = case_tasks.title)");
   require('./type-seed').seed(conn);
 }
 

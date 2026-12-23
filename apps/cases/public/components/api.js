@@ -53,6 +53,7 @@ window.CasesApi = (() => {
     actions: (filter) => req('GET', `/api/actions?${query(filter)}`),
     addTask: (n, body) => req('POST', `${one(n)}/tasks`, body),
     changeTask: (n, id, body) => req('PATCH', `${one(n)}/tasks/${id}`, body),
+    skipTask: (n, body) => req('POST', `${one(n)}/tasks/skip`, body),
     taskMail: (n, id) => req('GET', `${one(n)}/tasks/${id}/mail`),
     sendTask: (n, id, body) => req('POST', `${one(n)}/tasks/${id}/send`, body),
     mailIntake: (on) => req('PUT', '/api/mail-intake', { on }),

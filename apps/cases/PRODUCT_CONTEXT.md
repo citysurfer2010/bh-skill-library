@@ -53,3 +53,5 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.9: Eine unbrauchbare Antwort des Sprachmodells hält sichere E-Mails nicht mehr auf | Ein Lauf brach daran ab |
 | 23.12.2026 | 26.12.10: Startseite „Aktionen“, „Was ist zu tun?“ im Vorgang, E-Mails direkt senden, Vorgang als Modal | Matti sah nicht, was er in einem Vorgang wie tun muss |
 | 23.12.2026 | 26.12.11: Fehlende Daten heißen „Datum eintragen: …“ | Der Titel war holprig |
+| 23.12.2026 | 26.12.12: E-Mail erscheint formatiert, wie sie ankommt, mit Leiste für Fett, Listen und Link; Verwerfen fragt nach | Sternchen statt Formatierung waren nicht lesbar |
+| 23.12.2026 | 26.12.12: „Nicht machen“ mit Pflicht-Begründung an jeder Aktion, im Verlauf und zurücknehmbar | Nicht jede vorgeschlagene Aktion ist richtig |

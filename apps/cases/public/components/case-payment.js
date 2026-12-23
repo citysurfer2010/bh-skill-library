@@ -22,22 +22,24 @@ window.CasePayment = (() => {
   /** The state of one of several payments, with what all share. */
   const one = (p, id) => ({ ...p, ...p.all.find((x) => x.order.id === id) });
 
-  function card(p, many, closed) {
+  function card(p, many, closed, main) {
     const o = p.order;
     const open = o.status === 'open';
     const state = !open ? `${STATUS[o.status]}${o.paid_on ? ` am ${CaseUI.date(o.paid_on)}` : ''}` : p.confirmed ? 'Freigegeben, noch nicht bezahlt' : 'Zur Freigabe';
     return `<section class="cs-box cs-stack" data-order="${o.id}"><div class="cs-title-row"><h3>${many ? esc(o.payee || 'Zahlung') : 'Zahlung'}</h3><span class="cs-due">${esc(state)}</span></div>${warnings(o)}
       ${open && o.match_hint ? `<div class="cs-notice"><span>Passende Buchung gefunden vom ${esc(CaseUI.date(o.match_hint))}. Bitte prüfen.</span></div>` : ''}
-      ${open && !closed && !o.qr_missing?.length ? `<button type="button" class="bh-btn bh-btn-primary" data-show-qr>${p.confirmed ? 'Zahlen: QR-Code zeigen' : 'Zahlen: prüfen und QR-Code'}</button>` : ''}
+      ${open && !closed && !o.qr_missing?.length ? `<button type="button" class="bh-btn${main ? ' bh-btn-primary' : ''}" data-show-qr>${p.confirmed ? 'Zahlen: QR-Code zeigen' : 'Zahlen: prüfen und QR-Code'}</button>` : ''}
       ${details(p)}
       <div class="cs-actions">${open ? `<button type="button" class="bh-btn" data-cancel-payment>${p.linked ? 'Verknüpfung lösen' : 'Verwerfen'}</button>${p.linked ? '' : '<button type="button" class="bh-btn" data-prepare>Ändern</button>'}` : ''}
         ${open && p.confirmed ? '<button type="button" class="bh-btn" data-paid>Als bezahlt markieren</button>' : ''}</div></section>`;
   }
 
-  function html(p, closed) {
-    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Zahlung</h3><button type="button" class="bh-btn bh-btn-primary" data-prepare>Zahlung vorbereiten</button></div></section>`;
+  /** Paying is what this case is about, or the first thing to do in it: then its button stands out. */
+  const isMain = (c) => c.type === 'payment' || c.tasks.open[0]?.kind === 'payment';
+  function html(p, closed, main) {
+    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Zahlung</h3><button type="button" class="bh-btn${main ? ' bh-btn-primary' : ''}" data-prepare>Zahlung vorbereiten</button></div></section>`;
     const more = !closed && p.all.every((x) => x.linked) ? '<div class="cs-actions"><button type="button" class="bh-btn" data-prepare>Weitere Zahlung</button></div>' : '';
-    return p.all.map((x) => card(one(p, x.order.id), p.all.length > 1, closed)).join('') + more;
+    return p.all.map((x) => card(one(p, x.order.id), p.all.length > 1, closed, main)).join('') + more;
   }
 
   const input = (name, label, value, extra) => `<div class="bh-field"><label class="bh-label" for="cs-p-${name}">${label}</label><input id="cs-p-${name}" name="${name}" class="bh-input" value="${esc(value || '')}" autocomplete="off" ${extra}></div>`;
@@ -59,7 +61,7 @@ window.CasePayment = (() => {
     function show(p) {
       if (!tools.alive()) return;
       last = p;
-      el.innerHTML = html(p, ['done', 'cancelled'].includes(tools.current().phase));
+      el.innerHTML = html(p, ['done', 'cancelled'].includes(tools.current().phase), isMain(tools.current()));
       const number = tools.current().number;
       const step = async (work) => { try { done(await work()); } catch (e) { Toast.show(e.message, 'error'); load(); } };
       el.querySelectorAll('[data-prepare]').forEach((b) => b.addEventListener('click', () => CasePaymentForm.open(p.all.find((x) => !x.linked) ? one(p, p.all.find((x) => !x.linked).order.id) : { ...p, order: null, prefill: p.all.length ? {} : p.prefill }, number, done)));
@@ -83,7 +85,7 @@ window.CasePayment = (() => {
     return {
       paint(c) {
         // the section is also there without a payment: it offers to prepare one
-        const key = `${c.number}:${c.has_payment ? `${c.version}:${c.costs.items.length}` : ''}`;
+        const key = `${c.number}:${isMain(c)}:${c.has_payment ? `${c.version}:${c.costs.items.length}` : ''}`;
         if (key === seen) return;
         seen = key;
         last = null;

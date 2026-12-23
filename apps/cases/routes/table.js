@@ -83,6 +83,7 @@ const ROUTES = [
   ['post', '/cases/:ref/mails/:message', 'decideMail', (req, user) => mailIntake.decide(req.params.ref, req.params.message, req.body || {}, user)],
   ['get', '/actions', 'actions', (req, user) => tasks.mine(req.query, user)],
   ['post', '/cases/:ref/tasks', 'addAction', (req, user) => tasks.add(req.params.ref, req.body || {}, user)],
+  ['post', '/cases/:ref/tasks/skip', 'skipAction', (req, user) => tasks.skip(req.params.ref, req.body || {}, user)],
   ['patch', '/cases/:ref/tasks/:task', 'changeAction', (req, user) => tasks.change(req.params.ref, req.params.task, req.body || {}, user)],
   ['post', '/cases/:ref/followups', 'followup', (req, user) => followups.create(req.params.ref, req.body || {}, user)],
   ['post', '/cases/:ref/comments', 'comment', (req, user) => cases.comment(req.params.ref, req.body || {}, user)],

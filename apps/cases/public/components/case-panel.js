@@ -45,11 +45,11 @@ window.CasePanel = (() => {
     }
 
     /** One change after the other, so each one carries the latest version. → true when it was saved */
-    const run = (work) => {
+    const run = (work, message = 'Gespeichert') => {
       const done = queue.then(work).then((next) => {
         if (!next) { if (alive()) paint(); return false; }
         c = next; ctx.onChange(next);
-        if (alive()) { paint(); Toast.show('Gespeichert', 'success'); }
+        if (alive()) { paint(); if (message) Toast.show(message, 'success'); }
         return true;
       }).catch(async (e) => {
         Toast.show(e.message, 'error');
@@ -99,7 +99,7 @@ window.CasePanel = (() => {
     const wanted = new URLSearchParams(location.search);
     if (wanted.get('show') === 'payment') payment.open();
     const task = c.tasks.open.find((t) => t.kind === 'mail' && String(t.id) === wanted.get('task'));
-    if (task) CaseTaskMail.open(c.number, task).then((next) => next && run(() => next));
+    if (task) CaseTaskMail.open(c.number, task).then((next) => next && run(() => next, ''));
   }
 
   return { bind };

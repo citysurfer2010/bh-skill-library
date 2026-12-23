@@ -14,6 +14,8 @@ const mailText = require('./mail-text');
 
 const GONE = 'Der Entwurf liegt nicht mehr in deinem Gmail. Er wurde dort wohl schon gesendet oder gelöscht. Bitte unter „Gesendet“ nachsehen und die Aktion dann abhaken.';
 const busy = new Set();
+/** After a failed attempt that had already saved the person's change: what they saw → what lies in Gmail since. */
+const saved = new Map();
 
 function find(ref, id, actor) {
   const c = load(ref, actor); const t = tasks.row(c, id);
@@ -29,36 +31,39 @@ async function draft(t, actor) {
     if (e.fromTool && /\b404\b|not found/i.test(e.message)) throw fail(GONE, 410);
     throw fail(`Gmail ist gerade nicht erreichbar: ${e.message}`.slice(0, 300), 502);
   }
-  const d = JSON.parse(raw); const { own, below } = d.html ? mailText.split(d.body) : { own: d.body, below: '' };
+  const d = JSON.parse(raw); const { own, below } = mailText.split(d.html ? d.body : mailText.fromPlain(d.body));
   const rev = crypto.createHash('sha256').update(JSON.stringify([d.to, d.cc, d.bcc, d.subject, d.body, d.attachments])).digest('hex').slice(0, 24);
-  return { d, below, shown: { to: d.to, cc: d.cc, subject: d.subject, text: d.html ? mailText.toText(own) : d.body, below: mailText.toText(below).slice(0, 3000), attachments: (d.attachments || []).map((a) => a.filename), rev } };
+  return { d, below, shown: { to: d.to, cc: d.cc, subject: d.subject, html: mailText.sanitize(own), below: mailText.sanitize(below), attachments: (d.attachments || []).map((a) => a.filename), rev } };
 }
 
 const read = async (ref, id, actor) => (await draft(find(ref, id, actor).t, actor)).shown;
 
-/** input: rev of what was seen, and to, cc, subject, text as the person leaves them. */
+/** input: rev of what was seen, to, cc, subject as the person leaves them, and html only if the text was changed. */
 async function send(ref, id, input, actor) {
   const { c, t } = find(ref, id, actor);
   if (busy.has(t.id)) throw fail('Die E-Mail wird gerade gesendet', 409);
   busy.add(t.id);
   try {
     const { d, below, shown } = await draft(t, actor);
-    if (input.rev !== shown.rev) throw fail('Der Entwurf wurde inzwischen in Gmail geändert. Bitte neu öffnen und noch einmal ansehen.', 409);
-    const next = Object.fromEntries(['to', 'cc', 'subject', 'text'].map((k) => [k, input[k] === undefined ? shown[k] : String(input[k]).replace(k === 'text' ? /\r/g : /[\r\n]+/g, k === 'text' ? '' : ' ').trim()]));
+    if (input.rev !== shown.rev && saved.get(t.id) !== `${input.rev} ${shown.rev}`) throw fail('Der Entwurf wurde inzwischen in Gmail geändert. Bitte neu öffnen und noch einmal ansehen.', 409);
+    const next = Object.fromEntries(['to', 'cc', 'subject'].map((k) => [k, input[k] === undefined ? shown[k] : String(input[k]).replace(/[\r\n]+/g, ' ').trim()]));
+    next.html = input.html === undefined ? shown.html : mailText.sanitize(input.html);
     if (!/@/.test(next.to)) throw fail('Empfänger fehlt');
-    if (!next.subject || !next.text) throw fail('Betreff und Text dürfen nicht leer sein');
+    if (!next.subject || !mailText.toText(next.html)) throw fail('Betreff und Text dürfen nicht leer sein');
     // the case number stays in the subject: the answer finds its case by it
     if (!next.subject.includes(c.number)) next.subject = `${next.subject} [${c.number}]`;
-    if (['to', 'cc', 'subject', 'text'].some((k) => next[k] !== shown[k])) {
-      const body = next.text === shown.text ? d.body : d.html ? mailText.toHtml(next.text) + below : next.text;
-      try { await gateway.callTool(actor.email, 'google_gmail_updateDraft', { draftId: t.draft_id, to: next.to, ...(next.cc ? { cc: next.cc } : {}), ...(d.bcc ? { bcc: d.bcc } : {}), subject: next.subject, body, html: !!d.html, signature: false }); } catch (e) { throw fail(`Nicht gesendet, die Änderung ließ sich nicht speichern: ${e.message}`.slice(0, 300), 502); }
+    if (['to', 'cc', 'subject', 'html'].some((k) => next[k] !== shown[k])) {
+      const same = next.html === shown.html; const body = same ? d.body : next.html + below;
+      try { await gateway.callTool(actor.email, 'google_gmail_updateDraft', { draftId: t.draft_id, to: next.to, ...(next.cc ? { cc: next.cc } : {}), ...(d.bcc ? { bcc: d.bcc } : {}), subject: next.subject, body, html: !same || !!d.html, signature: false }); } catch (e) { throw fail(`Nicht gesendet, die Änderung ließ sich nicht speichern: ${e.message}`.slice(0, 300), 502); }
     }
     try { await gateway.callTool(actor.email, 'google_gmail_sendDraft', { draftId: t.draft_id }); } catch (e) {
+      await draft(t, actor).then((now) => saved.set(t.id, `${input.rev} ${now.shown.rev}`), () => {});
       throw fail(e.fromTool ? `Gmail hat nicht gesendet: ${e.message}`.slice(0, 300) : 'Keine Antwort von Gmail. Bitte dort unter „Gesendet“ nachsehen, bevor du es noch einmal versuchst.', 502);
     }
+    saved.delete(t.id);
     return tx(() => {
       tasks.finish(c, t, actor, 'Gesendet');
-      events.add(c.id, actor, { kind: 'letter', text: `E-Mail gesendet an ${next.to}: ${next.subject}\n\n${next.text}` });
+      events.add(c.id, actor, { kind: 'letter', text: `E-Mail gesendet an ${next.to}: ${next.subject}\n\n${mailText.toText(next.html)}` });
       return require('./view').detail(c, actor);
     });
   } finally { busy.delete(t.id); }

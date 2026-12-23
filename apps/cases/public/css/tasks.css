@@ -4,7 +4,7 @@ body.cs-modal-open { overflow: hidden; }
 @media (min-width: 721px) {
   body.cs-modal-open #bhs-main { padding-right: 0; }
   body.cs-modal-open .bh-sd-panel { top: 4vh; right: auto; bottom: auto; left: 50%; z-index: 950; width: min(1120px, calc(100vw - 48px)); height: 92vh; transform: translateX(-50%);
-    border: 1px solid var(--bh-border); border-radius: var(--bh-radius-lg); overflow: hidden; box-shadow: 0 24px 64px rgba(15, 23, 42, .28); }
+    border: 1px solid var(--bh-border); border-radius: var(--bh-radius-lg); overflow: hidden; box-shadow: var(--bh-shadow-md); }
   body.cs-modal-open .bh-sd-grip { display: none; }
 }
 .cs-columns, .cs-side, .cs-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; align-content: start; }
@@ -19,9 +19,57 @@ body.cs-modal-open { overflow: hidden; }
 .cs-task-text { display: grid; justify-items: start; flex: 1 1 320px; gap: 4px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .cs-task-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cs-task-do .bh-btn { white-space: nowrap; }
+.cs-task-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cs-quiet { min-height: 40px; padding: 0 4px; color: var(--bh-muted); font-size: 13px; white-space: nowrap; }
+.cs-quiet:hover { color: var(--bh-primary); }
+.cs-task-text a { color: var(--bh-primary); }
+#page-host a:hover, .bh-sd-panel a:hover { text-decoration: none; }
+/* what can be opened shows an arrow */
+.cs-more summary { gap: 6px; list-style: none; }
+.cs-more summary::-webkit-details-marker { display: none; }
+.cs-more summary::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.cs-more[open] > summary::before { transform: rotate(45deg); }
+.toast-action { min-height: 32px; margin-left: 16px; padding: 0 12px; border: 1px solid currentColor; border-radius: var(--bh-radius-sm); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.bh-modal-actions [hidden] { display: none; }
 .cs-actions-page { max-width: 1120px; }
 .bh-modal.cs-wide { width: min(760px, calc(100vw - 32px)); }
-.bh-modal textarea.cs-mail-text { min-height: min(46vh, 420px); }
-.cs-mail-below { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--bh-muted); font-size: 13px; }
+/* the mail as it arrives; the dialog scrolls, the toolbar stays in sight */
+.cs-mail-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; outline: none; }
+.cs-editor { min-width: 0; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); background: var(--bh-surface); }
+.cs-editor:focus-within { border-color: var(--bh-primary); }
+.cs-editor-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--bh-border); border-radius: var(--bh-radius-sm) var(--bh-radius-sm) 0 0; background: var(--bh-bg-subtle); }
+.cs-editor-bar button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-text); cursor: pointer; }
+.cs-editor-bar button:hover { background: var(--bh-surface); color: var(--bh-primary); }
+.cs-editor-bar button[aria-pressed="true"] { background: var(--bh-primary-soft); color: var(--bh-primary); }
+.cs-editor-bar button:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.cs-editor-link { display: flex; gap: 8px; padding: 8px; border-bottom: 1px solid var(--bh-border); }
+.cs-editor-link[hidden] { display: none; }
+.cs-editor-link .bh-input { flex: 1; min-width: 0; }
+.cs-editor-text { min-height: 220px; padding: 14px 16px; outline: none; }
+.cs-mail-html { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.cs-mail-html :is(p, ul, ol, blockquote, table, h1, h2, h3, h4) { margin: 0 0 12px; }
+.cs-mail-html :is(h1, h2, h3, h4) { font-size: 1.1em; }
+.cs-mail-html :is(ul, ol) { padding-left: 24px; }
+.cs-mail-html li { margin: 0 0 4px; }
+.cs-mail-html blockquote { padding-left: 12px; border-left: 3px solid var(--bh-border-mid); }
+.cs-mail-html > :last-child { margin-bottom: 0; }
+.cs-mail-html a { color: var(--bh-primary); }
+.cs-mail-html table { max-width: 100%; border-collapse: collapse; }
+.cs-mail-below { max-height: 320px; overflow-y: auto; color: var(--bh-muted); font-size: 13px; }
 @media (max-width: 720px) { .cs-task-text { flex-basis: 100%; } .cs-task-do { width: 100%; } .cs-task-do .bh-btn { flex: 1 1 auto; } }
-@media (pointer: coarse) { .cs-task-do .bh-btn, .cs-todo .bh-btn { min-height: 44px; } }
+@media (pointer: coarse) { .cs-editor-bar button { width: 44px; height: 44px; } .cs-editor-text { font-size: 16px; } .cs-task-do .bh-btn, .cs-todo .bh-btn, .cs-quiet, .toast-action, .cs-task-text a { min-height: 44px; } }
+@media (pointer: coarse) { .cs-task-text a { display: inline-flex; align-items: center; } }
+.cs-mine h2 { padding: 0; }
+/* phone: title and "Neuer Vorgang" in one line, count and filter in the next, so the first action is in sight */
+@media (max-width: 720px) {
+  .cs-mine { padding: 12px 16px; }
+  #page-host .bhlp-top, #page-host .bhlp-toolbar { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; }
+  #page-host .bhlp-actions, #page-host .bhlp-toolbar-left { display: contents; }
+  #page-host .bhlp-heading, #page-host .bhlp-count { flex: 1 1 auto; }
+  #page-host .bhlp-actions > .bhlp-search { order: 2; flex: 1 0 100%; }
+  #page-host .bhlp-chips { order: 2; flex: 1 0 100%; }
+  #page-host .bhlp-toolbar-right { flex: 0 0 auto; width: auto; margin: 0; }
+  /* six buttons of 44 px fit in one line; undo is also in the keyboard of the phone */
+  .cs-editor-bar { justify-content: space-between; gap: 0; }
+  .cs-editor-bar :is([data-cmd="removeFormat"], [data-cmd="undo"]) { display: none; }
+}

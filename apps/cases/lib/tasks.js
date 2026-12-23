@@ -18,7 +18,11 @@ const text = (v, max) => String(v ?? '').trim().slice(0, max);
 const rows = (caseId) => getDb().prepare('SELECT * FROM case_tasks WHERE case_id = ? ORDER BY done_at IS NOT NULL, sort, id').all(caseId);
 const row = (c, id) => { const t = getDb().prepare('SELECT * FROM case_tasks WHERE id = ? AND case_id = ?').get(Number(id) || 0, c.id); if (!t) throw fail('Aktion nicht gefunden', 404); return t; };
 /** A draft lies in one mailbox: only its owner can send it. */
-const stored = (t, viewer) => ({ id: t.id, kind: t.kind, title: t.title, detail: t.detail, due_on: t.due_on, url: t.url, done_at: t.done_at, ...(t.kind === 'mail' ? { own: t.created_by === viewer.email } : {}) });
+const stored = (t, viewer) => ({ id: t.id, kind: t.kind, title: t.title, detail: t.detail, due_on: t.due_on, url: t.url, done_at: t.done_at, reason: t.reason, sent: !!t.sent, ...(t.kind === 'mail' ? { own: t.created_by === viewer.email } : {}) });
+
+/** The payments that are open now: a later one asks again. */
+const paymentKey = (c) => `payment:${getDb().prepare('SELECT finance_id FROM case_payments WHERE case_id = ? AND paid_on IS NULL ORDER BY finance_id').all(c.id).map((p) => p.finance_id).join(',')}`;
+const keyOf = (c, task) => ({ payment: () => paymentKey(c), date: () => `date:${task.field}`, plan: () => 'plan' }[task.kind]?.() || '');
 
 /** What follows from the state of the case. */
 function derived(c, viewer, hasStored) {
@@ -39,11 +43,12 @@ function derived(c, viewer, hasStored) {
 
 /** → { open, done } of one case; a closed case asks for nothing. */
 function list(c, viewer) {
+  const skipped = new Set(rows(c.id).filter((t) => t.skip_key).map((t) => t.skip_key));
   const all = rows(c.id).map((t) => stored(t, viewer));
   if (!OPEN.includes(c.phase)) return { open: [], done: all.filter((t) => t.done_at) };
   const open = all.filter((t) => !t.done_at);
   const due = (t) => ({ ...t, due_on: t.due_on || c.due_on, due_class: dueClass(t.due_on || c.due_on, false) });
-  return { open: [...open, ...derived(c, viewer, open.length > 0)].map(due), done: all.filter((t) => t.done_at) };
+  return { open: [...open, ...derived(c, viewer, open.length > 0).filter((t) => !skipped.has(keyOf(c, t)))].map(due), done: all.filter((t) => t.done_at) };
 }
 
 /** Everything I have to do, over all cases that are mine; the earliest first. */
@@ -79,9 +84,31 @@ function add(ref, input, actor) {
   });
 }
 
-function finish(c, t, actor, how = 'Erledigt') {
-  getDb().prepare('UPDATE case_tasks SET done_at = ?, done_by = ? WHERE id = ?').run(nowIso(), actor.email, t.id);
-  events.add(c.id, actor, { kind: 'task', new: how, text: t.title });
+function finish(c, t, actor, how = 'Erledigt', reason = '') {
+  getDb().prepare('UPDATE case_tasks SET done_at = ?, done_by = ?, reason = ?, sent = ? WHERE id = ?').run(nowIso(), actor.email, reason, how === 'Gesendet' ? 1 : 0, t.id);
+  events.add(c.id, actor, { kind: 'task', new: how, text: `${t.title}${reason ? `\nGrund: ${reason}` : ''}` });
+}
+
+/** "Nicht machen": { action: id } or, for a derived one, { kind, field }, always with a reason. Taking it back is change({ done: false }). */
+function skip(ref, input, actor) {
+  const view = require('./view');
+  return tx(() => {
+    const c = load(ref, actor); const reason = text(input.reason, 500);
+    if (!reason) throw fail('Bitte den Grund angeben');
+    if (input.action !== undefined) {
+      const t = row(c, input.action);
+      if (t.done_at) throw fail('Diese Aktion ist schon abgeschlossen', 409);
+      finish(c, t, actor, 'Nicht gemacht', reason);
+      return view.detail(c, actor);
+    }
+    const t = list(c, actor).open.find((x) => !x.id && x.kind === input.kind && (x.kind !== 'date' || x.field === input.field));
+    if (!t || t.kind === 'assign') throw fail('Aktion nicht gefunden', 404);
+    // the next step leaves its field; as a stored action it can be taken up again
+    if (t.kind === 'next') require('./case-update').update(c.number, { version: c.version, next_step: '' }, actor);
+    const { lastInsertRowid } = getDb().prepare("INSERT INTO case_tasks (case_id, kind, title, detail, skip_key, created_by, created_at) VALUES (?, 'todo', ?, ?, ?, ?, ?)").run(c.id, t.title, t.detail, keyOf(c, t), actor.email, nowIso());
+    finish(c, { ...t, id: lastInsertRowid }, actor, 'Nicht gemacht', reason);
+    return view.detail(c, actor);
+  });
 }
 
 /** { title, detail, due_on, done } or { remove: true }. */
@@ -97,11 +124,14 @@ function change(ref, id, input, actor) {
     getDb().prepare('UPDATE case_tasks SET title = ?, detail = ?, due_on = ? WHERE id = ?').run(next.title, next.detail, next.due_on, t.id);
     if (input.done === true && !t.done_at) finish(c, next.title === t.title ? t : { ...t, ...next }, actor);
     if (input.done === false && t.done_at) {
-      getDb().prepare("UPDATE case_tasks SET done_at = NULL, done_by = '' WHERE id = ?").run(t.id);
+      if (t.sent) throw fail('Die E-Mail ist schon gesendet', 409);
+      // a derived action comes back by itself once nothing says it was skipped
+      if (t.skip_key) getDb().prepare('DELETE FROM case_tasks WHERE id = ?').run(t.id);
+      else getDb().prepare("UPDATE case_tasks SET done_at = NULL, done_by = '', reason = '' WHERE id = ?").run(t.id);
       events.add(c.id, actor, { kind: 'task', new: 'Wieder offen', text: next.title });
     }
     return view.detail(c, actor);
   });
 }
 
-module.exports = { list, mine, add, change, finish, row };
+module.exports = { list, mine, add, change, skip, finish, row };
