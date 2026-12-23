@@ -19,7 +19,7 @@
 | Fristen | lib/holidays.js | Später: nur bundesweite Feiertage |
 | Schreiben | lib/letters.js | Wichtig: BH Versand hat keinen Vorausfüll-Link, die Sendung wird dort direkt angelegt; ohne Schlüssel gegen doppeltes Anlegen (nur gesperrter Knopf) |
 | E-Mails | lib/mail.js | Wichtig: nur das eigene Postfach, „Neue Antwort“ prüft die 80 zuletzt geänderten offenen Vorgänge; Vertragsnummern in BH Finanzen haben dasselbe Format V000001. MCP-Werkzeuge des Gateways nur für freigegebene Personen |
-| E-Mails zuordnen | lib/mail-intake.js, mail-read.js | Je Lauf 15 E-Mails der letzten 4 Tage, ohne Werbung und Soziales. Anhänge werden nicht gelesen. Die Nummer im Betreff kann auch ein Fremder schreiben: deshalb nie Status, Zahlung oder Bankverbindung. Antwortet das Sprachmodell nicht, kommt die E-Mail im nächsten Lauf wieder |
+| E-Mails zuordnen | lib/mail-intake.js, mail-read.js | Je Lauf 15 E-Mails der letzten 4 Tage, ohne Werbung und Soziales; eine E-Mail mit weniger als 30 Zeichen Text (z. B. ein Scan) wird nur mit Nummer im Betreff oder im selben Verlauf zugeordnet. Anhänge werden nicht gelesen. Die Nummer im Betreff kann auch ein Fremder schreiben: deshalb nie Status, Zahlung oder Bankverbindung. Antwortet das Sprachmodell nicht, kommt die E-Mail im nächsten Lauf wieder |
 | Erinnerung | — | Wichtig: keine Morgenmeldung durch Zottel zu überfälligen Vorgängen |
 
 ## Prozess

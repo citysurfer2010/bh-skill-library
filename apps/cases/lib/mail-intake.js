@@ -17,6 +17,7 @@ const read = require('./mail-read');
 
 const QUERY = '-from:me -in:spam -in:trash -category:promotions -category:social newer_than:4d';
 const PER_RUN = 15;
+const MIN_TEXT = 30; // shorter: a scan sent to oneself or an empty mail, nothing a note could say
 const CLOSED = new Set(['done', 'cancelled']);
 
 const isOn = (email) => !!getDb().prepare('SELECT mail_intake FROM people WHERE email = ?').get(email)?.mail_intake;
@@ -75,7 +76,7 @@ async function run(email) {
   const fresh = (await mail.search(email, QUERY, 50)).filter((m) => !known(email, m.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, PER_RUN);
   if (!fresh.length) return;
   const sure = new Map(); for (const m of fresh) { const c = certain(m, actor); if (c) sure.set(m.id, c); }
-  const rest = fresh.filter((m) => !sure.has(m.id));
+  const rest = fresh.filter((m) => !sure.has(m.id) && m.snippet.length >= MIN_TEXT);
   const cases = rest.length ? openCases(email) : [];
   const senders = rest.length ? await bySender(cases, actor) : new Map();
   const picked = await read.pick(rest, cases.map((c) => forModel(c, senders)));

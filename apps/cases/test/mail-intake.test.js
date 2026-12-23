@@ -20,7 +20,7 @@ const { getDb, closeDb } = require('../lib/db');
 const me = { email: 'erika@beispiel.de', role: 'admin' };
 let inbox = []; let picks = {}; let note; let asked = []; let stubs; let t; let n = 0;
 gateway.setRpc(async (_email, _method, params) => {
-  const lines = inbox.map((m) => `ID: ${m.id} | Von: ${m.from} | Betreff: ${m.subject} | Mon, 21 Dec 2026 10:00:00 +0100 | Thread: ${m.thread || `t-${m.id}`}\n   ${m.snippet || 'kurz'}`);
+  const lines = inbox.map((m) => `ID: ${m.id} | Von: ${m.from} | Betreff: ${m.subject} | Mon, 21 Dec 2026 10:00:00 +0100 | Thread: ${m.thread || `t-${m.id}`}\n   ${m.snippet ?? 'Guten Tag, ich habe eine Frage zu meinem Auszug.'}`);
   const text = params.name === 'google_gmail_get' ? `Betreff: x\n\n${inbox.find((m) => m.id === params.arguments.messageId).body || 'Hallo'}` : lines.length ? lines.join('\n') : 'Keine Nachrichten gefunden.';
   return { content: [{ type: 'text', text }] };
 });
@@ -76,6 +76,12 @@ test('only case of a known sender and the model agrees: certain; otherwise a sug
   intake.decide(other.number, b.id, { accept: true }, me);
   assert.equal(notes(other).length, 1); assert.equal(detail(other).next_step, 'Antwort schreiben');
   assert.throws(() => intake.decide(other.number, b.id, { accept: false }, me), /nicht mehr offen/);
+});
+
+test('a scan or an empty mail is no letter: not suggested, but certain with the number in the subject', async () => {
+  const c = make(); const scan = arrive({ snippet: 'Protokoll' }); arrive({ subject: `[${c.number}]`, snippet: 'ok' }); picks = { [scan.id]: c.number };
+  await intake.run(me.email);
+  assert.equal(notes(c).length, 1); assert.equal((await mail.list(c.number, me)).items.some((m) => m.id === scan.id), false);
 });
 
 test('"Nein" writes nothing and does not ask again', async () => {
