@@ -28,14 +28,14 @@ const keyOf = (c, task) => ({ payment: () => paymentKey(c), date: () => `date:${
 function derived(c, viewer, hasStored) {
   const type = types.get(c.type); const out = []; const fields = JSON.parse(c.fields);
   for (const m of getDb().prepare("SELECT message_id, sender, subject, summary FROM case_mail_items WHERE case_id = ? AND email = ? AND state = 'suggested' ORDER BY at").all(c.id, viewer.email)) {
-    out.push({ kind: 'assign', message: m.message_id, title: `Gehört diese E-Mail hierher? ${m.subject || 'Ohne Betreff'}`, detail: [m.sender.replace(/\s*<.*>/, '').replace(/"/g, ''), m.summary].filter(Boolean).join(': ') });
+    out.push({ kind: 'assign', message: m.message_id, title: `E-Mail zuordnen: ${m.subject || 'Ohne Betreff'}`, detail: [m.sender.replace(/\s*<.*>/, '').replace(/"/g, ''), m.summary].filter(Boolean).join(': ') });
   }
   const pays = anyOpen([c]);
   if (pays) out.push({ kind: 'payment', title: 'Zahlung prüfen und bezahlen', detail: 'Angaben prüfen, freigeben, dann den QR-Code mit der Banking-App scannen.' });
   // the due date is met by a day somebody has to enter once it is out (statement: proof of receipt)
   const met = type.due_rule?.met_by && type.fields.find((f) => f.key === type.due_rule.met_by);
   const proof = met && !fields[met.key] && !!types.statusOf(type, c.status)?.requires;
-  if (proof) out.push({ kind: 'date', field: met.key, title: `Datum eintragen: ${met.label}`, detail: 'Datum aus der Sendungsverfolgung oder der Antwort des Empfängers.' });
+  if (proof) out.push({ kind: 'date', field: met.key, title: met.key === 'received_on' ? 'Eintragen, wann die Abrechnung angekommen ist' : `Datum eintragen: ${met.label}`, detail: 'Datum aus der Sendungsverfolgung oder der Antwort des Empfängers.' });
   if (!hasStored && !pays && !proof && c.next_step) out.push({ kind: 'next', title: c.next_step, detail: '' });
   if (!hasStored && !out.length && (c.phase !== 'waiting' || dueClass(c.due_on, false))) out.push({ kind: 'plan', title: 'Nächsten Schritt festlegen', detail: 'Für diesen Vorgang steht noch nicht fest, was zu tun ist.' });
   return out;
@@ -48,16 +48,19 @@ function list(c, viewer) {
   if (!OPEN.includes(c.phase)) return { open: [], done: all.filter((t) => t.done_at) };
   const byDay = (a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999'); // the rest keeps its order
   const open = all.filter((t) => !t.done_at);
-  const due = (t) => ({ ...t, due_on: t.due_on || c.due_on, due_class: dueClass(t.due_on || c.due_on, false) });
+  // a mail that has just come in is not late because its case is
+  const due = (t) => { const day = t.kind === 'assign' ? null : t.due_on || c.due_on; return { ...t, due_on: day, due_class: dueClass(day, false) }; };
   return { open: [...open, ...derived(c, viewer, open.length > 0).filter((t) => !skipped.has(keyOf(c, t)))].map(due).sort(byDay), done: all.filter((t) => t.done_at) };
 }
 
+/** On the same day, or without one: money first, a case without a plan last. */
+const RANK = ['payment', 'mail', 'link', 'date', 'assign', 'todo', 'next', 'plan'];
 /** Everything I have to do, over all cases that are mine; the earliest first. */
 function mine(filter, viewer) {
   const query = require('./query');
   const cases = query.list({ ...filter, who: 'me', phase: OPEN.join(',') }, viewer).items;
   const items = cases.flatMap((x) => list(load(x.number, viewer), viewer).open.map((task) => ({ ...task, case: { number: x.number, title: x.title, type_label: x.type_label, icon: x.icon, version: x.version, next_step: x.next_step } })));
-  return { total: items.length, items: items.sort((a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999')) };
+  return { total: items.length, items: items.sort((a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999') || RANK.indexOf(a.kind) - RANK.indexOf(b.kind)) };
 }
 
 function check(input, before = {}) {

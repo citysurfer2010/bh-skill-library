@@ -1,6 +1,6 @@
 /* BH Vorgänge: content of the side panel and of the dialogs. */
 .cs-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cs-box { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
+.cs-box { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
 .cs-box h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--bh-text); overflow-wrap: anywhere; }
 .cs-box h3 .cs-muted { font-size: 13px; font-weight: 500; }
 .cs-box p { margin: 0; }
@@ -49,9 +49,20 @@ textarea.cs-area { height: auto; min-height: 80px; padding: 8px 12px; line-heigh
 .bh-modal { overflow-y: auto; }
 @media (max-width: 420px) { .cs-fields > .cs-half { grid-column: 1 / -1; } }
 /* action buttons, hints, costs, payment */
-.cs-do { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: var(--bh-primary-soft); color: var(--bh-primary); }
-html[data-theme="dark"] .cs-do, html[data-theme="dark"] .cs-do:hover { background: var(--bh-info-bg); }
-.cs-do:hover { border-color: var(--bh-primary); }
+.cs-do { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-color: transparent; background: none; color: var(--bh-primary); }
+.cs-do:hover, .cs-pen:hover { border-color: transparent; background: var(--bh-primary-soft); color: var(--bh-primary); }
+html[data-theme="dark"] :is(.cs-do, .cs-pen):hover { background: var(--bh-info-bg); }
+/* symbol and text at rest, a surface under the pointer; the right edge of the content stays the line */
+.cs-pen { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-muted); cursor: pointer; transition: background .15s, color .15s; }
+.cs-pen:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; }
+.cs-title-row > .cs-pen, .cs-actions > .cs-pen:last-child { margin-right: -10px; }
+.cs-title-row > .cs-do { margin-right: -10px; }
+@media (pointer: coarse) { .cs-pen { width: 44px; height: 44px; } .cs-title-row > .cs-pen, .cs-actions > .cs-pen:last-child { margin-right: -14px; } .bh-sd-panel .cs-do { height: 44px; } }
+#bh-sd-title:focus { outline: none; }
+.cs-mail-row { padding: 12px 0; }
+.cs-mail-row:last-child { border-bottom: 0; }
+.cs-mail-row .cs-row-text { gap: 4px; line-height: 1.5; }
+.cs-mail-row .cs-row-text > a { font-weight: 600; text-decoration: none; }
 .cs-do > svg { flex: none; }
 .cs-short { display: none; }
 @media (max-width: 420px) { .cs-long { display: none; } .cs-short { display: inline; } }

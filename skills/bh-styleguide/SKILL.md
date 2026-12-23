@@ -109,6 +109,12 @@ Feldrahmen immer aus `--bh-input-border`, nie aus `--bh-border`, sonst ist nicht
 
 Ausrichtung ist Pflicht, waagerecht und senkrecht: Felder nebeneinander beginnen und enden auf derselben Linie, Beschriftung 20 px, 6 px Abstand, alle Bedienelemente einer Form gleich hoch (`--bh-control-h`, bei Touch 44 px), 16 px zwischen Zeilen und Spalten. Überschrift, Beschriftung und Feld teilen sich die linke Kante; Pfeile und Zusätze stehen rechts. Ein Browser-Test misst das nach (`aligned` in `apps/cases/test/browser.test.js`).
 
+### Filter, Ansichten und Aufgabenlisten
+
+- Filter stehen linksbündig unter der Überschrift, als Pillen mit ihrem Namen („Art“). Gesetzt zeigen sie die Wahl und werden blau („Art: Kündigung“), dann erscheint „Zurücksetzen“. Abhängige Filter kommen erst, wenn sie Sinn ergeben. Anzahl und Summe gehören unter die Überschrift.
+- Dieselben Daten in zwei Darstellungen (Board, Tabelle) sind ein Menüpunkt mit Umschalter ganz links; Filter bleiben beim Wechsel, beim Neuladen und nach dem Schließen eines Eintrags erhalten.
+- Aufgabenlisten: links wann, in der Mitte was und wie, rechts der Knopf, von oben nach unten auf denselben Linien. Gleiche Aufgaben ab drei Stück in einem Block. In der Liste ist nur der erste Knopf gefüllt, also das, was als Erstes dran ist (daneben höchstens der Hauptknopf im Seitenkopf). Ein Knopf mit blauer Fläche tut etwas in der App, „Erledigt“ mit Rahmen hakt nur ab.
+
 ### Dropdowns
 
 Jedes Dropdown ist `BHSelectCore.create(host, { value, options, onChange, label })`. Kein natives `<select>` und kein `<datalist>` in sichtbarer Oberfläche.
@@ -133,7 +139,7 @@ Rechte Leiste (`BHSideDrawer`, ziehbar 360 px bis 80 %) und Dokumentenanzeige (`
 Wer einen Datensatz öffnet, will meist nur lesen. Darum ist Ansehen der Normalzustand und niemand ändert etwas aus Versehen (Matti 23.12.2026).
 
 - Daten stehen als Text da, nicht als Eingabefelder. Leere Angaben werden in einer Zeile gesammelt („Noch leer: …“).
-- Je Bereich ein Knopf „Bearbeiten“ mit Stift. Erst dann erscheinen Felder, immer mit „Speichern“ und „Abbrechen“. Kein Feld speichert beim Verlassen von selbst.
+- Je Bereich nur ein Stift rechts neben der Überschrift, ohne Rahmen und Text; beim Überfahren bekommt er eine Fläche, am Finger ist er 44 px groß, `aria-label` und Tooltip sagen, was bearbeitet wird. Auch Aktionen im Bereichskopf („+ Kosten erfassen“) stehen als Symbol und blauer Text da und werden erst beim Überfahren zur Fläche. Gefüllt ist nur der eine Knopf, der jetzt dran ist. Erst nach dem Stift erscheinen Felder, immer mit „Speichern“ und „Abbrechen“. Kein Feld speichert beim Verlassen von selbst.
 - Der Titel steht fest im Kopf und wird über den Stift daneben geändert.
 - Ungespeichertes geht nie still verloren: Schließen, Esc, Zurück und Weiterblättern fragen „Änderungen verwerfen?“.
 - Aktionsknöpfe bleiben direkt sichtbar (hellblau, Symbol und Verb, in dem Bereich, zu dem sie gehören). Was sich mit einem Klick zurücknehmen lässt, bietet „Rückgängig“ in der Meldung. Was nach außen wirkt oder Geld bewegt, öffnet vorher ein Fenster.

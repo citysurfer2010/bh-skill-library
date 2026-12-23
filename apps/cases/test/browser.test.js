@@ -134,6 +134,40 @@ run('C: phone: full width filters, pager in one line with 44 px, settings readab
   await page.context().close();
 });
 
+run('Alle Vorgänge: Filter links, Umschalter Board und Tabelle behält sie, Unterart nur zur Art; gleiche Aktionen gebündelt', async () => {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const page = await app.page(w, h); await page.go('/board'); await page.locator('.cs-card').first().waitFor();
+    const shot = async (name) => { if (process.env.SHOTS) { await page.waitForTimeout(250); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
+    const open = async () => { if (w === 390 && !(await page.locator('.cs-filterbar.is-open').count())) await page.click('.cs-filter-toggle'); };
+    if (w === 1440) assert.ok((await page.locator('.cs-switch').boundingBox()).x - (await page.locator('.bhlp-heading h1').boundingBox()).x < 2, 'starts under the heading');
+    await shot('board'); await open(); assert.equal(await page.locator('[data-filter="subtype"]').count(), 0);
+    await page.click('[data-filter="type"] button'); await page.getByRole('option', { name: 'Reparatur' }).first().click(); await page.locator('[data-filter="type"].is-set').waitFor(); assert.match(await page.textContent('[data-filter="type"]'), /Art: Reparatur/); await page.locator('[data-filter="subtype"]').waitFor(); await shot('board-filter');
+    await page.getByRole('button', { name: 'Tabelle' }).click(); await page.locator('.bhdt').waitFor(); assert.match(page.url(), /\/list\?type=/); await shot('list-filter');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Tabelle'); if (w === 390) assert.equal(await page.locator('.bhlp-chip.is-active').textContent(), 'Alle Vorgänge');
+    // looking at a case, also with a reload in between, does not lose the filter
+    const rows = () => page.locator('.bhdt tbody tr').count(); const before = await rows(); await page.locator('.bhdt tbody a').first().click(); await page.locator('.bh-sd-panel').waitFor(); await page.reload({ waitUntil: 'networkidle' }); await page.locator('.bh-sd-panel').waitFor();
+    await page.keyboard.press('Escape'); await page.locator('.bh-sd-panel').waitFor({ state: 'detached' }); assert.match(page.url(), /\/list\?type=/); await page.waitForTimeout(300); assert.equal(await rows(), before); assert.equal(await page.locator('[data-filter="type"].is-set').count(), 1);
+    // the menu entry of the open view shows everything again, and the bar says so
+    await page.fill('.bhlp-search input', 'Schaden'); await page.waitForURL(/q=Schaden/); assert.equal(await page.evaluate(() => document.activeElement.type), 'search', 'typing keeps the cursor');
+    await page.locator('a[href="/cases/list"]').locator('visible=true').last().click(); await page.waitForURL(/\/list$/); await page.locator('[data-filter="type"]:not(.is-set)').waitFor({ state: 'attached' }); assert.equal(await page.inputValue('.bhlp-search input'), ''); await page.waitForTimeout(300); assert.ok(await rows() > before);
+    await page.go('/actions'); await page.go('/'); const all = page.getByRole('link', { name: 'Alle Vorgänge' }).locator('visible=true').first(); assert.match(await all.getAttribute('href'), /\/list$/, 'the one used last');
+    await page.go('/list?type=repair&top=1'); await open(); await page.getByRole('button', { name: 'Zurücksetzen' }).click(); assert.doesNotMatch(page.url(), /type=|top=/);
+    assert.deepEqual(app.errors, []); await page.context().close();
+  }
+  const made3 = []; for (const n of ['A', 'B', 'C']) { const c = await app.api('POST', '/api/cases', { title: `Bündel ${n}`, type: 'other', assignee_kind: 'me', due_on: '2020-01-02' }); await app.api('POST', `/api/cases/${c.number}/tasks`, { title: 'Zugang eintragen', detail: 'Datum aus der Sendungsverfolgung.' }); made3.push(c); }
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const page = await app.page(w, h); await page.go('/actions'); const block = page.locator('.cs-act-bundle', { hasText: 'Zugang eintragen' }); await block.waitFor();
+    assert.equal(await page.locator('.cs-act-list .bh-btn-primary').count(), 0, 'the first is a block, so nothing is filled');
+    if (w === 390) assert.ok((await page.locator('.bhlp-chips').boundingBox()).x < (await page.locator('.cs-filter-toggle').boundingBox()).x, 'pages first, the filter in the same line');
+    assert.match(await block.innerText(), /3 Vorgänge/); assert.equal(await page.getByRole('link', { name: 'Bündel B' }).isVisible(), false);
+    await block.locator('summary').click(); await page.getByRole('link', { name: 'Bündel B' }).waitFor(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SHOTS) { await page.waitForTimeout(250); await page.screenshot({ path: `${process.env.SHOTS}/actions-bundle-${w}.png` }); }
+    if (w === 390) { await block.locator('.cs-task', { hasText: 'Bündel A' }).getByRole('button', { name: 'Erledigt' }).click(); await page.locator('.cs-act-bundle', { hasText: 'Zugang eintragen' }).waitFor({ state: 'detached' }); }
+    await page.context().close();
+  }
+  for (const c of made3) { const x = await app.api('GET', `/api/cases/${c.number}`); await app.api('PATCH', `/api/cases/${c.number}`, { version: x.version, assignee_kind: 'zottel' }); }
+});
+
 run('C: the filter bar keeps a distance to the lines around it', async () => {
   const page = await app.page(1280, 800); await page.go('/list');
   const gap = await page.evaluate(() => {
@@ -202,7 +236,7 @@ run('N9 and N4: wrong input is marked as invalid; the filter is called "Alle Per
   await editBox(page, 'main'); await page.fill('#cs-f-due_on', 'morgen'); await page.press('#cs-f-due_on', 'Tab');
   assert.equal(await page.getAttribute('#cs-f-due_on', 'aria-invalid'), 'true');
   await page.go('/list');
-  assert.match(await page.textContent('[data-filter="who"]'), /Alle Personen/);
+  assert.match(await page.getAttribute('[data-filter="who"] button', 'aria-label'), /Alle Personen/);
   await page.context().close();
 });
 
@@ -317,8 +351,8 @@ run('Beschreibung steht oben und speichert sich; Notiz und Verlauf getrennt, Ver
     await top.getByText('Absatz 1').waitFor(); await shot('case-about', top);
     assert.ok((await top.boundingBox()).y < (await page.locator('[data-r="tasks"]').boundingBox()).y, 'before the actions');
     await top.getByRole('button', { name: 'Mehr anzeigen' }).click(); await top.getByRole('button', { name: 'Weniger anzeigen' }).waitFor();
-    await top.getByRole('button', { name: 'Bearbeiten' }).click(); await page.fill('#cs-about', 'verworfen'); await top.getByRole('button', { name: 'Abbrechen' }).click(); await top.getByText('Absatz 1').waitFor(); assert.equal((await app.api('GET', `/api/cases/${c.number}`)).description.includes('verworfen'), false);
-    await top.getByRole('button', { name: 'Bearbeiten' }).click(); await page.fill('#cs-about', `${about}\nNachtrag ${w}`);
+    await top.getByRole('button', { name: 'Beschreibung bearbeiten' }).click(); await page.fill('#cs-about', 'verworfen'); await top.getByRole('button', { name: 'Abbrechen' }).click(); await top.getByText('Absatz 1').waitFor(); assert.equal((await app.api('GET', `/api/cases/${c.number}`)).description.includes('verworfen'), false);
+    await top.getByRole('button', { name: 'Beschreibung bearbeiten' }).click(); await page.fill('#cs-about', `${about}\nNachtrag ${w}`);
     // a failed attempt keeps the text open, the next one goes through
     await page.route(`**/api/cases/${c.number}`, (x) => (x.request().method() === 'PATCH' ? x.fulfill({ status: 500, json: { error: 'Gerade nicht möglich' } }) : x.continue())); await top.getByRole('button', { name: 'Speichern' }).click(); await page.locator('.toast.error').waitFor(); assert.match(await page.inputValue('#cs-about'), new RegExp(`Nachtrag ${w}`));
     await page.unroute(`**/api/cases/${c.number}`); await top.getByRole('button', { name: 'Speichern' }).click(); await top.getByText(`Nachtrag ${w}`).waitFor();

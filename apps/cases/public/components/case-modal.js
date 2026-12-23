@@ -67,6 +67,8 @@ window.CaseModal = (() => {
     const panel = document.querySelector('.bh-sd-panel');
     panel.setAttribute('aria-modal', 'true');
     panel.addEventListener('click', onClick, true);
+    // the heading takes the focus: a ring around the close button looks like a choice already made
+    const heading = document.getElementById('bh-sd-title'); heading.tabIndex = -1; heading.focus({ preventScroll: true });
     shade = document.createElement('div'); shade.className = 'cs-shade';
     shade.addEventListener('click', () => leaveSafely(() => BHSideDrawer.close()));
     panel.before(shade);

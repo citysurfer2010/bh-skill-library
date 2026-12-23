@@ -129,3 +129,13 @@ test('in a case the earliest action comes first, those without a day last', asyn
   await post('ohne'); await post('spät', '2099-01-01'); await post('früh', '2020-01-01');
   assert.deepEqual((await api('GET', `/cases/${c.number}`)).data.tasks.open.map((t) => t.title), ['früh', 'spät', 'ohne']);
 });
+
+test('without a day money comes first and a case without a plan last; a suggested mail is never overdue', async () => {
+  const max = { email: 'max@beispiel.de', role: 'admin' }; const put = (title, extra = {}) => cases.create({ title, type: 'other', assignee_kind: 'me', checklist: false, ...extra }, max);
+  put('Ohne Plan'); const pay = put('Mit Zahlung'); const late = put('Mit E-Mail', { due_on: '2020-01-01', next_step: 'Antworten' }); const db = getDb();
+  const id = (c) => db.prepare('SELECT id FROM cases WHERE number = ?').get(c.number).id;
+  db.prepare("INSERT INTO case_links (case_id, kind, ref, created_by) VALUES (?, 'payment', '77', ?)").run(id(pay), max.email);
+  db.prepare("INSERT INTO case_mail_items (email, message_id, case_id, state, subject, sender, at, created_at) VALUES (?, 'm1', ?, 'suggested', 'Rückfrage', 'Vera <v@beispiel.de>', '2026-12-01', '2026-12-01')").run(max.email, id(late));
+  const { items } = (await api('GET', '/actions', undefined, max.email)).data;
+  assert.deepEqual(items.map((x) => [x.kind, x.due_on, x.due_class || '']), [['next', '2020-01-01', 'overdue'], ['payment', null, ''], ['assign', null, ''], ['plan', null, '']]);
+});

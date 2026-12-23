@@ -22,12 +22,15 @@ window.CaseMail = (() => {
       } });
   }
 
+  /** The name is enough; the address shows on the name. */
+  const sender = (from) => { const name = String(from || '').replace(/\s*<.*>/, '').replace(/"/g, '').trim(); return name || from || ''; };
+
   /** One mail: subject, sender, what it says and what to do; a suggestion asks whether it belongs here. */
   function row(m) {
     const open = m.state === 'suggested';
     const todo = m.todo ? `<span><strong>Zu tun:</strong> ${esc(m.todo)}${m.due_on ? ` (bis ${esc(CaseUI.date(m.due_on))})` : ''}</span>` : '';
     const ask = open ? `<span class="cs-mail-ask"><span>Gehört diese E-Mail zu diesem Vorgang?</span><button type="button" class="bh-btn" data-mail="${esc(m.id)}" data-accept="1">Zuordnen</button><button type="button" class="bh-btn" data-mail="${esc(m.id)}">Nein</button></span>` : '';
-    return `<li class="cs-row"><span class="cs-row-text"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.subject || 'Ohne Betreff')}</a><span class="cs-muted">${esc([m.from, CaseUI.date(m.date), open ? 'Vorschlag' : m.sure === false && 'möglicherweise zu diesem Vorgang'].filter(Boolean).join(' · '))}</span>
+    return `<li class="cs-row cs-mail-row"><span class="cs-row-text"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.subject || 'Ohne Betreff')}</a><span class="cs-muted" title="${esc(m.from || '')}">${esc([sender(m.from), CaseUI.date(m.date), open ? 'Vorschlag' : m.sure === false && 'möglicherweise zu diesem Vorgang'].filter(Boolean).join(' · '))}</span>
       ${m.summary ? `<span>${esc(m.summary)}</span>` : ''}${todo}${ask}</span></li>`;
   }
 

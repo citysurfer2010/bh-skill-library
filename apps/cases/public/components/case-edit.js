@@ -1,6 +1,6 @@
 'use strict';
 /**
- * A box of fields that is read first: "Bearbeiten" opens the fields, nothing is changed before "Speichern", "Abbrechen" drops it all.
+ * A box of fields that is read first: the pencil opens the fields, nothing is changed before "Speichern", "Abbrechen" drops it all.
  * bind(el, { title, info, specs(case, h) }, { run, current }, base) → { paint(case) }    base: { meta, me } for the specs (case-specs.js)
  * While something is not saved el carries data-unsaved; case-modal.js asks before it is lost.
  */
@@ -18,7 +18,7 @@ window.CaseEdit = (() => {
 
   function view(specs, o) {
     const full = specs.filter((s) => shown(s)); const empty = specs.filter((s) => !shown(s));
-    return `<div class="cs-title-row">${CaseInfo.head(o.title, o.info)}<button type="button" class="bh-btn" data-edit-box>${CaseExtra.PENCIL}<span>Bearbeiten</span></button></div>
+    return `<div class="cs-title-row">${CaseInfo.head(o.title, o.info)}${CaseExtra.pencil('data-edit-box', `${o.title} bearbeiten`)}</div>
       ${full.length ? `<dl class="cs-facts">${full.map((s) => `<div class="${s.half && shown(s).length < 20 ? 'cs-half' : ''}" data-fact="${esc(s.key)}"><dt>${esc(s.label)}</dt><dd>${shown(s)}</dd></div>`).join('')}</dl>` : ''}
       ${empty.length ? `<p class="cs-muted">Noch leer: ${esc(empty.map((s) => s.label).join(', '))}</p>` : ''}`;
   }

@@ -40,7 +40,7 @@ test('angemeldet: Seite kommt, jedes verlinkte Asset lädt, tiefe Pfade liefern 
   const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(urls.length >= 7, `zu wenige Assets: ${urls.length}`);
   for (const u of urls) assert.equal((await get(stripBase(u), admin)).status, 200, u);
-  for (const p of ['/board', '/list', '/mine', '/c/V000001', '/settings']) assert.match(await (await get(p, admin)).text(), /home-page\.js/, p);
+  for (const p of ['/actions', '/board', '/list', '/mine', '/c/V000001', '/settings']) assert.match(await (await get(p, admin)).text(), /home-page\.js/, p);
 });
 
 test('Strecke: anlegen, Untervorgang, kommentieren, verknüpfen, abschließen', async () => {

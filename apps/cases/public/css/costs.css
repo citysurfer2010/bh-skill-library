@@ -52,7 +52,6 @@ summary.cs-part-head::after { content: ''; flex: none; width: 7px; height: 7px; 
 .cs-facts > .cs-half { grid-column: auto; }
 .cs-facts dt { color: var(--bh-muted); font-size: 12px; }
 .cs-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.cs-title-row [data-edit-box], .cs-title-row [data-edit] { display: inline-flex; align-items: center; gap: 6px; }
 .cs-edit-actions { padding-top: 10px; border-top: 1px solid var(--bh-border-light); }
 .cs-box[data-unsaved] { border-color: var(--bh-primary); }
 body.cs-modal-open .bh-sd-title { flex: 0 1 auto; }

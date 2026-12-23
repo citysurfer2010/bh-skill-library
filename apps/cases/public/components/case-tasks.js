@@ -1,19 +1,20 @@
 'use strict';
-/** One action as a line: what to do, how, until when, and the button that does it. Used in the case and on "Aktionen". */
+/** The actions of a case: what to do, how, until when, and the button that does it. The buttons also serve "Aktionen" (case-actions-page.js). */
 window.CaseTasks = (() => {
   const esc = (s) => CaseUI.esc(s);
-  const button = (act, label) => `<button type="button" class="bh-btn" data-act="${act}">${label}</button>`;
+  const button = (act, label, cls = 'cs-do') => `<button type="button" class="bh-btn ${cls}" data-act="${act}">${label}</button>`;
+  /** Only ticks off what was done outside of the app. */
+  const tick = (act) => button(act, 'Erledigt', '');
   const quiet = (act, label) => `<button type="button" class="cs-linkbtn cs-quiet" data-act="${act}">${label}</button>`;
   const BUTTONS = {
     mail: (t) => (t.own ? button('mail', 'Ansehen und senden') : '<span class="cs-muted">Liegt im Postfach einer anderen Person</span>'),
-    link: (t) => `<a class="bh-btn" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Öffnen</a>${button('done', 'Erledigt')}`,
-    todo: () => button('done', 'Erledigt'), next: () => button('next', 'Erledigt'), plan: () => button('plan', 'Festlegen'),
-    assign: () => button('assign', 'Zuordnen') + button('reject', 'Nein'), payment: () => button('payment', 'Zur Zahlung'), date: () => button('date', 'Datum eintragen'),
+    link: (t) => `<a class="bh-btn cs-do" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Öffnen</a>${tick('done')}`,
+    todo: () => tick('done'), next: () => tick('next'), plan: () => button('plan', 'Festlegen'),
+    assign: () => button('assign', 'Zuordnen') + button('reject', 'Nein', ''), payment: () => button('payment', 'Zur Zahlung'), date: () => button('date', 'Datum eintragen'),
   };
 
-  const row = (t, i) => `<li class="cs-task" data-i="${i}"><div class="cs-task-text"><strong>${esc(t.title)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}
-      ${t.case ? `<a class="cs-muted" href="/cases/c/${esc(t.case.number)}?from=actions">${esc(`${t.case.number} · ${t.case.title}`)}</a>` : ''}${CaseUI.dueBadge(t)}</div>
-    <div class="cs-task-do">${BUTTONS[t.kind](t)}${t.kind === 'assign' ? '' : `<span class="cs-task-more">${t.kind === 'mail' ? quiet('done', 'Schon erledigt') : ''}${quiet('skip', 'Nicht machen')}</span>`}</div></li>`;
+  const buttons = (t) => `<div class="cs-task-do">${BUTTONS[t.kind](t)}${t.kind === 'assign' ? '' : `<span class="cs-task-more">${t.kind === 'mail' ? quiet('done', 'Schon erledigt') : ''}${quiet('skip', 'Nicht machen')}</span>`}</div>`;
+  const row = (t, i) => `<li class="cs-task" data-i="${i}"><div class="cs-task-text"><strong>${esc(t.title)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}${CaseUI.dueBadge(t)}</div>${buttons(t)}</li>`;
 
   const field = (name, label, extra) => `<div class="bh-field"><label class="bh-label" for="cs-a-${name}">${label}</label><input id="cs-a-${name}" name="${name}" class="bh-input" autocomplete="off" ${extra}></div>`;
   const day = (form) => { const v = form.elements.due.value.trim(); const d = v ? CaseUI.parseDate(v) : null; if (v && !d) throw new Error('Datum bitte als TT.MM.JJJJ'); return d; };
@@ -76,20 +77,11 @@ window.CaseTasks = (() => {
     tools.block('tasks', block(c), (el) => {
       const done = (next) => tools.run(() => next, '');
       // the first thing to do is the main button of the case; a payment has its own below
-      if (c.type !== 'payment') el.querySelector('.cs-task:first-child:not(.is-done) .bh-btn:not([data-act="done"], [data-act="next"], [data-act="payment"])')?.classList.add('bh-btn-primary');
+      if (c.type !== 'payment') el.querySelector('.cs-task:first-child:not(.is-done) .bh-btn:not([data-act="done"], [data-act="next"], [data-act="payment"])')?.classList.replace('cs-do', 'bh-btn-primary');
       wire(el, [...c.tasks.open, ...c.tasks.done], { numberOf: () => c.number, onPay: () => payment.open(), done });
       el.querySelector('[data-add-task]')?.addEventListener('click', async () => { const next = await add(c.number); if (next) done(next); });
     });
   }
 
-  const GROUPS = [['Überfällig', (t) => t.due_class === 'overdue'], ['Heute und in den nächsten 7 Tagen', (t) => t.due_class === 'soon'], ['Später', (t) => t.due_on], ['Ohne Frist', () => true]];
-  /** The page "Aktionen". */
-  function page(el, items, { go, done }) {
-    let rest = items.map((t, i) => [t, i]);
-    const groups = GROUPS.map(([label, fits]) => { const hit = rest.filter(([t]) => fits(t)); rest = rest.filter(([t]) => !fits(t)); return [label, hit]; }).filter(([, hit]) => hit.length);
-    el.innerHTML = `<div class="cs-mine cs-actions-page">${groups.map(([label, hit]) => `<section><h2>${esc(label)} <span>${hit.length}</span></h2><div class="cs-box"><ul class="cs-list">${hit.map(([t, i]) => row(t, i)).join('')}</ul></div></section>`).join('') || '<p class="cs-empty">Für dich ist nichts zu tun.</p>'}</div>`;
-    wire(el, items, { numberOf: (t) => t.case.number, onPay: (n) => go(`/cases/c/${n}?from=actions&show=payment`), done });
-  }
-
-  return { paint, page };
+  return { paint, wire, buttons };
 })();

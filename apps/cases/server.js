@@ -77,7 +77,7 @@ app.use((req, res, next) => {
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-app.get(['/', '/board', '/list', '/mine', '/c/:number', '/settings'], (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/actions', '/board', '/list', '/mine', '/c/:number', '/settings'], (_req, res) => sendPage(res, INDEX_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;

@@ -15,7 +15,7 @@ process.env.BH_ACT_AS_FILE = path.join(process.env.DATA_DIR, 'act-as');
 fs.writeFileSync(process.env.BH_ACT_AS_FILE, SECRET);
 const { ROUTES, PERSON } = require('../routes/table');
 
-const PAGES = ['/', '/board', '/list', '/mine', '/c/V000001', '/settings', '/app.html'];
+const PAGES = ['/', '/actions', '/board', '/list', '/mine', '/c/V000001', '/settings', '/app.html'];
 const API = [['GET', '/api/me'], ['PUT', '/api/case-types/other'], ...[...ROUTES, ...PERSON].map(([m, p]) => [m.toUpperCase(), `/api${p.replace(':ref', 'V000001').replace(/:(id|sub)/, '1').replace(':key', 'other').replace(':contact', 'C000001')}`])];
 const admin = { as: 'a@beispiel.de', role: 'admin' };
 const other = { as: 'b@beispiel.de', role: 'admin' };

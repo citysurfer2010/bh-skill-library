@@ -10,9 +10,9 @@ Admins der Plattform, oft am Handy, dazu Zottel und der Entwicklungs-Agent über
 
 ## 3. UX-Prinzipien
 - Neu anlegen mit drei Angaben: Titel, Art, wer ist dran.
-- Am Handy startet „Meine“, am Desktop das Board.
+- Startseite ist „Aktionen“. „Alle Vorgänge“ öffnet Board oder Tabelle, je nachdem, was zuletzt benutzt wurde.
 - Überfällig ist rot, in sieben Tagen fällig gelb.
-- Ein Vorgang öffnet sich als Fenster über der Ansicht, Angaben werden erst nach „Bearbeiten“ geändert und mit „Speichern“ übernommen; Ungespeichertes geht nie ohne Rückfrage verloren.
+- Ein Vorgang öffnet sich als Fenster über der Ansicht, Angaben werden erst nach Klick auf den Stift geändert und mit „Speichern“ übernommen; Ungespeichertes geht nie ohne Rückfrage verloren.
 
 ## 4. Fachregeln
 - Alles Besondere einer Art (Felder, Status, Vorbedingungen, Fristregel, Unterlagen, Vorlage) sind Daten in `case_types`, der Kern kennt keine Art beim Namen.
@@ -59,4 +59,7 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.13: Beschreibung oben als „Worum geht es?“; neue Notiz und Verlauf getrennt, Verlauf mit Suche und „Nur Notizen“ | Eingabe und Historie waren nicht zu unterscheiden, der Anlass stand weit unten |
 | 23.12.2026 | 26.12.13: Leiste „Kosten / Schreiben“ aufgelöst; jede Aktion steht in ihrem Bereich, einheitlich mit Symbol und Verb; Schreiben führt direkt nach BH Versand | Gleiche Knöpfe taten Verschiedenes: springen, Fenster öffnen |
 | 23.12.2026 | 26.12.14: „Mehr anzeigen“ nur noch, wenn wirklich mindestens drei Zeilen fehlen (gemessen, nicht geschätzt) | Der Knopf erschien, ohne dass mehr kam |
+| 23.12.2026 | 26.12.16: Bearbeiten als Stift ohne Rahmen, Aktionen im Bereichskopf ohne Fläche bis zum Überfahren, E-Mail-Liste mit Absendernamen und mehr Luft | Zu viele Kästen, das Fenster wirkte altmodisch |
+| 23.12.2026 | 26.12.16: „Aktionen“ nach Zeit geordnet (links wann, in der Mitte was und wie, rechts der Knopf), gleiche Aufgaben ab drei Vorgängen in einem Block; `/actions` lässt sich direkt öffnen | 31 fast gleiche Zeilen, unklar was wie wann zu tun ist |
+| 23.12.2026 | 26.12.16: „Alle Vorgänge“ mit Umschalter Board/Tabelle, der die Filter behält und sich die letzte Ansicht merkt; Filter linksbündig, Unterart erst nach der Art, „Zurücksetzen“ | Filter standen rechts, waren unübersichtlich und immer alle da |
 | 23.12.2026 | 26.12.15: Ansehen und Bearbeiten getrennt (Status und Termine, Angaben, Beschreibung, Titel), Rückfrage bei Ungespeichertem; Erklärung hinter dem „i“ je Bereich; „Kosten erfassen“ in Abschnitten; „Thema“ nur, wo es etwas bedeutet | Felder speicherten sofort, ein falscher Klick änderte den Vorgang; das Kostenfenster zeigte nicht, was nötig ist |

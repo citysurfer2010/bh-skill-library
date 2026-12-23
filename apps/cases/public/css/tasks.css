@@ -18,12 +18,38 @@ body.cs-modal-open { overflow: hidden; }
 .cs-task:last-child { border-bottom: 0; }
 .cs-task-text { display: grid; justify-items: start; flex: 1 1 320px; gap: 4px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .cs-task-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cs-task-do .bh-btn { white-space: nowrap; }
+.cs-task-do .bh-btn { height: 40px; padding: 0 14px; white-space: nowrap; }
+.cs-task-do .cs-do { background: var(--bh-primary-soft); }
+html[data-theme="dark"] .cs-task-do .cs-do { background: var(--bh-info-bg); }
 .cs-task-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .cs-quiet { min-height: 40px; padding: 0 4px; color: var(--bh-muted); font-size: 13px; white-space: nowrap; }
 .cs-quiet:hover { color: var(--bh-primary); }
 .cs-task-text a { color: var(--bh-primary); }
 #page-host a:hover, .bh-sd-panel a:hover { text-decoration: none; }
+/* page "Aktionen": when · what and how · do it, on the same lines from top to bottom */
+.cs-actions-page { max-width: 1200px; gap: 28px; }
+.cs-act-list { border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
+.cs-act-list > li:not(:last-child) { border-bottom: 1px solid var(--bh-border-light); }
+.cs-act { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: start; gap: 4px 20px; padding: 16px; }
+.cs-act > .cs-task-do { justify-content: flex-end; min-height: 40px; margin-top: -8px; }
+.cs-when { display: grid; gap: 2px; color: var(--bh-muted); font-size: 13px; line-height: 20px; }
+.cs-when strong { color: var(--bh-text); font-size: 14px; }
+.cs-when.is-overdue, .cs-when.is-overdue strong { color: var(--bh-danger); }
+.cs-when.is-soon span { color: var(--bh-warn); font-weight: 600; }
+.cs-act .cs-task-text { line-height: 20px; }
+.cs-act .cs-task-text > strong { font-size: 15px; }
+.cs-act-case { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.cs-act-case svg { flex: none; color: var(--bh-muted); }
+.cs-act-bundle summary { list-style: none; cursor: pointer; }
+.cs-act-bundle summary::-webkit-details-marker { display: none; }
+.cs-act-bundle summary:hover { background: var(--bh-bg-subtle); }
+.cs-act-bundle summary:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; border-radius: var(--bh-radius); }
+.cs-act-count { display: inline-flex; align-items: center; gap: 10px; color: var(--bh-primary); font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.cs-act-count::after { content: ''; width: 7px; height: 7px; margin: -4px 4px 0 0; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.cs-act-bundle [open] .cs-act-count::after { margin-top: 4px; transform: rotate(225deg); }
+.cs-act-bundle .cs-list { border-top: 1px solid var(--bh-border-light); }
+.cs-act-bundle .cs-task { align-items: center; padding: 8px 16px; }
+.cs-act-bundle .cs-task > .cs-task-do { margin-top: 0; }
 /* links of a case */
 .cs-link { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--bh-border-light); }
 .cs-link:last-child { border-bottom: 0; }
@@ -92,6 +118,12 @@ body.cs-modal-open { overflow: hidden; }
 .cs-mail-html a { color: var(--bh-primary); }
 .cs-mail-html table { max-width: 100%; border-collapse: collapse; }
 .cs-mail-below { max-height: 320px; overflow-y: auto; color: var(--bh-muted); font-size: 13px; }
+@media (max-width: 720px) {
+  .cs-act { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .cs-act > .cs-task-do { margin-top: 0; }
+  .cs-when { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  .cs-when:empty { display: none; }
+}
 @media (max-width: 720px) { .cs-task-text { flex-basis: 100%; } .cs-task-do { width: 100%; } .cs-task-do .bh-btn { flex: 1 1 auto; } }
 @media (pointer: coarse) { .cs-editor-bar button { width: 44px; height: 44px; } .cs-editor-text { font-size: 16px; } .cs-task-do .bh-btn, .cs-todo .bh-btn, .cs-quiet, .toast-action, .cs-task-text a { min-height: 44px; } }
 @media (pointer: coarse) { .cs-task-text a { display: inline-flex; align-items: center; } }
@@ -103,7 +135,7 @@ body.cs-modal-open { overflow: hidden; }
   #page-host .bhlp-actions, #page-host .bhlp-toolbar-left { display: contents; }
   #page-host .bhlp-heading, #page-host .bhlp-count { flex: 1 1 auto; }
   #page-host .bhlp-actions > .bhlp-search { order: 2; flex: 1 0 100%; }
-  #page-host .bhlp-chips { order: 2; flex: 1 0 100%; }
+  #page-host .bhlp-chips { order: -1; flex: 0 1 auto; }
   #page-host .bhlp-toolbar-right { flex: 0 0 auto; width: auto; margin: 0; }
   /* six buttons of 44 px fit in one line; undo is also in the keyboard of the phone */
   .cs-editor-bar { justify-content: space-between; gap: 0; }

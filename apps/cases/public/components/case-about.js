@@ -10,7 +10,7 @@ window.CaseAbout = (() => {
     function read(c) {
       if (last === c.description) return;
       last = c.description;
-      el.innerHTML = `<section class="cs-box cs-about"><div class="cs-title-row">${CaseInfo.head('Worum geht es?', 'about')}<button type="button" class="bh-btn" data-edit>${CaseExtra.PENCIL}<span>${c.description ? 'Bearbeiten' : 'Beschreiben'}</span></button></div>
+      el.innerHTML = `<section class="cs-box cs-about"><div class="cs-title-row">${CaseInfo.head('Worum geht es?', 'about')}${CaseExtra.pencil('data-edit', 'Beschreibung bearbeiten')}</div>
         ${c.description ? `<p class="cs-about-text">${esc(c.description)}</p><button type="button" class="cs-linkbtn" data-more hidden></button>` : '<p class="cs-muted">Noch keine Beschreibung.</p>'}</section>`;
       el.querySelector('[data-edit]').addEventListener('click', edit);
       const text = el.querySelector('.cs-about-text'); const more = el.querySelector('[data-more]');

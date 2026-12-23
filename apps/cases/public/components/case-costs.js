@@ -10,7 +10,7 @@ window.CaseCosts = (() => {
       r.paid_on ? `Bezahlt am ${CaseUI.date(r.paid_on)}${r.paid_by_label ? ` von ${r.paid_by_label}` : ''}` : 'Offen', r.account, r.allocate !== 'open' && `Umlegen: ${r.allocate === 'yes' ? 'Ja' : 'Nein'}`].filter(Boolean);
     return `<li class="cs-cost"><div class="cs-cost-head"><span>${esc(r.description)}</span><strong>${esc(CaseUI.euro(r.amount_cents))}</strong></div>
       <span class="cs-muted">${esc(facts.join(' · '))}${r.document_ref ? ` · <a href="/dms/d/${esc(r.document_ref)}">Beleg ${esc(r.document_ref)}</a>` : ''}</span>
-      <div class="cs-actions"><button type="button" class="bh-btn" data-edit="${r.id}">Bearbeiten</button><button type="button" class="bh-btn" data-booking="${r.id}">${r.tx_id ? 'Buchung lösen' : 'Buchung zuordnen'}</button></div></li>`;
+      <div class="cs-actions"><button type="button" class="bh-btn cs-do" data-booking="${r.id}">${r.tx_id ? 'Buchung lösen' : 'Buchung zuordnen'}</button>${CaseExtra.pencil(`data-edit="${r.id}"`, `${r.description} bearbeiten`)}</div></li>`;
   }
 
   const html = (c) => `<section class="cs-box cs-stack"><div class="cs-title-row">${CaseInfo.head('Kosten', 'costs')}${CaseExtra.action('data-add', 'Kosten erfassen')}</div>
