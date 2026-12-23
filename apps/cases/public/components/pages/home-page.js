@@ -115,9 +115,9 @@
   }
 
   const fail = (e) => Toast.show(e.message || 'Fehler beim Laden', 'error');
-  const go = (href) => { history.pushState(null, '', href); route().catch(fail); };
+  const go = (href) => { history.pushState(null, '', href); CaseModal.at(); route().catch(fail); };
   AppShell.links(`${BASE}/`, go);
-  window.addEventListener('popstate', () => route().catch(fail));
+  window.addEventListener('popstate', () => CaseModal.moved(() => route().catch(fail)));
   Navbar.render('home', null);
   route().catch(fail);
 })();

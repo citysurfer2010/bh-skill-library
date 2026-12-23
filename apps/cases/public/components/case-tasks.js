@@ -68,7 +68,7 @@ window.CaseTasks = (() => {
     const closed = c.phase === 'done' || c.phase === 'cancelled';
     const old = done.length ? `<details class="cs-more"><summary>${[[done.filter((t) => !t.reason).length, 'Erledigt'], [done.filter((t) => t.reason).length, 'Nicht gemacht']].filter(([n]) => n).map(([n, l]) => `${l} (${n})`).join(', ')}</summary><ul class="cs-list">${done.map((t, i) => `<li class="cs-task is-done" data-i="${open.length + i}"><div class="cs-task-text"><span>${esc(t.title)}</span><span class="cs-muted">${esc(t.reason ? `Nicht gemacht am ${CaseUI.date(t.done_at)}: ${t.reason}` : `${t.sent ? 'Gesendet' : t.kind === 'mail' ? 'Ohne Senden abgehakt' : 'Erledigt'} am ${CaseUI.date(t.done_at)}`)}</span></div>${closed || t.sent ? '' : `<div class="cs-task-do">${button('open', 'Wieder öffnen')}</div>`}</li>`).join('')}</ul></details>` : '';
     if (closed && !old) return '';
-    return `<section class="cs-box cs-todo"><div class="cs-title-row"><h3>Was ist zu tun?</h3>${closed ? '' : CaseExtra.action('data-add-task', 'Aktion hinzufügen')}</div>
+    return `<section class="cs-box cs-todo"><div class="cs-title-row">${CaseInfo.head('Was ist zu tun?', 'tasks')}${closed ? '' : CaseExtra.action('data-add-task', 'Aktion hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div>
       ${open.length ? `<ul class="cs-list">${open.map(row).join('')}</ul>` : `<p class="cs-muted">${closed ? 'Der Vorgang ist abgeschlossen.' : 'Gerade nichts. Du wartest auf andere.'}</p>`}${old}</section>`;
   }
 

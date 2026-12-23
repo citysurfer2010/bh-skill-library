@@ -123,3 +123,9 @@ test('the draft: own text, signature and quotation; plain drafts and the words f
   assert.equal(mailText.fromPlain('Hallo <x>\nzwei\n\ndrei'), '<p>Hallo &lt;x&gt;<br>zwei</p><p>drei</p>');
   assert.equal(mailText.sanitize('<p>a<b>b</p><svg onload=1></svg><a href="https://beispiel.de/?a=1&amp;b=2" onclick=1>c</a>'), '<p>a<b>b</b></p><a href="https://beispiel.de/?a=1&amp;b=2">c</a>');
 });
+
+test('in a case the earliest action comes first, those without a day last', async () => {
+  const c = make(); const post = (title, due_on) => api('POST', `/cases/${c.number}/tasks`, { title, due_on });
+  await post('ohne'); await post('spät', '2099-01-01'); await post('früh', '2020-01-01');
+  assert.deepEqual((await api('GET', `/cases/${c.number}`)).data.tasks.open.map((t) => t.title), ['früh', 'spät', 'ohne']);
+});

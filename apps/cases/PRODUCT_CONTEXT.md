@@ -12,7 +12,7 @@ Admins der Plattform, oft am Handy, dazu Zottel und der Entwicklungs-Agent über
 - Neu anlegen mit drei Angaben: Titel, Art, wer ist dran.
 - Am Handy startet „Meine“, am Desktop das Board.
 - Überfällig ist rot, in sieben Tagen fällig gelb.
-- Ein Vorgang öffnet sich als Seitenpanel über der Ansicht, gespeichert wird je Feld sofort.
+- Ein Vorgang öffnet sich als Fenster über der Ansicht, Angaben werden erst nach „Bearbeiten“ geändert und mit „Speichern“ übernommen; Ungespeichertes geht nie ohne Rückfrage verloren.
 
 ## 4. Fachregeln
 - Alles Besondere einer Art (Felder, Status, Vorbedingungen, Fristregel, Unterlagen, Vorlage) sind Daten in `case_types`, der Kern kennt keine Art beim Namen.
@@ -59,3 +59,4 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.13: Beschreibung oben als „Worum geht es?“; neue Notiz und Verlauf getrennt, Verlauf mit Suche und „Nur Notizen“ | Eingabe und Historie waren nicht zu unterscheiden, der Anlass stand weit unten |
 | 23.12.2026 | 26.12.13: Leiste „Kosten / Schreiben“ aufgelöst; jede Aktion steht in ihrem Bereich, einheitlich mit Symbol und Verb; Schreiben führt direkt nach BH Versand | Gleiche Knöpfe taten Verschiedenes: springen, Fenster öffnen |
 | 23.12.2026 | 26.12.14: „Mehr anzeigen“ nur noch, wenn wirklich mindestens drei Zeilen fehlen (gemessen, nicht geschätzt) | Der Knopf erschien, ohne dass mehr kam |
+| 23.12.2026 | 26.12.15: Ansehen und Bearbeiten getrennt (Status und Termine, Angaben, Beschreibung, Titel), Rückfrage bei Ungespeichertem; Erklärung hinter dem „i“ je Bereich; „Kosten erfassen“ in Abschnitten; „Thema“ nur, wo es etwas bedeutet | Felder speicherten sofort, ein falscher Klick änderte den Vorgang; das Kostenfenster zeigte nicht, was nötig ist |

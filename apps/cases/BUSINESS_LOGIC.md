@@ -48,6 +48,7 @@ Einstellbar: Bezeichnung, Symbol, Reihenfolge, Zusatzfelder (Text, Datum, Jahr, 
 - „Beantwortet“ verlangt Entscheidung und Antwortdatum, „Abgeschlossen“ die Entscheidung.
 
 ## Kosten
+- Nötig sind nur Zweck und Betrag. „Schon bezahlt: Ja“ braucht ein Datum; wieder „Nein“ löscht Datum, Konto und Zahler. Kosten erfassen bezahlt nichts. „Auf Mieter umlegen“ ist nur ein Merker; bei Reparaturen liest BH Immobilien Betrag, Zahlung und Kostenträger.
 - Zeilen je Vorgang (alle Arten), Betrag brutto in Cent, Erstattung negativ; Summen Gesamt, Bezahlt, Offen, Erstattet, beim Hauptvorgang zusätzlich mit Untervorgängen (nie doppelt).
 - Buchung aus BH Finanzen: nur Vorschläge, ein Mensch ordnet zu (Konto und Datum kommen aus der Buchung). Eine Buchung kann auf mehrere Zeilen verteilt werden, nie über ihren Betrag hinaus.
 - `/api/external/costs` ist die eine Quelle für Reparaturkosten (BH Immobilien).

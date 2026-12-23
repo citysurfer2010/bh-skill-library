@@ -1,5 +1,5 @@
 'use strict';
-/** The content of one case in its dialog (case-modal.js): a frame that stays, parts that are updated after every save (case-fields.js). */
+/** The content of one case in its dialog (case-modal.js): a frame that stays, parts that are read first and changed on purpose (case-edit.js). */
 window.CasePanel = (() => {
   const esc = (s) => CaseUI.esc(s);
   // first what it is about and what is to be done, then two columns: the facts on the right, everything else on the left
@@ -11,8 +11,8 @@ window.CasePanel = (() => {
       <div data-r="mails" class="cs-stack"></div>
       <div data-r="costs" class="cs-stack"></div>
       <div data-r="docs" class="cs-stack"></div>${CaseSections.frame()}</div>
-    <div class="cs-side"><section class="cs-box cs-fields" data-fields="main"></section>
-      <section class="cs-box cs-stack"><h3>Angaben</h3><div class="cs-fields" data-fields="details"></div></section></div></div>
+    <div class="cs-side"><section data-r="main"></section>
+      <section data-r="details"></section></div></div>
     <div data-r="actions" class="cs-actions"></div>`;
 
   const head = (c) => `<div class="cs-headline"><span class="cs-muted">${esc(c.number)} · ${esc(c.type_label)}${c.private ? ' · Privat' : ''}</span>${CaseUI.dueBadge(c)}
@@ -60,29 +60,19 @@ window.CasePanel = (() => {
       return done;
     };
     const save = (patch) => run(() => CaseActions.update(c, patch));
-    let named = false;
-    const askName = (kind) => BHModal.open({ title: 'Wer ist dran', body: '<div class="bh-field"><label class="bh-label" for="cs-who">Name</label><input id="cs-who" name="name" class="bh-input" required maxlength="100" autocomplete="off"></div>',
-      onSubmit: (form) => { named = true; save(CaseUI.whoPatch(kind, form.elements.name.value)); },
-      // left without a name: the choice shows again who it is
-      onOpen: (d) => { named = false; d.addEventListener('close', () => { if (!named && alive()) paint(); }, { once: true }); } });
-
     const tools = { run, save, block, current: () => c, reload: () => CasesApi.get(c.number), alive };
     const payment = CasePayment.bind(region('payment'), tools);
+    const base = { meta: ctx.meta, me: ctx.me };
+    const main = CaseEdit.bind(region('main'), { title: 'Status und Termine', info: 'main', specs: CaseSpecs.main }, tools, base);
+    const details = CaseEdit.bind(region('details'), { title: 'Angaben', info: 'details', specs: CaseSpecs.details }, tools, base);
     const about = CaseAbout.bind(region('about'), tools);
     const history = CaseHistory.bind(root, ctx, tools);
     const mails = CaseMail.bind(region('mails'), tools);
     function paint() {
-      const addSubtype = (type, label) => run(async () => {
-        const made = await CasesApi.addSubtype(type, label);
-        const entry = ctx.meta.types.find((t) => t.key === type);
-        if (!entry.subtypes.some((s) => s.key === made.key)) entry.subtypes.push(made);
-        return CaseActions.update(c, { subtype: made.key });
-      });
-      const h = { meta: ctx.meta, me: ctx.me, save, askName, addSubtype };
       block('head', head(c));
       about.paint(c);
-      CaseFields.sync(root.querySelector('[data-fields="main"]'), CaseSpecs.main(c, h));
-      CaseFields.sync(root.querySelector('[data-fields="details"]'), CaseSpecs.details(c, h));
+      main.paint(c);
+      details.paint(c);
       CaseTasks.paint(c, tools, { payment });
       CaseExtra.paint(c, tools);
       CaseCosts.paint(c, tools);
@@ -97,6 +87,8 @@ window.CasePanel = (() => {
       });
     }
     CaseSections.bind(root, ctx, tools);
+    CaseModal.rename(() => CaseActions.ask({ title: 'Titel ändern', body: `<div class="bh-field"><label class="bh-label" for="cs-title">Titel</label><input id="cs-title" name="title" class="bh-input" maxlength="200" autocomplete="off" required value="${esc(c.title)}"></div>`,
+      onSubmit: async (form) => { if (!await save({ title: form.elements.title.value })) throw new Error('Nicht gespeichert'); } }));
     paint();
     // from "Aktionen" or a link: straight to the payment or the mail of one action
     const wanted = new URLSearchParams(location.search);

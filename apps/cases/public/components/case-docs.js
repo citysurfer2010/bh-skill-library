@@ -9,7 +9,7 @@ window.CaseDocs = (() => {
       <span class="cs-row-text"><span>${esc(d.item)}</span>${d.ref ? `<a href="${esc(d.url)}" ${d.kind === 'document' ? '' : 'target="_blank" rel="noopener noreferrer"'}>${esc(d.label || d.ref)}</a>` : ''}</span>
       <button type="button" class="bh-btn" data-proof="${i}">${d.ref ? 'Ändern' : 'Beleg'}</button></li>`).join('');
     const hint = c.suggestion ? `<div class="cs-suggest"><span>Alle ${esc(c.documents_label)} ${c.documents_label === 'Schritte' ? 'sind erledigt' : 'sind da'}.</span><button type="button" class="bh-btn bh-btn-primary" data-suggest>Status „${esc(c.suggestion.label)}“ setzen</button></div>` : '';
-    return `<section class="cs-box"><h3>${esc(c.documents_label)} <span class="cs-muted">${c.documents.filter((d) => d.done).length} von ${c.documents.length}</span></h3><ul class="cs-list">${rows}</ul>${hint}</section>`;
+    return `<section class="cs-box">${CaseInfo.head(`${esc(c.documents_label)} <span class="cs-muted">${c.documents.filter((d) => d.done).length} von ${c.documents.length}</span>`, 'docs', c.documents_label)}<ul class="cs-list">${rows}</ul>${hint}</section>`;
   }
 
   function choose(c, doc, run) {
@@ -39,9 +39,15 @@ window.CaseDocs = (() => {
 
   function paint(c, { block, run, save }) {
     block('docs', html(c), (el) => {
-      el.querySelectorAll('[data-doc]').forEach((box) => box.addEventListener('change', () => run(() => CasesApi.document(c.number, { item: c.documents[box.dataset.doc].item, done: box.checked }))));
+      el.querySelectorAll('[data-doc]').forEach((box) => box.addEventListener('change', async () => {
+        const { item } = c.documents[box.dataset.doc]; const done = box.checked; const set = (on) => () => CasesApi.document(c.number, { item, done: on });
+        if (await run(set(done), '')) Toast.show(done ? 'Abgehakt' : 'Haken entfernt', 'success', { label: 'Rückgängig', onClick: () => run(set(!done)) });
+      }));
       el.querySelectorAll('[data-proof]').forEach((b) => b.addEventListener('click', () => choose(c, c.documents[b.dataset.proof], run)));
-      el.querySelector('[data-suggest]')?.addEventListener('click', () => save({ status: c.suggestion.status }));
+      el.querySelector('[data-suggest]')?.addEventListener('click', async () => {
+        const before = c.status;
+        if (await run(() => CaseActions.update(c, { status: c.suggestion.status }), '')) Toast.show('Status geändert', 'success', { label: 'Rückgängig', onClick: () => save({ status: before }) });
+      });
     });
   }
 

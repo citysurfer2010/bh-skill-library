@@ -12,12 +12,12 @@ window.CaseMail = (() => {
     BHModal.open({ title: 'Brief oder E-Mail schreiben', submitLabel: 'Weiter in BH Versand', busyLabel: 'Legt an …',
       body: `<p class="cs-muted">Hier legst du nur Empfänger und Betreff fest. Text schreiben, ansehen und verschicken kannst du danach in BH Versand.</p><div class="bh-field"><label class="bh-label" for="cs-to">Empfänger</label><div data-to></div></div>${input('email', 'E-Mail (optional)', '', 'type="email"')}
         ${input('subject', 'Betreff', subject, 'required maxlength="200"')}`,
-      onOpen: (d) => { to = CaseRecipient.mount(d.querySelector('[data-to]'), known); },
+      onOpen: (d) => { to = CaseFind.mount(d.querySelector('[data-to]'), { id: 'cs-to', kind: 'contact', free: true, placeholder: 'Name eingeben', value: known }); },
       onSubmit: async (form) => {
         const f = form.elements;
         const who = await to.get();
         if (!who) throw new Error('Bitte einen Empfänger angeben.');
-        const made = await CasesApi.letter(c.number, { subject: f.subject.value, recipient: { ...who, email: f.email.value } });
+        const made = await CasesApi.letter(c.number, { subject: f.subject.value, recipient: { ...(who.ref ? { contact: who.ref } : { name: who.name }), email: f.email.value } });
         done(made);
       } });
   }
@@ -39,7 +39,7 @@ window.CaseMail = (() => {
   /** → { paint(case) } */
   function bind(el, tools) {
     let seen = '';
-    const frame = (body) => `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Briefe und E-Mails</h3>${CaseExtra.action('data-write', 'Brief oder E-Mail schreiben', 'send', 'cs-do', 'Schreiben')}</div>${body}</section>`;
+    const frame = (body) => `<section class="cs-box cs-stack"><div class="cs-title-row">${CaseInfo.head('Briefe und E-Mails', 'mails')}${CaseExtra.action('data-write', 'Brief oder E-Mail schreiben', 'send', 'cs-do', 'Schreiben')}</div>${body}</section>`;
     async function load() {
       const number = tools.current().number;
       el.innerHTML = frame('<p class="cs-muted">Lädt …</p>');

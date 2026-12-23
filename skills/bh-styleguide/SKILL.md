@@ -107,6 +107,8 @@ Je Bereich höchstens ein Hauptknopf. Seitenknöpfe gehören in den Seitenkopf, 
 
 Feldrahmen immer aus `--bh-input-border`, nie aus `--bh-border`, sonst ist nicht zu erkennen, wo man schreiben kann. Der Rahmen hat mindestens 3:1 Kontrast zur Fläche (Matti 21.12.2026: weiße Felder auf Weiß brauchen einen klaren Rahmen). Das Seitenpanel rechts ist grau (`--bh-panel-bg`), damit weiße Felder und Boxen sich abheben; Felder und Boxen darin bleiben `--bh-surface`. Auf dem Handy Felder mit 16 px, damit iOS beim Fokus nicht zoomt.
 
+Ausrichtung ist Pflicht, waagerecht und senkrecht: Felder nebeneinander beginnen und enden auf derselben Linie, Beschriftung 20 px, 6 px Abstand, alle Bedienelemente einer Form gleich hoch (`--bh-control-h`, bei Touch 44 px), 16 px zwischen Zeilen und Spalten. Überschrift, Beschriftung und Feld teilen sich die linke Kante; Pfeile und Zusätze stehen rechts. Ein Browser-Test misst das nach (`aligned` in `apps/cases/test/browser.test.js`).
+
 ### Dropdowns
 
 Jedes Dropdown ist `BHSelectCore.create(host, { value, options, onChange, label })`. Kein natives `<select>` und kein `<datalist>` in sichtbarer Oberfläche.
@@ -125,6 +127,24 @@ Rechte Leiste (`BHSideDrawer`, ziehbar 360 px bis 80 %) und Dokumentenanzeige (`
 - Leerer Zustand: `.empty` mit einer Handlung, die weiterhilft
 - Status: `.pill` (Ecke 6 px)
 - Rückmeldung: `Toast.show(text, 'success' | 'error')`
+
+### Ansehen und Bearbeiten trennen
+
+Wer einen Datensatz öffnet, will meist nur lesen. Darum ist Ansehen der Normalzustand und niemand ändert etwas aus Versehen (Matti 23.12.2026).
+
+- Daten stehen als Text da, nicht als Eingabefelder. Leere Angaben werden in einer Zeile gesammelt („Noch leer: …“).
+- Je Bereich ein Knopf „Bearbeiten“ mit Stift. Erst dann erscheinen Felder, immer mit „Speichern“ und „Abbrechen“. Kein Feld speichert beim Verlassen von selbst.
+- Der Titel steht fest im Kopf und wird über den Stift daneben geändert.
+- Ungespeichertes geht nie still verloren: Schließen, Esc, Zurück und Weiterblättern fragen „Änderungen verwerfen?“.
+- Aktionsknöpfe bleiben direkt sichtbar (hellblau, Symbol und Verb, in dem Bereich, zu dem sie gehören). Was sich mit einem Klick zurücknehmen lässt, bietet „Rückgängig“ in der Meldung. Was nach außen wirkt oder Geld bewegt, öffnet vorher ein Fenster.
+- Ausnahme: reine Einstellungsseiten und Filter dürfen sofort wirken.
+
+### Erklären, was passiert
+
+- Bereichsüberschriften in Fenstern und Seitenpanels: 17 px, fett, `--bh-text`, normale Schreibweise. Nie klein, grau und in Großbuchstaben, sonst gehen sie unter.
+- Neben jeder Bereichsüberschrift steht ein kleines „i“. Es erklärt in zwei bis drei Sätzen, wofür der Bereich da ist, was er bringt und was beim Klick passiert. Der Text muss mit dem Code übereinstimmen.
+- Formulare mit mehr als fünf Feldern bekommen Abschnitte und ein breiteres Fenster: zuerst das Nötige, der Rest als „Optional“. Felder, die nur bei einer bestimmten Antwort gelten, erscheinen erst dann.
+- Ein Feld ohne klare Bedeutung an dieser Stelle wird nicht gezeigt.
 
 ### Bestätigen statt Pop-up
 
@@ -193,6 +213,8 @@ Vor jedem Commit:
 - [ ] Knöpfe `bh-btn`, Felder `bh-field` mit `--bh-input-border`
 - [ ] Jedes Dropdown `BHSelectCore`
 - [ ] Kein `alert`, `confirm`, `prompt`
+- [ ] Ansehen und Bearbeiten getrennt, nichts speichert aus Versehen, Rückfrage bei Ungespeichertem
+- [ ] Jeder Bereich mit „i“, lange Formulare in Abschnitten
 - [ ] Ecken 6, 8 oder 12 px, keine Pillen
 - [ ] Keine Emojis, nur Inline-SVG
 - [ ] Violett als Knopf nur für KI, Orange nur für „läuft/aktiv“

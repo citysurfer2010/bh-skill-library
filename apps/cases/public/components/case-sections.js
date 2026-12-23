@@ -7,13 +7,13 @@ window.CaseSections = (() => {
   /** The part that stays: what is typed in these forms survives every save. */
   const frame = () => `<section class="cs-box"><div data-r="subs" class="cs-stack"></div>
       <form class="cs-add" data-sub><input class="bh-input" name="title" placeholder="Neuer Untervorgang" aria-label="Neuer Untervorgang" maxlength="200" autocomplete="off" required><button type="submit" class="bh-btn cs-do">${BHAppShell.ICONS.plus}<span>Anlegen</span></button></form><div data-r="followups" class="cs-stack"></div></section>
-    <section class="cs-box"><div class="cs-title-row"><h3>Verknüpfungen</h3>${CaseExtra.action('data-link-open', 'Verknüpfung hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div><div data-r="links" class="cs-stack"></div></section>
+    <section class="cs-box"><div class="cs-title-row">${CaseInfo.head('Verknüpfungen', 'links')}${CaseExtra.action('data-link-open', 'Verknüpfung hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div><div data-r="links" class="cs-stack"></div></section>
     ${CaseHistory.frame()}`;
 
   function subcases(c) {
     const rows = c.children.map((x) => `<li class="cs-row"><label class="cs-tick"><input type="checkbox" data-tick="${esc(x.number)}" ${x.phase === 'done' ? 'checked' : ''} ${x.phase === 'cancelled' ? 'disabled' : ''} aria-label="${esc(`${x.title} erledigt`)}"></label>
       <span class="cs-row-text"><a href="/cases/c/${esc(x.number)}" class="${x.phase === 'done' || x.phase === 'cancelled' ? 'is-closed' : ''}">${esc(x.title)}</a><span class="cs-muted">${esc([x.status_label, x.assignee].join(' · '))}${x.progress ? ` · ${esc(CaseUI.progress(x))}` : ''}</span></span>${CaseUI.dueBadge(x)}</li>`).join('');
-    return `<h3>Untervorgänge${c.progress ? ` <span class="cs-muted">${esc(CaseUI.progress(c))}</span>` : ''}</h3>
+    return `${CaseInfo.head(`Untervorgänge${c.progress ? ` <span class="cs-muted">${esc(CaseUI.progress(c))}</span>` : ''}`, 'subs', 'Untervorgänge')}
       ${rows ? `<ul class="cs-list">${rows}</ul>` : '<p class="cs-muted">Noch keine.</p>'}`;
   }
 
@@ -36,15 +36,17 @@ window.CaseSections = (() => {
   function paint(c, ctx, { block, run }) {
     block('subs', subcases(c), (el) => el.querySelectorAll('[data-tick]').forEach((box) => box.addEventListener('change', () => {
       const child = c.children.find((x) => x.number === box.dataset.tick);
-      // unticking brings back the status from before closing
-      run(async () => {
-        const patch = box.checked ? await CaseActions.phasePatch(ctx.meta.types.find((t) => t.key === child.type), 'done', ctx.meta.phases.done) : { reopen: true };
-        return patch && (await CaseActions.update(child, patch)) ? CasesApi.get(c.number) : null;
-      });
+      const set = async (x, on) => {
+        // unticking brings back the status from before closing
+        const patch = on ? await CaseActions.phasePatch(ctx.meta.types.find((t) => t.key === x.type), 'done', ctx.meta.phases.done) : { reopen: true };
+        return patch && (await CaseActions.update(x, patch)) ? CasesApi.get(c.number) : null;
+      };
+      const done = box.checked;
+      run(() => set(child, done), '').then((saved) => saved && Toast.show(done ? 'Untervorgang erledigt' : 'Untervorgang wieder offen', 'success', { label: 'Rückgängig', onClick: () => run(async () => set(await CasesApi.get(child.number), !done)) }));
     })));
     // preparing a payment has one way: its own box
     const next = c.followups.filter((f) => f.type !== 'payment');
-    block('followups', next.length ? `<h3>Folgevorgänge</h3><div class="cs-do-row">${next.map((f) => CaseExtra.action(`data-followup="${esc(f.type)}"`, f.label)).join('')}</div>` : '',
+    block('followups', next.length ? `${CaseInfo.head('Folgevorgänge', 'followups')}<div class="cs-do-row">${next.map((f) => CaseExtra.action(`data-followup="${esc(f.type)}"`, f.label)).join('')}</div>` : '',
       (el) => el.querySelectorAll('[data-followup]').forEach((b) => b.addEventListener('click', () => CaseExtra.followup(c, b.dataset.followup, run))));
     document.querySelector('[data-sub]').hidden = c.depth >= 3;
     block('links', links(c), (el) => el.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', () => unlink(c, c.links.find((l) => l.kind === b.dataset.unlink && l.ref === b.dataset.ref), run))));

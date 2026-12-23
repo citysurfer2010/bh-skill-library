@@ -5,7 +5,7 @@ window.CaseFilters = (() => {
   const read = () => Object.fromEntries([...new URLSearchParams(location.search)].filter(([k]) => KEYS.includes(k)));
   const write = (f) => {
     const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
-    history.replaceState(null, '', location.pathname + (q ? `?${q}` : ''));
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '')); CaseModal.at();
   };
 
   function mount(host, { meta, view, onChange }) {

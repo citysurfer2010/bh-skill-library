@@ -1,0 +1,63 @@
+/* Reading and editing a box, the "i" with its explanation, and the dialog for costs. */
+.cs-h { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.cs-info { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.cs-info > span { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid var(--bh-muted); border-radius: 50%; color: var(--bh-muted); font-size: 12px; font-weight: 700; line-height: 1; }
+.cs-info:hover > span, .cs-info[aria-expanded="true"] > span { border-color: var(--bh-primary); background: var(--bh-primary); color: var(--bh-surface); }
+.cs-info:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; border-radius: 50%; }
+.cs-info-text { margin: 0; padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); font-size: 13px; line-height: 1.5; }
+@media (pointer: coarse) { .cs-info { width: 44px; height: 44px; margin: -8px -4px -8px -10px; } }
+/* one grid for every form: label 20 px, 6 px, control of one height; so neighbours start and end on the same line */
+.bh-modal .bh-field, .bh-sd-panel .bh-field { gap: 0; }
+.bh-modal .bh-label, .bh-sd-panel .bh-label { margin: 0 0 6px; padding: 0; line-height: 20px; }
+.bh-modal .bh-field .bhs__btn, .bh-sd-panel .bh-field .bhs__btn { height: var(--bh-control-h); padding: 0 12px; }
+.cs-fields { gap: 16px; align-items: start; }
+.cs-cost-dialog .bh-modal-body, .cs-cost-dialog .bh-modal-form { gap: 16px; }
+.cs-cost-dialog .bh-modal-body > p { margin: 0; }
+.cs-part { border: 1px solid var(--bh-border); border-radius: var(--bh-radius); }
+.cs-part.is-needed { border-color: var(--bh-primary); }
+.cs-part-head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; box-sizing: border-box; list-style: none; }
+.cs-part-head::-webkit-details-marker { display: none; }
+summary.cs-part-head { cursor: pointer; }
+summary.cs-part-head::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 3px 0; border-right: 2px solid var(--bh-muted); border-bottom: 2px solid var(--bh-muted); transform: rotate(45deg); transition: transform .15s; }
+.cs-part[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.cs-part-head:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: -2px; border-radius: var(--bh-radius); }
+.cs-part-title { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; }
+.cs-part-title strong { font-size: 16px; line-height: 24px; }
+.cs-part-title .cs-muted, .cs-optional { font-size: 13px; line-height: 20px; }
+.cs-optional { flex: none; color: var(--bh-muted); }
+.cs-part-body { display: grid; gap: 16px; padding: 4px 16px 16px; }
+.cs-part-body > .cs-stack { gap: 16px; }
+.cs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 560px) { .cs-pair { grid-template-columns: minmax(0, 1fr); } }
+.cs-either { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; border: 0; min-width: 0; }
+.cs-either label { position: relative; display: flex; cursor: pointer; }
+.cs-either input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cs-either label > span { display: flex; flex: 1; align-items: center; justify-content: center; box-sizing: border-box; height: var(--bh-control-h); padding: 0 12px; border: 1px solid var(--bh-input-border); font-size: 13px; }
+.cs-either label:first-of-type > span { border-radius: var(--bh-radius-sm) 0 0 var(--bh-radius-sm); }
+.cs-either label:last-of-type > span { margin-left: -1px; border-radius: 0 var(--bh-radius-sm) var(--bh-radius-sm) 0; }
+.cs-either input:checked + span { z-index: 1; border-color: var(--bh-primary); background: var(--bh-info-bg); color: var(--bh-primary); font-weight: 600; }
+.cs-either input:focus-visible + span { outline: 2px solid var(--bh-primary); outline-offset: 1px; }
+.cs-cost-dialog .cs-find .bh-input { height: var(--bh-control-h); font-size: 13px; }
+.cs-cost-dialog .cs-chosen { box-sizing: border-box; height: var(--bh-control-h); min-height: 0; padding: 0 4px 0 12px; }
+.cs-cost-dialog .cs-chosen > span { display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
+.cs-cost-dialog .cs-chosen > span > span { overflow: hidden; text-overflow: ellipsis; }
+.cs-cost-dialog .cs-chosen .cs-muted { flex: 0 1000 auto; }
+.cs-cost-dialog .cs-chosen .cs-icon { height: 32px; }
+@media (max-width: 720px) { .cs-cost-dialog .cs-find .bh-input { font-size: 16px; } }
+@media (pointer: coarse) { .bh-modal .bhs__btn, .bh-sd-panel .bh-field .bhs__btn, .cs-either label > span, .bh-modal .cs-find .bh-input, .cs-cost-dialog .cs-chosen { height: 44px; } }
+.cs-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 560px) { .cs-cost-dialog .cs-chosen .cs-muted { display: none; } }
+.cs-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.cs-facts > div { grid-column: 1 / -1; min-width: 0; }
+.cs-facts > .cs-half { grid-column: auto; }
+.cs-facts dt { color: var(--bh-muted); font-size: 12px; }
+.cs-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cs-title-row [data-edit-box], .cs-title-row [data-edit] { display: inline-flex; align-items: center; gap: 6px; }
+.cs-edit-actions { padding-top: 10px; border-top: 1px solid var(--bh-border-light); }
+.cs-box[data-unsaved] { border-color: var(--bh-primary); }
+body.cs-modal-open .bh-sd-title { flex: 0 1 auto; }
+body.cs-modal-open .bh-sd-tools { margin-left: auto; }
+.cs-rename { flex: none; color: var(--bh-muted); }
+@media (max-width: 720px) { body.cs-modal-open .bh-sd-title { flex: 0 1 calc(100% - 54px); } .cs-rename { order: 4; width: 44px; height: 44px; margin: -8px 0; } }
+/* one column: how far it is comes first, the master data last */
+@media (max-width: 999px) { .cs-side { display: contents; } .cs-main { order: 2; } .cs-side > [data-r="details"] { order: 3; } }

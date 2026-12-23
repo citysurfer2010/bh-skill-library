@@ -36,7 +36,7 @@ run('several linked payments: one box each with its own "Zahlen"', async () => {
 run('a further payment next to a linked one is asked for; the private switch says where payments stay visible', async () => {
   const page = await open(several.number);
   await page.locator('[data-order="32"]').waitFor();
-  await page.getByText(/Zahlungen bleiben in BH Finanzen/).waitFor();
+  await page.click('[data-r="details"] [data-edit-box]'); await page.getByText(/Zahlungen bleiben in BH Finanzen/).waitFor(); await page.click('[data-r="details"] [data-drop]');
   await page.getByRole('button', { name: 'Weitere Zahlung' }).click();
   await page.fill('dialog [name="payee_name"]', 'Neu Muster');
   await page.fill('dialog [name="iban"]', 'DE89370400440532013000');
@@ -52,8 +52,8 @@ run('a further payment next to a linked one is asked for; the private switch say
 run('closing with an open payment asks first; afterwards no "Zahlen" for a code', async () => {
   const page = await open(several.number);
   await page.locator('[data-order="31"]').waitFor();
-  await page.locator('.bh-sd-body [data-k="status"] .bhs__btn').click();
-  await page.getByRole('option', { name: 'Erledigt' }).click();
+  await page.click('[data-r="main"] [data-edit-box]'); await page.locator('.bh-sd-body [data-k="status"] .bhs__btn').click();
+  await page.getByRole('option', { name: 'Erledigt' }).click(); await page.click('[data-r="main"] [type=submit]');
   await page.getByRole('button', { name: 'Ja, abschließen' }).click();
   await page.waitForTimeout(1200);
   assert.equal((await app.api('GET', `/api/cases/${several.number}`)).status, 'done');

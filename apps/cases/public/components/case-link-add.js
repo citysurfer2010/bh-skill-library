@@ -24,7 +24,7 @@ window.CaseLinkAdd = (() => {
     const body = `<div class="cs-find"><span class="cs-find-icon">${icon('search')}</span><input id="cs-find-q" name="q" class="bh-input" placeholder="Name, Nummer oder Link einfügen" aria-label="Suchen oder Link einfügen" autocomplete="off" autofocus></div>
       <div class="cs-find-kinds" role="group" aria-label="Suchen in">${[['', 'Alles'], ...KINDS].map(([k, l]) => `<button type="button" data-only="${k}" aria-pressed="${!k}">${l}</button>`).join('')}</div>
       <div class="cs-find-hits" data-hits aria-live="polite"></div>`;
-    BHModal.open({ title: 'Verknüpfung hinzufügen', submitLabel: 'Verknüpfen', busyLabel: 'Verknüpft …', body,
+    BHModal.open({ title: 'Verknüpfung hinzufügen', submitLabel: 'Verknüpfen', busyLabel: 'Verknüpft …', escape: 'close', body,
       onOpen: (d) => {
         d.classList.add('cs-find-dialog');
         const q = d.querySelector('#cs-find-q'); const box = d.querySelector('[data-hits]'); const submit = d.querySelector('[type=submit]'); const problem = d.querySelector('.bh-modal-error'); const kinds = d.querySelector('.cs-find-kinds');

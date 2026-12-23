@@ -10,6 +10,13 @@ Deutsch bleiben nur Texte, die Nutzer sehen: Oberflächen, Fehlermeldungen an Nu
 
 Schon geteilte deutsche Pfade leiten mit 301 auf den englischen Pfad um.
 
+## Oberflächen
+
+Verbindlich ist der Skill `bh-styleguide`. Zwei Regeln gelten für jede Ansicht eines Datensatzes:
+
+- Ansehen und Bearbeiten sind getrennt: Daten stehen als Text da, geändert wird erst nach „Bearbeiten“ mit „Speichern“ oder „Abbrechen“. Ungespeichertes geht nie ohne Rückfrage verloren.
+- Jeder Bereich erklärt sich über ein kleines „i“, und jeder Knopf sagt, was er tut.
+
 ## Versionierung
 
 Skills, Apps und ihre Dateien tragen die Version `JJ.M.N`, zum Beispiel `26.11.1`.

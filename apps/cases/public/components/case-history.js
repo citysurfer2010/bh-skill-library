@@ -2,7 +2,7 @@
 /** The history in words: who, when, what (old → new). Newest first. */
 window.CaseHistory = (() => {
   const esc = (s) => CaseUI.esc(s);
-  const NAMES = { status: 'Status', title: 'Titel', description: 'Beschreibung', priority: 'Priorität', waiting_for: 'Wartet auf', next_step: 'Nächster Schritt', topic: 'Thema / Jahr',
+  const NAMES = { status: 'Status', title: 'Titel', description: 'Beschreibung', priority: 'Priorität', waiting_for: 'Wartet auf', next_step: 'Nächster Schritt', topic: 'Thema',
     due_on: 'Frist', remind_on: 'Wiedervorlage', private: 'Privat', subtype: 'Unterart', assignee: 'Wer ist dran', type: 'Art', parent: 'Hauptvorgang' };
   const when = (iso) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -60,9 +60,9 @@ window.CaseHistory = (() => {
   }
 
   /** Two boxes: writing something new, and below it what has happened. */
-  const frame = () => `<section class="cs-box"><h3><label for="cs-note">Neue interne Notiz</label></h3>
+  const frame = () => `<section class="cs-box">${CaseInfo.head('<label for="cs-note">Neue interne Notiz</label>', 'note', 'Neue interne Notiz')}
       <form class="cs-form cs-note" data-comment><textarea id="cs-note" class="bh-input cs-area" name="text" rows="3" placeholder="Was soll im Vorgang festgehalten werden?" required></textarea><button type="submit" class="bh-btn cs-do">Notiz speichern</button></form></section>
-    <section class="cs-box"><div class="cs-title-row"><h3>Verlauf</h3><div class="cs-find-kinds" role="group" aria-label="Verlauf zeigen"><button type="button" data-notes="" aria-pressed="true">Alles</button><button type="button" data-notes="1" aria-pressed="false">Nur Notizen</button></div></div>
+    <section class="cs-box"><div class="cs-title-row">${CaseInfo.head('Verlauf', 'history')}<div class="cs-find-kinds" role="group" aria-label="Verlauf zeigen"><button type="button" data-notes="" aria-pressed="true">Alles</button><button type="button" data-notes="1" aria-pressed="false">Nur Notizen</button></div></div>
       <div class="cs-find"><span class="cs-find-icon">${BHAppShell.ICONS.search}</span><input type="search" class="bh-input" data-history-q placeholder="Verlauf durchsuchen" aria-label="Verlauf durchsuchen" autocomplete="off"></div>
       <ul class="cs-list cs-history" data-r="history" tabindex="0" aria-label="Verlauf"></ul></section>`;
 

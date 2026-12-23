@@ -46,9 +46,10 @@ function list(c, viewer) {
   const skipped = new Set(rows(c.id).filter((t) => t.skip_key).map((t) => t.skip_key));
   const all = rows(c.id).map((t) => stored(t, viewer));
   if (!OPEN.includes(c.phase)) return { open: [], done: all.filter((t) => t.done_at) };
+  const byDay = (a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999'); // the rest keeps its order
   const open = all.filter((t) => !t.done_at);
   const due = (t) => ({ ...t, due_on: t.due_on || c.due_on, due_class: dueClass(t.due_on || c.due_on, false) });
-  return { open: [...open, ...derived(c, viewer, open.length > 0).filter((t) => !skipped.has(keyOf(c, t)))].map(due), done: all.filter((t) => t.done_at) };
+  return { open: [...open, ...derived(c, viewer, open.length > 0).filter((t) => !skipped.has(keyOf(c, t)))].map(due).sort(byDay), done: all.filter((t) => t.done_at) };
 }
 
 /** Everything I have to do, over all cases that are mine; the earliest first. */

@@ -30,7 +30,7 @@ window.CaseTaskMail = (() => {
     try { m = await CasesApi.taskMail(number, task.id); } catch (e) { Toast.show(e.message, 'error'); return null; }
     const back = location.href; const here = new URL(`${window.APP_BASE}/c/${number}`, location.origin);
     here.searchParams.set('from', new URLSearchParams(location.search).get('from') || 'actions'); here.searchParams.set('task', task.id);
-    history.replaceState(null, '', here);
+    history.replaceState(null, '', here); CaseModal.at();
     return new Promise((resolve) => {
       let result = null; let editor; let escape;
       BHModal.open({ title: 'E-Mail prüfen und senden', submitLabel: 'Jetzt senden', busyLabel: 'Sendet …', onEscape: () => escape(),
@@ -42,7 +42,7 @@ window.CaseTaskMail = (() => {
           d.classList.add('cs-wide'); editor = CaseMailEditor.mount(d.querySelector('[data-editor]'), { html: m.html, label: 'Text der E-Mail' }); escape = guard(d);
           requestAnimationFrame(() => { d.scrollTop = 0; }); // the focus on the long form must not hide the title
           const url = new URL(back); url.searchParams.delete('task');
-          d.addEventListener('close', () => { history.replaceState(null, '', url); resolve(result); }, { once: true });
+          d.addEventListener('close', () => { history.replaceState(null, '', url); CaseModal.at(); resolve(result); }, { once: true });
         },
         onSubmit: async (form) => {
           const f = form.elements;

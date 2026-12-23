@@ -26,7 +26,7 @@ window.CasePayment = (() => {
     const o = p.order;
     const open = o.status === 'open';
     const state = !open ? `${STATUS[o.status]}${o.paid_on ? ` am ${CaseUI.date(o.paid_on)}` : ''}` : p.confirmed ? 'Freigegeben, noch nicht bezahlt' : 'Zur Freigabe';
-    return `<section class="cs-box cs-stack" data-order="${o.id}"><div class="cs-title-row"><h3>${many ? esc(o.payee || 'Zahlung') : 'Zahlung'}</h3><span class="cs-due">${esc(state)}</span></div>${warnings(o)}
+    return `<section class="cs-box cs-stack" data-order="${o.id}"><div class="cs-title-row">${CaseInfo.head(many ? esc(o.payee || 'Zahlung') : 'Zahlung', 'payment', 'Zahlung')}<span class="cs-due">${esc(state)}</span></div>${warnings(o)}
       ${open && o.match_hint ? `<div class="cs-notice"><span>Passende Buchung gefunden vom ${esc(CaseUI.date(o.match_hint))}. Bitte prüfen.</span></div>` : ''}
       ${open && !closed && !o.qr_missing?.length ? `<button type="button" class="bh-btn${main ? ' bh-btn-primary' : ''}" data-show-qr>${p.confirmed ? 'Zahlen: QR-Code zeigen' : 'Zahlen: prüfen und QR-Code'}</button>` : ''}
       ${details(p)}
@@ -37,7 +37,7 @@ window.CasePayment = (() => {
   /** Paying is what this case is about, or the first thing to do in it: then its button stands out. */
   const isMain = (c) => c.type === 'payment' || c.tasks.open[0]?.kind === 'payment';
   function html(p, closed, main) {
-    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row"><h3>Zahlung</h3>${CaseExtra.action('data-prepare', 'Zahlung vorbereiten', 'plus', main ? 'bh-btn-primary' : 'cs-do')}</div></section>`;
+    if (!p.all.length) return `<section class="cs-box cs-stack"><div class="cs-title-row">${CaseInfo.head('Zahlung', 'payment')}${CaseExtra.action('data-prepare', 'Zahlung vorbereiten', 'plus', main ? 'bh-btn-primary' : 'cs-do')}</div></section>`;
     const more = !closed && p.all.every((x) => x.linked) ? `<div class="cs-actions">${CaseExtra.action('data-prepare', 'Weitere Zahlung')}</div>` : '';
     return p.all.map((x) => card(one(p, x.order.id), p.all.length > 1, closed, main)).join('') + more;
   }

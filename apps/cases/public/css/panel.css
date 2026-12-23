@@ -1,7 +1,8 @@
 /* BH Vorgänge: content of the side panel and of the dialogs. */
 .cs-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cs-box { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); background: var(--bh-surface); }
-.cs-box h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bh-muted); }
+.cs-box h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--bh-text); overflow-wrap: anywhere; }
+.cs-box h3 .cs-muted { font-size: 13px; font-weight: 500; }
 .cs-box p { margin: 0; }
 .cs-box h3 label { color: inherit; }
 html[data-theme="dark"] .cs-find-kinds button[aria-pressed="true"] { background: var(--bh-info-bg); }
@@ -106,6 +107,6 @@ dialog .cs-qr img { width: min(360px, 100%, 70vh); }
 .cs-set-row .bhs, .cs-set-row .bhs__btn { width: 100%; }
 .cs-set-row [hidden] { display: none; }
 /* the buttons of a dialog stay in view */
-.bh-modal .bh-modal-actions { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px; background: var(--bh-surface); border-top: 1px solid var(--bh-border); }
+.bh-modal .bh-modal-actions { position: sticky; bottom: -1px; margin: 0 -20px -20px; padding: 12px 20px 13px; background: var(--bh-surface); border-top: 1px solid var(--bh-border); }
 .cs-mail-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0 8px; }
 .cs-mail-ask > span { flex-basis: 100%; }

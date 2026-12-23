@@ -12,7 +12,7 @@ window.CaseSpecs = (() => {
     return pick('subtype', 'Unterart', c.subtype || '', options, (v) => h.save({ subtype: v }), { create: (text) => h.addSubtype(type.key, text) });
   }
 
-  /** h: { meta, me, save(patch), askName(kind), addSubtype(type, label) } */
+  /** h: { meta, me, save(patch) into the draft, addSubtype(type, label) }; shown: what is read instead of the choice */
   function main(c, h) {
     const type = h.meta.types.find((t) => t.key === c.type);
     const put = (key) => (v) => h.save({ [key]: v });
@@ -21,7 +21,7 @@ window.CaseSpecs = (() => {
       pick('status', 'Status', c.status, statuses, put('status')),
       subtype(c, type, h),
       text('next_step', 'Nächster Schritt', c.next_step, put('next_step')),
-      pick('who', 'Wer ist dran', CaseUI.whoValue(c, h.me), CaseUI.whoOptions(h.meta, h.me), (v) => (CaseUI.needsName(v) ? h.askName(v) : h.save(CaseUI.whoPatch(v)))),
+      pick('who', 'Wer ist dran', CaseUI.whoValue(c, h.me), CaseUI.whoOptions(h.meta, h.me), (v) => h.save(CaseUI.whoPatch(v, '')), { shown: c.assignee }),
       ...(CaseUI.needsName(c.assignee_kind) && !c.assignee_ref ? [text('assignee_label', 'Name', c.assignee_label, (v) => h.save({ assignee_kind: c.assignee_kind, assignee_label: v }))] : []),
       date('due_on', 'Frist', c.due_on, put('due_on'), { half: true }),
       date('remind_on', 'Wiedervorlage', c.remind_on, put('remind_on'), { half: true }),
@@ -48,10 +48,10 @@ window.CaseSpecs = (() => {
     const type = h.meta.types.find((t) => t.key === c.type);
     const put = (key) => (v) => h.save({ [key]: v });
     return [
-      text('title', 'Titel', c.title, put('title'), { attrs: 'maxlength="200"' }),
       pick('type', 'Art', c.type, CaseUI.typeOptions(h.meta, h.meta.types.filter((t) => t.active || t.key === c.type)), put('type'), { half: true }),
       pick('priority', 'Priorität', c.priority, entries(h.meta.priorities), put('priority'), { half: true }),
-      text('topic', type.topic_label || 'Thema / Jahr', c.topic, put('topic')),
+      // only where the type gives it a meaning (year of the statement or tax), or something was entered
+      ...(type.topic_label || c.topic ? [text('topic', type.topic_label || 'Thema', c.topic, put('topic'))] : []),
       ...custom(c, type, h),
       ...(c.own ? [{ key: 'private', type: 'check', label: 'Privat, nur für mich sichtbar', value: c.private, hint: 'Zahlungen bleiben in BH Finanzen bei Verträgen, Rechnungsarten, Gegenseiten und in der Bankbuchung sichtbar.', save: put('private') }] : []),
     ];

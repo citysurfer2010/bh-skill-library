@@ -15,7 +15,7 @@ window.CaseSettings = (() => {
       ${field('label', 'Bezeichnung', t.label, 'required maxlength="60"')}
       <div class="bh-field"><span class="bh-label">Gruppe</span><div data-group></div></div>
       <div class="bh-field"><span class="bh-label">Symbol</span><div data-icon></div></div>
-      ${field('sort', 'Reihenfolge', t.sort, 'inputmode="numeric"')}${field('topic_label', 'Bezeichnung für Thema / Jahr', t.topic_label)}
+      ${field('sort', 'Reihenfolge', t.sort, 'inputmode="numeric"')}${field('topic_label', 'Zusatzfeld für ein Jahr, z. B. „Abrechnungsjahr“ (leer = kein Feld)', t.topic_label)}
       <label class="cs-check"><input type="checkbox" name="active" ${t.active ? 'checked' : ''}> Aktiv</label>
       ${slot('fields', 'Zusatzfelder')}${slot('subtypes', 'Unterarten')}${slot('statuses', 'Status')}
       ${area('checklist', 'Vorlage (Schritte)', t.checklist.join('\n'), 'Je Zeile ein Schritt, wird als Untervorgang angelegt')}
