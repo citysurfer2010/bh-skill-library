@@ -44,18 +44,18 @@ window.CaseHistory = (() => {
     return raw.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? `<strong>${mark(part)}</strong>` : mark(part))).join('');
   }
 
-  const isLong = (t) => t.length > 320 || t.split('\n').length > 5;
+  /** Only these are worth measuring (case-fold.js). */
+  const mayFold = (t) => t.length > 150 || t.split('\n').length > 4;
 
-  /** view: { q, notes, open: Set of the entries shown in full } */
+  /** view: { q, notes } */
   function html(c, meta, view) {
     const q = view.q.trim().toLowerCase();
     const rows = c.events.map((e, i) => ({ e, i, said: text(e, c, meta), who: `${when(e.at)} · ${e.actor_name}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}` }))
       .filter((r) => (!view.notes || r.e.kind === 'comment') && `${r.who}\n${r.said.replaceAll('**', '')}`.toLowerCase().includes(q)).reverse();
     if (!rows.length) return `<li class="cs-event cs-muted">${q ? 'Keine Treffer.' : 'Noch keine Notizen.'}</li>`;
     return rows.map(({ e, i, said, who }) => {
-      // a hit in the part that is folded away has to be seen
-      const long = isLong(said) && !q; const short = long && !view.open.has(i);
-      return `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${rich(who, q)}</span><span class="cs-event-text${short ? ' is-short' : ''}">${rich(said, q)}</span>${long ? `<button type="button" class="cs-linkbtn" data-more="${i}">${short ? 'Mehr anzeigen' : 'Weniger anzeigen'}</button>` : ''}</li>`;
+      // while searching everything is shown: a hit in a folded part has to be seen
+      return `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${rich(who, q)}</span><span class="cs-event-text">${rich(said, q)}</span>${mayFold(said) && !q ? `<button type="button" class="cs-linkbtn" data-more="${i}" hidden></button>` : ''}</li>`;
     }).join('');
   }
 
@@ -70,7 +70,8 @@ window.CaseHistory = (() => {
   function bind(root, ctx, { block, current }) {
     const view = { q: '', notes: false, open: new Set() };
     const list = root.querySelector('[data-r="history"]');
-    const paint = (c) => block('history', html(c, ctx.meta, view));
+    const isOpen = (b) => () => view.open.has(Number(b.dataset.more));
+    const paint = (c) => block('history', html(c, ctx.meta, view), () => list.querySelectorAll('[data-more]').forEach((b) => CaseFold.watch(b.previousElementSibling, b, isOpen(b))));
     const fresh = () => { paint(current()); list.scrollTop = 0; };
     root.querySelector('[data-history-q]').addEventListener('input', (e) => { view.q = e.target.value; fresh(); });
     const kinds = root.querySelectorAll('[data-notes]');
@@ -78,7 +79,7 @@ window.CaseHistory = (() => {
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-more]'); if (!b) return;
       const i = Number(b.dataset.more); if (!view.open.delete(i)) view.open.add(i);
-      paint(current());
+      CaseFold.fit(b.previousElementSibling, b, isOpen(b));
     });
     return { paint };
   }

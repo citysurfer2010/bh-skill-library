@@ -15,7 +15,8 @@ html[data-theme="dark"] .cs-find-kinds button[aria-pressed="true"] { background:
 .cs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cs-fields > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
 .cs-fields > .cs-half { grid-column: auto; }
-.cs-add[hidden], .cs-picker-q[hidden] { display: none; }
+/* hidden is hidden, whatever display a class sets */
+.bh-sd-panel [hidden], .bh-modal [hidden] { display: none !important; }
 textarea.cs-area { height: auto; min-height: 80px; padding: 8px 12px; line-height: 1.5; resize: vertical; }
 .cs-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; }
 .cs-check[hidden], .bh-modal .bh-field[hidden] { display: none; }

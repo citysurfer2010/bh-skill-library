@@ -58,3 +58,4 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.13: Verknüpfungen in kompakten Zeilen, kleines × mit Rückgängig, Hinzufügen über ein Suchfeld für alle Apps, eingefügte Links werden erkannt | Große Knöpfe verdeckten den Inhalt |
 | 23.12.2026 | 26.12.13: Beschreibung oben als „Worum geht es?“; neue Notiz und Verlauf getrennt, Verlauf mit Suche und „Nur Notizen“ | Eingabe und Historie waren nicht zu unterscheiden, der Anlass stand weit unten |
 | 23.12.2026 | 26.12.13: Leiste „Kosten / Schreiben“ aufgelöst; jede Aktion steht in ihrem Bereich, einheitlich mit Symbol und Verb; Schreiben führt direkt nach BH Versand | Gleiche Knöpfe taten Verschiedenes: springen, Fenster öffnen |
+| 23.12.2026 | 26.12.14: „Mehr anzeigen“ nur noch, wenn wirklich mindestens drei Zeilen fehlen (gemessen, nicht geschätzt) | Der Knopf erschien, ohne dass mehr kam |

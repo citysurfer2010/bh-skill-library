@@ -307,3 +307,24 @@ run('Aktionsknöpfe: jeder steht in seinem Bereich, Schreiben geht nach BH Versa
     await page.go(`/c/${c.number}`); await write.click(); await page.fill('#cs-to', 'Person 12'); await page.getByRole('button', { name: 'Weiter in BH Versand' }).click(); await page.waitForURL('**/dispatch/s/VS-0099'); assert.equal(sent.recipient.contact, 'C000012'); await page.context().close();
   }
 });
+
+run('„Mehr anzeigen“ nur, wenn mehr kommt: im Verlauf und in der Beschreibung, auch nach Drehen', async () => {
+  const c = await app.api('POST', '/api/cases', { title: 'Texte', type: 'other', assignee_kind: 'me', description: 'Zeile\n'.repeat(5).trim() });
+  const note = (text) => app.api('POST', `/api/cases/${c.number}/comments`, { text });
+  for (const n of [40, 160, 330, 500, 900, 2000]) await note(`N${n} ${'Der Verwalter meldet sich. '.repeat(Math.ceil(n / 27))}`);
+  await note(`Z6 ${'a\n'.repeat(6)}`); await note(`Z12 ${'a\n'.repeat(12)}`);
+  const page = await app.page(1440, 900); await page.go(`/c/${c.number}`); await page.locator('.cs-event', { hasText: 'N2000' }).waitFor();
+  const check = async (where) => {
+    await page.waitForTimeout(150);
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.cs-event, .cs-about')].map((x) => {
+      const t = x.querySelector('.cs-event-text, .cs-about-text'); const b = x.querySelector('[data-more]'); const before = t.offsetHeight; const cut = t.scrollHeight > t.clientHeight + 1;
+      if (!b || !b.offsetHeight) return { ok: !cut, name: t.textContent.slice(0, 6) };
+      b.click(); const more = t.offsetHeight - before; const label = b.textContent; b.click();
+      return { ok: more > 40 && label === 'Weniger anzeigen' && t.offsetHeight === before, name: t.textContent.slice(0, 6), folds: true };
+    }));
+    assert.deepEqual(rows.filter((r) => !r.ok), [], where); assert.ok(rows.some((r) => r.folds)); return rows.filter((r) => r.folds).length;
+  };
+  const wide = await check('1440'); if (process.env.SHOTS) { await page.locator('.cs-history').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/fold-1440.png` }); }
+  await page.setViewportSize({ width: 390, height: 844 }); assert.ok(await check('390') > wide, 'narrow: more texts fold');
+  await page.setViewportSize({ width: 1440, height: 900 }); assert.equal(await check('back'), wide); assert.deepEqual(app.errors, []); await page.context().close();
+});

@@ -11,12 +11,12 @@ window.CaseAbout = (() => {
       if (last === c.description) return;
       last = c.description;
       el.innerHTML = `<section class="cs-box cs-about"><div class="cs-title-row"><h3>Worum geht es?</h3><button type="button" class="cs-linkbtn" data-edit>${c.description ? 'Bearbeiten' : 'Beschreiben'}</button></div>
-        ${c.description ? `<p class="cs-about-text${open ? '' : ' is-short'}">${esc(c.description)}</p><button type="button" class="cs-linkbtn" data-more hidden>${open ? 'Weniger anzeigen' : 'Mehr anzeigen'}</button>` : '<p class="cs-muted">Noch keine Beschreibung.</p>'}</section>`;
+        ${c.description ? `<p class="cs-about-text">${esc(c.description)}</p><button type="button" class="cs-linkbtn" data-more hidden></button>` : '<p class="cs-muted">Noch keine Beschreibung.</p>'}</section>`;
       el.querySelector('[data-edit]').addEventListener('click', edit);
       const text = el.querySelector('.cs-about-text'); const more = el.querySelector('[data-more]');
       if (!text) return;
-      more.hidden = !open && text.scrollHeight <= text.clientHeight + 1;
-      more.addEventListener('click', () => { open = !open; text.classList.toggle('is-short', !open); more.textContent = open ? 'Weniger anzeigen' : 'Mehr anzeigen'; });
+      CaseFold.watch(text, more, () => open);
+      more.addEventListener('click', () => { open = !open; CaseFold.fit(text, more, () => open); });
     }
 
     function close() { editing = false; last = null; read(current()); el.querySelector('[data-edit]').focus(); }
