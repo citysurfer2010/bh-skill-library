@@ -36,7 +36,7 @@ window.PropStatementCheck = (() => {
     const cents = Math.abs(l.base_cents);
     const found = m.found?.[l.position];
     let act = '';
-    if (paper && document) act = `<button type="button" class="bh-btn" data-show="${esc(document)}" data-cents="${cents}" data-line="${l.position}">Im Beleg zeigen</button>`;
+    if (paper && document) act = `<button type="button" class="bh-btn pr-find" data-show="${esc(document)}" data-cents="${cents}" data-line="${l.position}">${PropStatementItems.FIND}Im Beleg zeigen</button>`;
     else if (paper && m.receipts) act = '<span class="pr-muted">Kein Beleg hinterlegt.</span>';
     return `<li class="pr-line"><span class="pr-line-name">${esc(l.label)}</span><span class="pr-num">${esc(euro(l.amount_cents))}</span>
       ${paper ? `<span class="pr-muted">Laut Beleg ${esc(amount(cents))} €</span>` : ''}${way(l, m.receipts?.keys)}${act}${found ? `<p class="pr-line-found${found.none ? ' is-none' : ''}" role="status">${esc(found.text)}</p>` : ''}</li>`;

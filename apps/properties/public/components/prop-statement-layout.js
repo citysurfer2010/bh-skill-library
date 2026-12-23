@@ -11,7 +11,14 @@ window.PropLayout = (() => {
       <div data-pane="check"><div data-problems></div><div data-result><p class="pr-muted">Rechnet …</p></div>${inputs}</div>
       <div data-pane="attachments" hidden></div><div data-pane="approve" hidden></div><div data-pane="send" hidden></div><div data-pane="message" hidden></div></div></section></div></div>`;
 
-  const FOOT = '<div class="pr-nk-foot"><button type="button" class="bh-btn" data-back hidden>Zurück</button><details class="pr-nk-menu" hidden><summary class="bh-btn">Weitere Aktionen</summary><div data-menu></div></details><div data-main></div></div>';
+  const FOOT = '<div class="pr-nk-foot"><button type="button" class="bh-btn" data-back hidden>Zurück</button><div data-menu></div><div data-main></div></div>';
+
+  /** One rare action stands there itself, only more than one hide behind a menu. items: [[action, label, danger]] */
+  function menu(items) {
+    const one = ([go, label, danger], cls) => `<button type="button" class="${cls}${danger ? ' is-danger' : ''}" data-go="${go}">${PropUI.esc(label)}</button>`;
+    if (items.length < 2) return items.map((x) => one(x, 'bh-btn pr-nk-quiet')).join('');
+    return `<details class="pr-nk-menu"><summary class="bh-btn">Weitere Aktionen</summary><div>${items.map((x) => one(x, 'pr-nk-item')).join('')}</div></details>`;
+  }
 
   /** Redraws an element only when its content changes, so what has the focus or was mounted in it stays. */
   function fill(el, html) {
@@ -29,5 +36,5 @@ window.PropLayout = (() => {
   /** The one main button of a step: does something (data-go) or leads on (data-step). */
   const button = (attr, value, label, off = false) => `<button type="button" class="bh-btn bh-btn-primary" data-${attr}="${value}"${off ? ' disabled' : ''}>${PropUI.esc(label)}</button>`;
 
-  return { PANES, FRAME, FOOT, fill, divider, note, button };
+  return { PANES, FRAME, FOOT, menu, fill, divider, note, button };
 })();

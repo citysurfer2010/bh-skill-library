@@ -24,7 +24,7 @@ const REGISTERED_ABOVE = 25_000;
  */
 function sendInfo(content) {
   const { mail, delivery } = content;
-  const recipients = mail.recipients.map((r) => ({ name: r.name, email: r.email, address: [r.street, `${r.zip} ${r.city}`.trim()].filter(Boolean).join(', ') }));
+  const recipients = mail.recipients.map((r) => ({ contact: r.contact || null, name: r.name, email: r.email, address: [r.street, `${r.zip} ${r.city}`.trim()].filter(Boolean).join(', ') }));
   const unreached = recipients.filter((r) => !r.email).map((r) => r.name);
   const post = delivery === 'post' || (delivery !== 'email' && (content.amount_cents > REGISTERED_ABOVE || unreached.length > 0));
   return { email: recipients.length > unreached.length, post, registered: post, recipients, without_email: unreached, subject: mail.subject,

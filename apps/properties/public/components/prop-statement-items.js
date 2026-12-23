@@ -55,7 +55,7 @@ window.PropStatementItems = (() => {
       : `${field('Bezeichnung', 'title', 'maxlength="200"')}<div class="bh-field"><span class="bh-label">Kostenart</span><div data-type-pick></div></div>${field('Betrag', 'amount', 'inputmode="decimal"')}
         <details class="pr-more" data-item-more${m.form.more ? ' open' : ''}><summary>Weitere Angaben</summary><div class="pr-nk-fields">${figures}${field('Notiz', 'note')}</div></details>`;
     return `<form class="pr-nk-fields" data-item-form novalidate>${head}<p class="pr-hint is-warning" data-item-differs hidden></p><p class="pr-hint is-blocking" data-item-error role="alert" hidden></p>
-      <div class="pr-actions"><button type="submit" class="bh-btn">Speichern</button><button type="button" class="bh-btn" data-item-cancel>Abbrechen</button></div></form>`;
+      <div class="pr-actions"><button type="submit" class="bh-btn bh-btn-primary">Speichern</button><button type="button" class="bh-btn" data-item-cancel>Abbrechen</button></div></form>`;
   }
 
   function adding(m) {
@@ -89,5 +89,5 @@ window.PropStatementItems = (() => {
     return { body: out };
   }
 
-  return { editable, all, row, adding, sums, expected, differs, blank, of, read };
+  return { FIND, editable, all, row, adding, sums, expected, differs, blank, of, read };
 })();

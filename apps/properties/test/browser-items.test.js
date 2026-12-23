@@ -53,7 +53,7 @@ test('Schalter, Ändern, Hinzufügen, Entfernen: wirkt sofort auf Zeile, Summe, 
   await page.locator('[data-item-add]').click();
   assert.equal(await form.locator('input[name="total"]').inputValue(), '1.000,00', 'typed text is not thrown away');
   assert.equal(await page.locator('[data-step="approve"]').isDisabled(), true, 'nothing goes on over an open line');
-  await page.locator('[data-main]').getByRole('button', { name: 'Zeile speichern' }).waitFor();
+  assert.equal(await step(page, 'Weiter zu Anlagen').isDisabled(), true);
   await form.locator('input[name="title"]').press('Enter');
   await page.getByText('Bezeichnung: ohne Doppelpunkt').first().waitFor();
   await form.locator('input[name="title"]').fill('Kaltwasser Haus');
@@ -108,6 +108,8 @@ test('Handy 390: Schalter mindestens 44 px, nichts läuft über; freigegeben nur
   await goto(page, 'check');
   await page.locator('[data-off] .pr-line-name', { hasText: 'Hauswart' }).waitFor();
   assert.equal(await page.locator('.pr-switch, [data-item-add], [data-item-edit]').count(), 0);
+  await page.getByRole('button', { name: 'Im Beleg zeigen' }).first().scrollIntoViewIfNeeded();
+  await shot(page, '390-1-freigegeben');
   assert.deepEqual(errors, []);
   await page.context().close();
 });
@@ -144,8 +146,7 @@ test('Hausgeldabrechnung einlesen: Rückfrage, wenn es nicht aufgeht, dann stehe
   // a discarded draft takes its open line along, nothing stays locked
   await page.locator('[data-read-close]').click();
   await page.locator('[data-item-add]').click();
-  await page.locator('.pr-nk-menu > summary').click();
-  await page.locator('.pr-nk-menu').getByRole('button', { name: 'Entwurf verwerfen' }).click();
+  await page.locator('[data-menu]').getByRole('button', { name: 'Entwurf verwerfen' }).click();
   await page.locator('.bh-modal [type="submit"]').click();
   await page.locator('[data-main]').getByRole('button', { name: 'Als Entwurf speichern' }).waitFor();
   house.setAsk(null); gateway.setRpc(null); assert.deepEqual(errors, []);

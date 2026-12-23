@@ -5,7 +5,7 @@ window.PropSteps = (() => {
   const KEYS = ['check', 'attachments', 'approve', 'send'];
   const TITLES = { check: 'Berechnung prüfen', attachments: 'Anlagen', approve: 'Freigeben', send: 'Verschicken' };
   const LEADS = { check: 'Vergleiche die Posten mit dem Beleg und sieh die Hinweise an.', attachments: 'Diese Belege werden hinter den Brief geheftet, damit der Mieter die Kosten nachvollziehen kann.',
-    approve: 'Sieh die Angaben an. „Freigeben“ speichert Abrechnung und Brief fest, versendet wird dabei nichts.', send: 'So geht der Brief an den Mieter.' };
+    approve: 'Sieh die Angaben an. „Freigeben“ speichert Abrechnung und Brief fest, versendet wird dabei nichts.', send: 'So geht der Brief nach der Freigabe an den Mieter.' };
 
   /** m: the state of the dialog → what the steps depend on */
   function facts(m) {
@@ -13,16 +13,25 @@ window.PropSteps = (() => {
     const released = !!p.released; const letter = released && !!status?.letter && !m.newLetter;
     const saved = !!p.statement && !p.stale;
     // a line being typed or a paper being read: the letter would not be the one that was seen
-    const open = released ? '' : m.form ? 'Erst die Zeile speichern' : m.reading === 'busy' ? 'Beleg wird gelesen' : '';
+    const open = m.attachment ? 'Erst die Anlage speichern' : released ? '' : m.form ? 'Erst die Zeile speichern' : m.reading === 'busy' ? 'Beleg wird gelesen' : '';
     const asked = !!m.reading?.problems || (m.receipts?.receipts || []).some((r) => r.paper_note);
     return { released, letter, saved, open, asked, blocked: !released && PropPreview.blocked(p), sent: m.ship?.kind === 'sent' || !!(letter && p.statement?.sent_on) };
+  }
+
+  /** What there is to do in this step, in one sentence. */
+  function lead(m, step) {
+    const f = facts(m);
+    if (step !== 'send' || !f.released) return LEADS[step];
+    if (m.p.statement.done) return 'Erledigt: Der Brief ist beim Mieter angekommen.';
+    if (f.sent || m.p.statement.sent_on) return 'Der Brief ist raus. Es fehlt nur noch, wann er beim Mieter angekommen ist.';
+    return f.letter ? 'Prüfe Empfänger und Versandweg. Stimmt alles, unten auf „Jetzt verschicken“.' : LEADS.send;
   }
 
   /** → { check: { done, off: reason or '' }, … } */
   function info(m) {
     const f = facts(m);
     const save = 'Erst den Entwurf speichern';
-    const off = f.open ? { check: '', attachments: f.open, approve: f.open, send: f.open }
+    const off = f.open ? { check: m.attachment ? f.open : '', attachments: m.attachment ? '' : f.open, approve: f.open, send: f.open }
       : { check: '', attachments: f.released || f.saved ? '' : save, approve: f.released || (f.saved && !f.blocked) ? '' : f.saved ? 'Freigabe gesperrt' : save, send: f.released || f.saved ? '' : save };
     const done = { check: f.released || (f.saved && !f.blocked && !f.open && !f.asked && m.passed.has('check')), attachments: f.letter || (f.saved && m.passed.has('attachments')), approve: f.letter, send: f.sent };
     return Object.fromEntries(KEYS.map((k) => [k, { done: done[k], off: off[k] }]));
@@ -68,15 +77,14 @@ window.PropSteps = (() => {
       <span class="pr-nk-result" data-result-head>${esc(p.cancelled ? 'Keine Abrechnung' : PropUI.outcome(cents) || 'Keine Abrechnung')}</span><span data-state>${badge(label, tone)}</span></div>`;
   }
 
-  /** What is rarely needed. */
+  /** What is rarely needed: → [[action, label, danger]] */
   function menu(m) {
     const { p, viewing, status } = m;
-    if (viewing || p.cancelled) return '';
-    const item = (go, label, cls = '') => `<button type="button" class="bh-btn ${cls}" data-go="${go}">${esc(label)}</button>`;
-    if (!p.released) return p.statement ? item('discard', 'Entwurf verwerfen') : '';
-    return `${facts(m).letter && !status.letter.shipment ? item('handover', 'Nur übergeben, später senden') : ''}${item('correct', 'Korrektur erstellen')}${item('cancel', 'Stornieren', 'bh-btn-danger')}${status?.letter ? item('new-letter', 'Neue Brieffassung') : ''}
-      ${status ? `${item('year', `Alle offenen Briefe ${status.year} übergeben`)}${item('template', 'Vorlagentext')}` : ''}`;
+    if (viewing || p.cancelled) return [];
+    if (!p.released) return p.statement ? [['discard', 'Entwurf verwerfen', true]] : [];
+    return [facts(m).letter && !status.letter.shipment && ['handover', 'Nur übergeben, später senden'], ['correct', 'Korrektur erstellen'], status?.letter && ['new-letter', 'Neue Brieffassung'],
+      status && ['year', `Alle offenen Briefe ${status.year} übergeben`], status && ['template', 'Vorlagentext'], ['cancel', 'Stornieren', true]].filter(Boolean);
   }
 
-  return { KEYS, TITLES, LEADS, facts, info, start, stepper, head, menu };
+  return { KEYS, TITLES, lead, facts, info, start, stepper, head, menu };
 })();

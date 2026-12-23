@@ -4,22 +4,35 @@ window.PropDelivery = (() => {
   const { date, badge, facts } = PropUI;
   const fail = (e) => Toast.show(e.message, 'error');
 
-  /** p: the preview of a released statement that counts */
-  function section(p) {
-    const s = p.statement;
-    return `<section class="pr-part" data-delivery><h4>Versand und Zugang</h4>${s.done ? `<div>${badge('Erledigt', 'ok')}</div>` : '<p class="pr-muted">Erledigt ist die Abrechnung erst mit dem Zugang beim Mieter.</p>'}
-      ${facts([['Versendet am', date(s.sent_on)], ['Versandweg', s.labels.sent_via], ['Zugegangen am', date(s.received_on)], ['Einwendungen bis', date(s.objection_until)], ['Beleg (DMS)', s.delivery_document_ref], ['Sendung in BH Versand', s.dispatch_ref]])}
-      <div class="pr-actions"><button type="button" class="bh-btn" data-act="delivery">Versand und Zugang eintragen</button></div></section>`;
+  /** p: the preview of a released statement that counts; out: it has left the house */
+  function section(p, out) {
+    const s = p.statement; const button = (text) => `<div class="pr-actions"><button type="button" class="bh-btn" data-act="delivery">${text}</button></div>`;
+    if (!out) {
+      return `<details class="pr-more" data-delivery><summary>Brief selbst verschickt oder übergeben?</summary><p class="pr-muted">Dann hier Datum und Weg eintragen. Bei „Jetzt verschicken“ passiert das von selbst.</p>${button('Versand selbst eintragen')}</details>`;
+    }
+    return `<section class="pr-nk-box" data-delivery><h4>Zugang beim Mieter</h4>${s.done ? `<div>${badge('Erledigt', 'ok')}</div>` : '<p>Trage ein, wann der Brief angekommen ist. Erst damit ist die Abrechnung erledigt, und ab dann läuft die Frist für Einwendungen.</p>'}
+      ${facts([['Versendet am', date(s.sent_on)], ['Versandweg', s.labels.sent_via], ['Zugegangen am', date(s.received_on)], ['Einwendungen bis', date(s.objection_until)], ['Nachweis', s.delivery_document_ref]])}
+      ${button(s.received_on ? 'Angaben ändern' : 'Zugang eintragen')}</section>`;
   }
 
   async function enter(p, done) {
     const schema = await PropForm.load();
-    const fields = schema.objects.utility_statement.fields;
+    const s = p.statement; const known = schema.objects.utility_statement.fields; const out = !!s.sent_on;
     const names = [['sent_on', 'sent_on'], ['sent_via', 'sent_via'], ['received_on', 'received_on'], ['document_ref', 'delivery_document_ref']];
-    const picked = { sent_via: p.statement.sent_via || '', document_ref: p.statement.delivery_document_ref || '' };
-    BHModal.open({ title: 'Versand und Zugang', submitLabel: 'Speichern',
-      body: names.map(([n, column]) => PropFields.html(n, fields[column], p.statement[column])).join(''),
-      onOpen: (dialog) => names.forEach(([n, column]) => PropFields.mount(dialog, n, fields[column], schema, picked)),
+    const fields = { ...known, delivery_document_ref: { ...known.delivery_document_ref, label: 'Nachweis (freiwillig)' }, received_on: { ...known.received_on, label: 'Angekommen am' } };
+    const picked = { sent_via: s.sent_via || '', document_ref: s.delivery_document_ref || '' };
+    const field = (i) => PropFields.html(names[i][0], fields[names[i][1]], s[names[i][1]]);
+    const help = (text) => `<p class="pr-muted">${text}</p>`;
+    BHModal.open({ title: out ? 'Zugang beim Mieter eintragen' : 'Versand selbst eintragen', submitLabel: 'Speichern',
+      body: `<p>${out ? 'Wann ist der Brief beim Mieter angekommen? Der Versand ist schon eingetragen.' : 'Nur ausfüllen, wenn du den Brief selbst verschickt oder übergeben hast. Hier wird nichts gesendet.'}</p>
+        <section><h3>${out ? 'Versand' : '1. Wann und wie verschickt?'}</h3><div class="pr-delivery-pair">${field(0)}${field(1)}</div></section>
+        <section><h3>${out ? 'Zugang' : '2. Wann angekommen?'}</h3>${field(2)}${help(`${out ? '' : 'Noch nicht bekannt? Leer lassen und später nachtragen. '}Bei Post der Tag im Briefkasten, bei E-Mail meist der Tag des Versands.`)}</section>
+        <section>${field(3)}${help('Dokument aus BH Dokumente, z. B. der Zustellnachweis des Einschreibens.')}</section>`,
+      onOpen: (dialog) => {
+        dialog.classList.add('pr-delivery');
+        names.forEach(([n, column]) => PropFields.mount(dialog, n, fields[column], schema, picked));
+        if (out) dialog.querySelector('[name="received_on"]').setAttribute('autofocus', '');
+      },
       onSubmit: async (form) => {
         const body = { version: p.statement.version };
         for (const [n, column] of names) {

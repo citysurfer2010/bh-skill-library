@@ -49,8 +49,9 @@ const goto = (page, key) => page.locator(`.pr-nk-steps [data-step="${key}"]`).cl
 
 /** What is rarely needed stands under "Weitere" in the statement dialog. */
 async function more(page, name) {
-  await page.locator('.pr-nk-menu > summary').click();
-  await page.locator('.pr-nk-menu').getByRole('button', { name }).click();
+  const menu = page.locator('.pr-nk-menu > summary'); // a single action stands there itself
+  if (await menu.count()) await menu.click();
+  await page.locator('[data-menu]').getByRole('button', { name }).click();
 }
 
 module.exports = { skip, me, errors, visit, shot, overflow, more, step, goto, routes, base: () => t.base };

@@ -27,7 +27,7 @@ window.PropStatementShip = (() => {
     const out = await state.letter.handOver();
     Object.assign(state, { ship: null, notice: '' });
     await link.changed();
-    await PropSend.confirm(out.shipment, {
+    await PropSending.confirm(out.shipment, {
       onClose: () => { if (link.here()) follow(link); },
       onStarted: async (run) => {
         if (!link.here()) return;

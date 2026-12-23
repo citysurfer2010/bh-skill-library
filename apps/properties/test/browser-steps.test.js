@@ -80,13 +80,20 @@ test('Anlagen zum Lesen, Ändern auf Klick; Freigeben ohne zweites Fenster; Schr
   await pane.locator('.pr-att').nth(1).getByRole('button', { name: 'Nach oben' }).click();
   await page.waitForFunction((first) => document.querySelector('.pr-att strong')?.textContent !== first, before[0]);
   assert.deepEqual(await names(), [...before].reverse());
-  const card = pane.locator('.pr-att', { hasText: 'D000010' });
+  const card = pane.locator('.pr-att', { has: page.locator('[data-att="edit"], [data-edit]') }).and(pane.locator('[data-ref="D000010"]'));
   await card.getByRole('button', { name: 'Name und Seiten ändern' }).click();
-  await card.getByLabel('Nur bestimmte Seiten').fill('1');
+  await card.getByLabel('Seiten').fill('1');
+  await shot(page, '1440-2-anlage-aendern');
+  assert.equal(await page.locator('[data-steps] [data-step="approve"]').isDisabled(), true);
+  assert.equal(await step(page, 'Weiter zur Freigabe').isDisabled(), true);
   await card.getByRole('button', { name: 'Speichern' }).click();
   await pane.getByText('Seiten: 1', { exact: true }).waitFor();
   assert.equal(await pane.getByText('Bitte prüfen, dass die Anlagen keine Daten anderer Eigentümer zeigen.', { exact: false }).count(), 1);
   await page.locator('[data-doc-head]').getByText(/Entwurf, \d+ Seiten/).waitFor();
+  await page.locator('[data-letter-pane] canvas').first().waitFor();
+  await card.locator('[data-att="jump"]').click();
+  await pane.locator('.pr-att.is-shown[data-ref="D000010"]').waitFor();
+  await page.locator('[data-letter-pane] canvas').first().waitFor();
   await shot(page, '1440-2-anlagen');
 
   await step(page, 'Weiter zur Freigabe').click();

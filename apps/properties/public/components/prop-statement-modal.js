@@ -61,7 +61,8 @@ window.PropStatementModal = (() => {
       m.letter = PropLetter.panel({ hosts: { head: el('[data-doc-head]'), doc: el('[data-doc]') }, changed: () => changed(), redraw: () => { if (m === mine) render(); } });
       m.papers = PropReceipts.create(el('.pr-nk-doc'));
       PropItemEdit.wire(el('[data-result]'), deps); PropItemImport.wire(el('[data-result]'), deps);
-      PropAttach.wire(el('[data-pane="attachments"]'), { list: () => m.status.attachments, save: (list) => m.letter.save(list), jump, redraw: () => render() });
+      PropAttach.wire(el('[data-pane="attachments"]'), { list: () => m.status.attachments, save: (list) => m.letter.save(list), jump, redraw: () => render(),
+        edit: (ref) => { const was = m.attachment; m.attachment = ref; render(); el(ref ? '[data-edit] input' : `.pr-att[data-ref="${was}"] [data-att="edit"]`)?.focus(); } });
       shell.body.querySelector('[data-only]').addEventListener('change', (e) => { Object.assign(m, { repairs: e.target.checked, over: {}, correcting: false, pinned: null }); m.chosen.clear(); draw({ fill: true }); });
       await draw({ fill: true });
     } catch (e) {
@@ -124,6 +125,7 @@ window.PropStatementModal = (() => {
   function jump(i) {
     const page = PropStatementView.pageOf(m, i);
     if (!page) return;
+    m.shown = PropStatementView.counted(m)[i].document_ref; render();
     showDoc(true);
     m.letter.page(page);
   }
@@ -158,7 +160,7 @@ window.PropStatementModal = (() => {
     const go = on('[data-go]');
     if (!go || go.disabled) return;
     // from the menu: it closes, the focus stays on it, so a question on top gives the focus back into the dialog
-    if (on('.pr-nk-menu')) { el('.pr-nk-menu').open = false; el('.pr-nk-menu > summary').focus(); }
+    if (on('.pr-nk-item')) { el('.pr-nk-menu').open = false; el('.pr-nk-menu > summary').focus(); }
     if (['ship', 'handover'].includes(go.dataset.go)) go.disabled = true;
     attempt(async () => { try { await PropStatementActions.run(go.dataset.go, deps); } catch (x) { el('[data-main]').prHtml = null; render(); throw x; } });
   }

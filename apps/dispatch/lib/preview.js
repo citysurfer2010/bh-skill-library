@@ -24,15 +24,18 @@ async function preview(user, input) {
     let all; try { all = shipments.load(number); } catch { throw fail(`Sendung ${number} nicht gefunden`, 404); }
     const { s, recipients, attachments } = all;
     const pending = plan(all);
-    const letter = pending.find((p) => p.channel === 'post'); let cost = 0;
+    const letter = pending.find((p) => p.channel === 'post'); let cost = 0; let extra = null; // extra: what proof of delivery adds, chosen or not
     if (letter && attachments.length) {
-      try { cost = await postage.price(user.email, { pages: attachments[0].pages, registered: s.registered, color: !!s.color, duplex: !!s.duplex, international: !rules.isGermany(letter.recipient.country) }); } catch { cost = null; }
+      const how = { pages: attachments[0].pages, color: !!s.color, duplex: !!s.duplex, international: !rules.isGermany(letter.recipient.country) };
+      try { cost = await postage.price(user.email, { ...how, registered: s.registered }); } catch { cost = null; }
+      const proof = s.registered === 'none' ? 'einwurf' : s.registered;
+      if (cost !== null && !how.international) try { extra = (await postage.price(user.email, { ...how, registered: proof })) - (await postage.price(user.email, { ...how, registered: 'none' })); } catch { extra = null; }
     }
     items.push({
       number: s.number, version: s.version, title: s.title, subject: rules.caseSubject(s.subject, s.case_ref), body: s.body, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, amount_cents: s.amount_cents, reviewed: !!s.reviewed_at, registered: s.registered, color: !!s.color, duplex: !!s.duplex, documents: attachments.map((a) => a.name), files: attachments.map((a) => ({ id: a.id, name: a.name, pages: a.pages })),
       emails: pending.filter((p) => p.channel === 'email').map((p) => ({ name: p.recipient.name, email: p.recipient.email })),
       letter: letter ? { name: letter.recipient.name, address: `${letter.recipient.street}, ${letter.recipient.zip} ${letter.recipient.city}` } : null,
-      postage_cents: cost, problems: rules.blockers(s, recipients, attachments),
+      postage_cents: cost, registered_cents: extra, problems: rules.blockers(s, recipients, attachments),
     });
   }
   return { items, balance_cents: balance, balance_error: balanceError };

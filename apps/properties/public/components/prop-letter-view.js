@@ -19,22 +19,36 @@ window.PropLetterView = (() => {
     return BHDocumentViewer.mount(host.firstChild, { documents: [{ title, fileName: `${title}.pdf`, mime: 'application/pdf', url: src }] });
   }
 
-  function ways(v, s) {
-    const i = v.send;
-    const names = [i.email && 'E-Mail', i.post && (i.registered ? 'Post als Einwurf-Einschreiben' : 'Post')].filter(Boolean).join(' und ');
-    const people = i.recipients.map((r) => `<li><strong>${esc(r.name)}</strong>${i.email ? `<span class="pr-muted">${esc(r.email || 'Keine E-Mail-Adresse')}</span>` : ''}${i.post ? `<span class="pr-muted">${esc(r.address || 'Keine Anschrift')}</span>` : ''}</li>`).join('');
-    const missing = i.without_email.length ? PropUI.hint(`Es fehlt eine E-Mail-Adresse bei ${i.without_email.join(', ')}.${i.email ? '' : ' Per E-Mail geht nichts raus.'}`, i.email || i.post ? 'warning' : 'blocking') : '';
-    return `<h4 class="pr-nk-h">Weg und Empfänger</h4><p><strong>Weg: ${esc(names || 'noch keiner')}</strong></p><ul>${people}</ul>${missing}
-      <p class="pr-muted">${s.shipment ? `Maßgeblich ist die Sendung ${esc(s.shipment)} in BH Versand.` : 'Vorschlag; beim Verschicken änderbar.'}</p>`;
+  /** A person of the address book: who, where, and the number that leads to the contact. */
+  function person(r) {
+    const initials = r.name.split(/\s+/).filter(Boolean).map((w) => w[0]).filter((_, i, all) => !i || i === all.length - 1).join('').toUpperCase();
+    const line = (text, none) => `<span class="${text ? '' : 'pr-muted'}">${esc(text || none)}</span>`;
+    return `<li class="pr-person"><span class="pr-person-mark" aria-hidden="true">${esc(initials)}</span><div><strong>${esc(r.name)}</strong>${line(r.address, 'Keine Anschrift hinterlegt')}${line(r.email, 'Keine E-Mail-Adresse hinterlegt')}</div>
+      ${r.contact ? `<a class="pr-link" href="/contacts/c/${esc(r.contact)}" target="_blank" rel="noopener" title="Im Adressbuch öffnen" aria-label="${esc(`${r.name} im Adressbuch öffnen, ${r.contact}`)}">${esc(r.contact)}</a>` : ''}</li>`;
   }
 
-  /** The e-mail as it goes out; by post alone the letter is the text. */
+  /** Way, people, content and the day it has to be there. letter: the released letter in words, deadline: ISO day or null */
+  function ways(v, s, { letter = '', deadline = null } = {}) {
+    const i = v.send;
+    const names = [i.email && 'E-Mail', i.post && (i.registered ? 'Post als Einwurf-Einschreiben' : 'Post')].filter(Boolean).join(' und ');
+    const lacking = i.without_email.join(', ');
+    const why = !lacking ? '' : i.email ? `Ohne E-Mail-Adresse: ${lacking}` : i.post ? 'Nur per Post, weil keine E-Mail-Adresse hinterlegt ist.' : '';
+    const row = (name, value) => (value ? `<div><dt>${name}</dt><dd>${value}</dd></div>` : '');
+    const muted = (text) => (text ? `<div class="pr-muted">${esc(text)}</div>` : '');
+    const added = v.attachments?.length || s.attachments?.length || 0;
+    return `${names ? '' : PropUI.hint(`Es fehlt eine E-Mail-Adresse bei ${lacking}.`, 'blocking')}<dl class="pr-check-list">
+      ${row('Versandweg', `<strong>${esc(names || 'Noch keiner')}</strong>${muted(why)}${muted(s.shipment ? `Es gilt, was in der Sendung ${s.shipment} in BH Versand steht.` : 'Lässt sich vor dem Senden noch ändern.')}`)}
+      ${row('Empfänger', `<ul class="pr-people">${i.recipients.map(person).join('')}</ul>`)}
+      ${row('Inhalt', `${esc(`Abrechnung${added ? ` mit ${added} ${added === 1 ? 'Anlage' : 'Anlagen'}` : ' ohne Anlagen'}, ${pageCount(v.pages)}`)}${letter ? `<div class="pr-muted" data-letter-state>${esc(letter)}</div>` : ''}`)}
+      ${row('Frist', deadline ? `Muss bis <strong>${esc(PropUI.date(deadline))}</strong> beim Mieter ankommen` : '')}</dl>`;
+  }
+
+  /** The e-mail as it goes out; by post alone the letter is all there is. */
   function words(v) {
     const i = v.send;
-    const post = i.post ? '<p class="pr-muted">Per Post ist der Brief (Seite 1) der Text.</p>' : '';
-    if (!i.email) return `<h4 class="pr-nk-h">Text</h4>${post || '<p class="pr-muted">Ohne Versandweg gibt es keinen Text.</p>'}`;
-    return `<h4 class="pr-nk-h">Betreff und E-Mail</h4><p data-subject><strong>Betreff:</strong> ${esc(i.subject)}</p>${post}
-      <div class="pr-nk-mail${i.html ? '' : ' is-plain'}" data-mail>${i.html || esc(i.text)}</div><p class="pr-muted">Die Signatur hängt Gmail beim Senden an. Anhang: das PDF.</p>`;
+    if (!i.email) return '';
+    return `<h4 class="pr-nk-h">Text der E-Mail</h4><p data-subject><span class="pr-muted">Betreff</span> <strong>${esc(i.subject)}</strong></p>
+      <div class="pr-nk-mail${i.html ? '' : ' is-plain'}" data-mail>${i.html || esc(i.text)}</div><p class="pr-muted">Im Anhang: das PDF. Die Signatur kommt beim Senden dazu.</p>`;
   }
 
   return { FOREIGN, pageCount, paperHead, mountPdf, ways, words };

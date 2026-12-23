@@ -112,9 +112,9 @@ function deliver(s) {
     s.deliveries.push({ channel, state: versand.outcome, sent_at: versand.outcome === 'gesendet' ? new Date().toISOString() : null, error: versand.outcome === 'unklar' ? 'Die Antwort des Anbieters kam nicht an. Ob es rausging, ist offen.' : '' });
   }
 }
-const shown = (s) => ({ number: s.number, version: s.version, case_ref: s.case_ref || '', email_on: s.email_on !== false, post_on: !!s.post_on, registered: s.registered || 'none', deliveries: s.deliveries || [],
+const shown = (s) => ({ number: s.number, version: s.version, case_ref: s.case_ref || '', email_on: s.email_on !== false, post_on: !!s.post_on, registered: s.registered || 'none', recipients: s.recipients, deliveries: s.deliveries || [],
   status: (s.deliveries || []).length && s.deliveries.every((d) => d.state === 'gesendet') ? 'Versendet' : s.status });
-const quoteOf = (s) => ({ number: s.number, version: s.version, subject: s.subject, body: s.body, body_html: null, registered: s.registered || 'none', problems: [],
+const quoteOf = (s) => ({ number: s.number, version: s.version, subject: s.subject, body: s.body, body_html: null, registered: s.registered || 'none', color: !!s.color, duplex: !!s.duplex, registered_cents: s.post_on ? 235 : null, problems: [],
   emails: s.email_on === false ? [] : s.recipients.filter((r) => r.email), letter: s.post_on ? { name: s.recipients[0].name, address: `${s.recipients[0].street}, ${s.recipients[0].zip} ${s.recipients[0].city}` } : null,
   postage_cents: s.post_on ? (s.registered === 'none' || !s.registered ? 96 : 331) : 0, files: s.files.map((f, i) => ({ id: i + 1, name: f.name, pages: 3 })) });
 

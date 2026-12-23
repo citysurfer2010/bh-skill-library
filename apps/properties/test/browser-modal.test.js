@@ -136,14 +136,13 @@ test('die Rückfrage liegt über dem Modal und schließt nur sich; der Fokus ble
   fill();
   const page = await visit(`/statements/RA-0001/${last}`, 1440, 900);
   await step(page, 'Weiter zu Anlagen').waitFor();
-  const menu = page.locator('.pr-nk-menu > summary');
   await more(page, 'Entwurf verwerfen');
   const small = page.locator('dialog.bh-modal[open]');
   await small.waitFor();
   await page.keyboard.press('Escape');
   await small.waitFor({ state: 'detached' });
   assert.equal(await modal(page).count(), 1, 'the statement dialog stays');
-  assert.equal(await menu.evaluate((b) => b === document.activeElement), true, 'focus is back on the menu');
+  assert.equal(await page.locator('[data-go="discard"]').evaluate((b) => b === document.activeElement), true, 'focus is back on the button');
   assert.equal(await page.locator('.bh-rm .bh-btn-primary:visible').count(), 1, 'exactly one main button');
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press('Tab');

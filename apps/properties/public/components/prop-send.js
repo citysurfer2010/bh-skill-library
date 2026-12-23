@@ -39,7 +39,7 @@ window.PropSend = (() => {
   function card(ship, letter) {
     const list = (lines) => (lines.length ? `<ul class="pr-nk-ways" role="status">${lines.map((l) => `<li class="${l.tone ? `is-${l.tone}` : ''}">${esc(l.text)}</li>`).join('')}</ul>` : '');
     const note = (text) => `<p class="pr-muted">${esc(text)}</p>`;
-    if (!ship) return { info: note('Noch nicht verschickt.'), action: 'send' };
+    if (!ship) return { info: PropUI.hint('Noch nicht verschickt. „Jetzt verschicken“ zeigt dir zuerst Porto und Kosten. Gesendet wird erst, wenn du dort bestätigst.', 'info'), action: 'send' };
     if (ship.loading) return { info: note('Versandstand wird geladen …'), action: 'send', off: true };
     if (ship.error) return { info: PropUI.hint(ship.error, 'warning'), action: open(ship.number || letter.shipment, 'Sendung in BH Versand öffnen') };
     const link = `<p>${open(ship.number, `Sendung ${ship.number} in BH Versand`, 'pr-link')}</p>`;
@@ -81,78 +81,5 @@ window.PropSend = (() => {
     return '';
   }
 
-  function body(q, quote, shipment, caseRef) {
-    const letter = q.letter; const emails = q.emails;
-    const way = (name, label, on) => `<button type="button" class="bh-btn" data-send-way="${name}" aria-pressed="${on}">${label}</button>`;
-    const postage = letter ? q.postage_cents : 0;
-    const unknown = letter && (postage === null || quote.balance_cents === null);
-    const rest = unknown ? null : (quote.balance_cents ?? 0) - postage;
-    const problems = [...q.problems, ...(!emails.length && !letter ? ['Kein Versandweg gewählt oder nichts mehr zu senden.'] : []), ...(unknown ? ['Porto oder Guthaben sind nicht abrufbar: Post ist gesperrt.'] : []), ...(letter && !unknown && rest < 0 ? [`Das Guthaben reicht nicht: es fehlen ${euro(-rest)}.`] : [])];
-    const people = [...emails.map((m) => `<div>E-Mail an ${esc(m.name)} &lt;${esc(m.email)}&gt;</div>`), ...(letter ? [`<div>${esc(REGISTERED[q.registered] || 'Brief')} an ${esc(letter.name)}, ${esc(letter.address)}</div>`] : [])].join('');
-    const money = letter ? `<dl><dt>Porto</dt><dd>${postage === null ? 'nicht abrufbar' : esc(euro(postage))}</dd><dt>Guthaben</dt><dd>${quote.balance_cents === null ? 'nicht abrufbar' : esc(euro(quote.balance_cents))}</dd>${unknown || rest < 0 ? '' : `<dt>Guthaben danach</dt><dd>${esc(euro(rest))}</dd>`}</dl>` : '<p>Kein Porto.</p>';
-    const html = `<div class="pr-ways" role="group" aria-label="Weg">${way('email', 'E-Mail', emails.length > 0)}${way('post', 'Post', !!letter)}${way('registered', 'Einwurf-Einschreiben', !!letter && q.registered !== 'none')}</div>
-      ${people}${emails.length ? `<div><strong>Betreff:</strong> ${esc(q.subject)}</div><div class="pr-nk-mail${q.body_html ? '' : ' is-plain'}" tabindex="0">${q.body_html || esc(q.body)}</div>` : ''}
-      <p class="pr-muted">Anhang: ${q.files.map((f) => `<a class="pr-link" href="/dispatch/api${one(shipment)}/attachments/${f.id}/file" target="_blank" rel="noopener">${esc(f.name)}</a> (${f.pages} ${f.pages === 1 ? 'Seite' : 'Seiten'})`).join(', ')}</p>
-      ${money}${problems.map((t) => PropUI.hint(t, 'blocking')).join('')}${letter && (rest < 0 || unknown) ? '<p><a class="pr-link" href="/dispatch/credit">Guthaben aufladen</a></p>' : ''}
-      ${caseRef ? `<p class="pr-muted">Der Vorgang ${esc(caseRef)} wird auf „Versendet“ gesetzt.</p>` : ''}<p>${open(shipment, 'In BH Versand bearbeiten', 'pr-link')}</p>`;
-    return { html, blocked: problems.length > 0 };
-  }
-
-  const quoteOf = async (number) => {
-    const quote = await api('POST', '/preview', { numbers: [number] });
-    return { quote, q: quote.items[0] };
-  };
-
-  /**
-   * The confirmation of one handed-over shipment. onStarted(run id) once BH Versand has taken the run over;
-   * onClose() whenever the dialog is gone.
-   */
-  async function confirm(number, { onStarted, onClose }) {
-    let { quote, q } = await quoteOf(number);
-    const caseRef = (await api('GET', `${one(number)}/case`).catch(() => ({}))).ref || '';
-    let dialog; let blocked = false;
-    const draw = () => {
-      const out = body(q, quote, number, caseRef);
-      blocked = out.blocked;
-      dialog.querySelector('.bh-modal-body').innerHTML = out.html;
-      dialog.querySelector('[type=submit]').disabled = blocked;
-    };
-    /** The ways are chosen here; BH Versand saves them and prices anew. */
-    async function toggle(name) {
-      const s = await api('GET', one(number));
-      const patch = { version: s.version };
-      if (name === 'email') patch.email_on = !s.email_on;
-      if (name === 'post') {
-        patch.post_on = !s.post_on;
-        // the same rule as in BH Versand: its usual kind, and proof of receipt above its limit
-        if (patch.post_on) { const usual = await api('GET', '/settings'); patch.registered = usual.registered === 'none' && s.amount_cents > usual.threshold_cents ? 'einwurf' : usual.registered; }
-      }
-      if (name === 'registered') Object.assign(patch, s.post_on && s.registered !== 'none' ? { registered: 'none' } : { post_on: true, registered: 'einwurf' });
-      await api('PATCH', one(number), patch);
-      ({ quote, q } = await quoteOf(number));
-    }
-    BHModal.open({ title: 'Jetzt verschicken', submitLabel: 'Verbindlich versenden', busyLabel: 'Wird geprüft …', body: '',
-      onOpen: (d) => {
-        dialog = d; d.classList.add('pr-send'); draw();
-        d.addEventListener('close', onClose);
-        d.addEventListener('click', async (e) => {
-          const b = e.target.closest('[data-send-way]');
-          if (!b || b.disabled) return;
-          d.querySelectorAll('[data-send-way], [type=submit]').forEach((x) => { x.disabled = true; });
-          try { await toggle(b.dataset.sendWay); } catch (x) { Toast.show(x.message, 'error'); }
-          draw();
-          d.querySelector(`[data-send-way="${b.dataset.sendWay}"]`)?.focus();
-        });
-      },
-      onSubmit: async () => {
-        if (blocked) throw new Error('So kann noch nicht versendet werden.');
-        // checked for exactly the version shown, then sent with the version the check returned
-        const checked = await api('POST', `${one(number)}/review`, { version: q.version, reviewed: true });
-        q.version = checked.version;
-        const run = await api('POST', '/send', { items: [{ number, version: checked.version }], channels: ['email', 'post'] });
-        onStarted(run.run);
-      } });
-  }
-
-  return { load, card, confirm, watch, record, markCase };
+  return { api, one, open, REGISTERED, load, card, watch, record, markCase };
 })();

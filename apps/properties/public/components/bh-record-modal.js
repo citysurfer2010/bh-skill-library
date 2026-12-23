@@ -23,8 +23,10 @@ window.BHRecordModal = (() => {
 .bh-rm-icon[hidden] { display: none; }
 .bh-rm-icon:focus-visible { outline: 2px solid var(--bh-primary); outline-offset: 1px; }
 .bh-rm-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.bh-rm-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
+.bh-rm-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bh-border); background: var(--bh-panel-bg); }
 .bh-rm-foot:empty { display: none; }
+@media (max-width: 720px) { .bh-rm-foot { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); } }
+@media (max-height: 500px) { .bh-rm-foot { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); } }
 @media (min-width: 1100px) and (min-height: 501px) {
   .bh-rm { width: min(1760px, calc(100vw - 48px)); height: calc(100vh - 48px); max-height: calc(100vh - 48px); margin: auto; border-radius: var(--bh-radius-lg); }
   .bh-rm-top { align-items: center; gap: 12px; padding: 8px 12px 8px 24px; }

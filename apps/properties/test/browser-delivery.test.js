@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { skip, me, data, versand, errors, visit, overflow, repairs, last } = require('./browser-stubs');
+const { shot, skip, me, data, versand, errors, visit, overflow, repairs, last } = require('./browser-stubs');
 const { more, step, goto } = require('./browser-app');
 
 const utility = () => require('../lib/utility');
@@ -86,16 +86,20 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
 
   // the confirmation shows what BH Versand would send; closing it sends nothing, the shipment stays
   await send.click();
-  await dialog.getByRole('heading', { name: 'Jetzt verschicken' }).waitFor();
-  assert.match(await dialog.textContent(), /E-Mail an Erika Mustermann <erika@beispiel\.de>[\s\S]*Betreff:[\s\S]*Kein Porto[\s\S]*V000001/);
-  assert.equal(await dialog.getByRole('link', { name: 'In BH Versand bearbeiten' }).getAttribute('href'), '/dispatch/s/VS-0001');
-  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
-  await dialog.getByText(/Guthaben danach/).waitFor();
-  assert.match(await dialog.textContent(), /Porto0,96\s€Guthaben10,00\s€Guthaben danach9,04\s€/);
-  await dialog.getByRole('button', { name: 'Einwurf-Einschreiben' }).click();
+  await dialog.getByRole('heading', { name: 'Abrechnung verschicken' }).waitFor();
+  assert.match(await dialog.textContent(), /Per E-Mail[\s\S]*erika@beispiel\.de[\s\S]*Betreff[\s\S]*Die E-Mail kostet nichts[\s\S]*V000001/);
+  assert.equal(await dialog.getByRole('link', { name: 'Sendung in BH Versand öffnen' }).getAttribute('href'), '/dispatch/s/VS-0001');
+  await dialog.getByRole('switch', { name: 'Per Post' }).click();
+  await dialog.getByText(/10,00\s€, danach 9,04\s€/).waitFor();
+  await dialog.getByRole('radio', { name: 'Beidseitig' }).click();
+  await dialog.getByText('Brief mit Druck, 2 Blatt').waitFor();
+  assert.equal(data.shipments[0].duplex, true, 'the print is saved in the shipment');
+  await dialog.getByRole('switch', { name: 'Einwurf-Einschreiben' }).click();
   await dialog.getByText(/3,31/).waitFor();
-  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
-  await dialog.getByText('Kein Porto').waitFor();
+  assert.match(await dialog.locator('.pr-costs').textContent(), /0,96\s€[\s\S]*2,35\s€[\s\S]*3,31\s€/);
+  await shot(page, '1440-4-versandfenster');
+  await dialog.getByRole('switch', { name: 'Per Post' }).click();
+  await dialog.getByText('Die E-Mail kostet nichts').waitFor();
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await dialog.waitFor({ state: 'detached' });
   assert.deepEqual([sends().length, data.shipments.length], [0, 1]);
@@ -119,7 +123,8 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   await require('../lib/letter').handOver(require('../lib/records').list('utility_statement', { agreement: 'RA-0001' }).items[0].number, {}, me);
   assert.equal(data.shipments.length, 1, 'handed over twice makes no second shipment');
 
-  await box.getByRole('button', { name: 'Versand und Zugang eintragen' }).click();
+  await box.getByRole('button', { name: 'Zugang eintragen' }).click();
+  await shot(page, '1440-4-zugang');
   await dialog.locator('input[name="received_on"]').fill(today());
   await dialog.locator('[type="submit"]').click();
   await dialog.waitFor({ state: 'detached' });

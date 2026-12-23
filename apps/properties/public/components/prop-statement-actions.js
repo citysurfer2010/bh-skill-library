@@ -35,7 +35,6 @@ window.PropStatementActions = (() => {
       Toast.show('Entwurf gespeichert', 'success');
       await d.changed();
     },
-    line: (d) => d.el('[data-item-form]')?.requestSubmit(),
     approve,
     ship: (d) => PropStatementShip.send(d.link()),
     next: (d) => d.ctx.nextOpen()?.(),
