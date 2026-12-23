@@ -52,3 +52,4 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 23.12.2026 | 26.12.8: Scans und E-Mails ohne Text werden nicht vorgeschlagen | Der erste Lauf schlug eigene Scans vor |
 | 23.12.2026 | 26.12.9: Eine unbrauchbare Antwort des Sprachmodells hält sichere E-Mails nicht mehr auf | Ein Lauf brach daran ab |
 | 23.12.2026 | 26.12.10: Startseite „Aktionen“, „Was ist zu tun?“ im Vorgang, E-Mails direkt senden, Vorgang als Modal | Matti sah nicht, was er in einem Vorgang wie tun muss |
+| 23.12.2026 | 26.12.11: Fehlende Daten heißen „Datum eintragen: …“ | Der Titel war holprig |

@@ -31,7 +31,7 @@ function derived(c, viewer, hasStored) {
   // the due date is met by a day somebody has to enter once it is out (statement: proof of receipt)
   const met = type.due_rule?.met_by && type.fields.find((f) => f.key === type.due_rule.met_by);
   const proof = met && !fields[met.key] && !!types.statusOf(type, c.status)?.requires;
-  if (proof) out.push({ kind: 'date', field: met.key, title: `${met.label} eintragen`, detail: 'Datum aus der Sendungsverfolgung oder der Antwort des Empfängers.' });
+  if (proof) out.push({ kind: 'date', field: met.key, title: `Datum eintragen: ${met.label}`, detail: 'Datum aus der Sendungsverfolgung oder der Antwort des Empfängers.' });
   if (!hasStored && !pays && !proof && c.next_step) out.push({ kind: 'next', title: c.next_step, detail: '' });
   if (!hasStored && !out.length && (c.phase !== 'waiting' || dueClass(c.due_on, false))) out.push({ kind: 'plan', title: 'Nächsten Schritt festlegen', detail: 'Für diesen Vorgang steht noch nicht fest, was zu tun ist.' });
   return out;
