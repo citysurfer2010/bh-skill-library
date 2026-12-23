@@ -32,7 +32,7 @@ window.CaseHistory = (() => {
     return e.text ? `${change} (${e.text})` : change;
   }
 
-  const html = (c, meta) => [...c.events].reverse().map((e) => `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${esc(when(e.at))} · ${esc(e.actor_name)}${e.via === 'api' ? ' · über Werkzeug' : ''}</span><span>${esc(text(e, c, meta))}</span></li>`).join('');
+  const html = (c, meta) => [...c.events].reverse().map((e) => `<li class="cs-event${e.kind === 'comment' ? ' is-comment' : ''}"><span class="cs-muted">${esc(when(e.at))} · ${esc(e.actor_name)}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}</span><span>${esc(text(e, c, meta))}</span></li>`).join('');
 
   return { html };
 })();

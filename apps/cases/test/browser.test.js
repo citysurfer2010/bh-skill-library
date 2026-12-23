@@ -162,3 +162,28 @@ run('N9 and N4: wrong input is marked as invalid; the filter is called "Alle Per
   assert.match(await page.textContent('[data-filter="who"]'), /Alle Personen/);
   await page.context().close();
 });
+
+run('E-Mails am Vorgang: Notiz und Vorschlag, „Zuordnen“ schreibt die interne Notiz, Schalter für das eigene Postfach', async () => {
+  const { getDb } = require('../lib/db'); const gateway = require('../lib/gateway');
+  gateway.setRpc(async () => ({ content: [{ type: 'text', text: 'Keine Nachrichten gefunden.' }] }));
+  const c = await app.api('POST', '/api/cases', { title: 'Stellplatz klären', type: 'other', assignee_kind: 'me' });
+  const id = getDb().prepare('SELECT id FROM cases WHERE number = ?').get(c.number).id;
+  getDb().prepare("INSERT INTO case_mail_items (email, message_id, case_id, state, sender, subject, at, summary, todo, created_at) VALUES ('erika@beispiel.de', 'mm1', ?, 'suggested', 'verwaltung@beispiel.de', 'Einstellplatz', '2026-12-23T09:00:00.000Z', 'Die Versammlung hat einen Platz zugewiesen.', 'Protokoll anfordern', '2026-12-23T09:00:00.000Z')").run(id);
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const page = await app.page(w, h); await page.go(`/c/${c.number}`);
+    const box = page.locator('[data-r="mails"]'); await box.getByText('Gehört diese E-Mail zu diesem Vorgang?').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing sticks out');
+    await box.scrollIntoViewIfNeeded();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/case-mail-${w}.png` });
+    if (w === 390) {
+      await box.getByRole('button', { name: 'Zuordnen' }).click();
+      await page.locator('.cs-event.is-comment', { hasText: 'Zu tun: Protokoll anfordern' }).waitFor();
+      await box.locator('[data-intake]').check();
+      await page.getByText('Gespeichert').first().waitFor();
+      assert.equal((await app.api('GET', `/api/cases/${c.number}/mails`)).intake, true);
+      if (process.env.SHOTS) { await page.locator('.cs-event.is-comment').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/case-note-${w}.png` }); }
+    }
+    await page.context().close();
+  }
+  gateway.setRpc(null);
+});

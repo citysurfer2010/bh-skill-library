@@ -68,4 +68,7 @@ Einstellbar: Bezeichnung, Symbol, Reihenfolge, Zusatzfelder (Text, Datum, Jahr, 
 ## Schreiben und E-Mails
 - „Schreiben“ legt eine Sendung in BH Versand an (Empfänger, Betreff, Vorgang); gesendet wird nur dort.
 - Betreff endet mit „[V000123]“; bei privaten Vorgängen nie der Titel.
-- „E-Mails“ zeigt die Nachrichten der angemeldeten Person mit der Nummer im Betreff. „Neue Antwort“ erscheint in Liste und Vorgang; Suche alle 15 Minuten, eine je Person. Der Betreff ist nur ein Hinweis und löst nichts aus.
+- „E-Mails“ zeigt die Nachrichten der angemeldeten Person mit der Nummer im Betreff und die automatisch zugeordneten. „Neue Antwort“ erscheint in Liste und Vorgang; Suche alle 15 Minuten.
+- Automatisch zuordnen (`lib/mail-intake.js`): nur für das eigene Postfach und nur, wenn die Person es im Vorgang unter „E-Mails“ einschaltet. Sicher ist eine E-Mail mit der Nummer im Betreff, aus demselben Gesprächsverlauf oder von einem Absender mit genau einem offenen Vorgang, wenn das Sprachmodell denselben nennt. Alles andere ist ein Vorschlag mit „Zuordnen“ und „Nein“.
+- Eine sichere E-Mail schreibt eine interne Notiz (Inhalt, was zu tun ist, Termin), setzt den nächsten Schritt und eine Frist nur, wenn noch keine da ist. Nie Status, Zahlung, Bankverbindung oder Antwort. Abgeschlossene Vorgänge bekommen nur die Notiz. Alles steht im Verlauf als „automatisch aus E-Mail“.
+- Interne Notizen sieht nur, wer den Vorgang in BH Vorgänge sehen darf; sie gehen nie an Mieter oder Firmen.

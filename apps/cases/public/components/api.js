@@ -49,5 +49,7 @@ window.CasesApi = (() => {
     subject: (n) => req('GET', `${one(n)}/subject`),
     letter: (n, body) => req('POST', `${one(n)}/letters`, body),
     mails: (n) => req('GET', `${one(n)}/mails`),
+    decideMail: (n, id, accept) => req('POST', `${one(n)}/mails/${encodeURIComponent(id)}`, { accept }),
+    mailIntake: (on) => req('PUT', '/api/mail-intake', { on }),
   };
 })();

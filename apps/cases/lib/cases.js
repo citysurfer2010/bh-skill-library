@@ -68,7 +68,7 @@ function create(input, actor) {
 function comment(ref, input, actor) {
   const c = load(ref, actor);
   const text = String(input.text || '').trim();
-  if (!text) throw fail('Kommentar ist leer');
+  if (!text) throw fail('Die Notiz ist leer');
   events.add(c.id, actor, { kind: 'comment', text });
   return view.detail(c, actor);
 }

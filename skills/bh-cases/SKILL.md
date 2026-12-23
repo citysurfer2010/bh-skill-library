@@ -26,7 +26,7 @@ Ein Board für Nutzer, Zottel und Entwicklungs-Agenten: was ist abzuarbeiten, we
 | `suggestBooking`, `accounts` | Passende Buchungen und Konten (zuordnen nur ein Mensch) |
 | `getPayment`, `paymentSuggestions`, `preparePayment`, `linkPayment`, `paymentAccount` | Zahlung lesen, Empfänger/IBAN vorschlagen, vorbereiten oder offene Rechnung verknüpfen |
 | `createContact`, `contactInfo` | Firma anlegen, Telefon und Zahl der Vorgänge |
-| `subject`, `letter`, `mails` | Betreff mit Nummer, Sendung in BH Versand anlegen, E-Mails lesen |
+| `subject`, `letter`, `mails`, `decideMail` | Betreff mit Nummer, Sendung in BH Versand anlegen, E-Mails lesen, vorgeschlagene E-Mail zuordnen oder ablehnen |
 
 „Bezahlt am“ an Kostenzeilen, Abschließen trotz offener Zahlung, Bestätigen, QR-Code, „bezahlt“, Buchung zuordnen und Zahlung verwerfen gibt es nicht als Werkzeug: das macht ein Mensch im Browser.
 
@@ -45,4 +45,4 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `cases`) mit `BH
 
 ## Version
 
-26.12.2 (Unterarten, Kosten, Zahlung, Schreiben und E-Mails)
+26.12.3 (vorgeschlagene E-Mails entscheiden)

@@ -295,6 +295,8 @@ test('Brief: 15 Minuten stornierbar, Sendungsnummer und Zustellung werden nachge
   await web('/api/tracking', 'POST', {});
   now = await get(s);
   assert.deepEqual([now.status, now.deliveries[0].tracking, !!now.deliveries[0].delivered_at], ['Zugestellt', 'RR123', true]);
+  assert.match(now.deliveries[0].tracking_url, /^https:\/\/www\.dhl\.de\/.*piececode=RR123$/);
+  assert.deepEqual(now.tracking.map((t) => t.number), ['RR123']);
   const late = await ready({ amount_cents: 40000, recipients: [{ ...PERSON, email: '' }] }); await run([late]);
   let l = await get(late);
   getDb().prepare('UPDATE deliveries SET sent_at = ? WHERE id = ?').run(new Date(Date.now() - 16 * 60_000).toISOString(), l.deliveries[0].id);

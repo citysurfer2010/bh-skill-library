@@ -21,6 +21,7 @@ Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, 
 
 - 26.12.4: „Geprüft“ ist kein eigener Klick mehr, die Bestätigung beim Versenden setzt es; in der Liste wird ausgewählt, was zusammen rausgeht.
 - 26.12.5: der gemeinsame Dokumenten-Viewer (skills/bh-ui-modules) zeigt die Anhänge einer Sendung.
+- 26.12.12: Sendungsnummer mit Link zur Sendungsverfolgung in Liste, Sendung, Versandnachweis; die Nummer auch in der Notiz am Vorgang. Einschreiben ohne Nummer sagt, dass sie noch kommt.
 - 26.12.11: Betragsfeld in den Einstellungen mit Euro-Zeichen (`bh-field-kinds`). „Vorgang auf Versendet setzen“ holt den Schritt „Freigegeben“ nach, wenn der Vorgang ihn noch nicht hatte.
 - 26.12.10: Die Vorschau nennt den Aufpreis des Einschreibens einzeln (`registered_cents`).
 - 26.12.9: Brief schreiben mit Land; derselbe Brief zweimal abgeschickt (Verbindung weg) bleibt eine Sendung.

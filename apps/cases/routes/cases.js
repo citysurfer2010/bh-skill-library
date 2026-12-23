@@ -5,6 +5,7 @@ const { ROUTES, PERSON } = require('./table');
 const { sendError } = require('../lib/error-page');
 const { callerOf } = require('../lib/app-caller');
 const types = require('../lib/types');
+const { setOn } = require('../lib/mail-intake');
 const { requireRole } = require('../lib/auth');
 
 const admin = requireRole('admin');
@@ -39,11 +40,12 @@ function mount(router, guards, userOf) {
   return router;
 }
 
-/** For the page: signed in admins. Settings (case types) exist only here. */
+/** For the page: signed in admins. Settings (case types, own mail switch) exist only here. */
 function buildRouter() {
   const userOf = (req) => ({ email: req.user.email, role: 'admin', via: 'web' });
   const r = mount(express.Router(), [admin, sameOrigin], userOf);
   for (const [method, path, handler] of PERSON) r[method](path, admin, sameOrigin, personOnly, wrap(handler, userOf));
+  r.put('/mail-intake', admin, sameOrigin, personOnly, wrap((req, user) => setOn(user.email, req.body?.on === true), userOf));
   r.put('/case-types/:key', admin, sameOrigin, wrap((req) => types.save(req.params.key, req.body), (req) => req.user));
   return r;
 }

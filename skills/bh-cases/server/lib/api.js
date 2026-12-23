@@ -21,7 +21,7 @@ async function call(method, route, { query = {}, body } = {}) {
 }
 
 /** Which argument fills which part of a route. */
-const PARTS = { ref: 'number', id: 'id', key: 'type', sub: 'subtype', contact: 'contact' };
+const PARTS = { ref: 'number', id: 'id', key: 'type', sub: 'subtype', contact: 'contact', message: 'message' };
 
 /** A tool for one route of the app: its path parts come from the arguments (PARTS), GET and DELETE send the rest as query, others as body. */
 function tool(name, method, route, description, properties, required = []) {

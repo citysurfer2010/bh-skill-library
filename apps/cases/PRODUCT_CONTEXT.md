@@ -48,3 +48,4 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 22.12.2026 | Vor dem QR-Code bestätigt ein Mensch Empfänger, IBAN und Betrag; kein Werkzeug kann das | Falsche IBAN ist nicht rückholbar |
 | 22.12.2026 | Empfänger und IBAN aus früheren Buchungen nur als Vorschlag mit Herkunft | Weniger Tippen, ohne blind zu übernehmen |
 | 23.12.2026 | 26.12.6: Eingabefelder nach Art: Datum mit Kalender, Beträge mit Euro-Zeichen, IBAN in Viererblöcken | Datum wählen statt tippen, Beträge überall gleich |
+| 23.12.2026 | 26.12.7: E-Mails werden Vorgängen zugeordnet und als interne Notiz zusammengefasst; Unsicheres nur als Vorschlag | Antworten kamen ohne Nummer im Betreff und blieben unbemerkt |

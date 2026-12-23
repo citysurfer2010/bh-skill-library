@@ -4,7 +4,7 @@
  * bar at the bottom (what would go out, postage, balance).
  */
 window.DispatchList = (() => {
-  const { esc, euro, amount, day, badge, names, ways, toggle } = DispatchUI;
+  const { esc, euro, amount, day, badge, names, ways, toggle, trackLink } = DispatchUI;
   const TITLES = { due: 'Zu prüfen', sent: 'Versendet', open: 'Offen/Fehler', all: 'Alle' };
   const EMPTY = { due: 'Nichts zu prüfen.', sent: 'Noch nichts versendet.', open: 'Nichts offen und keine Fehler.', all: 'Noch keine Sendungen. Mit „Brief schreiben“ anfangen.' };
   const narrow = () => window.matchMedia('(max-width: 900px), (max-height: 500px)').matches;
@@ -23,6 +23,8 @@ window.DispatchList = (() => {
   const check = (s) => `<label class="vs-check"><input type="checkbox" data-choose="${esc(s.number)}" aria-label="Auswählen: ${esc(s.title)}"${chosen.has(s.number) && selectable(s) ? ' checked' : ''}${selectable(s) ? '' : ' disabled'}><span>Auswählen</span></label>`;
   const notes = (s) => `${s.blockers.length ? `<div class="vs-note vs-bad">${esc(s.blockers.join(' · '))}</div>` : ''}${s.running ? '<div class="vs-note">Wird gerade gesendet …</div>' : ''}`;
 
+  const follow = (s) => s.tracking.map((t) => `<div class="vs-muted">${trackLink(t.number, t.url)}</div>`).join('');
+
   function columns(view, quote) {
     const base = [
       { key: 'recipient', label: 'Empfänger', width: 165, render: (s) => `<div class="vs-wrap"><strong>${esc(names(s))}</strong><div class="vs-muted">${esc([s.number, s.context].filter(Boolean).join(' · '))}</div></div>`, sortValue: names },
@@ -31,7 +33,7 @@ window.DispatchList = (() => {
       { key: 'ways', label: 'Wege', width: 245, sortable: false, render: (s) => `<div class="vs-wrap">${ways(s)}${s.reason ? `<div class="vs-note">${s.manual ? s.reason : s.amount_cents > 0 && s.recipients.every((r) => r.email) ? 'Hohe Nachzahlung: Zugangsnachweis' : 'Ohne E-Mail: Post'}</div>` : ''}</div>` },
     ];
     const due = { key: 'due_on', label: 'Frist', width: 95, render: (s) => esc(day(s.due_on)), sortValue: (s) => s.due_on || '9999' };
-    if (!sendable(view)) return [...base, due, { key: 'status', label: 'Status', width: 170, render: (s) => badge(s.status) }];
+    if (!sendable(view)) return [...base, due, { key: 'status', label: 'Status', width: 185, render: (s) => `<div class="vs-wrap">${badge(s.status)}${follow(s)}</div>` }];
     return [...base, { key: 'porto', label: 'Porto', width: 90, sortable: false, render: (s) => porto(s, quote()) }, due,
       ...(view === 'open' ? [{ key: 'status', label: 'Status', width: 170, render: (s) => badge(s.status) }] : []),
       { key: 'chosen', label: 'Auswahl', width: 90, sortable: false, render: check }];
@@ -39,7 +41,7 @@ window.DispatchList = (() => {
 
   const card = (view, s, quote) => `<article class="vs-card"><a class="vs-card-head" href="/dispatch/s/${esc(s.number)}?from=${view}"><strong>${esc(names(s))}</strong><span>${esc(amount(s.amount_cents))}</span></a>
     <div>${esc(s.subject)}</div><div class="vs-muted">${esc([s.number, s.context, s.due_on && `Frist ${day(s.due_on)}`].filter(Boolean).join(' · '))}</div>${notes(s)}${s.reason ? `<div class="vs-note">${esc(s.reason)}</div>` : ''}${ways(s)}
-    <div class="vs-card-foot">${view === 'due' ? '' : badge(s.status)}${s.post_on ? `<span>Porto ${porto(s, quote)}</span>` : ''}${sendable(view) ? check(s) : ''}</div></article>`;
+    <div class="vs-card-foot">${view === 'due' ? '' : badge(s.status) + follow(s)}${s.post_on ? `<span>Porto ${porto(s, quote)}</span>` : ''}${sendable(view) ? check(s) : ''}</div></article>`;
 
   /** The sums over everything ticked. */
   function sums(items, quote) {

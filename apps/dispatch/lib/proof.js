@@ -2,6 +2,7 @@
 /** The proof of dispatch as a PDF: ways, times, addresses, the text of the e-mail, checksums, job and tracking numbers, price. */
 const { PDFDocument, StandardFonts } = require('pdf-lib');
 const { dayTime, amountText, euro } = require('./format');
+const { trackingUrl } = require('./tracking-link');
 const markup = require('./mail-markup');
 
 const WIDTH = 595; const HEIGHT = 842; const LEFT = 56; const LINE = 14;
@@ -15,7 +16,7 @@ function lines({ s, attachments, deliveries }, sender) {
     out.push([''], [d.channel === 'email' ? 'E-Mail' : ['Brief per Post', REGISTERED[d.registered]].filter(Boolean).join(', '), 11, true]);
     add('Empfänger', d.to_name); add(d.channel === 'email' ? 'E-Mail-Adresse' : 'Anschrift', d.to_address);
     add('Gesendet', dayTime(d.sent_at)); add('Zugestellt', dayTime(d.delivered_at)); add(d.channel === 'email' ? 'Nachrichten-ID' : 'Auftragsnummer', d.external_id);
-    add('Sendungsnummer', d.tracking); add('Kennung', d.token); if (d.channel === 'post') add('Preis', d.price_cents === null ? '' : euro(d.price_cents)); add('Ausgelöst von', d.actor);
+    add('Sendungsnummer', d.tracking); add('Sendungsverfolgung', trackingUrl(d.tracking)); add('Kennung', d.token); if (d.channel === 'post') add('Preis', d.price_cents === null ? '' : euro(d.price_cents)); add('Ausgelöst von', d.actor);
   }
   const mail = deliveries.find((d) => d.channel === 'email' && d.sent_at);
   if (mail) out.push([''], ['Text der E-Mail', 11, true], ...(markup.toText(mail.body) || '(Standardtext)').split('\n').map((l) => [l]));

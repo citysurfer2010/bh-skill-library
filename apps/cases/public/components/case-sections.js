@@ -10,8 +10,8 @@ window.CaseSections = (() => {
       <form class="cs-add" data-sub><input class="bh-input" name="title" placeholder="Neuer Untervorgang" aria-label="Neuer Untervorgang" maxlength="200" autocomplete="off" required><button type="submit" class="bh-btn">Anlegen</button></form></section>
     <section class="cs-box"><h3>Verknüpfungen</h3><div data-r="links" class="cs-stack"></div>
       <form class="cs-form" data-link><div data-link-kind></div><div data-link-target></div><button type="submit" class="bh-btn">Verknüpfen</button></form></section>
-    <section class="cs-box"><h3>Verlauf</h3><ul class="cs-list cs-history" data-r="history"></ul>
-      <form class="cs-form" data-comment><textarea class="bh-input cs-area" name="text" rows="3" placeholder="Kommentar" aria-label="Kommentar" required></textarea><button type="submit" class="bh-btn">Kommentieren</button></form></section>`;
+    <section class="cs-box"><h3>Verlauf und interne Notizen</h3><ul class="cs-list cs-history" data-r="history"></ul>
+      <form class="cs-form" data-comment><textarea class="bh-input cs-area" name="text" rows="3" placeholder="Interne Notiz" aria-label="Interne Notiz" required></textarea><button type="submit" class="bh-btn">Notiz speichern</button></form></section>`;
 
   function subcases(c) {
     const rows = c.children.map((x) => `<li class="cs-row"><label class="cs-tick"><input type="checkbox" data-tick="${esc(x.number)}" ${x.phase === 'done' ? 'checked' : ''} ${x.phase === 'cancelled' ? 'disabled' : ''} aria-label="${esc(`${x.title} erledigt`)}"></label>

@@ -38,7 +38,7 @@ Mit Vorgang steht seine Nummer in eckigen Klammern am Ende des Betreffs, nie dop
 - Guthaben und Preis werden unmittelbar vor dem Senden frisch abgefragt. Reicht das Guthaben nicht oder ist etwas nicht abrufbar, geht kein Brief raus; E-Mails kann man getrennt senden.
 - Vor dem Brief liest ein Testlauf die Anschrift aus dem PDF; weicht Name, Straße mit Hausnummer oder PLZ mit Ort ab, ist der Brief gesperrt.
 - Nur `queue` und `done` des Anbieters heißen „Gesendet“. `hold` heißt „Angehalten beim Anbieter“, jeder andere Stand wird mit seinem Namen genannt; beides steht unter Offen/Fehler, bis der Anbieter weitermacht.
-- Ein Brief ist 15 Minuten stornierbar, ein angehaltener so lange der Anbieter es annimmt. Sein Porto zählt beim Guthaben, solange er angehalten ist. Status und Sendungsnummer werden alle 30 Minuten nachgeladen (bis 45 Tage).
+- Ein Brief ist 15 Minuten stornierbar, ein angehaltener so lange der Anbieter es annimmt. Sein Porto zählt beim Guthaben, solange er angehalten ist. Status und Sendungsnummer werden alle 30 Minuten nachgeladen (bis 45 Tage). Die Nummer führt zur gemeinsamen Sendungsverfolgung von DHL und Deutscher Post (`lib/tracking-link.js`); ein normaler Brief hat keine.
 
 ## Genau einmal
 

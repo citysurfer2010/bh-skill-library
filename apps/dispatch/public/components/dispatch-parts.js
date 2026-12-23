@@ -1,7 +1,7 @@
 'use strict';
 /** The blocks on the right of one shipment. */
 window.DispatchParts = (() => {
-  const { esc, euro, dayTime } = DispatchUI;
+  const { trackLink, esc, euro, dayTime } = DispatchUI;
   const block = (title, html) => `<div class="vs-block"><h2>${title}</h2>${html}</div>`;
   const field = (name, label, value, locked, type = 'text') => `<label class="bh-field"><span class="bh-label">${label}</span><input class="bh-input" type="${type}" name="${name}" value="${esc(value)}"${locked ? ' readonly' : ''}></label>`;
   const off = (s) => s.status === 'Verworfen' || s.running;
@@ -92,11 +92,18 @@ window.DispatchParts = (() => {
     return d.cancel_until && Date.parse(d.cancel_until) > Date.now() ? `<div class="vs-actions"><button type="button" class="bh-btn bh-btn-sm bh-btn-danger" data-delivery="cancel" data-id="${d.id}" data-until="${esc(d.cancel_until)}">Stornieren</button></div>` : '';
   }
 
+  /** Number and link of a letter; a registered one without a number yet says that it is still to come. */
+  function follow(d) {
+    if (d.channel !== 'post' || !['gesendet', 'zugestellt'].includes(d.state)) return '';
+    if (d.tracking) return `<div>Sendungsnummer: ${trackLink(d.tracking, d.tracking_url)}</div>`;
+    return `<div class="vs-muted">${d.registered === 'none' ? 'Normaler Brief: Ohne Sendungsnummer' : 'Sendungsnummer: Noch nicht vom Anbieter gemeldet, erscheint automatisch'}</div>`;
+  }
+
   function deliveries(s) {
     if (!s.deliveries.length) return '';
     return block('Versand', s.deliveries.map((d) => `<div class="vs-delivery"><div><strong>${d.channel === 'email' ? 'E-Mail' : 'Brief'}</strong> an ${esc(d.to_name)} <span class="vs-badge ${['unklar', 'fehlgeschlagen', 'angehalten'].includes(d.state) ? 'is-bad' : d.state === 'gesendet' || d.state === 'zugestellt' ? 'is-ok' : ''}">${esc(d.state === 'angehalten' ? 'Angehalten beim Anbieter' : d.state.charAt(0).toUpperCase() + d.state.slice(1))}</span></div>
-      <div class="vs-muted">${esc([d.to_address, d.sent_at && `${d.state === 'angehalten' ? 'Übergeben' : 'Gesendet'} ${dayTime(d.sent_at)}`, d.delivered_at && `Zugestellt ${dayTime(d.delivered_at)}`, d.tracking && `Sendungsnummer ${d.tracking}`, d.channel === 'post' && d.price_cents != null && euro(d.price_cents)].filter(Boolean).join(' · '))}</div>
-      ${d.error ? `<div class="vs-bad">${esc(d.error)}</div>` : ''}${actions(d)}</div>`).join(''));
+      <div class="vs-muted">${esc([d.to_address, d.sent_at && `${d.state === 'angehalten' ? 'Übergeben' : 'Gesendet'} ${dayTime(d.sent_at)}`, d.delivered_at && `Zugestellt ${dayTime(d.delivered_at)}`, d.channel === 'post' && d.price_cents != null && euro(d.price_cents)].filter(Boolean).join(' · '))}</div>
+      ${follow(d)}${d.error ? `<div class="vs-bad">${esc(d.error)}</div>` : ''}${actions(d)}</div>`).join(''));
   }
 
   /** What happened, newest first; only the last entry shows until it is opened. */

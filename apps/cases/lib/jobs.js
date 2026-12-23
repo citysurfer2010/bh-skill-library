@@ -1,8 +1,9 @@
 'use strict';
-/** Every 15 minutes: new replies (one search per person) and open payments that BH Finanzen may have recognised as paid. */
+/** Every 15 minutes: new mails (lib/mail.js, lib/mail-intake.js) and open payments that BH Finanzen may have recognised as paid. */
 const { getDb } = require('./db');
 const people = require('./people');
 const mail = require('./mail');
+const intake = require('./mail-intake');
 const payment = require('./payment');
 
 const EVERY_MS = 15 * 60_000;
@@ -13,7 +14,7 @@ async function run() {
   busy = true;
   try {
     for (const { email } of people.admins()) {
-      try { await mail.check(email); } catch (e) { console.error(`[cases] E-Mail-Lauf: ${e.message}`.slice(0, 200)); }
+      for (const step of [mail.check, intake.run]) try { await step(email); } catch (e) { console.error(`[cases] E-Mail-Lauf: ${e.message}`.slice(0, 200)); }
     }
     const open = getDb().prepare('SELECT DISTINCT c.number, c.created_by FROM case_payments p JOIN cases c ON c.id = p.case_id WHERE p.paid_on IS NULL').all();
     for (const c of open) {

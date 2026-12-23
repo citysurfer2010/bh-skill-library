@@ -1,5 +1,5 @@
 'use strict';
-/** "Schreiben" (a shipment in BH Versand) and the mails that carry the case number in their subject. */
+/** "Schreiben" (a shipment in BH Versand) and the mails of the case: with its number in the subject, put there automatically, or suggested. */
 window.CaseMail = (() => {
   const esc = (s) => CaseUI.esc(s);
   const input = (name, label, value, extra = '') => `<div class="bh-field"><label class="bh-label" for="cs-m-${name}">${label}</label><input id="cs-m-${name}" name="${name}" class="bh-input" value="${esc(value || '')}" autocomplete="off" ${extra}></div>`;
@@ -20,9 +20,18 @@ window.CaseMail = (() => {
       } });
   }
 
+  /** One mail: subject, sender, what it says and what to do; a suggestion asks whether it belongs here. */
+  function row(m) {
+    const open = m.state === 'suggested';
+    const todo = m.todo ? `<span><strong>Zu tun:</strong> ${esc(m.todo)}${m.due_on ? ` (bis ${esc(CaseUI.date(m.due_on))})` : ''}</span>` : '';
+    const ask = open ? `<span class="cs-mail-ask"><span>Gehört diese E-Mail zu diesem Vorgang?</span><button type="button" class="bh-btn" data-mail="${esc(m.id)}" data-accept="1">Zuordnen</button><button type="button" class="bh-btn" data-mail="${esc(m.id)}">Nein</button></span>` : '';
+    return `<li class="cs-row"><span class="cs-row-text"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.subject || 'Ohne Betreff')}</a><span class="cs-muted">${esc([m.from, CaseUI.date(m.date), open ? 'Vorschlag' : m.sure === false && 'möglicherweise zu diesem Vorgang'].filter(Boolean).join(' · '))}</span>
+      ${m.summary ? `<span>${esc(m.summary)}</span>` : ''}${todo}${ask}</span></li>`;
+  }
+
   function list(data) {
-    const rows = data.items.map((m) => `<li class="cs-row"><span class="cs-row-text"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.subject)}</a><span class="cs-muted">${esc([m.from, CaseUI.date(m.date), m.sure === false && 'möglicherweise zu diesem Vorgang'].filter(Boolean).join(' · '))}</span></span></li>`).join('');
-    return rows ? `<ul class="cs-list">${rows}</ul>` : '<p class="cs-muted">Keine E-Mails mit dieser Vorgangsnummer im Betreff.</p>';
+    const body = data.items.length ? `<ul class="cs-list">${data.items.map(row).join('')}</ul>` : '<p class="cs-muted">Noch keine E-Mails zu diesem Vorgang.</p>';
+    return `${body}<label class="cs-check"><input type="checkbox" data-intake ${data.intake ? 'checked' : ''}> Neue E-Mails aus meinem Postfach automatisch zuordnen</label>`;
   }
 
   /** → { paint(case), write() } */
@@ -36,6 +45,16 @@ window.CaseMail = (() => {
       try { body = list(await CasesApi.mails(number)); } catch (e) { body = `<p class="cs-muted">${esc(e.message)}</p>`; }
       if (tools.alive()) el.innerHTML = frame(body);
     }
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-mail]'); if (!b) return;
+      b.disabled = true;
+      try { await CasesApi.decideMail(tools.current().number, b.dataset.mail, !!b.dataset.accept); if (b.dataset.accept) tools.run(() => tools.reload()); } catch (x) { Toast.show(x.message, 'error'); }
+      load();
+    });
+    el.addEventListener('change', async (e) => {
+      if (!e.target.matches('[data-intake]')) return;
+      try { await CasesApi.mailIntake(e.target.checked); Toast.show('Gespeichert', 'success'); } catch (x) { e.target.checked = !e.target.checked; Toast.show(x.message, 'error'); }
+    });
     return {
       paint(c) { if (seen !== c.number) { seen = c.number; load(); } },
       write: () => write(tools.current(), (next) => { made = next; load(); tools.run(() => tools.reload()); }),

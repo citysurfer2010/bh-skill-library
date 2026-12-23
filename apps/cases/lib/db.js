@@ -63,6 +63,13 @@ function migrate(conn) {
       case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, email TEXT NOT NULL, seen TEXT NOT NULL DEFAULT '[]', fresh INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL, PRIMARY KEY (case_id, email)
     );
+    -- Zugeordnete E-Mails je Person (lib/mail-intake.js): linked, suggested, rejected, none (gehört zu keinem Vorgang).
+    CREATE TABLE IF NOT EXISTS case_mail_items (
+      email TEXT NOT NULL, message_id TEXT NOT NULL, thread_id TEXT NOT NULL DEFAULT '', case_id INTEGER REFERENCES cases(id) ON DELETE CASCADE,
+      state TEXT NOT NULL CHECK (state IN ('linked', 'suggested', 'rejected', 'none')), sender TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', at TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL DEFAULT '', todo TEXT NOT NULL DEFAULT '', due_on TEXT, created_at TEXT NOT NULL, PRIMARY KEY (email, message_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_case_mail_items_case ON case_mail_items(case_id);
     -- Verlauf und Kommentare: nur anhängen. Gelöscht wird nur mit dem (leeren) Vorgang selbst.
     CREATE TABLE IF NOT EXISTS case_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
@@ -82,6 +89,7 @@ function migrate(conn) {
   add('case_types', 'subtypes', "TEXT NOT NULL DEFAULT '[]'");
   add('case_types', 'extra', "TEXT NOT NULL DEFAULT '{}'");
   add('cases', 'subtype', "TEXT NOT NULL DEFAULT ''");
+  add('people', 'mail_intake', 'INTEGER NOT NULL DEFAULT 0');
   require('./type-seed').seed(conn);
 }
 

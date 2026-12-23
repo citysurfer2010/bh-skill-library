@@ -8,6 +8,7 @@ const postage = require('./postage');
 const LOCKED = new Set(['läuft', 'gesendet', 'zugestellt', 'unklar', 'angehalten']);
 // The provider's technical words stay in the database; the page says what it means.
 const UNCLEAR = 'Die Antwort des Anbieters kam nicht an. Ob es rausging, ist offen.';
+const { trackingUrl } = require('./tracking-link');
 const markup = require('./mail-markup');
 const store = () => require('./shipments'); // required late: shipments.js answers with detail()
 
@@ -19,6 +20,7 @@ function brief({ s, recipients, attachments, deliveries }) {
     status: rules.status(s, recipients, attachments, deliveries), version: s.version, email_on: !!s.email_on, post_on: !!s.post_on, registered: s.registered, color: !!s.color, duplex: !!s.duplex,
     reviewed: s.reviewed_at ? { by: s.reviewed_by, at: s.reviewed_at } : null, locked: rules.isLocked(deliveries), pages: attachments[0]?.pages || 0,
     recipients: recipients.map(({ id, shipment_id, ...r }) => r), reason: s.channels_manual ? 'Von Hand festgelegt' : s.post_on ? ways.reason : '', manual: !!s.channels_manual, blockers: rules.blockers(s, recipients, attachments),
+    tracking: deliveries.filter((d) => d.tracking).map((d) => ({ number: d.tracking, url: trackingUrl(d.tracking) })),
     archive_state: s.archive_state, running: deliveries.some((d) => d.state === 'läuft'),
     sent_ways: { email: deliveries.some((d) => d.channel === 'email' && LOCKED.has(d.state)), post: deliveries.some((d) => d.channel === 'post' && LOCKED.has(d.state)) },
   };
@@ -38,7 +40,7 @@ function detail(ref) {
   return {
     ...brief(all), body: s.body, body_format: s.body_format, body_html: s.body_format === 'markup' ? markup.toHtml(s.body) : null, unit_key: s.unit_key, check, renew_url: renewUrl(s), letter: s.letter ? JSON.parse(s.letter) : null, archive_error: s.archive_error, proof_ref: s.proof_ref, case_noted: !!s.case_noted, created_by: s.created_by, created_at: s.created_at,
     attachments: attachments.map((a) => ({ id: a.id, name: a.name, size: a.size, pages: a.pages, sha256: a.sha256, document_ref: a.document_ref, main: !!a.main })),
-    deliveries: deliveries.map((d) => ({ id: d.id, channel: d.channel, registered: d.registered, state: d.state, to_name: d.to_name, to_address: d.to_address, external_id: d.external_id, tracking: d.tracking, price_cents: d.price_cents, sent_at: d.sent_at, delivered_at: d.delivered_at, error: d.state === 'unklar' ? UNCLEAR : d.error, actor: d.actor, looked_at: d.looked_at, lookup: d.lookup,
+    deliveries: deliveries.map((d) => ({ id: d.id, channel: d.channel, registered: d.registered, state: d.state, to_name: d.to_name, to_address: d.to_address, external_id: d.external_id, tracking: d.tracking, tracking_url: trackingUrl(d.tracking), price_cents: d.price_cents, sent_at: d.sent_at, delivered_at: d.delivered_at, error: d.state === 'unklar' ? UNCLEAR : d.error, actor: d.actor, looked_at: d.looked_at, lookup: d.lookup,
       retry_at: d.state === 'unklar' ? new Date(Date.parse(d.started_at || d.created_at) + rules.RETRY_MS).toISOString() : null,
       cancel_until: d.channel === 'post' && d.state === 'gesendet' ? new Date(Date.parse(d.sent_at) + rules.CANCEL_MS).toISOString() : null })),
     events: store().rows.events(s.id).map((e) => ({ ...e, who: e.actor === 'system' ? 'Automatisch' : people.get(e.actor)?.name || e.actor })),

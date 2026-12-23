@@ -17,7 +17,7 @@ async function note(number, user) {
   if (!s.case_ref || (s.case_noted && s.case_noted === s.proof_stamp)) return;
   const sent = deliveries.filter((d) => SENT.has(d.state));
   if (!sent.length) return;
-  const ways = sent.map((d) => `${d.channel === 'email' ? 'E-Mail' : 'Post'} an ${d.to_name} am ${day(d.sent_at)}${d.delivered_at ? `, zugestellt am ${day(d.delivered_at)}` : ''}`).join(', ');
+  const ways = sent.map((d) => `${d.channel === 'email' ? 'E-Mail' : 'Post'} an ${d.to_name} am ${day(d.sent_at)}${d.tracking ? `, Sendungsnummer ${d.tracking}` : ''}${d.delivered_at ? `, zugestellt am ${day(d.delivered_at)}` : ''}`).join(', ');
   const docs = [...attachments.map((a) => a.document_ref), s.proof_ref].filter(Boolean);
   for (const ref of docs) await apps.call('cases', 'POST', `/cases/${enc(s.case_ref)}/links`, user, { kind: 'document', ref, label: ref === s.proof_ref ? `Versandnachweis ${s.number}` : s.title });
   await apps.call('cases', 'POST', `/cases/${enc(s.case_ref)}/comments`, user, { text: `Versand ${s.number} „${s.title}“: ${ways}.${docs.length ? ` Im DMS: ${docs.join(', ')}.` : ''}` });

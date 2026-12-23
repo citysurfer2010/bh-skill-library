@@ -85,3 +85,5 @@ dialog .cs-qr img { width: min(360px, 100%, 70vh); }
 .cs-bar .bh-btn[hidden] { display: none; }
 /* the buttons of a dialog stay in view */
 .bh-modal .bh-modal-actions { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px; background: var(--bh-surface); border-top: 1px solid var(--bh-border); }
+.cs-mail-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0 8px; }
+.cs-mail-ask > span { flex-basis: 100%; }

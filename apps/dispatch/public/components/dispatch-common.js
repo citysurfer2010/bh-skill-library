@@ -28,5 +28,7 @@ window.DispatchUI = (() => {
     return DispatchApi.update(s.number, patch);
   }
 
-  return { esc, euro, amount, day, dayTime, badge, names, ways, toggle };
+  const trackLink = (number, url) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Sendung ${esc(number)} verfolgen (neuer Tab)">${esc(number)}</a>`;
+
+  return { trackLink, esc, euro, amount, day, dayTime, badge, names, ways, toggle };
 })();

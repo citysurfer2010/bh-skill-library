@@ -311,3 +311,20 @@ run('Sammelversand: alle Gewählten stehen vor dem Bestätigen da, Abbrechen än
   assert.equal(sent('google_gmail_send').length, 2, 'a double click sends nothing twice');
   await page.context().close();
 });
+
+run('Sendungsnummer: Link in Sendung und Liste, vorher der Hinweis, dass sie noch kommt', async () => {
+  const s = await ready({ amount_cents: 40000, recipients: [{ ...(made.a.recipients[0]), email: '' }] }); await runSend([s]);
+  const { getDb } = require('../lib/db');
+  const page = await app.page(); await page.go(`/s/${s.number}`);
+  await page.locator('.vs-delivery', { hasText: 'Noch nicht vom Anbieter gemeldet' }).waitFor();
+  getDb().prepare("UPDATE deliveries SET tracking = 'RR123456785DE' WHERE channel = 'post' AND to_name = ? AND shipment_id = (SELECT id FROM shipments WHERE number = ?)").run(s.recipients[0].name, s.number);
+  await page.go(`/s/${s.number}`);
+  const link = page.locator('.vs-delivery a', { hasText: 'RR123456785DE' }); await link.waitFor();
+  assert.match(await link.getAttribute('href'), /piececode=RR123456785DE$/);
+  assert.equal(await link.getAttribute('target'), '_blank');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/track-record.png` });
+  await page.go('/sent');
+  await page.locator('a[href*="piececode=RR123456785DE"]').first().waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/track-list.png` });
+  await page.context().close();
+});
