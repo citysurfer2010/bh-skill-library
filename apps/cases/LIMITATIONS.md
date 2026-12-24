@@ -21,6 +21,7 @@
 | E-Mails | lib/mail.js | Wichtig: nur das eigene Postfach, „Neue Antwort“ prüft die 80 zuletzt geänderten offenen Vorgänge; Vertragsnummern in BH Finanzen haben dasselbe Format V000001. MCP-Werkzeuge des Gateways nur für freigegebene Personen |
 | E-Mail-Aktion | lib/task-mail.js, mail-text.js, case-mail-editor.js | Fett, kursiv, unterstrichen, Listen, Links; Farben, Schriften und Bilder im selbst geschriebenen Teil gehen verloren, wenn der Text geändert wird (ungeändert geht der Entwurf unverändert raus). Anhänge nur in Gmail. Ohne Antwort von Gmail bleibt die Aktion offen; ein gesendeter Entwurf ist dort weg und kann nicht doppelt gehen |
 | E-Mails zuordnen | lib/mail-intake.js, mail-read.js | Je Lauf 15 E-Mails der letzten 4 Tage, ohne Werbung und Soziales; eine E-Mail mit weniger als 30 Zeichen Text (z. B. ein Scan) wird nur mit Nummer im Betreff oder im selben Verlauf zugeordnet. Anhänge werden nicht gelesen. Die Nummer im Betreff kann auch ein Fremder schreiben: deshalb nie Status, Zahlung oder Bankverbindung. Antwortet das Sprachmodell nicht, kommt die E-Mail im nächsten Lauf wieder |
+| Vorschläge | lib/triage.js, proposals.js, doc-intake.js | Wichtig: Dokumente und E-Mails, die älter als 4 Tage sind, werden nicht nachträglich geprüft; bei einem Rückstau von mehr als 15 je Lauf dauert es mehrere Läufe. Vorschlag vor dem Anlegen nicht änderbar, danach im Vorgang mit dem Stift |
 | Erinnerung | — | Wichtig: keine Morgenmeldung durch Zottel zu überfälligen Vorgängen |
 
 ## Prozess

@@ -2,7 +2,8 @@
 /**
  * New mails of a person → their cases (only for people who switched it on). Certain: the number in the subject, the same
  * conversation, or the only open case of this sender when the model picks it too. Everything else is a suggestion a person
- * decides. A certain mail writes an internal note and may set next step and an empty due date, never a status or a payment.
+ * decides, also that a matter without a case needs one (lib/triage.js, proposals.js). A certain mail writes an internal note and may
+ * set next step and an empty due date, never a status or a payment.
  */
 const { getDb, nowIso, tx } = require('./db');
 const { fail } = require('./errors');
@@ -14,6 +15,8 @@ const caseUpdate = require('./case-update');
 const gateway = require('./gateway');
 const mail = require('./mail');
 const read = require('./mail-read');
+const triage = require('./triage');
+const proposals = require('./proposals');
 
 const QUERY = '-from:me -in:spam -in:trash -category:promotions -category:social newer_than:4d';
 const PER_RUN = 15;
@@ -53,9 +56,9 @@ const address = (from) => (/<([^>]+)>/.exec(from)?.[1] || from).trim().toLowerCa
 const forModel = (c, senders) => ({ number: c.number, title: c.title, next_step: c.next_step, waiting_for: c.waiting_for, description: c.description.slice(0, 300),
   units: getDb().prepare("SELECT label FROM case_links WHERE case_id = ? AND kind = 'unit'").all(c.id).map((l) => l.label), mail: [...senders].filter(([, hits]) => hits.some((h) => h.id === c.id)).map(([a]) => a) });
 
-function save(email, m, caseId, state, d) {
-  getDb().prepare('INSERT INTO case_mail_items (email, message_id, thread_id, case_id, state, sender, subject, at, summary, todo, due_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, message_id) DO NOTHING')
-    .run(email, m.id, m.thread || '', caseId, state, m.from.slice(0, 200), m.subject.slice(0, 300), m.date, d?.summary || '', d?.todo || '', d?.due_on || null, nowIso());
+function save(email, m, caseId, state, d, proposalId = null) {
+  getDb().prepare('INSERT INTO case_mail_items (email, message_id, thread_id, case_id, state, sender, subject, at, summary, todo, due_on, created_at, proposal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, message_id) DO NOTHING')
+    .run(email, m.id, m.thread || '', caseId, state, m.from.slice(0, 200), m.subject.slice(0, 300), m.date, d?.summary || '', d?.todo || '', d?.due_on || null, nowIso(), proposalId);
 }
 
 const day = (iso) => iso.slice(0, 10).split('-').reverse().join('.');
@@ -70,26 +73,43 @@ function apply(caseId, item, actor) {
   try { caseUpdate.update(c.number, { version: c.version, ...patch }, actor); } catch (e) { console.error(`[cases] ${c.number} aus E-Mail nicht geändert: ${e.message}`.slice(0, 200)); }
 }
 
+/** The suggestion an earlier mail of this conversation led to; after a "Nein" the conversation is not asked about again. */
+const askedBefore = (m, email) => m.thread && getDb().prepare("SELECT p.id, p.state FROM case_mail_items i JOIN case_proposals p ON p.id = i.proposal_id WHERE i.email = ? AND i.thread_id = ? AND p.state <> 'accepted' ORDER BY i.at DESC LIMIT 1").get(email, m.thread);
+
+/** No case fits at first sight: read the whole mail. → the case it belongs to after all, or null (kept as a suggestion or as none). */
+async function unknown(m, raw, cases, senders, email) {
+  const v = await triage.judge({ kind: 'E-Mail', from: m.from, subject: m.subject, text: read.newPart(raw) }, { cases: cases.map((c) => forModel(c, senders)), proposals: proposals.forModel(email), today: berlinDay() });
+  if (v.decision === 'case') return cases.find((c) => c.number === v.number);
+  tx(() => save(email, m, null, 'none', null, v.decision === 'proposal' ? v.proposal : v.decision === 'new' ? proposals.add(email, { ...v, kind: 'new' }) : null));
+  return null;
+}
+
 async function run(email) {
   if (!isOn(email)) return;
   const actor = { email, role: 'admin', via: 'mail' };
   const fresh = (await mail.search(email, QUERY, 50)).filter((m) => !known(email, m.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, PER_RUN);
   if (!fresh.length) return;
   const sure = new Map(); for (const m of fresh) { const c = certain(m, actor); if (c) sure.set(m.id, c); }
-  const rest = fresh.filter((m) => !sure.has(m.id) && m.snippet.length >= MIN_TEXT);
+  const asked = new Map(); for (const m of fresh) { const p = !sure.has(m.id) && askedBefore(m, email); if (p) asked.set(m.id, p); }
+  const rest = fresh.filter((m) => !sure.has(m.id) && !asked.has(m.id) && m.snippet.length >= MIN_TEXT);
   const cases = rest.length ? openCases(email) : [];
   const senders = rest.length ? await bySender(cases, actor) : new Map();
   // no usable answer: the certain mails go on, the others come again in the next run
   const picked = await read.pick(rest, cases.map((c) => forModel(c, senders))).catch((e) => { console.error(`[cases] E-Mails nicht zugeordnet: ${e.message}`.slice(0, 200)); return null; });
   for (const m of fresh) {
-    const chosen = cases.find((c) => c.number === picked?.get(m.id));
-    const c = sure.get(m.id) || chosen;
-    if (!c) { if (picked) save(email, m, null, 'none'); continue; }
+    if (asked.has(m.id)) { save(email, m, null, 'none', null, asked.get(m.id).id); continue; }
+    let c = sure.get(m.id) || cases.find((x) => x.number === picked?.cases.get(m.id));
+    if (!c && !picked?.fresh.has(m.id)) { if (picked) save(email, m, null, 'none'); continue; }
+    let raw; let d;
+    // not readable or no answer: the same mail comes again in the next run
+    try {
+      raw = await gateway.callTool(email, 'google_gmail_get', { messageId: m.id });
+      if (!c) c = await unknown(m, raw, cases, senders, email);
+      if (!c) continue;
+      d = await read.digest(raw, berlinDay());
+    } catch (e) { console.error(`[cases] E-Mail nicht ausgewertet: ${e.message}`.slice(0, 200)); continue; }
     const own = senders.get(address(m.from)) || [];
     const linked = sure.has(m.id) || (own.length === 1 && own[0].id === c.id);
-    let d;
-    // not readable or no answer: the same mail comes again in the next run
-    try { d = await read.digest(await gateway.callTool(email, 'google_gmail_get', { messageId: m.id }), berlinDay()); } catch (e) { console.error(`[cases] E-Mail nicht ausgewertet: ${e.message}`.slice(0, 200)); continue; }
     tx(() => {
       save(email, m, c.id, linked ? 'linked' : 'suggested', d);
       if (linked) apply(c.id, { ...d, sender: m.from, at: m.date }, actor);
@@ -111,4 +131,4 @@ function decide(ref, messageId, input, actor) {
   });
 }
 
-module.exports = { run, decide, isOn, setOn };
+module.exports = { run, decide, isOn, setOn, openCases, forModel };

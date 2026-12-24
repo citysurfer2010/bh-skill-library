@@ -17,6 +17,20 @@
 - Jede Änderung braucht die aktuelle `version`, sonst 409.
 - Löschen nur eigene Vorgänge ohne Untervorgang, Verknüpfung, Unterlage, Kommentar und fremde Änderung. Sonst abbrechen.
 
+## Wann ein Vorgang angelegt wird
+Der Wortlaut der Regel steht nur in `lib/case-rule.js`; die Prüfung neuer E-Mails und Dokumente fragt damit, Zottel liest sie als `guide` in `cases_types`.
+- Vorgang: Schaden, Unfall, Versicherungsfall, Rechtsstreit; Kündigung, Mieterwechsel, Mangel, Widerspruch, Rückstand; Forderung, Bescheid oder Frist mit mehreren Schritten oder Schriftwechsel.
+- Kein Vorgang: Rechnung, die nur zu bezahlen ist; einmalige Kleinigkeit; Termin; Werbung, Bestellung, Kontoauszug, Ablage, reine Information.
+- Gibt es die Sache schon, gehört alles dorthin.
+- Inhalt: sprechender Titel, passende Art, kurze Beschreibung mit Beträgen und Aktenzeichen, alle Dokumente und E-Mails, nächste Aktion mit Frist.
+
+## Vorschläge aus E-Mails und Dokumenten
+- Nur für Personen, die im Vorgang unter „E-Mails“ das automatische Zuordnen eingeschaltet haben; geprüft werden ihr Postfach und ihre eigenen Dokumente in BH DMS (ohne ausgehende Post), alle 15 Minuten, je Lauf höchstens 15 von jedem, aus den letzten 4 Tagen.
+- Ein Dokument wird ohne Rückfrage verknüpft, wenn es mit einer E-Mail des Vorgangs kam, die Vorgangsnummer in Klammern nennt oder ein Aktenzeichen enthält, das genau ein offener Vorgang in seinen Feldern hat (mindestens 8 Zeichen, 5 Ziffern). Nur die Verknüpfung, keine Notiz, kein Status.
+- Alles andere beurteilt das Sprachmodell, und das ist immer nur ein Vorschlag unter „Aktionen“: „Dokument zuordnen“ oder „Neue Vorgänge vorgeschlagen“. Mehrere E-Mails und Dokumente derselben Sache ergeben einen Vorschlag.
+- „Anlegen“ legt den Vorgang mit Beschreibung, nächstem Schritt, Frist, E-Mails und Dokumenten an. „Zu vorhandenem Vorgang“ hängt alles dort an. „Nein“ verwirft (gleich danach „Rückgängig“); derselbe E-Mail-Verlauf fragt nicht erneut.
+- Vorschläge sieht und entscheidet nur die Person, für die sie sind. Bankverbindungen werden nie übernommen.
+
 ## Haupt- und Untervorgang
 - Höchstens drei Ebenen, keine Zyklen.
 - Fortschritt zählt die direkten, nicht abgebrochenen Untervorgänge; „nächste Frist“ die offenen darunter.

@@ -1,7 +1,7 @@
 'use strict';
 /**
  * /api/external/documents: another app of the platform hands over a file for a user (POST, Zottel: Gmail attachments and whole mails) and asks what
- * became of a mail (GET /mail/<messageId>, lib/mail-status.js), or looks one up to link it (GET /?q=, GET /buildings, GET /<number>; admins, only what
+ * became of a mail (GET /mail/<messageId>, lib/mail-status.js), or looks one up to link it (GET /?q=, GET /recent, GET /buildings, GET /<number>; admins, only what
  * they may see), or files a finished outgoing PDF (POST /filed, BH Versand, lib/filed-intake.js).
  * Auth: the act-as
  * secret (lib/app-caller.js), nothing else; the Bearer keys of routes/external.js do not open this route. The work is in lib/mail-intake.js.
@@ -28,6 +28,10 @@ function buildRouter() {
   r.get('/', admin, (req, res) => {
     const all = documents.list({ q: String(req.query.q || '') }, req.appUser).items;
     res.json({ total: all.length, items: all.slice(0, 50).map((d) => ({ number: d.number, title: d.title, sender_name: d.sender_name, doc_date: d.doc_date })) });
+  });
+  // What was filed in the last days, with the text a caller needs to say what it belongs to (BH Vorgänge). Only own documents, no outgoing post.
+  r.get('/recent', admin, (req, res) => {
+    res.json({ items: documents.recent(req.appUser.email, Math.min(Math.max(Number.parseInt(req.query.days, 10) || 4, 1), 30)) });
   });
   r.get('/buildings', admin, (req, res) => res.json({ items: documents.properties(req.appUser).filter((p) => p.kind === 'building').map((p) => ({ ref: p.ref, label: p.label })) }));
   // One document by its number, for an app that needs the file itself (BH Versand attaches it to a letter).

@@ -69,7 +69,7 @@
   async function loadActions(mine) {
     const data = await CaseUI.slow(() => { page.contentEl.innerHTML = AppShell.skeleton('cards'); }, CasesApi.actions(CaseFilters.read()));
     if (mine !== ticket || shown !== 'actions') return;
-    items = [...new Map(data.items.map((t) => [t.case.number, t.case])).values()]; // the arrows in the dialog go from case to case
+    items = [...new Map(data.items.filter((t) => t.case).map((t) => [t.case.number, t.case])).values()]; // the arrows in the dialog go from case to case
     page.setCount(data.items.length);
     CaseActionsPage.render(page.contentEl, data.items, { go, done: () => load('actions') });
   }

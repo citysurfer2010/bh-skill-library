@@ -10,6 +10,7 @@ const types = require('./types');
 const events = require('./events');
 const { isDay, dueClass } = require('./dates');
 const { anyOpen } = require('./open-payments');
+const proposals = require('./proposals');
 
 const KINDS = ['mail', 'link', 'todo'];
 const OPEN = ['open', 'in_progress', 'waiting'];
@@ -30,6 +31,7 @@ function derived(c, viewer, hasStored) {
   for (const m of getDb().prepare("SELECT message_id, sender, subject, summary FROM case_mail_items WHERE case_id = ? AND email = ? AND state = 'suggested' ORDER BY at").all(c.id, viewer.email)) {
     out.push({ kind: 'assign', message: m.message_id, title: `E-Mail zuordnen: ${m.subject || 'Ohne Betreff'}`, detail: [m.sender.replace(/\s*<.*>/, '').replace(/"/g, ''), m.summary].filter(Boolean).join(': ') });
   }
+  for (const d of proposals.documentsFor(c, viewer.email)) out.push({ kind: 'assign', proposal: d.id, title: `Dokument zuordnen: ${d.title || d.number}`, detail: [d.sender, d.reason].filter(Boolean).join(': '), url: `/dms/d/${d.number}` });
   const pays = anyOpen([c]);
   if (pays) out.push({ kind: 'payment', title: 'Zahlung prüfen und bezahlen', detail: 'Angaben prüfen, freigeben, dann den QR-Code mit der Banking-App scannen.' });
   // the due date is met by a day somebody has to enter once it is out (statement: proof of receipt)
@@ -54,12 +56,20 @@ function list(c, viewer) {
 }
 
 /** On the same day, or without one: money first, a case without a plan last. */
-const RANK = ['payment', 'mail', 'link', 'date', 'assign', 'todo', 'next', 'plan'];
+const RANK = ['payment', 'mail', 'link', 'date', 'proposal', 'assign', 'todo', 'next', 'plan'];
+/** Matters that need a case. They have none yet, so any filter but the words hides them. */
+function suggested({ q, ...filter }, viewer) {
+  if (Object.values(filter).some(Boolean)) return [];
+  const words = text(q, 100).toLowerCase().split(/\s+/).filter(Boolean);
+  return proposals.list(viewer.email).filter((p) => words.every((w) => `${p.title} ${p.description}`.toLowerCase().includes(w)))
+    .map((p) => ({ kind: 'proposal', proposal: p.id, title: `Vorgang anlegen: ${p.title}`, detail: p.reason, due_on: null, due_class: null, case: null, suggestion: p }));
+}
 /** Everything I have to do, over all cases that are mine; the earliest first. */
 function mine(filter, viewer) {
   const query = require('./query');
   const cases = query.list({ ...filter, who: 'me', phase: OPEN.join(',') }, viewer).items;
   const items = cases.flatMap((x) => list(load(x.number, viewer), viewer).open.map((task) => ({ ...task, case: { number: x.number, title: x.title, type_label: x.type_label, icon: x.icon, version: x.version, next_step: x.next_step } })));
+  items.push(...suggested(filter, viewer));
   return { total: items.length, items: items.sort((a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999') || RANK.indexOf(a.kind) - RANK.indexOf(b.kind)) };
 }
 

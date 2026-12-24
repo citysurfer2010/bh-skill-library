@@ -14,7 +14,9 @@ window.CaseTasks = (() => {
   };
 
   const buttons = (t) => `<div class="cs-task-do">${BUTTONS[t.kind](t)}${t.kind === 'assign' ? '' : `<span class="cs-task-more">${t.kind === 'mail' ? quiet('done', 'Schon erledigt') : ''}${quiet('skip', 'Nicht machen')}</span>`}</div>`;
-  const row = (t, i) => `<li class="cs-task" data-i="${i}"><div class="cs-task-text"><strong>${esc(t.title)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}${CaseUI.dueBadge(t)}</div>${buttons(t)}</li>`;
+  /** A suggested document, to look at before deciding. */
+  const paper = (t) => (t.kind === 'assign' && t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Dokument ansehen</a>` : '');
+  const row = (t, i) => `<li class="cs-task" data-i="${i}"><div class="cs-task-text"><strong>${esc(t.title)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}${paper(t)}${CaseUI.dueBadge(t)}</div>${buttons(t)}</li>`;
 
   const field = (name, label, extra) => `<div class="bh-field"><label class="bh-label" for="cs-a-${name}">${label}</label><input id="cs-a-${name}" name="${name}" class="bh-input" autocomplete="off" ${extra}></div>`;
   const day = (form) => { const v = form.elements.due.value.trim(); const d = v ? CaseUI.parseDate(v) : null; if (v && !d) throw new Error('Datum bitte als TT.MM.JJJJ'); return d; };
@@ -42,13 +44,14 @@ window.CaseTasks = (() => {
     if (what === 'next') { const c = await CasesApi.get(number); return CasesApi.update(number, { version: c.version, next_step: '' }); }
     if (what === 'plan') return add(number, 'Nächsten Schritt festlegen');
     if (what === 'date') return askDate(number, t);
-    await CasesApi.decideMail(number, t.message, what === 'assign');
+    if (t.proposal) await CasesApi.decideProposal(t.proposal, { accept: what === 'assign' }); else await CasesApi.decideMail(number, t.message, what === 'assign');
     return CasesApi.get(number);
   }
 
   /** What happened; ticking off can be taken back right there. */
   function said(number, t, what, done) {
-    const back = what === 'done' && { label: 'Rückgängig', onClick: async () => { try { await done(await act(number, t, 'open')); } catch (e) { Toast.show(e.message, 'error'); } } };
+    const again = async () => { try { await CasesApi.decideProposal(t.proposal, { reopen: true }); await done(await CasesApi.get(number)); } catch (e) { Toast.show(e.message, 'error'); } };
+    const back = what === 'reject' && t.proposal ? { label: 'Rückgängig', onClick: again } : what === 'done' && { label: 'Rückgängig', onClick: async () => { try { await done(await act(number, t, 'open')); } catch (e) { Toast.show(e.message, 'error'); } } };
     Toast.show(what === 'done' ? 'Erledigt' : what === 'skip' ? 'Nicht gemacht, Grund gespeichert' : 'Gespeichert', 'success', back || null);
   }
 
@@ -83,5 +86,5 @@ window.CaseTasks = (() => {
     });
   }
 
-  return { paint, wire, buttons };
+  return { paint, wire, buttons, paper };
 })();

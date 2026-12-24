@@ -50,7 +50,7 @@ window.CaseHistory = (() => {
   /** view: { q, notes } */
   function html(c, meta, view) {
     const q = view.q.trim().toLowerCase();
-    const rows = c.events.map((e, i) => ({ e, i, said: text(e, c, meta), who: `${when(e.at)} · ${e.actor_name}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}` }))
+    const rows = c.events.map((e, i) => ({ e, i, said: text(e, c, meta), who: `${when(e.at)} · ${e.actor_name}${e.via === 'api' ? ' · über Werkzeug' : e.via === 'mail' ? ' · automatisch aus E-Mail' : e.via === 'document' ? ' · automatisch aus BH DMS' : ''}${e.kind === 'comment' ? ' · Interne Notiz' : ''}` }))
       .filter((r) => (!view.notes || r.e.kind === 'comment') && `${r.who}\n${r.said.replaceAll('**', '')}`.toLowerCase().includes(q)).reverse();
     if (!rows.length) return `<li class="cs-event cs-muted">${q ? 'Keine Treffer.' : 'Noch keine Notizen.'}</li>`;
     return rows.map(({ e, i, said, who }) => {

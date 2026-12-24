@@ -69,4 +69,4 @@ async function check(person) {
   }
 }
 
-module.exports = { list, check, hasNew, markNew, search, parse };
+module.exports = { list, check, hasNew, markNew, search, parse, urlOf };

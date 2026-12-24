@@ -16,6 +16,8 @@ lib/costs.js, payment*.js, open-payments.js, subject.js   Kosten, Zahlung
 lib/letters.js, mail.js, gateway.js, jobs.js   BH Versand, E-Mails (MCP-Gateway), 15-Minuten-Lauf
 lib/tasks.js, task-mail.js, mail-text.js       Aktionen, E-Mail-Entwurf lesen und senden
 lib/mail-intake.js, mail-read.js, llm.js       E-Mails zuordnen und zusammenfassen (LLM-Gateway)
+lib/case-rule.js, triage.js                    Wann ein Vorgang nötig ist (einzige Stelle), Urteil über eine E-Mail oder ein Dokument
+lib/doc-intake.js, proposals.js                Neue DMS-Dokumente zuordnen, Vorschläge für neue Vorgänge
 lib/tree.js, access.js, events.js, checks.js, links.js, targets.js, apps.js, people.js
 public/components/     case-*.js (Board, Meine, Liste, Seitenpanel, Neu, Einstellungen), Rahmen aus dem Skeleton
                        Seitenpanel: case-specs.js sagt, welche Felder es gibt, case-fields.js zieht sie nach,

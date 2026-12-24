@@ -36,7 +36,7 @@ window.CaseMail = (() => {
 
   function list(data) {
     const body = data.items.length ? `<ul class="cs-list">${data.items.map(row).join('')}</ul>` : '<p class="cs-muted">Noch keine E-Mails zu diesem Vorgang.</p>';
-    return `${body}<label class="cs-check"><input type="checkbox" data-intake ${data.intake ? 'checked' : ''}> Neue E-Mails aus meinem Postfach automatisch zuordnen</label>`;
+    return `${body}<label class="cs-check"><input type="checkbox" data-intake ${data.intake ? 'checked' : ''}> Neue E-Mails und Dokumente automatisch zuordnen, fehlende Vorgänge vorschlagen</label>`;
   }
 
   /** → { paint(case) } */

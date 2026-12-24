@@ -24,6 +24,8 @@ const mail = require('../lib/mail');
 const mailIntake = require('../lib/mail-intake');
 const contacts = require('../lib/contacts');
 const tasks = require('../lib/tasks');
+const proposals = require('../lib/proposals');
+const { GUIDE } = require('../lib/case-rule');
 const taskMail = require('../lib/task-mail');
 const { load } = require('../lib/access');
 const { tx } = require('../lib/db');
@@ -32,7 +34,7 @@ const { PRIORITIES, ASSIGNEES } = require('../lib/case-fields');
 const meta = (user) => ({
   groups: types.GROUPS,
   types: types.list(), phases: types.PHASE_LABELS, priorities: PRIORITIES, assignees: ASSIGNEES, link_kinds: links.KINDS,
-  icons: types.ICONS, people: people.admins(), units: query.units(user),
+  icons: types.ICONS, people: people.admins(), units: query.units(user), guide: GUIDE,
 });
 const linking = (fn) => (req, user) => tx(() => { const c = load(req.params.ref, user); fn(c, req, user); return view.detail(c, user); });
 
@@ -82,6 +84,8 @@ const ROUTES = [
   ['get', '/cases/:ref/mails', 'mails', (req, user) => mail.list(req.params.ref, user)],
   ['post', '/cases/:ref/mails/:message', 'decideMail', (req, user) => mailIntake.decide(req.params.ref, req.params.message, req.body || {}, user)],
   ['get', '/actions', 'actions', (req, user) => tasks.mine(req.query, user)],
+  ['get', '/proposals', 'proposals', (_req, user) => ({ items: proposals.list(user.email) })],
+  ['post', '/proposals/:id', 'decideProposal', (req, user) => proposals.decide(req.params.id, req.body || {}, user)],
   ['post', '/cases/:ref/tasks', 'addAction', (req, user) => tasks.add(req.params.ref, req.body || {}, user)],
   ['post', '/cases/:ref/tasks/skip', 'skipAction', (req, user) => tasks.skip(req.params.ref, req.body || {}, user)],
   ['patch', '/cases/:ref/tasks/:task', 'changeAction', (req, user) => tasks.change(req.params.ref, req.params.task, req.body || {}, user)],

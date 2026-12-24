@@ -26,8 +26,8 @@ echo "Testinstanz auf Port $PORT"
 
 FAIL=0
 PASSED=0
-SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Cases" "Utility" "Review" "Types" "Company" "Costs" "Payment" "Mail" "Mail-Intake" "Tasks" "Payment-Rules" "Finance-Live" "Payment-Followup" "Browser" "Browser-Payment" "Browser-Settings" "Run-All-Port")
-FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "cases" "utility" "review" "types" "company" "costs" "payment" "mail" "mail-intake" "tasks" "payment-rules" "finance-live" "payment-followup" "browser" "browser-payment" "browser-settings" "regression-run-all-port")
+SUITES=("Validate" "Smoke" "RBAC" "Restart" "E2E" "Unit" "No-Native-Select" "No-Blocking-Resources" "Branding" "BH-Table" "Cases" "Utility" "Review" "Types" "Company" "Costs" "Payment" "Mail" "Mail-Intake" "Proposals" "Tasks" "Payment-Rules" "Finance-Live" "Payment-Followup" "Browser" "Browser-Payment" "Browser-Settings" "Browser-Proposals" "Run-All-Port")
+FILES=("validate" "smoke" "rbac" "restart" "e2e" "unit-server" "no-native-select" "no-blocking-resources" "branding" "no-bare-table" "cases" "utility" "review" "types" "company" "costs" "payment" "mail" "mail-intake" "proposals" "tasks" "payment-rules" "finance-live" "payment-followup" "browser" "browser-payment" "browser-settings" "browser-proposals" "regression-run-all-port")
 TOTAL_OK=0
 for i in "${!FILES[@]}"; do
   log="$TEST_TMP/${FILES[$i]}.log"

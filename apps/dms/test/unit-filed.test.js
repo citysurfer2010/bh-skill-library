@@ -115,3 +115,14 @@ test('Der Nachweis folgt nur, wenn das Dokument wirklich im Ordner liegt', async
   documents.update(d.id, { status: 'review' });
   assert.notEqual(await proofFolder('dispatch:VS-0040:proof3'), d.folder_id, 'not filed');
 });
+
+test('/recent: own filed documents of the last days with their text; outgoing post, other people and guests are left out', async () => {
+  const { getDb } = require('../lib/db');
+  const put = (number, over = {}) => { const d = { owner: ME, status: 'filed', channel: 'mail', created_at: new Date().toISOString(), ...over };
+    getDb().prepare("INSERT INTO documents (number, owner, drive_id, status, channel, title, text_excerpt, received_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'Bescheid', 'Aktenzeichen AB-1', ?, ?, ?)").run(number, d.owner, `drv-${number}`, d.status, d.channel, d.created_at, d.created_at, d.created_at); };
+  put('D900001'); put('D900002', { owner: 'max@beispiel.de' }); put('D900003', { channel: 'app' }); put('D900004', { created_at: '2020-01-01T00:00:00.000Z' }); put('D900005', { status: 'review' });
+  const { status, data } = await call('/recent?days=4');
+  assert.equal(status, 200);
+  assert.deepEqual(data.items.map((d) => [d.number, d.text]), [['D900001', 'Aktenzeichen AB-1']]);
+  assert.equal((await call('/recent', { role: 'user' })).status, 403);
+});

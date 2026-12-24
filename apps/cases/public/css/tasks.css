@@ -40,6 +40,10 @@ html[data-theme="dark"] .cs-task-do .cs-do { background: var(--bh-info-bg); }
 .cs-act .cs-task-text > strong { font-size: 15px; }
 .cs-act-case { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
 .cs-act-case svg { flex: none; color: var(--bh-muted); }
+/* what a suggested case comes from */
+.cs-suggest-from { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.cs-suggest-from li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.cs-suggest-from svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--bh-muted); }
 .cs-act-bundle summary { list-style: none; cursor: pointer; }
 .cs-act-bundle summary::-webkit-details-marker { display: none; }
 .cs-act-bundle summary:hover { background: var(--bh-bg-subtle); }
@@ -141,3 +145,5 @@ html[data-theme="dark"] .cs-task-do .cs-do { background: var(--bh-info-bg); }
   .cs-editor-bar { justify-content: space-between; gap: 0; }
   .cs-editor-bar :is([data-cmd="removeFormat"], [data-cmd="undo"]) { display: none; }
 }
+@media (pointer: coarse) { .cs-suggest-from li { align-items: center; } .cs-suggest-from svg { margin-top: 0; } }
+@media (max-width: 720px) { .cs-offer .cs-task-more { width: 100%; justify-content: center; } }

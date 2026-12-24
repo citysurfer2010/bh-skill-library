@@ -17,9 +17,9 @@ window.CaseActionsPage = (() => {
   }
 
   const caseLink = (t) => `<a href="/cases/c/${esc(t.case.number)}?from=actions" title="${esc(t.case.number)} öffnen">${esc(t.case.title)}</a>`;
-  const how = (t) => (t.kind === 'assign' ? `Gehört sie zum Vorgang unten? ${t.detail}` : t.detail) || (ALONE.includes(t.kind) ? 'Machst du selbst. Danach hier abhaken.' : '');
+  const how = (t) => (t.kind === 'assign' ? `Gehört ${t.proposal ? 'es' : 'sie'} zum Vorgang unten? ${t.detail}` : t.detail) || (ALONE.includes(t.kind) ? 'Machst du selbst. Danach hier abhaken.' : '');
 
-  const single = ({ t, i }) => `<li class="cs-task cs-act" data-i="${i}">${when(t)}<div class="cs-task-text"><strong>${esc(t.title)}</strong>${how(t) ? `<span>${esc(how(t))}</span>` : ''}<span class="cs-act-case">${CaseUI.icon(t.case.icon)}${caseLink(t)}</span></div>${CaseTasks.buttons(t)}</li>`;
+  const single = ({ t, i }) => (t.kind === 'proposal' ? CaseProposals.row(t, i, t.suggestion.due_on ? when(t.suggestion) : '<div class="cs-when"><span>Ohne Frist</span></div>') : `<li class="cs-task cs-act" data-i="${i}">${when(t)}<div class="cs-task-text"><strong>${esc(t.title)}</strong>${how(t) ? `<span>${esc(how(t))}</span>` : ''}${CaseTasks.paper(t)}<span class="cs-act-case">${CaseUI.icon(t.case.icon)}${caseLink(t)}</span></div>${CaseTasks.buttons(t)}</li>`);
 
   function bundle(list) {
     const { t } = list[0]; const key = `${t.kind}:${t.title}`;
@@ -34,17 +34,22 @@ window.CaseActionsPage = (() => {
   /** The same task three times or more becomes one block, at the place of its first one. */
   function lines(list) {
     const same = new Map();
-    for (const x of list) { const key = x.t.kind === 'assign' ? x.i : `${x.t.kind}:${x.t.title}`; same.set(key, [...(same.get(key) || []), x]); }
+    for (const x of list) { const key = ['assign', 'proposal'].includes(x.t.kind) ? x.i : `${x.t.kind}:${x.t.title}`; same.set(key, [...(same.get(key) || []), x]); }
     return [...same.values()].map((x) => (x.length >= BUNDLE_FROM ? bundle(x) : x.map(single).join(''))).join('');
   }
 
   function render(el, items, { go, done }) {
-    let rest = items.map((t, i) => ({ t, i }));
-    const groups = GROUPS.map(([label, fits]) => { const hit = rest.filter((x) => fits(daysTo(x.t.due_on))); rest = rest.filter((x) => !hit.includes(x)); return [label, hit]; }).filter(([, hit]) => hit.length);
-    el.innerHTML = `<div class="cs-mine cs-actions-page">${groups.map(([label, hit]) => `<section><h2>${esc(label)} <span>${hit.length}</span></h2><ul class="cs-list cs-act-list">${lines(hit)}</ul></section>`).join('') || '<p class="cs-empty">Für dich ist nichts zu tun.</p>'}</div>`;
+    // a matter without a case has no date yet, but it waits for a decision: its own block, right after what is due
+    const asked = items.map((t, i) => ({ t, i })).filter((x) => x.t.kind === 'proposal');
+    let rest = items.map((t, i) => ({ t, i })).filter((x) => x.t.kind !== 'proposal');
+    const groups = GROUPS.map(([label, fits]) => { const hit = rest.filter((x) => fits(daysTo(x.t.due_on))); rest = rest.filter((x) => !hit.includes(x)); return [label, hit]; });
+    groups.splice(2, 0, ['Neue Vorgänge vorgeschlagen', asked]);
+    const shown = groups.filter(([, hit]) => hit.length);
+    el.innerHTML = `<div class="cs-mine cs-actions-page">${shown.map(([label, hit]) => `<section><h2>${esc(label)} <span>${hit.length}</span></h2><ul class="cs-list cs-act-list">${lines(hit)}</ul></section>`).join('') || '<p class="cs-empty">Für dich ist nichts zu tun.</p>'}</div>`;
     // one filled button on the page: what comes first
     el.querySelector('.cs-act-list')?.querySelector(':scope > :first-child:not(.cs-act-bundle) .cs-do')?.classList.replace('cs-do', 'bh-btn-primary');
     el.querySelectorAll('[data-bundle]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) opened.add(d.dataset.bundle); else opened.delete(d.dataset.bundle); }));
+    CaseProposals.wire(el, items, { go, done });
     CaseTasks.wire(el, items, { numberOf: (t) => t.case.number, onPay: (n) => go(`/cases/c/${n}?from=actions&show=payment`), done });
   }
 

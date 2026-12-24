@@ -17,6 +17,7 @@ Ein Board für Nutzer, Zottel und Entwicklungs-Agenten: was ist abzuarbeiten, we
 | `create`, `createSub` | Vorgang oder Untervorgang anlegen |
 | `update` | Status, wer ist dran, Frist, nächster Schritt, alle Felder (mit `version` aus `get`) |
 | `actions`, `addAction`, `changeAction`, `skipAction` | Was die Person zu tun hat; Aktion anlegen (E-Mail-Entwurf senden, Seite öffnen, abhaken), ändern, erledigen, mit Grund nicht machen |
+| `proposals`, `decideProposal` | Vorgeschlagene neue Vorgänge aus E-Mails und Dokumenten; anlegen, zu einem vorhandenen legen oder verwerfen (nur wenn die Person es sagt) |
 | `comment` | Kommentar in den Verlauf |
 | `document` | Unterlage abhaken oder mit Beleg verknüpfen |
 | `search_targets`, `link`, `unlink` | Verknüpfungen: erst suchen, dann mit genauer Kennung verknüpfen |
@@ -35,6 +36,7 @@ Nur die Einstellungen (Vorgangsarten) gibt es bewusst nicht als Werkzeug.
 
 ## Regeln für Agenten
 
+- Wofür ein Vorgang angelegt wird und was hineingehört, steht als `guide` in der Antwort von `types`: vor dem Anlegen lesen.
 - Vor dem Anlegen mit `list` prüfen, ob es den Vorgang schon gibt; wiederholbare Aufrufe mit `external_key`.
 - Ist etwas für die Person zu tun, eine Aktion anlegen: Titel = was, Detail = wie. Einen E-Mail-Entwurf immer als `kind: mail` anhängen; gesendet wird er nur durch ihren Klick.
 - Nie eine Kennung raten. Passen mehrere Treffer, nachfragen.
@@ -47,4 +49,4 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `cases`) mit `BH
 
 ## Version
 
-26.12.5 (Aktionen, auch „Nicht machen“)
+26.12.6 (Regel, wann ein Vorgang nötig ist; Vorschläge aus E-Mails und Dokumenten)

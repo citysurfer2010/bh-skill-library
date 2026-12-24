@@ -70,6 +70,17 @@ function migrate(conn) {
       summary TEXT NOT NULL DEFAULT '', todo TEXT NOT NULL DEFAULT '', due_on TEXT, created_at TEXT NOT NULL, PRIMARY KEY (email, message_id)
     );
     CREATE INDEX IF NOT EXISTS idx_case_mail_items_case ON case_mail_items(case_id);
+    -- Vorschläge aus neuen E-Mails und Dokumenten (lib/proposals.js): new = neuer Vorgang, link = Dokument zu diesem Vorgang.
+    CREATE TABLE IF NOT EXISTS case_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('new', 'link')), state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'accepted', 'rejected')),
+      case_id INTEGER REFERENCES cases(id) ON DELETE CASCADE, type TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', next_step TEXT NOT NULL DEFAULT '',
+      due_on TEXT, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, decided_at TEXT
+    );
+    -- Geprüfte Dokumente aus BH DMS je Person (lib/doc-intake.js).
+    CREATE TABLE IF NOT EXISTS case_doc_items (
+      email TEXT NOT NULL, number TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', state TEXT NOT NULL CHECK (state IN ('linked', 'proposed', 'rejected', 'none')),
+      case_id INTEGER REFERENCES cases(id) ON DELETE CASCADE, proposal_id INTEGER REFERENCES case_proposals(id) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY (email, number)
+    );
     -- Aktionen (lib/tasks.js): mail = Entwurf im Gmail der anlegenden Person, link = Seite öffnen, todo = abhaken.
     CREATE TABLE IF NOT EXISTS case_tasks (
       id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('mail', 'link', 'todo')),
@@ -97,6 +108,7 @@ function migrate(conn) {
   add('case_types', 'extra', "TEXT NOT NULL DEFAULT '{}'");
   add('cases', 'subtype', "TEXT NOT NULL DEFAULT ''");
   add('people', 'mail_intake', 'INTEGER NOT NULL DEFAULT 0');
+  add('case_mail_items', 'proposal_id', 'INTEGER');
   // not done, and why; skip_key names an action that was derived (lib/tasks.js)
   add('case_tasks', 'reason', "TEXT NOT NULL DEFAULT ''");
   add('case_tasks', 'skip_key', "TEXT NOT NULL DEFAULT ''");
