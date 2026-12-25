@@ -72,11 +72,23 @@ function trips(photos) {
   }).filter((t) => dayNo(t.to) - dayNo(t.from) + 1 >= MIN_DAYS && t.photos.length >= MIN_PHOTOS);
 }
 
+// Old albums often carry only the destination. Countries, seas and big cities abroad; the home country says nothing.
+const COUNTRIES = (() => {
+  const out = ['Ostsee', 'Nordsee', 'Mittelmeer', 'Amsterdam', 'Athen', 'Barcelona', 'Budapest', 'Istanbul', 'Kopenhagen', 'Lissabon', 'London', 'Madrid', 'New York', 'Oslo', 'Paris', 'Prag', 'Rom', 'Stockholm', 'Warschau', 'Wien'];
+  // Also as the countries are called in other languages, people often write it that way.
+  for (const names of ['de', 'en', 'es', 'fr', 'it', 'nb'].map((l) => new Intl.DisplayNames([l], { type: 'region', fallback: 'none' }))) {
+    for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) { const code = String.fromCharCode(a, b); const n = code !== 'DE' && names.of(code); if (n && n.length > 3 && n !== code) out.push(n); }
+  }
+  return out;
+})();
+const DESTINATION = new RegExp(`(?<![\\p{L}])(${COUNTRIES.map((n) => n.replace(/[^\p{L} ]/gu, '.')).join('|')})(?![\\p{L}])`, 'iu');
+const destination = (name) => (/(?<!\p{L})aus (?!\d)/iu.test(name) ? '' : (DESTINATION.exec(name) || [''])[0].toLowerCase()); // "guests from Norway" is no trip
+
 function folderKind(name) {
   if (/shooting/i.test(name)) return 'shooting';
   if (/weihnacht/i.test(name)) return 'christmas';
   if (/ski(fahren|urlaub|reise)|winterurlaub/i.test(name)) return 'ski';
-  if (!/urlaub|reise|trip|ferien/i.test(name)) return null;
+  if (!/urlaub|reise(?!nd)|trip|ferien/i.test(name) && !destination(name)) return null;
   return /^\d{4}[-_ ]?0[6-9]/.test(name) ? 'summer' : 'travel';
 }
 
@@ -84,9 +96,9 @@ function folders(albums, photosOf) {
   const out = [];
   for (const a of albums) {
     const kind = folderKind(a.name); const photos = kind ? photosOf(a.path) : [];
-    if (!photos.length) continue;
+    if (!photos.length || (kind === 'travel' || kind === 'summer') && photos.length < MIN_PHOTOS) continue;
     const from = `${a.year}-${a.sort.slice(4) === '00' ? '01' : a.sort.slice(4)}-01`;
-    out.push({ kind, from, to: from, folder: a.name, title: kind === 'travel' || kind === 'summer' ? a.label : '', photos, monthKnown: a.sort.slice(4) !== '00' });
+    out.push({ kind, from, to: from, folder: a.name, title: kind === 'travel' || kind === 'summer' ? a.label.replace(/^\d{1,3}\s+/, '') : '', place: destination(a.name), photos, monthKnown: a.sort.slice(4) !== '00' });
   }
   return out;
 }
@@ -102,14 +114,14 @@ function detect({ photos, albums, placeName = () => '' }) {
   const all = [...trips(photos.filter((p) => p.day)), ...christmas(photos.filter((p) => p.day))]; const merged = [];
   for (const f of folders(albums, (p) => byAlbum.get(p) || [])) {
     // The same holiday from folder and phone is one event.
-    const same = all.find((e) => e.kind === f.kind && (f.kind === 'christmas' ? e.from.slice(0, 4) === f.from.slice(0, 4) : e.from.slice(0, 7) === f.from.slice(0, 7)));
+    const same = [...all, ...merged].find((e) => e.kind === f.kind && (!e.folder || !f.title || (f.place && e.place === f.place)) && (f.kind === 'christmas' ? e.from.slice(0, 4) === f.from.slice(0, 4) : e.from.slice(0, 7) === f.from.slice(0, 7)));
     if (same) { const have = new Set(same.photos.map((p) => p.path)); same.photos.push(...f.photos.filter((p) => !have.has(p.path))); } else merged.push(f);
   }
   return [...all, ...merged].map((e) => {
     const k = KINDS[e.kind]; const place = e.spot ? placeName(e.spot, e.tour) : ''; const year = e.from.slice(0, 4);
     const label = e.kind === 'travel' ? (e.title || place || 'Reise') : e.kind === 'summer' && e.title ? e.title : `${k.one} ${year}`;
     // The year is not repeated when the title already names it.
-    const when = (e.folder && !e.monthKnown) || e.kind === 'christmas' ? year : label.includes(year) ? monthLabel(e.from).split(' ')[0] : monthLabel(e.from);
+    const when = e.kind === 'christmas' ? 'Dezember' : e.folder && !e.monthKnown ? (label.includes(year) ? '' : year) : label.includes(year) ? monthLabel(e.from).split(' ')[0] : monthLabel(e.from);
     return { id: idOf(`${e.kind}:${e.folder || e.from}`), kind: e.kind, label, when: place && label !== place ? `${place} · ${when}` : when, year, from: e.from, to: e.to, photos: e.photos, music: k.music };
   }).sort((a, b) => a.from.localeCompare(b.from) || a.label.localeCompare(b.label, 'de'));
 }

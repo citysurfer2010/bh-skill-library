@@ -32,7 +32,8 @@ Quelle: Matti, 25.12.2026. Der Server `photoshows` findet Ereignisse und verwalt
 - **Reise:** mindestens 3 Tage und 20 Fotos, mehr als 60 km von zu Hause. Zu Hause ist, wo im jeweiligen Jahr an den meisten Tagen fotografiert wurde. Ein Tag zu Hause beendet die Reise, bis zu 2 Tage ohne Fotos nicht.
 - **Skiurlaub:** Reise von Dezember bis April in über 900 m Höhe. **Sommerurlaub:** Reise mit Beginn von Juni bis September. Alles andere heißt **Reise**.
 - **Weihnachten:** 24. bis 26.12. mit mindestens 8 Fotos. **Familienshooting:** Album mit „Shooting“ im Namen.
-- Alte Alben ohne Ort werden am Namen erkannt (Skifahren, Winterurlaub, Urlaub, Reise, Weihnachten). Album und Handyfotos desselben Monats und derselben Art sind ein Ereignis.
+- Alte Alben ohne Ort werden am Namen erkannt (Skifahren, Winterurlaub, Urlaub, Reise, Weihnachten oder ein Reiseziel: Land, Meer, große Stadt im Ausland). Reisen brauchen auch hier 20 Fotos. Album und Handyfotos desselben Monats und derselben Art sind ein Ereignis.
+- Ereignisse mit weniger als 8 Fotos erscheinen nur in der Reihe, nicht einzeln.
 - Ab zwei Ereignissen einer Art entsteht eine Reihe über alle Jahre. Je Ereignis kommen höchstens 10 bis 15 Fotos hinein, insgesamt höchstens 200.
 - Auswahl: gleichmäßig über das Ereignis verteilt, je Abschnitt das Foto mit den meisten Gesichtern; auf Reisen zeigt jedes dritte Bild die Umgebung. Gezeigt wird nach Aufnahmezeit.
 - Musik je Art: Klavier, Après-Ski, Chillout, Weihnachten, Entspannt; bei eigenen Schauen frei wählbar.

@@ -32,7 +32,7 @@ for (const year of [2023, 2024]) {
 }
 for (const y of ['2022', '2023', '2024']) { const a = album(`${y}-11_Familienshooting`, 'bilder', `${y}11`); for (let i = 0; i < 30; i++) photo(a, null, undefined, 4); }
 photo(album('2024-11_Familienshooting', 'bilder', '202411'), null, undefined, 4, { status: 'duplicate' });
-photo(album('2009-12 Skifahren', 'bilder', '200912'), null, undefined, 2, { kind: 'jpeg' });
+photo(album('2004-01 Skifahren', 'bilder', '200401'), null, undefined, 2, { kind: 'jpeg' });
 album('2010-05 Lernen', 'bilder', '201005');
 db.close();
 
@@ -46,7 +46,7 @@ test('Ereignisse: Shootings, Ski, Sommer und Weihnachten werden erkannt, Ort und
   const series = Object.fromEntries(list.filter((s) => s.type === 'series').map((s) => [s.kind, s]));
   assert.deepEqual(Object.keys(series).sort(), ['christmas', 'shooting', 'ski', 'summer']);
   assert.equal(series.shooting.label, 'Familienshootings'); assert.equal(series.shooting.when, '2022–2024'); assert.equal(series.shooting.photos, 36);
-  assert.equal(series.ski.when, '2009–2024'); assert.equal(series.ski.music.id, 'apresski'); assert.equal(series.shooting.music.id, 'piano');
+  assert.equal(series.ski.when, '2004–2024'); assert.equal(series.ski.music.id, 'apresski'); assert.equal(series.shooting.music.id, 'piano');
   const ski = list.find((s) => s.type === 'event' && s.kind === 'ski' && s.year === '2024');
   assert.equal(ski.label, 'Skiurlaub 2024'); assert.equal(ski.when, 'Musterdorf, Österreich · Februar');
   assert.equal(ski.photos, 43, 'the day without a place inside the trip belongs to it, the day after coming home does not');
@@ -109,4 +109,14 @@ test('Ohne Index gibt es einfach keine Schauen', () => {
   process.env.BH_FACES_DB = path.join(dir, 'fehlt.db'); shows.reset();
   assert.deepEqual(shows.list(), []);
   delete process.env.BH_FACES_DB; shows.reset();
+});
+
+test('Alte Alben: Reiseziel im Namen genuegt, Laufnummer faellt weg, Besuch von dort ist keine Reise', () => {
+  const { folderKind, detect } = require('../lib/photo-events.js');
+  assert.deepEqual(['1999-04 Kanada', '1999-08 Nordsee', '1998-06 Sverige_1', '1997-07 Portugal', '1996-01_Freunde aus Portugal', '1999-07 Besuch in Musterstadt', '1998 Romantik', '1997-05 Reisender'].map(folderKind), ['travel', 'summer', 'summer', 'summer', null, null, null, null]);
+  const { parseAlbum } = require('../lib/photo-pick.js');
+  const albums = ['2001-09 Kanada', '2001-09 Kanada (kurz)', '2002-01 Skifahren', '2002-01 Skiurlaub', '2003-06_001_Muster-Trip', '2003-10 Malta'].map((n) => ({ ...parseAlbum(n), path: n }));
+  const photos = albums.flatMap((a, k) => Array.from({ length: k === 5 ? 5 : 25 }, (_, i) => ({ path: `${a.path}/${i}`, album: a.path })));
+  const found = detect({ photos, albums });
+  assert.deepEqual(found.map((e) => [e.label, e.when, e.photos.length]), [['Kanada', 'September 2001', 50], ['Skiurlaub 2002', 'Januar', 50], ['Muster-Trip', 'Juni 2003', 25]]);
 });

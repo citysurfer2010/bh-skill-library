@@ -11,7 +11,7 @@ const events = require('./photo-events.js');
 const places = require('./photo-places.js');
 const music = require('./photo-music.js');
 
-const TTL_MS = 6 * 3600_000; const MAX_PHOTOS = 200; const MAX_SHOWS = 100; const MIN_SERIES = 2;
+const TTL_MS = 6 * 3600_000; const MAX_PHOTOS = 200; const MAX_SHOWS = 100; const MIN_SERIES = 2; const MIN_SINGLE = 8; // fewer pictures only appear in the series
 const MIN_BYTES = 150 * 1024; const MAX_BYTES = 14 * 1024 * 1024;
 let cache = null; let cachedAt = 0;
 const reset = () => { cache = null; cachedAt = 0; };
@@ -62,7 +62,7 @@ function all() {
   const mine = shows.map((s) => ({ id: s.id, type: 'own', kind: 'own', label: s.title, parts: [...new Set(s.parts.map(resolve).filter(Boolean))], per: s.perPart, music: s.music }))
     .map((s) => ({ ...s, when: s.parts.length ? span(s.parts) : 'Keine Fotos gefunden' }));
   const series = Object.entries(events.KINDS).map(([kind, k]) => { const list = found.filter((e) => e.kind === kind); return { id: `series${kind}`, type: 'series', kind, label: k.series, parts: list, per: k.perPart, music: k.music, when: list.length ? span(list) : '' }; }).filter((s) => s.parts.length >= MIN_SERIES);
-  const single = [...found].reverse().map((e) => ({ id: e.id, type: 'event', kind: e.kind, label: e.label, when: e.when, parts: [e], per: 60, music: e.music }));
+  const single = [...found].reverse().filter((e) => e.photos.length >= MIN_SINGLE).map((e) => ({ id: e.id, type: 'event', kind: e.kind, label: e.label, when: e.when, parts: [e], per: 60, music: e.music }));
   return [...mine, ...series, ...single].filter((s) => !hidden.includes(s.id));
 }
 
