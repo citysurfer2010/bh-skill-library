@@ -38,8 +38,8 @@ function properties(viewer) {
     FROM document_links l JOIN documents d ON d.id = l.document_id WHERE l.kind IN ('unit', 'building') AND ${vis.sql} GROUP BY l.kind, l.ref ORDER BY label`).all(...vis.args);
 }
 
-/** What was filed for this person in the last days, with the text a caller needs to say what it belongs to. No outgoing post of another app. */
+/** What was filed for this person in the last days, with the text a caller needs to say what it belongs to. No outgoing post of another app, no old papers taken over (channel import): they start no cases. */
 const recent = (owner, days) => getDb().prepare(`SELECT number, title, sender_name, doc_date, summary, mail_id, substr(text_excerpt, 1, 6000) AS text FROM documents
-  WHERE owner = ? AND created_at >= ? AND status = 'filed' AND channel <> 'app' AND drive_id NOT LIKE 'pending:%' ORDER BY id`).all(owner, new Date(Date.now() - days * 86_400_000).toISOString());
+  WHERE owner = ? AND created_at >= ? AND status = 'filed' AND channel NOT IN ('app', 'import') AND drive_id NOT LIKE 'pending:%' ORDER BY id`).all(owner, new Date(Date.now() - days * 86_400_000).toISOString());
 
 module.exports = { list, properties, recent };

@@ -16,6 +16,7 @@ const PROTECTED = [
   ['GET', '/api/properties', 'admin'],
   ['GET', '/api/documents?link=unit:U-1', 'admin'],
   ['GET', '/api/watch', 'admin'],
+  ['GET', '/api/imports/adopt', 'admin'],
   ['GET', '/api/name-templates', 'admin'],
   ['GET', '/api/name-templates/impact?scope=default&key=', 'admin'],
   ['GET', '/api/me', 'user'],

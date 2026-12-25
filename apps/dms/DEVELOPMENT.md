@@ -36,6 +36,10 @@ Neue Route: erst die Rollen-Frage, dann `requireRole('admin')` oder bewusst nur 
 
 `bh-document-viewer*` und `bh-side-drawer.js` (`public/`), `lib/bh-pdfjs-assets.js`: Kopien aus `skills/bh-ui-modules`, nie hier ändern (`scripts/sync-ui-modules.sh`). Die Datei liefert `GET /api/documents/:ref/content` (`lib/content.js`, nur Admins): als die Person geholt, die schaut (ihre Drive-Rechte gelten zusätzlich), Typ aus den Bytes, `inline`, höchstens 35 MB (`DMS_VIEW_MAX_BYTES`), 5 Minuten im Arbeitsspeicher (zusammen höchstens 80 MB), nie auf Platte. pdf.js kommt aus `node_modules` unter `/vendor/pdfjs/`.
 
+## Bestand erfassen, ohne zu verschieben
+
+`POST /api/imports/adopt` (nur Admins, gleiche Herkunft) mit `{ "unit": "<unit_key>" | "unit:<unit_key>" | "building:<Ordner-Id>", "files": [{ "id": "<Drive-Datei-Id>", "path": "<Ordnerpfad>" }] }`, höchstens 200 Dateien. Antwort 202 mit `job`, Stand über `GET /api/imports/adopt`: `total, done, adopted, duplicates, known, failed, errors[{id,name,path,reason}], running`. Ein Durchgang je Person, Datei nach Datei, höchstens ein Modellaufruf je Datei. Während des Anlegens steht die Zeile auf `error` mit leerem `folder_path` und `source_ref` `adopt:<Datei-Id>`; `recovery.interrupted` entfernt solche Reste beim Start. Test: `test/adopt.test.js`.
+
 ## KI-Aufrufe
 
 Nur über `lib/llm.js`: Gateway `http://llm-gateway:18790/v1`, Token aus `/etc/devbox/llm/token`, Modelle `tier:fast`, `tier:balanced`, `tier:quality`. Nie direkt beim Anbieter.

@@ -16,6 +16,8 @@ const DAY_MS = 24 * 3600_000;
 const INTERRUPTED = 'Verarbeitung unterbrochen';
 
 function interrupted() {
+  // a half made adopted document (lib/adopt.js) goes: the next call adopts the file anew
+  getDb().prepare("DELETE FROM documents WHERE status = 'error' AND source_ref LIKE 'adopt:%' AND folder_path = ''").run();
   return Number(getDb().prepare("UPDATE documents SET status = 'error', problem = ?, main_cat = NULL, text_excerpt = '' WHERE status = 'new' AND channel <> 'import'").run(INTERRUPTED).changes);
 }
 

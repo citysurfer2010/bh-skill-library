@@ -9,6 +9,7 @@ const intake = require('../lib/intake');
 const apps = require('../lib/apps');
 const gateway = require('../lib/gateway');
 const imports = require('../lib/imports');
+const adopt = require('../lib/adopt');
 const propertyFolders = require('../lib/property-folders');
 const nameApply = require('../lib/name-apply');
 const retry = require('../lib/retry');
@@ -88,6 +89,9 @@ function buildRouter() {
   r.post('/imports/scan', wrap(async (req) => { const f = await checkFolder(req.user.email, req.body?.folder); return { job: await imports.scan(req.user.email, f.id), folder: f.name }; }));
   r.post('/imports/apply', wrap((req) => ({ job: imports.apply(req.user.email, [].concat(req.body?.numbers || []), user(req)) })));
   r.post('/imports/skip', wrap((req) => ({ skipped: imports.skip([].concat(req.body?.numbers || []), user(req)) })));
+  // files that stay where they are (lib/adopt.js): in the background, the job says how far it is
+  r.get('/imports/adopt', wrap((req) => ({ job: adopt.job(req.user.email) })));
+  r.post('/imports/adopt', wrap(async (req, res) => { const job = await adopt.adopt(req.user.email, req.body || {}); res.status(202); return { job }; }));
   r.get('/watch', wrap((req) => settings(req.user.email)));
   r.put('/watch', wrap(async (req) => {
     const email = req.user.email; const b = req.body || {};
