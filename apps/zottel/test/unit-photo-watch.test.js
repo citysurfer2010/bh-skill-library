@@ -88,8 +88,9 @@ test('a failed look is repeated an hour later, not every minute', async () => {
   assert.equal(calls.length, 2);
 });
 
-test('the gateway grants the photo tool to the app account; the settings reach the apps', () => {
-  const repo = path.join(__dirname, '..', '..', '..');
+const repo = path.join(__dirname, '..', '..', '..');
+const alone = !fs.existsSync(path.join(repo, 'platform')) && 'only in the repository (the app is rolled out alone)';
+test('the gateway grants the photo tool to the app account; the settings reach the apps', { skip: alone }, () => {
   const read = (f) => fs.readFileSync(path.join(repo, f), 'utf8');
   assert.ok(JSON.parse(read('services/bh-mcp-gateway/servers.json')).find((s) => s.id === 'icloudphotos').users.includes('bh-apps'));
   for (const k of ['BH_PUBLIC_URL', 'BH_ICLOUD_PHOTOS_OWNER']) {
