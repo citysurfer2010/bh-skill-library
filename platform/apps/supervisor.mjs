@@ -6,6 +6,8 @@ import path from "node:path";
 const ROOT = "/apps";
 const children = new Map();
 let stopping = false;
+// Settings from setup-apps.sh that apps may read; everything else of the container stays out.
+const SHARED = Object.fromEntries(["BH_PUBLIC_URL", "BH_ICLOUD_PHOTOS_OWNER"].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 
 function log(slug, chunk) {
   for (const line of String(chunk).split("\n")) if (line.trim()) console.log(`[${slug}] ${line}`);
@@ -15,7 +17,7 @@ function start(slug, meta, delay = 1000) {
   const startedAt = Date.now();
   const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", "server.js"], {
     cwd: path.join(ROOT, slug, "code"),
-    env: { PATH: process.env.PATH, HOME: "/tmp", NODE_ENV: "production", PORT: String(meta.port), HOST: "0.0.0.0", DATA_DIR: path.join(ROOT, slug, "data"), TRUST_PROXY_AUTH: "1", BH_MCP_URL: "http://mcp-gateway:18800/mcp", BH_GATEWAY_TOKEN_FILE: "/etc/devbox/llm/token" },
+    env: { ...SHARED, PATH: process.env.PATH, HOME: "/tmp", NODE_ENV: "production", PORT: String(meta.port), HOST: "0.0.0.0", DATA_DIR: path.join(ROOT, slug, "data"), TRUST_PROXY_AUTH: "1", BH_MCP_URL: "http://mcp-gateway:18800/mcp", BH_GATEWAY_TOKEN_FILE: "/etc/devbox/llm/token" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   children.set(slug, child);

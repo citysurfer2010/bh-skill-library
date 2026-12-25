@@ -10,6 +10,8 @@ const headlines = require('./headlines');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const linkLabel = (d, ...kinds) => { for (const k of kinds) { const l = (d.links || []).find((x) => x.kind === k && x.label); if (l) return l.label; } return ''; };
+/** „Straße 3a, WE 27, WE 27“ → each part once in a row (a flat whose building already names it) */
+const once = (label) => label.split(', ').filter((p, i, all) => p !== all[i - 1]).join(', ');
 const text = (v) => String(v == null ? '' : v).trim();
 /** Format tokens of a date: JJJJ year, JJ short year, MM month, TT day; default TT.MM.JJJJ */
 const formatDate = (iso, fmt) => { const [y, m, t] = iso.split('-'); return (fmt || 'TT.MM.JJJJ').replace(/JJJJ|JJ|MM|TT/g, (x) => ({ JJJJ: y, JJ: y.slice(2), MM: m, TT: t }[x])); };
@@ -51,7 +53,7 @@ const FIELDS = {
   Datum: ['Dokumentdatum, sonst Eingang (Format z. B. JJMMTT, JJJJ-MM-TT, MM/JJJJ)', '03.11.2026', (d, fmt) => { if (fmt && !/^(JJJJ|JJ|MM|TT|[-./ _])+$/.test(fmt)) return null; const iso = text(d.doc_date || String(d.received_at || '').slice(0, 10)); return DATE.test(iso) ? formatDate(iso, fmt) : ''; }],
   Zeitraum: ['Zeitraum (2025 oder 01.2025–06.2025; {Zeitraum:JJJJ} = Jahr)', '2025', (d, fmt) => (fmt && fmt !== 'JJJJ' ? null : period(d, fmt))],
   Steuerjahr: ['Steuerjahr', '2025', plain((d) => d.tax_year)],
-  Bezug: ['Wohnung, sonst Gebäude (erster Bezug)', 'Musterstraße 3a WE 27', limited((d) => linkLabel(d, 'unit', 'building'))],
+  Bezug: ['Wohnung, sonst Gebäude (erster Bezug)', 'Musterstraße 3a WE 27', limited((d) => once(linkLabel(d, 'unit', 'building')))],
   Vertrag: ['Vertrag (erster Vertragsbezug)', 'Krankenversicherung', limited((d) => linkLabel(d, 'contract'))],
   Person: ['Kontakt (erster Kontaktbezug)', 'Erika Mustermann', limited((d) => withoutNumbers(d, linkLabel(d, 'contact')))],
   Betrag: ['Bruttobetrag, deutsch formatiert', '1.234,56', plain((d) => money(d.gross_cents))],

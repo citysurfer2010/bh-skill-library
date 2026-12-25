@@ -17,8 +17,8 @@ async function realRpc(email, method, params) {
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${fs.readFileSync(TOKEN_FILE, 'utf8').trim()}`,
-      'x-act-as': gatewayUser(email),
-      'x-act-as-secret': fs.readFileSync(SECRET_FILE, 'utf8').trim(),
+      // Without a person the call runs as the app account itself (tools approved for bh-apps only).
+      ...(email ? { 'x-act-as': gatewayUser(email), 'x-act-as-secret': fs.readFileSync(SECRET_FILE, 'utf8').trim() } : {}),
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     signal: AbortSignal.timeout(TIMEOUT_MS),

@@ -34,6 +34,8 @@ Für Fotos gelten eigene Regeln, weil Apple dafür keine offizielle Schnittstell
 - Fällt der freie Platz auf dem VPS unter 6 GB, friert ein Wächter den Download ein (`docker pause`, kein Stopp, damit die Anmeldung erhalten bleibt) und lässt ihn ab 10 GB weiterlaufen.
 - Videos werden beim Hochladen von der Platte gestreamt, höchstens 4 GB je Datei.
 - In iCloud wird nie etwas gelöscht.
+- Ein stehender Abgleich wird gemeldet: Anmeldung nötig oder letzter Upload älter als 48 Stunden. Eine Meldung je Störung an den Besitzer der Fotos, eine Erinnerung nach drei Tagen, nur zwischen 9 und 20 Uhr. Anlass: Der Dienst stand 16 Tage unbemerkt (Dezember 2026).
+- Die Host-Wache gibt weder Logzeilen noch Konto- oder Dateinamen aus; an das Gateway geht nur die leere Merkerdatei.
 - Der Container hat Internet, aber keinen Zugang zur Synology, zum Gateway oder zu anderen Diensten außer `bh-auth`, das seine Anmeldeseite durchreicht.
 - Hochgeladen wird nur nach `/photo/iCloud-Matti`, vorhandene Dateien werden nicht überschrieben. Eine Datei alle 8 Sekunden, große Videos dauern entsprechend länger, damit die kleine Synology nicht überlastet. `nas-pause` im Familienordner stoppt das.
 - Auf dem Server bleiben die neuesten 700 Dateien liegen, damit der tägliche Download sie wiedererkennt. Ältere gehen erst nach dem Hochladen weg.

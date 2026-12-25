@@ -26,6 +26,7 @@ test('Platzhalter und Formate', () => {
   assert.equal(r('{Dokumentart}|{Kategorie}|{Absender}|{Betreff}|{Rechnungsnummer}'), 'Rechnung|Immobilien|Muster Heizung GmbH|Heizungswartung|R-77');
   assert.equal(r('{Datum}'), '03.11.2026'); assert.equal(r('{Datum:JJJJ-MM-TT}'), '2026-11-03'); assert.equal(r('{Datum:JJMMTT}'), '261103'); assert.equal(r('{Datum:MM/JJJJ}'), '11/2026'); assert.equal(r('{Datum:JJJJ}'), '2026');
   assert.equal(r('{Datum}', { ...base, doc_date: null, received_at: '2026-12-01T10:00:00Z' }), '01.12.2026'); // no document date: the day it came in
+  assert.equal(r('{Bezug}', { ...base, links: [{ kind: 'unit', label: 'Musterstraße 3a, WE 27, WE 27' }] }), 'Musterstraße 3a, WE 27');
   assert.equal(r('{Bezug}'), 'Musterstraße 3a WE 27'); assert.equal(r('{Person}'), 'Erika Mustermann'); assert.equal(r('{Bezug}', { ...base, links: [{ kind: 'building', label: 'Haus A' }, UNIT] }), 'Musterstraße 3a WE 27');
   assert.equal(r('{Betrag}'), '1.234,56'); assert.equal(r('{Nummer}'), 'D000012'); assert.equal(r('{Steuerjahr}'), '2026'); assert.equal(r('{Vertrag}', { ...base, links: [{ kind: 'contract', label: 'Krankenversicherung' }] }), 'Krankenversicherung');
   assert.equal(r('{Zeitraum}', { ...base, period_from: '2025-01-01', period_to: '2025-12-31' }), '2025');

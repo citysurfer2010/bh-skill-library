@@ -65,3 +65,14 @@ test('Videos: Datei wird von der Platte gestreamt, Obergrenze in Bytes raeumt Ho
     assert.equal((await sync.step()).removedLocal, 1); assert.equal(fs.existsSync(old), false);
   } finally { delete process.env.BH_ICLOUD_KEEP_BYTES; }
 });
+
+test('Status: Anmeldung noetig nur mit Merker, juengster Upload aus der Tabelle', async () => {
+  setup(() => ({ success: true }));
+  assert.deepEqual(sync.health(), { loginNeeded: false, lastUploadAt: null });
+  put('2026/2026-11/a.jpg'); fs.writeFileSync(path.join(process.env.BH_ICLOUD_INBOX, '.login-needed'), '');
+  const before = Date.now();
+  await sync.step();
+  const status = JSON.parse((await require('../tools/photo-sync/status.js').handler({})).content[0].text);
+  assert.equal(status.loginNeeded, true); assert.equal(status.local, 1); assert.equal(status.uploaded, 1);
+  assert.ok(Date.parse(status.lastUploadAt) >= before);
+});

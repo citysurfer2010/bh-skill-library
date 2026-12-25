@@ -100,6 +100,7 @@ if (require.main === module) {
   // Mails into the DMS: every two minutes new orders "DMS/Ablegen", and whatever is still on its way.
   setInterval(() => require('./lib/mail-documents').tick().catch((e) => console.error(`[zottel] mail documents: ${e.message}`)), 60_000).unref();
   setInterval(() => { try { require('./lib/watch').tick(); } catch (e) { console.error(`[zottel] watch: ${e.message}`); } }, 60_000).unref();
+  setInterval(() => require('./lib/photo-watch').tick().catch((e) => console.error(`[zottel] photo watch: ${e.message}`)), 60_000).unref();
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });
   process.on('SIGTERM', stop);

@@ -52,9 +52,17 @@ Bilder kommen auf zwei Wegen nach `/photo/iCloud-Matti` auf der Synology.
 
 1. https://apps.familiebiskup.de/profile öffnen, unter „Verbundene Dienste“ bei **iCloud-Fotos** auf **Anmelden** gehen.
 2. Apple-Passwort und 2FA-Code dort eingeben. Nie im Chat danach fragen.
-3. Nötig etwa alle zwei Monate, wenn Apple die Sitzung beendet. Ein Neustart des Containers allein braucht keine neue Anmeldung.
+3. Nötig etwa alle 30 Tage, weil Apple die Sitzung dann beendet. Ein Neustart des Containers allein braucht keine neue Anmeldung.
 
 Die Zeile sieht nur der Besitzer (`BH_WORK_CALENDAR_OWNER`).
+
+### Meldung, wenn der Abgleich steht
+
+Zottel prüft einmal am Tag zwischen 9 und 20 Uhr und meldet sich im Gespräch „Foto-Abgleich“ beim Besitzer der Fotos, wenn eine neue Anmeldung nötig ist oder seit mehr als 48 Stunden kein Foto mehr hochgeladen wurde. Je Störung kommt eine Meldung und nach drei Tagen eine Erinnerung; läuft der Abgleich wieder, beginnt die Zählung neu.
+
+### Nach einem längeren Ausfall
+
+Jeder Lauf sieht nur die neuesten 300 Einträge. Sind mehr dazugekommen, vorübergehend höher einstellen, zum Beispiel `BH_ICLOUD_RECENT=1000 bash photo-sync/setup.sh`, und nach dem Nachholen `setup.sh` ohne die Variable erneut ausführen. Danach kann eine neue Anmeldung nötig sein.
 
 ### Anleitung: Mac
 
@@ -62,4 +70,6 @@ Einmal im Terminal `bash mac-icloud-photos.sh` starten. Fortschritt: `tail -f ~/
 
 ### Betrieb
 
-Einrichten mit `photo-sync/setup.sh`, Apple-ID in der `.env` als `BH_ICLOUD_PHOTOS_USER`. Dateien liegen auf dem VPS unter `/srv/icloud-photos/inbox`. Werkzeuge `icloudphotos_upload_step` und `icloudphotos_status`, nur für die Beamer-App freigegeben.
+Einrichten mit `photo-sync/setup.sh`, Apple-ID in der `.env` als `BH_ICLOUD_PHOTOS_USER`. Dateien liegen auf dem VPS unter `/srv/icloud-photos/inbox`. Werkzeuge `icloudphotos_upload_step` und `icloudphotos_status`, nur für das App-Konto `bh-apps` freigegeben (Beamer lädt hoch, Zottel fragt den Stand ab).
+
+Die Host-Wache `disk-guard.sh` (alle 2 Minuten) legt `inbox/.login-needed` an, solange Apple eine Anmeldung verlangt, und entfernt die Datei danach. `icloudphotos_status` liefert dazu `loginNeeded` und `lastUploadAt`.

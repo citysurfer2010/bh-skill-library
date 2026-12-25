@@ -134,3 +134,7 @@ Läuft im selben Takt und mit demselben Schalter direkt nach dem Rechnungslauf (
 
 - Suche und Seiten lesen über `web_search` und `web_fetch` (Skill bh-websearch). Suchanfragen enthalten keine privaten Angaben, Antworten nennen Quellen.
 - Eine Seite öffnet Zottel nur, wenn die Adresse aus einer Suche oder von der Person kam.
+
+## Wache für den iCloud-Fotoabgleich
+
+`lib/photo-watch.js` fragt einmal am Tag zwischen 9 und 20 Uhr (Berlin) `icloudphotos_status` als App-Konto ab, also ohne Person. Gemeldet wird dem Besitzer der Fotos (`BH_ICLOUD_PHOTOS_OWNER`), wenn eine Anmeldung nötig ist oder der letzte Upload älter als 48 Stunden ist: einmal je Störung, eine Erinnerung nach drei Tagen, bei Erholung zurückgesetzt. Schlägt die Abfrage fehl, folgt eine Stunde später der nächste Versuch.

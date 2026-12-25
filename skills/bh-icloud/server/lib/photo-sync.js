@@ -70,4 +70,10 @@ function counts() {
   return { local: files.length, open: files.filter((f) => !seen.has(f.rel)).length, ...by };
 }
 
-module.exports = { step, counts, close };
+/** For the watch in Zottel: the host script's flag and the time of the newest photo that reached the Synology. */
+function health() {
+  const at = state().prepare("SELECT MAX(at) at FROM upload WHERE status IN ('uploaded', 'existed')").get().at;
+  return { loginNeeded: fs.existsSync(path.join(inbox(), '.login-needed')), lastUploadAt: at ? new Date(at).toISOString() : null };
+}
+
+module.exports = { step, counts, health, close };

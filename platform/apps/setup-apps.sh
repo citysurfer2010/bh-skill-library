@@ -26,6 +26,7 @@ docker run -d --name bh-apps --network bh-apps-net --restart unless-stopped \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
   --cap-drop ALL --security-opt no-new-privileges \
   --memory 1500m --memory-swap 2g --cpus 0.9 --pids-limit 512 \
+  -e "BH_PUBLIC_URL=$(val BH_PUBLIC_URL)" -e "BH_ICLOUD_PHOTOS_OWNER=$(val BH_WORK_CALENDAR_OWNER)" \
   -v "$D:/apps" -v "$L/llm:/etc/devbox/llm:ro" bh-apps:current >/dev/null
 docker network connect bh-apps-net llm-gateway 2>/dev/null || true
 docker network connect bh-apps-net mcp-gateway 2>/dev/null || true
