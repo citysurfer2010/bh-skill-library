@@ -90,10 +90,12 @@ export function screenRoutes({ config, db }) {
   r.post("/screen-menu", express.json({ limit: "128kb" }), (req, res) => {
     if (!writer(req)) return res.status(401).json({ error: "unauthorized" });
     if (!Array.isArray(req.body?.radio) || !Array.isArray(req.body?.mood)) return res.status(400).json({ error: "ungueltig" });
-    store.saveMenu({ radio: req.body.radio, mood: req.body.mood, schedule: req.body.schedule || null, board: req.body.board || null, alerts: req.body.alerts || [], birthdays: req.body.birthdays || [], rooms: req.body.rooms || [], events: req.body.events || [], heating: req.body.heating || null, onThisDay: req.body.onThisDay || null, photoAlbums: req.body.photoAlbums || [] });
+    store.saveMenu({ radio: req.body.radio, mood: req.body.mood, schedule: req.body.schedule || null, board: req.body.board || null, alerts: req.body.alerts || [], birthdays: req.body.birthdays || [], rooms: req.body.rooms || [], events: req.body.events || [], heating: req.body.heating || null, onThisDay: req.body.onThisDay || null, photoAlbums: req.body.photoAlbums || [], photoShows: req.body.photoShows || [] });
     changed();
     res.status(204).end();
   });
+  // What can be started from outside: the picture shows of the last menu.
+  r.get("/screen-shows", (req, res) => (writer(req) ? res.json({ shows: loadMenu()?.photoShows || [] }) : res.status(401).json({ error: "unauthorized" })));
   r.get("/screen-answer", (req, res) => {
     const auth = /^Bearer (.+)$/.exec(req.get("authorization") || "");
     if (!auth || !same(auth[1], config.screenWrite)) return res.status(401).json({ error: "unauthorized" });
@@ -105,16 +107,18 @@ export function screenRoutes({ config, db }) {
     if (!auth || !same(auth[1], config.screenWrite)) return res.status(401).json({ error: "unauthorized" });
     // text: display in the app; url: full-screen web page; audio: radio/music stream the app plays itself.
     // share: the laptop offers its screen, the app answers under /answer (WebRTC without trickle ICE).
-    const mode = ["url", "audio", "share", "video"].includes(req.body?.mode) ? req.body.mode : "text";
+    const mode = ["url", "audio", "share", "video", "photos"].includes(req.body?.mode) ? req.body.mode : "text";
     // video: ambience in the embedded player, url is then the optional radio to go with it.
     const video = mode === "video" && /^[A-Za-z0-9_-]{11}$/.test(String(req.body?.video)) ? req.body.video : null;
     if (mode === "video" && !video) return res.status(400).json({ error: "Video ungueltig" });
-    const url = mode === "url" || mode === "audio" || (mode === "video" && req.body?.url) ? httpsUrl(req.body?.url) : null;
-    if ((mode === "url" || mode === "audio" || (mode === "video" && req.body?.url)) && !url) return res.status(400).json({ error: "Nur https-Adressen" });
+    // photos: a picture show; text carries its id, the session makes every start a new one, url is the music that goes with it.
+    if (mode === "photos" && !/^[a-z0-9]{1,40}$/.test(String(req.body?.text))) return res.status(400).json({ error: "Bilderschau ungueltig" });
+    const url = mode === "url" || mode === "audio" || (["video", "photos"].includes(mode) && req.body?.url) ? httpsUrl(req.body?.url) : null;
+    if ((mode === "url" || mode === "audio" || (["video", "photos"].includes(mode) && req.body?.url)) && !url) return res.status(400).json({ error: "Nur https-Adressen" });
     const offer = mode === "share" ? sdp(req.body?.offer) : null;
     if (mode === "share" && !offer) return res.status(400).json({ error: "Angebot ungueltig" });
     const previous = load().mode;
-    const session = mode === "share" ? randomBytes(9).toString("hex") : null;
+    const session = mode === "share" || mode === "photos" ? randomBytes(9).toString("hex") : null;
     store.saveContent({ mode, title: clip(req.body?.title, 200), text: clip(req.body?.text, 1000), url, offer, session, answer: null, video, station: clip(req.body?.station, 100) });
     changed();
     res.json({ ok: true, previous, session });

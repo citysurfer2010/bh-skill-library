@@ -14,6 +14,7 @@ function buildRouter() {
   let now = null;
   let replay = null; // what lets the current content be restarted
   let resume = null; // what was running before sharing
+  let beforeShow = null; // the station a picture show interrupted
 
   const requireJson = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Nur JSON' }));
   const action = (fn) => [requireJson, async (req, res) => {
@@ -139,10 +140,19 @@ function buildRouter() {
     if (state === 'off') now = null; else gateway.call('beamer_home').catch(() => {});
   }));
 
+  router.post('/shows/play', action(async ({ id }) => {
+    const show = byId(bridge.shows(), id);
+    if (!show) return bad('Diese Bilderschau gibt es nicht');
+    const station = currentRadio(); if (now?.kind !== 'show') beforeShow = station;
+    await play('beamer_play_photos', { show: show.id }, { kind: 'show', id: show.id, label: show.label });
+  }));
+  // The Beamer reports the end of a show; the station from before goes on.
+  const showEnded = () => (beforeShow ? playOnlyRadio(beforeShow) : backToHome());
+
   router.commands = {
     radio: (id) => { const s = byId(STATIONS, id); return s ? playStation(s) : null; },
     mood: (id) => { const m = byId(MOODS, id); return m ? playMood(m) : null; },
-    back: () => (now?.kind === 'mood' ? leaveMood() : null),
+    back: () => (now?.kind === 'mood' ? leaveMood() : now?.kind === 'show' ? showEnded() : null),
     stop: stopAll,
     refresh: () => bridge.refreshIfStale(),
     temp: heatingCommand,

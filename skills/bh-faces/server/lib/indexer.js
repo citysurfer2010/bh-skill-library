@@ -5,6 +5,7 @@ const path = require('path');
 const { call, download } = require('../../../bh-nas/server/lib/dsm.js');
 const { parseAlbum, isHidden } = require('../../../bh-nas/server/lib/photo-pick.js');
 const store = require('./store.js');
+const { readGps } = require('./exif-gps.js');
 const { sources, kindOfName, sniff, CONTENT_TYPE, classify } = require('./sources.js');
 
 // Touching this file stops all background work on the Synology, e.g. while it recovers from an update.
@@ -16,6 +17,7 @@ const MAX_FILE_BYTES = 14 * 1024 * 1024;
 const ANALYZE_TIMEOUT_MS = 90_000; // HEIC takes longer to decode than JPEG on the small server
 const MAX_ATTEMPTS = 3;
 const PAGE = 3000;
+const PLACE_BATCH = 20; const HEADER_BYTES = 64 * 1024; // the place is in the first 64 KB, so 20 headers cost less than one picture
 
 /** All entries of a folder, page by page, so a busy month is never cut off. */
 async function list(dir) {
@@ -133,6 +135,21 @@ async function analyzePhoto(photo, withFaces = true) {
   return out;
 }
 
+/** Reads the place of a few pictures from the start of their files. The picture itself is neither loaded nor analysed. */
+async function readPlaces(photos) {
+  let known = 0;
+  for (const photo of photos) {
+    let body = localCopy(photo);
+    if (!body) {
+      try { body = (await download(photo.path, HEADER_BYTES)).body; } catch (e) { if (typeof e.code !== 'number') throw e; store.savePlace(photo.path, 2); continue; }
+    }
+    const { gps } = readGps(body.subarray(0, HEADER_BYTES * 2));
+    store.savePlace(photo.path, gps ? 1 : 0, gps);
+    if (gps) known++;
+  }
+  return { places: photos.length, known };
+}
+
 /** One step: read a new album, or analyse the next picture. New albums come first, so the queue reflects everything known. */
 async function step() {
   if (nasPaused()) return { paused: true };
@@ -143,6 +160,8 @@ async function step() {
   if (photo) return analyzePhoto(photo);
   const older = store.nextBackfill();
   if (older) return analyzePhoto(older, false);
+  const unplaced = store.nextPlaces(PLACE_BATCH);
+  if (unplaced.length) return readPlaces(unplaced);
   return { done: true };
 }
 

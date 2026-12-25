@@ -36,3 +36,4 @@
 - Ändert sich ein Album, wird es neu eingelesen; bereits analysierte Bilder bleiben.
 - Ist die Analyse nicht erreichbar, bleibt das Bild offen. Bricht sie bei einem Bild dreimal ab (Absturz, Zeitüberschreitung, Serverfehler), gilt es als Fehler, damit ein einzelnes Bild den Index nicht anhält.
 - Bei der Umstellung auf Version 26.12.1 kamen alle früher als Fehler markierten Bilder erneut in die Warteschlange und alle Alben wurden neu eingelesen, damit PNG und HEIC aus `/Bilder` mitkommen.
+- Aufnahmeort (Matti, 25.12.2026, für die Bilderschauen): Breite, Länge und Höhe aus den EXIF-Daten, gelesen aus den ersten 64 KB der Datei. Das Nachtragen läuft zuletzt, in Schritten von 20 Fotos, iCloud zuerst. Der Ort verlässt den Server nie, auch kein Werkzeug zeigt ihn; `faces_status` nennt nur, wie viele Fotos noch fehlen (`placesOpen`).

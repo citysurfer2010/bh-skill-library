@@ -77,6 +77,8 @@ app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set(
 
 // Every view is a real path.
 app.get('/', (_req, res) => sendPage(res, INDEX_HTML));
+// The control page with the picture show dialog open.
+app.get(['/shows/new', '/shows/:id'], (_req, res) => sendPage(res, INDEX_HTML));
 app.get('/today', (_req, res) => sendPage(res, TODAY_HTML));
 
 app.get('/api/me', (req, res) => {
@@ -87,6 +89,7 @@ app.use('/api/me/api-keys', apiKeyRoutes.buildRouter());
 const beamer = beamerRoutes.buildRouter();
 app.use('/api', require('./routes/today').buildRouter());
 app.use('/api', beamer);
+app.use('/api/shows', require('./routes/shows').buildRouter());
 
 app.use(errorPage.notFound);
 app.use(errorPage.errorHandler);

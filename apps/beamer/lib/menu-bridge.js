@@ -16,8 +16,8 @@ let heating = null;
 let events = [];
 let eventsLoaded = false;
 let work = null;
-let photoAlbums = [];
-const pushMenu = () => gateway.call('beamer_menu_set', { menu: { ...beamerMenu(), schedule, alerts, board, birthdays, onThisDay, rooms, heating, events, photoAlbums } });
+let photoAlbums = []; let photoShows = [];
+const pushMenu = () => gateway.call('beamer_menu_set', { menu: { ...beamerMenu(), schedule, alerts, board, birthdays, onThisDay, rooms, heating, events, photoAlbums, photoShows } });
 
 // Until 7:00 the substitution plan is set; at 16:05 the display jumps to the next school day.
 const SCHEDULE_AT = ['06:30', '06:45', '07:00', '10:00', '13:00', '16:05'];
@@ -83,6 +83,13 @@ async function refreshAlbums() {
   photoAlbums = next;
   await pushMenu();
 }
+// Picture shows, every 6 hours and right after someone saved one.
+async function refreshShows() {
+  const next = JSON.parse(await gateway.call('photoshows_list', {}));
+  if (JSON.stringify(next) !== JSON.stringify(photoShows)) { photoShows = next; await pushMenu(); }
+  return photoShows;
+}
+const shows = () => photoShows;
 // Work appointments stay out of the beamer menu; only the owner's page reads them.
 async function refreshWork() { work = JSON.parse(await gateway.call('workcal_upcoming')); }
 const workFor = (email) => (work && work.owner === String(email).toLowerCase() ? work.events : []);
@@ -111,6 +118,8 @@ function start(commands) {
   fetchEvents(); setInterval(fetchEvents, 1_800_000);
   const fetchAlbums = () => refreshAlbums().catch((e) => console.error(`[fotos] ${e.message}`));
   fetchAlbums(); setInterval(fetchAlbums, 21_600_000);
+  const fetchShows = () => refreshShows().catch((e) => console.error(`[schau] ${e.message}`));
+  fetchShows(); setInterval(fetchShows, 21_600_000);
   const fetchWork = () => refreshWork().catch((e) => console.error(`[workcal] ${e.message}`));
   fetchWork(); setInterval(fetchWork, 1_800_000);
   const fetchPlan = () => refreshIfStale(true).catch((e) => console.error(`[stundenplan] ${e.message}`));
@@ -126,4 +135,4 @@ function start(commands) {
 
 const snapshot = () => ({ schedule, alerts, board, birthdays, onThisDay, rooms, heating, events, eventsLoaded });
 
-module.exports = { snapshot, refreshWork, workFor, start, tick, pushMenu, refreshSchedule, refreshIfStale, refreshAlerts, refreshBoard, refreshBirthdays, refreshRooms, refreshEvents, refreshAlbums, SCHEDULE_AT };
+module.exports = { snapshot, refreshWork, workFor, start, tick, pushMenu, refreshSchedule, refreshIfStale, refreshAlerts, refreshBoard, refreshBirthdays, refreshRooms, refreshEvents, refreshAlbums, refreshShows, shows, SCHEDULE_AT };

@@ -35,6 +35,17 @@ Pfade sind absolut und beginnen mit dem Hauptordner, zum Beispiel `/Backup/2026`
 
 Der Server `photos` (`photos_albums`, `photos_push_next`) ist nur für die Beamer-App freigegeben und nutzt das Konto aus `HOME`. Er zeigt die Alben aus `/Bilder` und der iCloud-Mediathek, JPEG und HEIC (umgewandelt im Container `bh-faces`). Regeln in `BUSINESS_LOGIC.md`.
 
+## Bilderschauen
+
+| Werkzeug | Zweck |
+|---|---|
+| `photoshows_list` | Eigene Schauen, Reihen über die Jahre und erkannte Ereignisse, mit Datum, Zahl der Fotos und Musik |
+| `photoshows_sources` | Bausteine für eine eigene Schau: Ereignisse, Alben, Musik |
+| `photoshows_save` | Eigene Schau anlegen oder ändern |
+| `photoshows_remove` | Eigene Schau löschen oder einen Vorschlag ausblenden |
+
+Abspielen: `beamer_play_photos`. Liste der Ortsnamen einmalig laden: `setup/setup-places.sh`.
+
 ## Regeln
 
 - Private Ordner nur öffnen, wenn der User genau darum bittet.

@@ -58,6 +58,7 @@ window.BeamerView = (() => {
       <div class="bm-layout" id="bm-layout" data-view="start"><div class="bm-main">
         <section class="bm-section" id="bm-schedule"><h2>Schultag</h2><p class="bm-hint">Wird geladen …</p></section>
         ${section('Stimmung', `<div class="bm-moods">${c.moods.map(moodTile).join('')}</div>`)}
+        <section class="bm-section" id="bm-shows"></section>
         ${section('Radio', `<div class="bm-stations">${c.stations.map(stationTile).join('')}</div>`)}
         ${section('Apps', `<div class="bm-apps">${c.apps.map(appTile).join('')}</div>`)}
         ${section(screen ? 'Vom Laptop zeigen' : 'Kamera zeigen', share)}

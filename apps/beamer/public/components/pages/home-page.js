@@ -16,8 +16,8 @@
   function model() {
     if (poweringOn) return { state: ['Startet', ''], title: 'Wird eingeschaltet …', sub: 'Das dauert einen Moment.' };
     if (statusFailed) return { state: ['Unbekannt', 'off'], title: 'Status nicht abrufbar', sub: 'Die Verbindung zum Beamer ist gestört.' };
-    if (powerState === 'unreachable') return { state: ['Unbekannt', 'off'], title: 'Beamer aus oder nicht erreichbar', sub: 'Tippe eine Stimmung, einen Sender oder eine App an, um ihn einzuschalten.' };
-    if (powerState && powerState !== 'on') return { state: ['Aus', 'off'], title: 'Der Beamer ist aus', sub: 'Tippe eine Stimmung, einen Sender oder eine App an, er schaltet sich dann ein.' };
+    if (powerState === 'unreachable') return { state: ['Unbekannt', 'off'], title: 'Beamer aus oder nicht erreichbar', sub: 'Tippe eine Stimmung, eine Bilderschau oder einen Sender an, um ihn einzuschalten.' };
+    if (powerState && powerState !== 'on') return { state: ['Aus', 'off'], title: 'Der Beamer ist aus', sub: 'Tippe eine Stimmung, eine Bilderschau oder einen Sender an, er schaltet sich dann ein.' };
     if (pending) return { state: ['An', 'on'], title: `Startet: ${pending}`, sub: 'Einen Moment …' };
     if (now) return { state: ['Läuft', 'live'], title: now.label, sub: '' };
     return { state: [powerState ? 'An' : 'Wird geprüft', powerState ? 'on' : ''], title: 'Bereit', sub: 'Such dir etwas aus.' };
@@ -161,6 +161,8 @@
     Navbar.render('home', me);
     AppShell.render(host, BeamerView.page(catalog));
     if (window.matchMedia('(min-width: 961px)').matches) $('bm-more').open = true;
+    host.addEventListener('shows-drawn', paint);
+    BeamerShows.mount($('bm-shows'));
     let view = 'start'; try { view = localStorage.getItem('beamer-view') || 'start'; } catch { /* ignore */ }
     host.querySelector(`[role="tab"][data-view="${view === 'remote' ? 'remote' : 'start'}"]`).click();
     new IntersectionObserver(([en]) => { scrolledPast = !en.isIntersecting; paint(); }).observe($('bm-hero'));

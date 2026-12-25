@@ -23,3 +23,18 @@
 - `nas_health` ist nur lesend und läuft nur auf Abruf.
 - Warnungen: Status von Volume, Speicherpool oder Festplatte nicht normal, Volume ab 85 % voll, Festplatte ab 55 °C, Übertemperatur des Geräts, kein Hyper-Backup-Auftrag.
 - Ein verfügbares Update ist ein Hinweis, keine Warnung. Updates und andere Änderungen passieren nur auf ausdrückliche Anweisung. Quelle: Matti, 09.11.2026.
+
+## Bilderschauen
+
+Quelle: Matti, 25.12.2026. Der Server `photoshows` findet Ereignisse und verwaltet eigene Schauen; gespielt wird über `photos`.
+
+- Grundlage ist der Fotoindex von `bh-faces` (Aufnahmezeit, Ort, Zahl der Gesichter), nur lesend. Doppelte Fotos sind dort schon aussortiert.
+- **Reise:** mindestens 3 Tage und 20 Fotos, mehr als 60 km von zu Hause. Zu Hause ist, wo im jeweiligen Jahr an den meisten Tagen fotografiert wurde. Ein Tag zu Hause beendet die Reise, bis zu 2 Tage ohne Fotos nicht.
+- **Skiurlaub:** Reise von Dezember bis April in über 900 m Höhe. **Sommerurlaub:** Reise mit Beginn von Juni bis September. Alles andere heißt **Reise**.
+- **Weihnachten:** 24. bis 26.12. mit mindestens 8 Fotos. **Familienshooting:** Album mit „Shooting“ im Namen.
+- Alte Alben ohne Ort werden am Namen erkannt (Skifahren, Winterurlaub, Urlaub, Reise, Weihnachten). Album und Handyfotos desselben Monats und derselben Art sind ein Ereignis.
+- Ab zwei Ereignissen einer Art entsteht eine Reihe über alle Jahre. Je Ereignis kommen höchstens 10 bis 15 Fotos hinein, insgesamt höchstens 200.
+- Auswahl: gleichmäßig über das Ereignis verteilt, je Abschnitt das Foto mit den meisten Gesichtern; auf Reisen zeigt jedes dritte Bild die Umgebung. Gezeigt wird nach Aufnahmezeit.
+- Musik je Art: Klavier, Après-Ski, Chillout, Weihnachten, Entspannt; bei eigenen Schauen frei wählbar.
+- Ortsnamen kommen aus einer Liste auf dem Server (GeoNames, CC BY 4.0, `setup/setup-places.sh`). Koordinaten und Pfade erscheinen in keinem Ergebnis.
+- Eigene Schauen und ausgeblendete Vorschläge liegen in `photo-shows.json` im Familienordner. Löschen entfernt nur die Schau, nie ein Foto.

@@ -20,6 +20,8 @@ const COLUMNS = {
     source: "TEXT NOT NULL DEFAULT 'bilder'", kind: 'TEXT', attempts: 'INTEGER NOT NULL DEFAULT 0',
     // Perceptual hash (16 hex, '' = none possible), EXIF capture time, original pixel count, and the kept copy for a lookalike.
     phash: 'TEXT', taken: 'TEXT', pixels: 'INTEGER', twin_of: 'TEXT', pb0: 'INTEGER', pb1: 'INTEGER', pb2: 'INTEGER', pb3: 'INTEGER',
+    // Where the picture was taken (EXIF). place_state: NULL not read yet, 1 known, 0 no place in the file, 2 not readable.
+    lat: 'REAL', lon: 'REAL', alt: 'REAL', place_state: 'INTEGER',
   },
 };
 const SCHEMA_VERSION = 3;
@@ -155,6 +157,9 @@ function saveResult(photoPath, result, withFaces = true) {
 
 /** Pictures analysed before hashes existed; they come after the queue, so new photos are never held up. */
 const nextBackfill = () => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND p.phash IS NULL ORDER BY a.sort DESC, p.path LIMIT 1").get() || null;
+/** Pictures whose place was not read yet: phone libraries first, they know it most often. */
+const nextPlaces = (n) => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND p.place_state IS NULL AND p.kind IN ('jpeg', 'heif') ORDER BY p.source = 'bilder', a.sort DESC, p.path LIMIT ?").all(n);
+const savePlace = (p, state, gps = null) => open().prepare('UPDATE photo SET place_state = ?, lat = ?, lon = ?, alt = ? WHERE path = ?').run(state, gps?.lat ?? null, gps?.lon ?? null, gps?.alt ?? null, p);
 const markHashless = (p) => open().prepare("UPDATE photo SET phash = '' WHERE path = ?").run(p);
 
 function saveFaces(photoPath, faces) {
@@ -184,7 +189,8 @@ function counts() {
   }
   const lookalikes = d.prepare("SELECT COUNT(*) n FROM photo WHERE status = 'duplicate' AND twin_of IS NOT NULL").get().n;
   const hashOpen = d.prepare("SELECT COUNT(*) n FROM photo WHERE status = 'done' AND phash IS NULL").get().n;
-  return { photos: out, lookalikes, hashOpen, faces: d.prepare('SELECT COUNT(*) n FROM face').get().n, albumsOpen: d.prepare('SELECT COUNT(*) n FROM album WHERE scanned_mtime IS NULL OR scanned_mtime <> mtime').get().n, albums: d.prepare('SELECT COUNT(*) n FROM album').get().n, skipped, sources };
+  const placesOpen = d.prepare("SELECT COUNT(*) n FROM photo WHERE status = 'done' AND place_state IS NULL AND kind IN ('jpeg', 'heif')").get().n;
+  return { photos: out, lookalikes, hashOpen, placesOpen, faces: d.prepare('SELECT COUNT(*) n FROM face').get().n, albumsOpen: d.prepare('SELECT COUNT(*) n FROM album WHERE scanned_mtime IS NULL OR scanned_mtime <> mtime').get().n, albums: d.prepare('SELECT COUNT(*) n FROM album').get().n, skipped, sources };
 }
 
-module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, nextBackfill, markHashless, markPhoto, addAttempt, saveFaces, saveResult, counts, distance };
+module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, nextBackfill, nextPlaces, savePlace, markHashless, markPhoto, addAttempt, saveFaces, saveResult, counts, distance };

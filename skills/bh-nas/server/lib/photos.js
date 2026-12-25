@@ -4,6 +4,7 @@ const { call, download } = require('./dsm.js');
 const { parseAlbum, albumId, isHidden, withoutDuplicates, spread, shuffled } = require('./photo-pick.js');
 const { sources } = require('./photo-sources.js');
 const lookalikes = require('./photo-twins.js');
+const shows = require('./photo-shows.js');
 
 const ALBUM_MAX = 60;
 const PER_RANDOM_ALBUM = 12;
@@ -77,6 +78,11 @@ async function fill(s, album, count) {
 }
 
 async function open(start) {
+  if (/^(s[0-9a-f]{12}|series[a-z]+|own[0-9a-f]{12})$/.test(start)) {
+    const queue = shows.play(start);
+    if (!queue) throw new Error('Bilderschau nicht gefunden');
+    return { album: true, pool: [], queue, bag: [], seen: new Set(), shown: 0 };
+  }
   const all = await albums();
   const year = /^y(\d{4})$/.exec(start)?.[1];
   const pool = year ? all.filter((a) => a.year === year) : all;

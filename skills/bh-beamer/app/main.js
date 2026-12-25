@@ -145,7 +145,25 @@
   }
   // Switch at once; the app learns of it in parallel and shows the same state.
   BHHome.onTune = function (st) { localAt = Date.now(); playAudio(st.url, st.name, st.id); homeView(); sendRequest('radio', st.id); };
-  BHHome.onPhotos = function (album) { localAt = Date.now(); setView('photos'); BHPhotos.start(album.id, sendRequest, homeView); };
+  // A picture show brings its own music. Afterwards the station from before plays on, unless someone switched meanwhile.
+  var before = null; var remote = false; var showMusic = null; var showSession = ''; var lastKey = '';
+  try { showSession = localStorage.getItem('bh-show') || ''; } catch (e) { /* then a show may start once more after a restart */ }
+  function endShow() {
+    BHPhotos.stop();
+    if (showMusic && playingUrl === showMusic) { if (before) playAudio(before.url, before.name, before.id); else stopAudio(); }
+    if (remote) sendRequest('back', 'x'); // started from the phone: the app forgets it too
+    remote = false; showMusic = null; before = null; localAt = Date.now(); homeView();
+  }
+  function startShow(item) {
+    if (view === 'photos') endShow();
+    var m = item.music; stopVideo();
+    if (m && m.url) {
+      before = playingUrl ? { url: playingUrl, name: stationEl.textContent, id: BHHome.currentId() } : null;
+      showMusic = m.url; playAudio(m.url, m.label, null);
+    }
+    setView('photos'); BHPhotos.start(item.id, sendRequest, endShow);
+  }
+  BHHome.onPhotos = function (item) { localAt = Date.now(); startShow(item); };
   BHHome.onMood = function (m) { localAt = Date.now(); showVideo(m.video); videoVolume(); showBar(playingUrl ? 'Radio: ' + stationEl.textContent + ' · CH wechselt' : 'CH ▲ ▼ Radio dazu · Zurück zum Start'); sendRequest('mood', m.id); };
   // The channel rocker on the remote switches stations. The keys must be registered explicitly.
   try { tizen.tvinputdevice.registerKey('ChannelUp'); tizen.tvinputdevice.registerKey('ChannelDown'); } catch (e) { caps = 'ch-' + e.name; }
@@ -174,8 +192,8 @@
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented) return; // The menu has already handled the key
     var back = e.keyCode === 10009 || e.keyCode === 8;
-    if (back && view === 'photos') { BHPhotos.stop(); homeView(); e.preventDefault(); return; }
-    if (view === 'photos') { if (e.keyCode === 13) BHPhotos.togglePause(); else if (e.keyCode === 39) BHPhotos.skip(); else if (e.keyCode === 38) BHPhotos.speed(-1); else if (e.keyCode === 40) BHPhotos.speed(1); else if (e.keyCode === 37) BHPhotos.help(); e.preventDefault(); return; }
+    if (back && view === 'photos') { endShow(); e.preventDefault(); return; }
+    if (view === 'photos') { if (e.keyCode === 13) BHPhotos.togglePause(); else if (e.keyCode === 39) BHPhotos.skip(); else if (e.keyCode === 38) BHPhotos.speed(-1); else if (e.keyCode === 40) BHPhotos.speed(1); else if (e.keyCode === 37) BHPhotos.previous(); e.preventDefault(); return; }
     if (back && view === 'video') { localAt = Date.now(); stopVideo(); homeView(); sendRequest('back', 'x'); e.preventDefault(); return; }
     if (back && view.indexOf('home') === 0 && BHHome.back()) { e.preventDefault(); return; }
     if (back && paused && view.indexOf('home') === 0) { clearPause(); e.preventDefault(); return; }
@@ -256,12 +274,22 @@
     clearTimeout(lateTimer);
     var wait = 4000 - (Date.now() - localAt);
     if (wait > 0) { lateTimer = setTimeout(function () { render(c); }, wait + 50); return; }
-    if (view === 'photos') { if (c.mode !== 'share') return; BHPhotos.stop(); }
+    var key = [c.mode, c.url, c.title, c.text, c.video, c.session].join('|'); var same = key === lastKey; lastKey = key;
+    if (c.mode === 'photos' && c.session === showSession) return; // already shown, or still running
+    if (view === 'photos') {
+      if (same) return; // only the menu changed
+      if (c.mode === 'audio' && c.url) { playAudio(c.url, c.title, stationIdFor(c)); BHPhotos.note('Radio: ' + c.title); return; }
+      remote = false; endShow(); // the server already knows what comes next
+    }
     if (c.mode === 'share' && c.offer) {
       if (c.session !== shareSession) { stopShare(); startShare(c); }
       return;
     }
     stopShare();
+    if (c.mode === 'photos' && c.text) {
+      showSession = c.session; try { localStorage.setItem('bh-show', c.session); } catch (e) { /* see above */ }
+      startShow({ id: c.text, music: { url: c.url, label: c.station } }); remote = true; return;
+    }
     if (c.mode === 'url' && c.url && c.url !== shownUrl) {
       stopAudio();
       shownUrl = c.url;

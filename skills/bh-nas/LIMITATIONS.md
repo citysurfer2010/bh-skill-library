@@ -11,3 +11,5 @@
 - Jeder User braucht ein eigenes Konto auf der Synology.
 - Lesen ist auf Textdateien bis 256 KB begrenzt.
 - `nas_read_text` ist noch nicht gegen die echte Synology geprüft, nur mit Testdaten.
+- Bilderschauen: Einzelne Fotos lassen sich nicht von Hand auswählen, nur Ereignisse und Alben. Ein Ereignis ohne Aufnahmeort und ohne sprechenden Albumnamen wird nicht erkannt.
+- Die Musik sind Webradios. Ansagen und Titel lassen sich nicht steuern; fällt ein Sender aus, läuft die Schau still weiter.

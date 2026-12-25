@@ -14,7 +14,7 @@ function fake(events) {
   return { sent, paths, closed: () => closed };
 }
 
-test('Werkzeuge', () => assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['home', 'media_state', 'menu_requests', 'menu_set', 'open_app', 'play_ambient', 'play_media', 'play_radio', 'play_youtube', 'power', 'press', 'share_answer', 'share_start', 'show_text', 'show_url', 'status', 'stop_media', 'stop_radio']));
+test('Werkzeuge', () => assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['home', 'media_state', 'menu_requests', 'menu_set', 'open_app', 'play_ambient', 'play_media', 'play_photos', 'play_radio', 'play_youtube', 'power', 'press', 'share_answer', 'share_start', 'show_text', 'show_url', 'status', 'stop_media', 'stop_radio']));
 
 test('Frames: verschluesselt gesendet, Nachrichten werden erkannt', () => {
   const f = r.encodeText('hi');
@@ -229,4 +229,14 @@ test('Stream: Steueradresse wird gefunden, Adresse maskiert, Fehler gemeldet', a
 test('BH Home: Menü kennt den Radio-Zustand und alle Rückrufe', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'main.js'), 'utf8');
   for (const hook of ['BHHome.onTune =', 'BHHome.onMood =', 'BHHome.isRadioOn =', 'BHHome.onPreview =']) assert.ok(main.includes(hook), hook);
+});
+
+test('Bilderschau: Titel und Musik kommen aus der Liste, unbekannte wird abgelehnt, ohne Musik geht auch', async () => {
+  const screen = require('../lib/screen.js');
+  const shows = [{ id: 'seriesski', label: 'Skifahren', when: '2024', music: { label: 'Piste', url: 'https://radio.beispiel.de/a.mp3' } }];
+  const http = async () => ({ ok: true, json: async () => ({ shows }) });
+  assert.equal((await screen.findShow('seriesski', http)).label, 'Skifahren');
+  await assert.rejects(screen.findShow('nix', http), /gibt es nicht/);
+  await assert.rejects(screen.playPhotos({ show: 'x', title: 'x' }, { remote: { isInstalled: async () => false } }), /BH Home/);
+  await assert.rejects(screen.playPhotos({ show: 'x', title: 'x', musicUrl: 'http://a.de' }), /https/);
 });

@@ -69,14 +69,16 @@ Tizen-Web-App (`app/`), Kennung `bhscreen01.BHScreen`. Sie fragt alle 3 Sekunden
 
 ## Fotos
 
-- Menüpunkt „Fotos“: erste Kachel „Alle Alben“, danach alle Alben, neueste zuerst. Auswahl und Bildregeln stehen in `skills/bh-nas/BUSINESS_LOGIC.md`.
+- Menüpunkt „Fotos“: zuerst die Bilderschauen (eigene, Reihen über die Jahre, einzelne Ereignisse), über die Leiste „Alle Alben“ und die Jahre. Erkennung und Bildauswahl stehen in `skills/bh-nas/BUSINESS_LOGIC.md`.
 - Ablauf: Die App bittet per `/request` um ein Bild, die Beamer-App ruft `photos_push_next`, das Bild geht verkleinert (1920×1080, gedreht nach EXIF) an `bh-auth` und liegt dort nur im Arbeitsspeicher, höchstens 3 Bilder für 3 Minuten. Die App holt es unter dem geheimen Anzeige-Link.
-- Fernbedienung: OK pausiert, ▶ springt weiter, ▲ schneller und ▼ langsamer (4, 6, 8, 12 oder 20 Sekunden, bleibt gespeichert), CH wechselt das Radio, Zurück beendet. Radio läuft weiter.
-- Ein einzelnes Album endet mit „Album zu Ende“ und führt zurück zum Menü. „Alle Alben“ läuft endlos.
+- Fernbedienung: OK pausiert, ◀ blättert zurück (bis zu 19 Bilder, Quelle: Matti, 25.12.2026), ▶ blättert vor, ▲ schneller und ▼ langsamer (4, 6, 8, 12 oder 20 Sekunden, bleibt gespeichert), CH wechselt das Radio, Zurück beendet. Radio läuft weiter.
+- Album und Bilderschau enden mit „Bilderschau zu Ende“ und führen nach 5 Sekunden zurück; ◀ zeigt vorher noch einmal das letzte Bild. „Alle Alben“ läuft endlos.
+- Eine Bilderschau bringt ihre Musik mit (Quelle: Matti, 25.12.2026). Danach läuft der Sender von vorher weiter; lief keiner, wird es still. Wer mit CH umschaltet, behält seinen Sender.
+- Start vom Handy oder über Zottel: `beamer_play_photos` setzt den Modus `photos`. Jeder Start bekommt eine eigene Sitzung, die der Beamer sich merkt, damit eine beendete Schau nie von selbst neu beginnt.
 - Bildschirm teilen unterbricht die Slideshow.
-- Über den Alben stehen Suche, „Alle Jahre“ und die Jahre, erreichbar mit ▲ aus der ersten Reihe. Quelle: Matti, 09.11.2026. Bei gewähltem Jahr spielt die erste Kachel alle Alben dieses Jahres. Die Suche filtert die Albumnamen ohne Serverabfrage.
+- Über den Alben stehen Suche, „Bilderschauen“, „Alle Alben“ und die Jahre, erreichbar mit ▲ aus der ersten Reihe. Quelle: Matti, 09.11.2026. Bei gewähltem Jahr spielt die erste Kachel alle Alben dieses Jahres. Die Suche filtert die Albumnamen ohne Serverabfrage.
 - Zurück hebt einen aktiven Filter auf.
-- Das letzte Bild eines Albums behält seine volle Standzeit. Die Bildunterschrift blendet nach 8 Sekunden aus, in der Pause bleibt sie stehen. Die Tasten erscheinen einmal zu Beginn und bei ◀.
+- Das letzte Bild eines Albums behält seine volle Standzeit. Die Bildunterschrift blendet nach 8 Sekunden aus, in der Pause bleibt sie stehen. Die Tasten erscheinen einmal zu Beginn und in der Pause.
 - Wird `platform/beamer-dev/bh-screen-deploy` geändert, muss die Kopie nach `/usr/local/sbin` neu installiert werden, sonst wirkt die Änderung nicht.
 
 ## Name

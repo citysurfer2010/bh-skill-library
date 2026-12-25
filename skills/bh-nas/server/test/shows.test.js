@@ -1,0 +1,112 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shows-'));
+Object.assign(process.env, { HOME: dir, BH_FAMILY_DIR: dir, BH_NAS_TOOLS: 'shows' });
+fs.mkdirSync(path.join(dir, '.config/bh-nas'), { recursive: true });
+fs.writeFileSync(path.join(dir, '.config/bh-nas/.env'), 'BH_NAS_USER=a\nBH_NAS_PASSWORD=b\n');
+fs.writeFileSync(path.join(dir, 'places.tsv'), 'Musterdorf\t46.97\t11.01\tAT\nMusterstadt\t52.5\t13.4\tDE\nMeerort\t43.5\t16.4\tHR\n');
+const HOME = [52.52, 13.41, 40]; const SNOW = [46.97, 11.01, 1900]; const SEA = [43.51, 16.44, 5];
+
+const db = new DatabaseSync(path.join(dir, 'faces.db'));
+db.exec(`CREATE TABLE album (path TEXT PRIMARY KEY, name TEXT, sort TEXT, source TEXT);
+CREATE TABLE photo (path TEXT PRIMARY KEY, album TEXT, size INTEGER, status TEXT, kind TEXT, taken TEXT, pixels INTEGER, face_count INTEGER, lat REAL, lon REAL, alt REAL, twin_of TEXT);`);
+let no = 0;
+function album(name, source, sort) { db.prepare('INSERT OR IGNORE INTO album VALUES (?, ?, ?, ?)').run(`/${source}/${name}`, name, sort, source); return `/${source}/${name}`; }
+function photo(a, day, [lat, lon, alt] = [null, null, null], faces = 1, extra = {}) {
+  no++; const x = { size: 500_000 + no, status: 'done', kind: 'heif', ...extra };
+  db.prepare('INSERT INTO photo VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)').run(`${a}/IMG_${String(no).padStart(5, '0')}`, a, x.size, x.status, x.kind, day && `${day.replace(/-/g, ':')} 10:${String(no % 60).padStart(2, '0')}:00`, 4e6, faces, lat, lon, alt);
+}
+const phone = (day, spot, n, faces) => { const m = album(day.slice(0, 7), 'icloud-test', day.slice(0, 7).replace('-', '')); for (let i = 0; i < n; i++) photo(m, day, spot, faces === undefined ? i % 3 : faces); };
+for (const year of [2023, 2024]) {
+  for (let d = 1; d <= 28; d++) phone(`${year}-05-${String(d).padStart(2, '0')}`, HOME, 1);
+  for (const d of ['10', '11', '13', '14']) phone(`${year}-02-${d}`, SNOW, 10);
+  phone(`${year}-02-12`, undefined, 3); phone(`${year}-02-15`, HOME, 1); phone(`${year}-02-16`, SNOW, 5);
+  for (const d of ['01', '02', '03', '04', '05']) phone(`${year}-08-${d}`, SEA, 8);
+  phone(`${year}-12-24`, HOME, 10);
+}
+for (const y of ['2022', '2023', '2024']) { const a = album(`${y}-11_Familienshooting`, 'bilder', `${y}11`); for (let i = 0; i < 30; i++) photo(a, null, undefined, 4); }
+photo(album('2024-11_Familienshooting', 'bilder', '202411'), null, undefined, 4, { status: 'duplicate' });
+photo(album('2009-12 Skifahren', 'bilder', '200912'), null, undefined, 2, { kind: 'jpeg' });
+album('2010-05 Lernen', 'bilder', '201005');
+db.close();
+
+const dsm = require('../lib/dsm.js');
+const shows = require('../lib/photo-shows.js');
+const { TOOLS, TOOL_NAMES } = require('../tools/index.js');
+const run = async (name, args) => { const r = await TOOLS[name].handler(args || {}); return r.isError ? { error: r.content[0].text } : JSON.parse(r.content[0].text); };
+
+test('Ereignisse: Shootings, Ski, Sommer und Weihnachten werden erkannt, Ort und Musik passen', async () => {
+  const list = await run('list');
+  const series = Object.fromEntries(list.filter((s) => s.type === 'series').map((s) => [s.kind, s]));
+  assert.deepEqual(Object.keys(series).sort(), ['christmas', 'shooting', 'ski', 'summer']);
+  assert.equal(series.shooting.label, 'Familienshootings'); assert.equal(series.shooting.when, '2022–2024'); assert.equal(series.shooting.photos, 36);
+  assert.equal(series.ski.when, '2009–2024'); assert.equal(series.ski.music.id, 'apresski'); assert.equal(series.shooting.music.id, 'piano');
+  const ski = list.find((s) => s.type === 'event' && s.kind === 'ski' && s.year === '2024');
+  assert.equal(ski.label, 'Skiurlaub 2024'); assert.equal(ski.when, 'Musterdorf, Österreich · Februar');
+  assert.equal(ski.photos, 43, 'the day without a place inside the trip belongs to it, the day after coming home does not');
+  assert.match(list.find((s) => s.type === 'event' && s.kind === 'summer').when, /Meerort, Kroatien · August/);
+  assert.equal(list.some((s) => /Lernen/.test(s.label)), false);
+  assert.equal((await run('list', { search: 'ski 2024 musterdorf' })).length, 1);
+});
+
+test('Ergebnis enthaelt weder Pfade noch Koordinaten', async () => {
+  const text = JSON.stringify([await run('list'), await run('sources')]);
+  assert.equal(/IMG_|icloud-test|\/bilder\/|46\.97/.test(text), false);
+  assert.deepEqual([...TOOL_NAMES].sort(), ['list', 'remove', 'save', 'sources']);
+});
+
+test('Abspielen: nach Aufnahmezeit, je Jahr begrenzt, Menschen zuerst, auf Reisen auch der Ort', () => {
+  const q = shows.play('seriesshooting');
+  assert.equal(q.length, 36); assert.equal(q[0].caption, 'Familienshooting 2022 · November'); assert.match(q[35].caption, /2024/);
+  assert.equal(new Set(q.map((x) => x.path)).size, 36);
+  const { choose } = require('../lib/photo-events.js');
+  const pics = Array.from({ length: 90 }, (_, i) => ({ path: `p${String(i).padStart(2, '0')}`, taken: '', faces: i % 3, pixels: 1 }));
+  assert.equal(choose({ kind: 'shooting', photos: pics }, 9).every((p) => p.faces === 2), true);
+  assert.equal(choose({ kind: 'summer', photos: pics }, 9).filter((p) => !p.faces).length, 3);
+  assert.equal(shows.play('s000000000000'), null);
+});
+
+test('Eigene Schau: anlegen, abspielen, loeschen; gefundene nur ausblenden', async () => {
+  const { parts, music } = await run('sources', { kind: 'summer' });
+  assert.equal(parts.length, 2); assert.ok(music.some((m) => m.id === 'piano'));
+  const made = await run('save', { title: 'Am Meer', parts: parts.map((p) => p.id), per_part: 5, music: 'piano' });
+  assert.match(made.id, /^own[0-9a-f]{12}$/); assert.equal(made.photos, 10); assert.equal(made.when, '2023–2024');
+  assert.equal((await run('list'))[0].label, 'Am Meer'); assert.equal(shows.play(made.id).length, 10);
+  assert.equal(fs.statSync(path.join(dir, 'photo-shows.json')).mode & 0o777, 0o600);
+  const changed = await run('save', { show: made.id, title: 'Kroatien', parts: [parts[0].id], per_part: 3 });
+  assert.equal(changed.id, made.id); assert.equal(changed.photos, 3); assert.deepEqual(changed.parts, [parts[0].id]); assert.equal(changed.music.id, 'relax');
+  assert.match((await run('save', { show: 'own000000000000', title: 'x', parts: [parts[0].id] })).error, /gibt es nicht/);
+  const file = path.join(dir, 'photo-shows.json'); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(parts[0].id, 's111111111111'));
+  assert.equal(shows.play(made.id).length, 3, 'an event that got a new id is still found by its time');
+  assert.match((await run('save', { title: 'x', parts: ['a000000000000'] })).error, /gibt es nicht/);
+  assert.match((await run('save', { title: ' ', parts: [parts[0].id] })).error, /Name/);
+  assert.match((await run('save', { title: 'x', parts: [parts[0].id], music: 'polka' })).error, /Musik/);
+  assert.equal((await run('remove', { show: made.id })).hidden, false);
+  assert.equal((await run('remove', { show: 'seriesski' })).hidden, true);
+  assert.equal((await run('list')).some((s) => s.id === 'seriesski' || s.id === made.id), false);
+  await run('remove', { show: 'seriesski', undo: true });
+  assert.equal((await run('list')).some((s) => s.id === 'seriesski'), true);
+  assert.match((await run('remove', { show: 'quatsch' })).error, /gibt es nicht/);
+});
+
+test('Slideshow spielt eine Schau bis zum Ende', async () => {
+  const photos = require('../lib/photos.js'); const got = [];
+  dsm.setTransport(async (p) => (p.method === 'login' ? { type: 'application/json', body: Buffer.from('{"success":true,"data":{"sid":"S"}}') } : { type: 'image/jpeg', body: Buffer.from([0xFF, 0xD8, 1]), truncated: false }));
+  photos.reset(async (p) => { got.push(p); });
+  await photos.pushNext('seriesshooting');
+  for (let i = 0; i < 36; i++) await photos.pushNext('next');
+  assert.equal(got.length, 37); assert.equal(got[36].done, true);
+  await assert.rejects(photos.pushNext('sffffffffffff'), /Bilderschau nicht gefunden/);
+});
+
+test('Ohne Index gibt es einfach keine Schauen', () => {
+  process.env.BH_FACES_DB = path.join(dir, 'fehlt.db'); shows.reset();
+  assert.deepEqual(shows.list(), []);
+  delete process.env.BH_FACES_DB; shows.reset();
+});

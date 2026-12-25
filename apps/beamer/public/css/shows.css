@@ -1,0 +1,39 @@
+/* Picture shows: tiles like the radio stations, dialog with a list of events to tick. */
+.bm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.bm-head h2 { margin: 0; }
+.bm-show { position: relative; display: grid; min-width: 0; }
+.bm-show .bm-station { width: 100%; height: 100%; min-width: 0; }
+.bm-show .bm-station > span { min-width: 0; }
+.bm-show small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.bm-show:has(.bm-show-edit) .bm-station { padding-right: 48px; }
+.bm-show-edit { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; transform: translateY(-50%); border: 0; border-radius: var(--bh-radius-sm); background: none; color: var(--bh-muted); cursor: pointer; }
+.bm-show-edit:hover { background: var(--bh-bg-subtle); color: var(--bh-text); }
+.bm-show-edit:focus-visible { outline: 2px solid var(--bh-primary); }
+.bm-show-more { margin-top: 12px; }
+.bm-stations.bm-shows { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
+.bh-modal.bm-show-dialog { width: min(640px, calc(100vw - 32px)); }
+.bm-show-dialog .bhs__btn { height: var(--bh-control-h); }
+.bm-part-filter, .bm-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; }
+.bm-parts { height: min(320px, 38vh); overflow: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius); }
+.bm-parts > .bm-hint { padding: 0 12px; }
+.bm-part { margin: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 12px; font-weight: 400; cursor: pointer; }
+.bm-part + .bm-part { border-top: 1px solid var(--bh-border-light); }
+.bm-part:hover { background: var(--bh-bg-subtle); }
+.bm-part input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--bh-primary); }
+.bm-part > span { flex: 1; min-width: 0; }
+.bm-part b { display: block; font-weight: 600; }
+.bm-part small { color: var(--bh-muted); font-size: 12px; white-space: nowrap; }
+.bm-part span small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.bm-part-filter { margin-top: 0; }
+.bm-parts + .bm-hint { margin: 0; }
+.bm-field .bh-label { display: block; margin-bottom: 4px; }
+.bm-show-delete { justify-self: start; margin-top: 8px; color: var(--bh-danger); }
+/* Save stays in view, however long the dialog gets. */
+.bm-show-dialog .bh-modal-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -20px -20px; padding: 12px 20px; border-top: 1px solid var(--bh-border-light); background: var(--bh-surface); }
+@media (max-width: 960px) {
+  .bm-head .bh-btn-sm { height: 40px; }
+  .bm-show-more { width: 100%; height: 44px; }
+}
+/* Low screens: one scroll area instead of a list scrolling inside a scrolling dialog. */
+@media (max-height: 500px) { .bm-parts { height: auto; overflow: visible; } }
+@media (max-width: 560px) { .bm-stations.bm-shows, .bm-part-filter { grid-template-columns: minmax(0, 1fr); } .bm-part span small { white-space: normal; } .bm-show-dialog .bh-input { font-size: 16px; } }

@@ -61,6 +61,22 @@ async function playAmbient({ video, title, radioUrl, station }, { remote = requi
   bringToFront(remote, await setContent({ mode: 'video', video, title, ...(radioUrl ? { url: radioUrl, station } : {}) }));
 }
 
+// A picture show with its music. The app asks for the pictures itself, one at a time.
+async function playPhotos({ show, title, musicUrl, music }, { remote = require('./remote.js') } = {}) {
+  if (musicUrl) httpsUrl(musicUrl);
+  if (!(await remote.isInstalled('BH Home'))) throw new Error('Bilderschauen brauchen die App BH Home');
+  bringToFront(remote, await setContent({ mode: 'photos', text: show, title, ...(musicUrl ? { url: musicUrl, station: music } : {}) }));
+}
+
+// The menu on the display knows every show, so title and music never have to be passed along.
+async function findShow(id, http = fetch) {
+  const r = await http(`${process.env.BH_AUTH_INTERNAL}/screen-shows`, { headers: authed() });
+  if (!r.ok) throw new Error(`Bilderschauen nicht lesbar (${r.status})`);
+  const show = (await r.json()).shows.find((s) => s.id === id);
+  if (!show) throw new Error('Diese Bilderschau gibt es nicht. photoshows_list zeigt alle.');
+  return show;
+}
+
 const authed = () => ({ authorization: `Bearer ${process.env.BH_SCREEN_WRITE}` });
 async function setMenu(menu, http = fetch) {
   const r = await http(`${process.env.BH_AUTH_INTERNAL}/screen-menu`, { method: 'POST', headers: { ...authed(), 'content-type': 'application/json' }, body: JSON.stringify(menu) });
@@ -93,4 +109,4 @@ async function shareAnswer(session, http = fetch) {
   return (await r.json()).answer || '';
 }
 
-module.exports = { httpsUrl, setContent, showText, showUrl, playRadio, stopRadio, shareStart, shareAnswer, showHome, setMenu, menuRequests, playAmbient };
+module.exports = { httpsUrl, setContent, showText, showUrl, playRadio, stopRadio, shareStart, shareAnswer, showHome, setMenu, menuRequests, playAmbient, playPhotos, findShow };

@@ -1,6 +1,6 @@
 {
   "name": "bh-auth",
-  "version": "26.11.13",
+  "version": "26.12.1",
   "private": true,
   "type": "module",
   "engines": {

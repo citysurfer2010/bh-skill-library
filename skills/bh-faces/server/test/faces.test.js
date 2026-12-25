@@ -38,10 +38,11 @@ test('Index: nur Alben mit Jahreszahl, Kopien nur einmal, PNG zaehlt mit, Ende w
   assert.deepEqual(await indexer.step(), { faces: 1 });
   assert.deepEqual(await indexer.step(), { faces: 1 });
   assert.deepEqual(await indexer.step(), { faces: 1 });
+  assert.ok((await indexer.step()).places >= 1);
   assert.deepEqual(await indexer.step(), { done: true });
   const c = store.counts();
   assert.deepEqual(c.photos, { pending: 0, done: 3, duplicate: 1, error: 0 });
-  assert.equal(c.faces, 3); assert.equal(c.albums, 1); assert.equal(dl.length, 3);
+  assert.equal(c.faces, 3); assert.equal(c.albums, 1); assert.equal(dl.length, 5);
   assert.equal(c.sources.bilder.photos.done, 3);
 });
 
@@ -109,6 +110,7 @@ test('iCloud: Jahr/Jahr-Monat, HEIC und PNG kommen dran, Livefotos und Videos we
     assert.deepEqual(await indexer.step(), { scanned: '2026-11', added: 2, skipped: { live: 1, video: 1, other: 2 } });
     assert.deepEqual(await indexer.step(), { faces: 0 });
     assert.deepEqual(await indexer.step(), { faces: 0 });
+    assert.ok((await indexer.step()).places >= 1);
     assert.deepEqual(await indexer.step(), { done: true });
     assert.deepEqual(types.sort(), ['image/heic', 'image/png']);
     const c = store.counts();
@@ -253,6 +255,7 @@ test('Nachtragen: frueher analysierte Bilder bekommen ihren Hash nach der Wartes
   indexer.setAnalyzer(async (body, type, opts) => { calls.push(opts.faces); return { phash: H(0xABCDn << 20n), taken: '2019:01:01 10:00:00', pixels: 1e6 }; });
   assert.deepEqual(await indexer.step(), { hashed: true });
   assert.deepEqual(await indexer.step(), { hashed: true, twin: true });
+  assert.ok((await indexer.step()).places >= 1);
   assert.deepEqual(await indexer.step(), { done: true });
   assert.deepEqual(calls, [false, false]);
   const c = store.counts();
@@ -269,6 +272,7 @@ test('Nachtragen: nicht lesbares altes Bild bleibt im Index, nur ohne Hash', asy
   indexer.setAnalyzer(async () => null);
   assert.deepEqual(await indexer.step(), { hashed: false });
   assert.deepEqual(store.counts().photos, { pending: 0, done: 1, duplicate: 0, error: 0 });
+  assert.ok((await indexer.step()).places >= 1);
   assert.deepEqual(await indexer.step(), { done: true });
 });
 

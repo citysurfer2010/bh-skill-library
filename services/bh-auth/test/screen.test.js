@@ -209,3 +209,23 @@ test("iCloud-Fotos: eigene Anmeldeseite, nur fuer den Besitzer, Schritte werden 
     assert.match(await (await chef("/profile/icloud-photos/")).text(), /Nicht erreichbar/);
   } finally { await g.stop(); upstream.close(); delete process.env.BH_ICLOUD_LOGIN_HOST; delete process.env.BH_ICLOUD_LOGIN_PORT; delete process.env.BH_ICLOUD_PHOTOS_OWNER; }
 });
+
+test("Bilderschau: Start mit Musik und eigener Sitzung, ungueltige Kennung abgelehnt, Liste nur mit Schluessel", async () => {
+  const g = await start();
+  try {
+    const content = async (q = "") => (await fetch(`${g.base}/screen/lesen/content${q}`)).json();
+    const show = { mode: "photos", text: "seriesski", title: "Skifahren", url: "https://radio.beispiel.de/a.mp3", station: "Piste" };
+    assert.equal((await post(g, "schreiben", show)).status, 200);
+    const a = await content();
+    assert.equal(a.mode, "photos"); assert.equal(a.text, "seriesski"); assert.equal(a.url, show.url); assert.equal(a.station, "Piste"); assert.ok(a.session);
+    await post(g, "schreiben", show);
+    assert.notEqual((await content()).session, a.session, "the same show can be started again");
+    assert.equal((await post(g, "schreiben", { ...show, text: "../x" })).status, 400);
+    assert.equal((await post(g, "schreiben", { ...show, url: "http://radio.beispiel.de/a.mp3" })).status, 400);
+    const menu = await fetch(`${g.base}/screen-menu`, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer schreiben" }, body: JSON.stringify({ radio: [], mood: [], photoShows: [{ id: "seriesski", label: "Skifahren" }] }) });
+    assert.equal(menu.status, 204);
+    assert.equal((await content("?since=0")).menu.photoShows[0].id, "seriesski");
+    assert.notEqual((await fetch(`${g.base}/screen-shows`, { redirect: "manual" })).status, 200);
+    assert.deepEqual(await (await fetch(`${g.base}/screen-shows`, { headers: { authorization: "Bearer schreiben" } })).json(), { shows: [{ id: "seriesski", label: "Skifahren" }] });
+  } finally { await g.stop(); }
+});

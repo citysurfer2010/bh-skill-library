@@ -3,7 +3,7 @@
 const gateway = require('./gateway');
 
 const MIN_GAP_MS = 2000;
-const ID = /^(all|next|a[0-9a-f]{12}|y\d{4})$/;
+const ID = /^(all|next|a[0-9a-f]{12}|y\d{4}|s[0-9a-f]{12}|series[a-z]{1,20}|own[0-9a-f]{12})$/;
 let busy = false; let last = 0;
 
 function handle(id) {

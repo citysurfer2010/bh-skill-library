@@ -29,5 +29,7 @@ window.BeamerApi = (() => {
     return fresh;
   }
 
-  return { me, catalog: () => req('GET', '/api/catalog'), schedule: () => req('GET', '/api/schedule'), status: () => req('GET', '/api/status'), send: (path, body = {}) => req('POST', `/api${path}`, body) };
+  const shows = { list: () => req('GET', '/api/shows'), sources: () => req('GET', '/api/shows/sources'), save: (id, body) => req(id ? 'PUT' : 'POST', `/api/shows${id ? `/${id}` : ''}`, body), remove: (id) => req('DELETE', `/api/shows/${id}`, {}) };
+
+  return { shows, me, catalog: () => req('GET', '/api/catalog'), schedule: () => req('GET', '/api/schedule'), status: () => req('GET', '/api/status'), send: (path, body = {}) => req('POST', `/api${path}`, body) };
 })();

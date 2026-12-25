@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 const post = (url, body, as = 'u@beispiel.de') => t.call(`/api${url}`, { method: 'POST', as, body: body || {} });
 
-const WRITES = ['/mood', '/radio', '/radio/stop', '/youtube', '/text', '/url', '/app', '/key', '/power', '/share/start', '/share/answer', '/share/stop', '/stop'];
+const WRITES = ['/mood', '/radio', '/radio/stop', '/youtube', '/text', '/url', '/app', '/key', '/power', '/share/start', '/share/answer', '/share/stop', '/stop', '/shows/play', '/shows'];
 for (const w of WRITES) {
   test(`POST ${w}: ohne Anmeldung 401, ohne JSON 415`, async () => {
     assert.equal((await t.call(`/api${w}`, { method: 'POST', body: {} })).status, 401);
@@ -248,4 +248,39 @@ test('Heute: A1-Termine nur für den Inhaber, nie im Beamer-Menü', async () => 
   assert.deepEqual((await (await t.call('/api/today', { as: 'kind@beispiel.de' })).json()).workEvents, []);
   await bridge.pushMenu();
   assert.equal(JSON.stringify(sets).includes('Notar'), false);
+});
+
+test('Bilderschauen: Liste, Start mit Kennung aus der Liste, Ende bringt den Sender zurück', async () => {
+  const bridge = require('../lib/menu-bridge');
+  const list = [{ id: 'seriesski', type: 'series', label: 'Skifahren im Winter', when: '2009–2024', photos: 40, music: { id: 'apresski', label: 'Après-Ski', url: 'https://radio.beispiel.de/a.mp3' } }];
+  gateway.setCaller(async (name, args) => { calls.push([name, args]); return name === 'photoshows_list' ? JSON.stringify(list) : 'ok'; });
+  await bridge.refreshShows();
+  assert.equal(calls.find((c) => c[0] === 'beamer_menu_set')[1].menu.photoShows[0].id, 'seriesski');
+  assert.equal((await (await t.call('/api/shows', { as: 'u@beispiel.de' })).json()).shows.length, 1);
+  await post('/stop'); await post('/radio', { id: 'ndr2' }); calls.length = 0;
+  assert.equal((await post('/shows/play', { id: 'gibtsnicht' })).status, 400);
+  const r = await (await post('/shows/play', { id: 'seriesski' })).json();
+  assert.deepEqual(calls, [['beamer_play_photos', { show: 'seriesski' }]]); assert.equal(r.now.label, 'Skifahren im Winter');
+  gateway.setCaller(async (name, args) => { calls.push([name, args]); return name === 'beamer_menu_requests' ? '[{"kind":"back","id":"x"}]' : 'ok'; });
+  calls.length = 0;
+  await bridge.tick(require('../routes/beamer').buildRouter().commands); // a fresh router knows of no show: nothing happens
+  assert.equal(calls.length, 1);
+  await post('/stop');
+});
+
+test('Eigene Bilderschau: Eingaben geprüft, danach sofort auf dem Beamer, Seite hat eine Adresse', async () => {
+  gateway.setCaller(async (name, args) => { calls.push([name, args]); return name === 'photoshows_list' ? '[]' : '{"id":"own0123456789ab"}'; });
+  assert.equal((await post('/shows', { title: ' ', parts: ['a0'] })).status, 400);
+  assert.equal((await post('/shows', { title: 'x', parts: [] })).status, 400);
+  assert.equal((await post('/shows', { title: 'x', parts: ['../x'] })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await post('/shows', { title: 'Meer', parts: ['a0'], music: 'piano' })).status, 201);
+  assert.deepEqual(calls[0], ['photoshows_save', { title: 'Meer', parts: ['a0'], per_part: 12, music: 'piano' }]);
+  assert.ok(calls.some((c) => c[0] === 'photoshows_list'));
+  const change = (method, id, body = {}) => t.call(`/api/shows/${id}`, { method, as: 'u@beispiel.de', body });
+  assert.equal((await change('PUT', 'own0123456789ab', { title: 'Meer', parts: ['a0'] })).status, 200);
+  assert.equal((await change('DELETE', 'own0123456789ab')).status, 200);
+  assert.equal((await change('DELETE', 'Own-x')).status, 400);
+  fail = 'Diese Bilderschau gibt es nicht';
+  for (const p of ['/shows/new', '/shows/own0123456789ab']) assert.match(await (await t.call(p, { as: 'u@beispiel.de' })).text(), /page-host/);
 });

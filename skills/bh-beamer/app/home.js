@@ -194,7 +194,7 @@ window.BHHome = (function () {
     var g = grids.photos; if (!g) return;
     g.el.children[1].scrollTop = Math.max(0, Math.floor(g.at / COLS.photos) - 1) * ALBUM_ROW;
     var it = g.items[g.at]; var hasAll = !!(g.items[0] && g.items[0].playAll); var total = g.items.length - (hasAll ? 1 : 0); var no = g.at + (hasAll ? 0 : 1);
-    g.el.querySelector('h2').innerHTML = 'Fotos' + (it ? '<span class="g-hint">' + (hasAll && !g.at ? total + ' Alben' : 'Album ' + no + ' von ' + total + ' · ' + esc(it.label)) + (yearFilter || searchText ? ' · Zurück: Filter löschen' : '') + '</span>' : '');
+    g.el.querySelector('h2').innerHTML = 'Fotos' + (it ? '<span class="g-hint">' + (hasAll && !g.at ? total + (allShows.length ? ' Einträge' : ' Alben') : no + ' von ' + total + ' · ' + esc(it.label)) + (filter || searchText ? ' · Zurück: Filter löschen' : '') + '</span>' : '');
   }
 
   function paint() {
@@ -253,39 +253,45 @@ window.BHHome = (function () {
   }
 
   // Fotos: year filter and search above the album list. The filter works locally, the Beamer already has all albums.
-  var allAlbums = []; var yearFilter = null; var searchText = ''; var photoZone = 'grid'; var barAt = 1; var barItems = [];
+  var allAlbums = []; var allShows = []; var filter = null; var searchText = ''; var photoZone = 'grid'; var barAt = 1; var barItems = [];
   var barEl = document.createElement('div'); barEl.id = 'photo-bar';
   var chipsEl = document.createElement('div'); chipsEl.id = 'photo-chips'; barEl.appendChild(chipsEl);
   var searchBefore = '';
-  var searchEl = document.createElement('input'); searchEl.id = 'photo-search'; searchEl.type = 'text'; searchEl.placeholder = 'Album suchen …'; searchEl.setAttribute('autocomplete', 'off'); barEl.appendChild(searchEl);
+  var searchEl = document.createElement('input'); searchEl.id = 'photo-search'; searchEl.type = 'text'; searchEl.placeholder = 'Album oder Bilderschau suchen …'; searchEl.setAttribute('autocomplete', 'off'); barEl.appendChild(searchEl);
   var plain = function (s) { return String(s).toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u'); };
   var fold = function (s) { return String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss'); };
+  // Nobody has chosen a filter yet: picture shows first, as soon as there are any.
+  function shownFilter() { return filter || (allShows.length ? 'shows' : 'all'); }
   function buildPhotoBar() {
     var years = []; allAlbums.forEach(function (a) { if (a.year && years.indexOf(a.year) < 0) years.push(a.year); });
     years.sort().reverse();
-    barItems = [{ kind: 'search' }, { kind: 'all' }].concat(years.map(function (y) { return { kind: 'year', year: y }; }));
+    barItems = [{ kind: 'search' }].concat(allShows.length ? [{ kind: 'shows' }] : [], [{ kind: 'all' }], years.map(function (y) { return { kind: 'year', year: y }; }));
   }
   function filteredAlbums() {
     var words = fold(searchText).split(/\s+/).filter(Boolean);
-    return allAlbums.filter(function (a) {
-      if (yearFilter && a.year !== yearFilter) return false;
+    var f = shownFilter(); var pool = searchText ? allShows.concat(allAlbums) : f === 'shows' ? allShows : f === 'all' ? allAlbums : allShows.concat(allAlbums);
+    return pool.filter(function (a) {
+      if (f !== 'shows' && f !== 'all' && a.year !== f) return false;
       var raw = a.label + ' ' + (a.when || ''); var text = fold(raw) + ' ' + plain(raw); // umlauts are awkward on a TV keyboard
       return words.every(function (w) { return text.indexOf(w) >= 0; });
     });
   }
   function renderAlbums() {
     var list = filteredAlbums();
-    var first = yearFilter ? { id: 'y' + yearFilter, label: 'Alle aus ' + yearFilter, when: 'Zufällig gemischt', playAll: true } : ALL_ALBUMS;
-    var items = list.length && !searchText ? [first].concat(list) : list;
-    buildGrid('photos', 'Fotos', items, function (x) { return '<div class="tile album' + (x.playAll ? ' all' : '') + '"><b>' + esc(x.label) + '</b><small>' + esc(x.when || '') + '</small></div>'; });
+    var f = shownFilter();
+    var first = f !== 'all' ? { id: 'y' + f, label: 'Alle aus ' + f, when: 'Zufällig gemischt', playAll: true } : ALL_ALBUMS;
+    var items = list.length && !searchText && f !== 'shows' ? [first].concat(list) : list;
+    buildGrid('photos', 'Fotos', items, function (x) { return '<div class="tile album' + (x.playAll ? ' all' : '') + '"><b>' + esc(x.label) + '</b><small>' + esc((x.when || '') + (x.photos ? ' · ' + x.photos + ' Fotos' : '')) + '</small></div>'; });
+    // Picture shows have longer names: three wide tiles per row instead of four.
+    var wide = !searchText && f === 'shows'; COLS.photos = wide ? 3 : 4; grids.photos.el.children[1].className = wide ? 'wide' : '';
     if (!items.length) grids.photos.el.children[1].innerHTML = '<p class="g-empty">' + (allAlbums.length ? 'Keine Alben' + (searchText ? ' für „' + esc(searchText) + '“' : '') + '. Zurück löscht den Filter.' : 'Noch keine Alben verfügbar.') + '</p>';
     if (barEl.parentNode !== grids.photos.el) grids.photos.el.appendChild(barEl); // moving it would close the keyboard
     paintPhotoBar();
   }
   function paintPhotoBar() {
     chipsEl.innerHTML = barItems.map(function (b, i) {
-      var active = b.kind === 'all' ? !yearFilter : b.kind === 'year' ? yearFilter === b.year: !!searchText;
-      var text = b.kind === 'search' ? (searchText ? 'Suche: ' + esc(searchText) : 'Suche') : b.kind === 'all' ? 'Alle Jahre' : b.year;
+      var active = b.kind === 'search' ? !!searchText : !searchText && shownFilter() === (b.year || b.kind);
+      var text = b.kind === 'search' ? (searchText ? 'Suche: ' + esc(searchText) : 'Suche') : b.kind === 'shows' ? 'Bilderschauen' : b.kind === 'all' ? 'Alle Alben' : b.year;
       var focused = zone === 'content' && page === 'photos' && photoZone === 'bar' && i === barAt;
       return '<span class="chip' + (active ? ' on' : '') + (focused ? ' focus' : '') + '">' + text + '</span>';
     }).join('');
@@ -313,7 +319,7 @@ window.BHHome = (function () {
   function applyBar() {
     var b = barItems[barAt]; if (!b) return;
     if (b.kind === 'search') { openSearch(); return; }
-    yearFilter = b.kind === 'year' ? b.year : null; // focus stays here, so years can be compared quickly
+    filter = b.year || b.kind; searchText = ''; // focus stays here, so years can be compared quickly
     renderAlbums(); paint();
   }
 
@@ -360,11 +366,11 @@ window.BHHome = (function () {
     board = menu.board || null; renderBoard();
     renderBirthdays(menu.birthdays || [], menu.onThisDay);
     renderRooms(menu.rooms || [], menu.heating);
-    var albums = menu.photoAlbums || []; var next = JSON.stringify([menu.radio, menu.mood, albums]);
+    var albums = menu.photoAlbums || []; var shows = menu.photoShows || []; var next = JSON.stringify([menu.radio, menu.mood, albums, shows]);
     if (next === signature) return;
     signature = next;
     buildGrid('radio', 'Radio', menu.radio || [], function (x) { return '<div class="tile station">' + esc(x.name) + '<small>' + esc(x.sub || '') + '</small></div>'; });
-    allAlbums = albums; buildPhotoBar(); renderAlbums();
+    allAlbums = albums; allShows = shows; buildPhotoBar(); renderAlbums();
     buildGrid('mood', 'Stimmung', menu.mood || [], function (x) { return '<div class="tile mood"><img src="' + esc(x.thumb) + '" alt=""><span>' + esc(x.label) + '</span></div>'; });
     paint();
   }
@@ -462,7 +468,7 @@ window.BHHome = (function () {
     clearTimeout(tuneTimer); tuneTimer = null;
     if (searchEl.className) { cancelSearch(); return true; }
     if (edit) { edit = null; paint(); return true; }
-    if (page === 'photos' && zone === 'content' && (yearFilter || searchText)) { yearFilter = null; searchText = ''; barAt = 1; photoZone = 'grid'; renderAlbums(); paint(); return true; }
+    if (page === 'photos' && zone === 'content' && (filter || searchText)) { filter = null; searchText = ''; barAt = 1; photoZone = 'grid'; renderAlbums(); paint(); return true; }
     if (page === 'photos' && zone === 'content' && photoZone === 'bar') { photoZone = 'grid'; paint(); return true; }
     if (zone === 'side') { setZone('content'); return true; }
     if (page !== 'start') { page = 'start'; dayIndex = 0; renderDay(); paint(); return true; }

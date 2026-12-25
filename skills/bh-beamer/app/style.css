@@ -222,6 +222,7 @@ body:not(.audio) #playing:not([data-s="paused"]) { opacity: .72; }
 #grid-photos > div:not(#photo-bar) { height: 544px; padding: 16px 0 0 16px; margin: 86px 0 0 -16px; overflow: hidden; }
 .g-empty { margin: 0; color: #fff; font-size: 36px; text-shadow: 0 2px 6px rgba(15, 31, 61, .75); }
 .tile.album { width: 417px; height: 112px; padding: 18px 20px; }
+.wide .tile.album { width: 564px; }
 .tile.album b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 34px; line-height: 40px; }
 .tile.album small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 30px; font-weight: 400; line-height: 36px; color: var(--sub); }
 .tile.album.all { background: var(--chip); }
@@ -233,7 +234,8 @@ body:not(.audio) #playing:not([data-s="paused"]) { opacity: .72; }
 #ph-cap.on { opacity: 1; }
 #ph-note { position: absolute; right: 90px; top: 56px; padding: 14px 28px; border-radius: 14px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 36px; font-weight: 700; opacity: 0; transition: opacity 200ms; }
 #ph-note.on { opacity: 1; }
-#ph-msg { position: absolute; left: 0; right: 0; top: 517px; text-align: center; color: #9fb2d1; font-size: 40px; font-weight: 400; }
+#ph-msg { position: absolute; left: 0; right: 0; top: 517px; text-align: center; }
+#ph-msg span { display: inline-block; padding: 14px 28px; border-radius: 14px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 40px; font-weight: 700; }
 #photo-bar { position: absolute; left: 0; right: 90px; top: 64px; height: 72px; }
 #photo-chips { --fl: #000; --fr: #000; position: absolute; left: -8px; right: 0; top: 0; height: 72px; box-sizing: border-box; padding: 8px; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, var(--fl) 0, #000 28px, #000 calc(100% - 72px), var(--fr) 100%); }
 #photo-chips.more-l, #photo-chips.more-l.more-r { --fl: transparent; }
