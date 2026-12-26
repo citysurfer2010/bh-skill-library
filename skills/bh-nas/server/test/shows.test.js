@@ -138,13 +138,21 @@ test('Regeln: Wochenende im Sommer ist kein Urlaub, Skiwoche auch mit wenigen Pi
   const may = trips(all).find((t) => t.from === '2024-05-06');
   assert.equal(may.tour, true); assert.equal(may.spot.lon, CITY.lon);
   assert.equal(detect({ photos: all, albums: [] }).length, 5);
+  // a long day on the way (one spot) against a holiday spread over many spots of one region; the ski holiday is named after the mountain
+  for (let i = 0; i < 6; i++) add(`2024-09-0${i + 1}`, { lat: 13.6 + i / 10, lon: 10 }, 8);
+  add('2024-09-07', { lat: 11.5, lon: 10 }, 20);
+  assert.ok(trips(all).find((t) => t.from === '2024-09-01').spot.lat > 13);
+  const TOWN = { lat: 11, lon: 10 }; const SLOPE = { lat: 11.4, lon: 10 };
+  for (const d of ['01', '02', '03', '04', '05']) add(`2024-12-${d}`, TOWN, 10);
+  add('2024-12-02', SLOPE, 2, 1200); add('2024-12-04', SLOPE, 2, 1200);
+  assert.equal(trips(all).find((t) => t.kind === 'ski' && t.from === '2024-12-01').spot.lat, SLOPE.lat);
 });
 
 test('Ortsname einer Rundreise: im Ausland das Land, im Inland der Ort', () => {
   const before = process.env.BH_PLACES_FILE; const file = path.join(dir, 'orte.tsv');
-  fs.writeFileSync(file, 'Musterstadt\t50\t10\tDE\nMeerort\t45\t15\tHR\n'); process.env.BH_PLACES_FILE = file;
+  fs.writeFileSync(file, 'Musterstadt\t50\t10\tDE\nMeerort\t45\t15\tHR\nVorort\t52\t10\tDE\t2000\nGrossstadt\t52.04\t10\tDE\t400000\n'); process.env.BH_PLACES_FILE = file;
   try {
     const name = require('../lib/photo-places.js').open(); const { km } = require('../lib/photo-events.js');
-    assert.equal(name({ lat: 50, lon: 10 }, true, km), 'Musterstadt'); assert.equal(name({ lat: 45, lon: 15 }, true, km), 'Kroatien'); assert.equal(name({ lat: 45, lon: 15 }, false, km), 'Meerort, Kroatien');
+    assert.equal(name({ lat: 50, lon: 10 }, true, km), 'Musterstadt'); assert.equal(name({ lat: 45, lon: 15 }, true, km), 'Kroatien'); assert.equal(name({ lat: 45, lon: 15 }, false, km), 'Meerort, Kroatien'); assert.equal(name({ lat: 52, lon: 10 }, false, km), 'Grossstadt');
   } finally { if (before === undefined) delete process.env.BH_PLACES_FILE; else process.env.BH_PLACES_FILE = before; }
 });

@@ -57,9 +57,10 @@ function tripKind(first, length, alts, high) {
   return month >= 6 && month <= 9 && length >= HOLIDAY_DAYS ? 'summer' : 'travel';
 }
 
-/** Where most pictures of a trip were taken, in cells of about ten kilometres. */
+const biggest = (photos, digits) => [...group(photos, (p) => `${p.lat.toFixed(digits)},${p.lon.toFixed(digits)}`).values()].sort((a, b) => b.length - a.length)[0];
+/** Where most pictures were taken: first the region (about 100 km), then the spot in it. One long day on the way does not name the holiday. */
 function mainSpot(photos) {
-  const top = [...group(photos.filter((p) => p.lat != null), (p) => `${p.lat.toFixed(1)},${p.lon.toFixed(1)}`).values()].sort((a, b) => b.length - a.length)[0];
+  const top = biggest(biggest(photos.filter((p) => p.lat != null), 0), 1);
   return { lat: median(top.map((p) => p.lat)), lon: median(top.map((p) => p.lon)) };
 }
 
@@ -75,8 +76,9 @@ function trips(photos) {
   return runs.map((r) => {
     const from = r[0].day; const to = r[r.length - 1].day; const list = [];
     for (let n = dayNo(from); n <= dayNo(to); n++) list.push(...(byDay.get(new Date(n * DAY).toISOString().slice(0, 10)) || []));
-    const spot = mainSpot(list); const high = list.filter((p) => p.lat != null && p.alt >= SKI_ALTITUDE);
-    return { kind: tripKind(from, dayNo(to) - dayNo(from) + 1, r.flatMap((d) => d.alts), high), from, to, spot, tour: r.some((d) => km(d, spot) > TOUR_KM), photos: list };
+    const high = list.filter((p) => p.lat != null && p.alt >= SKI_ALTITUDE); const kind = tripKind(from, dayNo(to) - dayNo(from) + 1, r.flatMap((d) => d.alts), high);
+    const spot = mainSpot(kind === 'ski' && high.length ? high : list); // a ski holiday is named after the mountain
+    return { kind, from, to, spot, tour: r.some((d) => km(d, spot) > TOUR_KM), photos: list };
   }).filter((t) => dayNo(t.to) - dayNo(t.from) + 1 >= MIN_DAYS && t.photos.length >= MIN_PHOTOS);
 }
 
