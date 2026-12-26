@@ -155,3 +155,14 @@ Finanzen führt heute Wohnungen (`estate_units`, Kennung `unit_key`; gelesen von
 3. Verträge mit Wohnungsbezug werden in Finanzen nur noch angezeigt, mit `finance_ref` als Brücke.
 
 Jeder Schritt ist eine eigene Änderung an Finanzen und nicht Teil dieser Fassung.
+
+## Mietanpassungen (`lib/model/adjust-sql.js`)
+
+Eigene Tabellen, per `CREATE TABLE IF NOT EXISTS`, nicht über die Objektdefinitionen.
+
+- `adjust` (MA-…): Mietverhältnis, Art, Position (`term_kind`, `unit`), Status, alt/neu in Cent, Daten (frühestens, wirksam, verschickt, Zugang, Zustimmungs- und Klagefrist), Rechenweg (`calc`), Sendung, angelegte Positionen (`term_number`, bei zwei mit Komma), beide Vorauszahlungen in `positions`, Antwort zur Kündigung (`termination_answer`), Rest erledigt (`rest_closed_at`). Eindeutiger Teilindex: eine offene je Position. Verlauf in `events` (`rent_adjustment`).
+- `adjust_letter`: jeder freigegebene Brief mit Prüfsumme und Fingerabdruck, unveränderlich; der jüngste gilt.
+- `adjust_value`: VPI-Werte und Mietspiegelwerte je Einheit (mit Ausgabe) mit Quelle und Stand; der jüngste Eintrag gilt.
+- `adjust_setting`: Basismonat des Index, erfasste Vereinbarung zur Erhöhung je Mietverhältnis.
+- `adjust_action`: einmal je Anlass angelegte Aktionen.
+

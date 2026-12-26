@@ -16,6 +16,7 @@
 | Normale Briefe melden keine Zustellung | „Zugestellt“ nur, wenn der Anbieter es für die Sendung meldet |
 | Das DMS kennt keine Fassungen | Bei Zustellung ein zweiter Versandnachweis |
 | Vertrauen in die Kopfzeilen des Auth-Proxys (wie die anderen Apps) | Die App darf nur über den Proxy erreichbar sein |
+| „Gültig bis“ setzt nur die anlegende App und ist in der Oberfläche nicht zu sehen; die Ablehnung kommt beim Versenden | Bei E-Mail schon raus und Brief offen: nach Ablauf geht der Brief nicht mehr raus, dann von Hand |
 | Kein Formular zum Anlegen in der Oberfläche | Anlegen über Skill oder Schnittstelle |
 | Aufladelink und Zahlungsarten stehen fest in `public/components/dispatch-credit.js` (Anbieterseiten, gelesen 22.12.2026) | Ändert der Anbieter etwas, dort nachziehen |
 | Staffel-Erinnerung: eine Sendung je Mietverhältnis und Stufenbeginn; eine verworfene oder nach Fehlschlag inhaltlich veraltete wird nicht neu angelegt | Dann selbst schreiben (Brief oder E-Mail) |

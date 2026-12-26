@@ -81,7 +81,8 @@ app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set(
 
 // Every view is a real path.
 const LISTS = ['/', ...modules.PAGES.map((p) => p.path)];
-const RECORDS = [...Object.keys(paths.PANELS).map((segment) => `/${segment}/:number`), '/statements/:number', '/statements/:number/:year', '/ledger/:number'];
+const RECORDS = [...Object.keys(paths.PANELS).map((segment) => `/${segment}/:number`), '/statements/:number', '/statements/:number/:year', '/ledger/:number',
+  '/rent-adjustments/:number', '/rent-adjustments/:number/:type'];
 app.get([...LISTS, ...RECORDS], (_req, res) => sendPage(res, INDEX_HTML));
 
 // The short addresses of earlier versions (shared links) lead on for good; what stands behind the "?" stays.
@@ -106,6 +107,7 @@ if (require.main === module) {
   getDb();
   require('./lib/ledger-run').start(); // Sollstellung and bank bookings of the tenant accounts
   require('./lib/rent-run').start(); // reminders before a rent step, only while switched on
+  require('./lib/adjust-run').start(); // proposals and deadlines of rent adjustments, sends nothing
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });
   process.on('SIGTERM', stop);

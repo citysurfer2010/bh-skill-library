@@ -1,0 +1,59 @@
+/* Rent adjustments: the large dialog of one adjustment, the send view, values and rules. Colors from tokens.css. */
+.ad-listhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 0; }
+.ad-potential { margin: 0; font-size: 14px; }
+.ad-why { display: block; font-size: 12px; }
+.ad-fix { display: inline-flex; align-items: center; gap: 4px; }
+.ad-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ad-check input { width: 20px; height: 20px; flex: none; }
+.ad-fold summary { display: list-item; padding: 12px 0; cursor: pointer; font-weight: 600; font-size: 13px; }
+.bh-rm-foot:empty { display: none; }
+.bh-rm-foot:has(.ad-foot-note) { flex-wrap: wrap; }
+.bh-rm-foot > .ad-foot-note { flex: 1 0 100%; }
+.ad-body { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 16px 24px 32px; font-variant-numeric: tabular-nums; }
+.ad-body p { margin: 0; }
+.ad-amount { font-size: 28px; font-weight: 700; }
+.ad-top { display: flex; flex-direction: column; gap: 4px; }
+.ad-next { padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); }
+.ad-lines { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ad-lines li { padding: 6px 0; border-bottom: 1px solid var(--bh-border-light); overflow-wrap: anywhere; }
+.ad-lines li:last-child { border-bottom: 0; }
+.ad-lines li > .pr-muted { display: block; }
+.ad-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.ad-item > span:first-child { flex: 1 1 220px; min-width: 0; }
+.ad-item > span > .pr-muted { display: block; font-weight: 400; }
+.ad-h { margin: 4px 0 0; font-size: 13px; }
+.ad-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.bh-rm-foot > .bh-btn-primary { margin-left: auto; }
+.bh-rm-foot > .pr-muted { margin: 0; }
+.ad-mail { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+.ad-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ad-pdf { min-width: 0; }
+.ad-pdf > .pr-nk-pdf { height: 70vh; }
+.ad-group { display: grid; gap: 8px; }
+.ad-group[hidden] { display: none; }
+@media (min-width: 1100px) and (min-height: 501px) {
+  .ad-send { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; max-width: 1500px; }
+  .ad-send > .ad-full { grid-column: 1 / -1; }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .ad-body { padding: 12px 12px 32px; }
+  .ad-amount { font-size: 24px; }
+  .bh-rm-foot { flex-wrap: wrap; }
+}
+/* only on a narrow screen: held crosswise everything stays in one row */
+@media (max-width: 720px) {
+  /* the main action first and full width, the others in one row below */
+  .bh-rm-foot > .bh-btn-primary { order: -1; flex: 1 0 100%; margin: 0; }
+  .bh-rm-foot > .ad-foot-note { order: -2; }
+  .bh-rm-foot > .ad-more { flex: 1 1 0; min-width: 100%; }
+  /* stuck letter: the way back and discarding share one row */
+  .bh-rm-foot > [data-back]:has(~ .ad-more [data-do="discard"]) { flex: 1 1 0; margin: 0; }
+  .bh-rm-foot > .ad-more:has([data-do="discard"]:only-child) { flex: 1 1 0; min-width: 0; }
+  .bh-rm-foot > .ad-more > [data-do="discard"]:only-child { flex: 1 1 100%; }
+  .bh-rm-foot .ad-more > .bh-btn { flex: 1 1 40%; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .ad-body .pr-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .ad-body .bh-btn, .ad-body summary { min-height: 44px; }
+  .ad-body .pr-pencil { min-width: 44px; min-height: 44px; }
+}

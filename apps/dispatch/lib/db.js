@@ -56,6 +56,8 @@ function migrate(conn) {
   for (const name of ['color', 'duplex']) if (!known.has(name)) conn.exec(`ALTER TABLE shipments ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
   // a letter written here: what was typed and its Google Doc (26.12.8)
   if (!known.has('letter')) conn.exec("ALTER TABLE shipments ADD COLUMN letter TEXT NOT NULL DEFAULT ''");
+  // the last day a shipment may still go out, set by the app that made it (26.12.14)
+  if (!known.has('valid_until')) conn.exec('ALTER TABLE shipments ADD COLUMN valid_until TEXT');
   // shipments of earlier versions stay plain text and go out as before
   if (!known.has('body_format')) conn.exec("ALTER TABLE shipments ADD COLUMN body_format TEXT NOT NULL DEFAULT 'text'");
 }

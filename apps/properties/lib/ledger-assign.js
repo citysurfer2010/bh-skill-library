@@ -93,10 +93,10 @@ function release(ref, input, actor) {
 const OPEN = `SELECT * FROM ledger_payment p WHERE cancelled_at IS NULL AND abs(amount_cents) > (SELECT coalesce(sum(amount_cents), 0) FROM ledger_share s WHERE s.payment = p.id AND s.released_at IS NULL)`;
 const unassignedCount = () => one(`SELECT count(*) AS n FROM (${OPEN})`).n;
 
-/** Incoming money still waiting whose proposal names this tenancy. */
+/** Incoming money still waiting that points to this tenancy (payer, text, or the only one of the account running that day). */
 function waitingFor(number) {
   const map = require('./ledger-payments').accounts();
-  const rows = all(`${OPEN} AND source = 'bank' AND amount_cents > 0`).filter((p) => match.proposals(p, map.get(p.account) || []).some((x) => x.agreement === number));
+  const rows = all(`${OPEN} AND source = 'bank' AND amount_cents > 0`).filter((p) => match.proposals(p, map.get(p.account) || []).some((x) => x.agreement === number && x.related));
   return { count: rows.length, cents: rows.reduce((s, p) => s + rest(p), 0) };
 }
 

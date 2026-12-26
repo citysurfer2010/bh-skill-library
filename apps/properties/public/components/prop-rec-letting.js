@@ -36,7 +36,10 @@ window.PropRecords = window.PropRecords || {};
   const ledger = (a) => (!a ? 'Gerade nicht lesbar' : { html: `<a class="pr-link" href="/properties/ledger/${esc(a.agreement)}">${esc(a.setup ? PropLedgerUI.balance(a.summary.balance_cents) : 'Noch nicht eingerichtet')}</a>` });
 
   PropRecords.agreement = {
-    load: async (d) => ({ ledger: await PropLedgerApi.account(d.record.number).catch(() => null) }),
+    load: async (d) => {
+      const [ledgerData, rentData] = await Promise.all([PropLedgerApi.account(d.record.number).catch(() => null), PropAdjustApi.development(d.record.number).catch(() => null)]);
+      return { ledger: ledgerData, development: rentData };
+    },
     head(d, r, rel) {
       const a = d.record; const k = d.deposits[0];
       return { title: tenantsOf(d).map((p) => p.title).join(', ') || a.number, status: badge(a.status_label, tone[a.status_label]), trail: `${esc(a.number)} · ${unitLinks(d)}`,
@@ -56,6 +59,7 @@ window.PropRecords = window.PropRecords || {};
     ['Kleinreparaturklausel', a.labels.minor_repair_clause || 'Nicht erfasst'], ['Grenze je Reparatur', euro(a.minor_repair_cents)], ['Im Jahr', [a.minor_repair_year_pct !== null && `${number(a.minor_repair_year_pct)} % der Jahreskaltmiete`, a.minor_repair_year_cents !== null && `höchstens ${euro(a.minor_repair_year_cents)}`].filter(Boolean).join(', ')],
     ['Bezugsjahr', a.labels.minor_repair_year_basis], ['Wortlaut der Klausel', a.minor_repair_wording], ['Fundstelle (DMS)', [a.minor_repair_document_ref, a.minor_repair_page && `Seite ${a.minor_repair_page}`].filter(Boolean).join(', ')]]))}
         ${rent(d, r, rel)}
+        ${PropAdjustDev.box(d.more?.development)}
         ${deposit(d, r)}
         ${box('rent-account', 'Mietkonto', acc ? facts([['Konto', { html: link('bank_account', acc.number, acc.label) }], ['Inhaber', acc.holder], ['IBAN', acc.iban], ['BIC', acc.bic], ['Institut', acc.bank_name]])
     : '<p class="pr-muted">Kein Konto zugeordnet. Unter „Verwandt“ eine Kontozuordnung anlegen.</p>')}`;

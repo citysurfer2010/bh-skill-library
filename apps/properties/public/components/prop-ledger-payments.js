@@ -27,8 +27,11 @@ window.PropLedgerPayments = (() => {
     const tenancy = x.agreement ? `${x.tenants.join(', ')}, ${x.unit} (${x.agreement})` : '';
     const who = x.target === 'link' ? `Gehört zur erfassten Zahlung ${x.payment}` : x.target === 'return' ? `${x.reason}: ${tenancy}` : `${x.target === 'deposit' ? 'Kaution: ' : ''}${tenancy}`;
     const label = x.target === 'link' ? 'Verknüpfen' : x.target === 'return' ? 'Als zurückgegangen buchen' : p.amount_cents < 0 ? 'Als Auszahlung buchen' : 'Zuordnen';
-    return `<li class="ld-proposal"><span><span>${esc(who)}${x.amount_cents < p.open_cents ? ` · ${esc(euro(x.amount_cents))}` : ''}</span><small>${esc(x.reasons.join(' · '))}</small></span>
-      <button type="button" class="bh-btn${i ? '' : ' bh-btn-primary'}" data-payment="${esc(p.payment)}" data-proposal="${i}">${label}</button></li>`;
+    // without a set up account nothing can be booked there yet
+    const button = x.setup === false ? `<a class="bh-btn${i ? '' : ' bh-btn-primary'}" href="${esc(UI.href(x.agreement))}">Konto einrichten</a>`
+      : `<button type="button" class="bh-btn${i ? '' : ' bh-btn-primary'}" data-payment="${esc(p.payment)}" data-proposal="${i}">${label}</button>`;
+    return `<li class="ld-proposal"><span><span>${esc(who)}${x.amount_cents < p.open_cents ? ` · ${esc(euro(x.amount_cents))}` : ''}</span><small>${esc(x.reasons.join(' · '))}</small>${x.setup === false ? '<small>Das Mieterkonto ist noch nicht eingerichtet. Danach lässt sich die Zahlung zuordnen.</small>' : ''}</span>
+      ${button}</li>`;
   }
 
   const BANK = { missing: 'In BH Finanzen nicht mehr vorhanden', changed: 'In BH Finanzen geändert' };

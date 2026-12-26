@@ -14,6 +14,8 @@ lib/deposit-*.js, deposits.js      Kaution: berechneter Stand, Regeln neuer Bewe
 lib/retention.js                   Vorschlag Nebenkosten-Einbehalt
 lib/meter-state.js, meter-check.js Zähler: Verbrauch und Hinweise, Regeln neuer Stände; model/meter-sql.js Sperren; model/append-only.js für unveränderliche Tabellen
 lib/ledger-*.js                    Mieterkonten: soll/post/statements (Sollstellung), allocate (Verrechnung, eine Liste), offsets (nicht gezahlte Vorauszahlungen), state, view/months/notices, payments/match/assign/shares, reconcile/deposit-hints, bookings, setup (Vorschlag Buchungsbeginn), plan (Raten über mehrere Posten), run; model/ledger-sql.js eigene Tabellen (CREATE IF NOT EXISTS, kein Schritt in migrate.js)
+lib/adjust-*.js                    Mietanpassungen: rules (bundesweites Recht als Daten), place-rules (Regeln je Ort, in der Datenbank), calendar, history, calc-* (ohne Datenbank), facts, advance, store (Status), progress, answer (Verwerfen, Kündigung), hold, term, letter/text/pdf/send, run, due, view, values; model/adjust-sql.js; routes/adjust-files.js (Brief als PDF)
+public/components/prop-adjust-*.js Seiten der Mietanpassungen (/rent-adjustments, /values, MA-…, RA-…/<art>); public/css/adjust.css; Bilder und Browser-Test: test/browser-adjust.test.js Berichtigungen: `lib/adjust-correct.js` (Server), `prop-adjust-fix.js` (Dialoge).
 lib/interim.js                     Ablesewerte der Zwischenablesung
 lib/refusals.js                    Ablehnungen der Datenbank als Meldungen
 lib/utility-calc.js    Nebenkosten-Rechnung ohne Datenbank; heating.js Gradtage

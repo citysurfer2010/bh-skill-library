@@ -16,6 +16,7 @@ function claim(job) {
   return tx(() => {
     const all = shipments.load(job.number); const { s } = all;
     if (s.version !== job.version || !s.reviewed_at || s.discarded_at) { addEvent(s.id, 'system', 'Während des Versands geändert, nicht gesendet'); return null; }
+    if (rules.expired(s)) { addEvent(s.id, 'system', `Nicht gesendet: ${rules.expired(s)}`); return null; }
     const at = nowIso();
     const got = getDb().prepare("UPDATE deliveries SET state = 'läuft', subject = ?, body = ?, started_at = ?, updated_at = ? WHERE id = ? AND state = 'geplant'").run(rules.caseSubject(s.subject, s.case_ref), s.body, at, at, job.id);
     return Number(got.changes) === 1 ? { d: { ...getDb().prepare('SELECT * FROM deliveries WHERE id = ?').get(job.id) }, all } : null;

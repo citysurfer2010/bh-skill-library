@@ -16,7 +16,8 @@ function sameOrigin(req, res, next) {
   return sendError(req, res, { status: 403, message: 'Falsche Herkunft' });
 }
 
-const CREATES = new Set(['create', 'statement_item_add', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse', 'ledger_book', 'ledger_payment']);
+const CREATES = new Set(['create', 'statement_item_add', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse', 'ledger_book', 'ledger_payment',
+  'rent_adjustment_propose']);
 const wrap = (handler, userOf, creates = false) => async (req, res, next) => {
   try {
     const out = await handler(req, userOf(req));
@@ -36,6 +37,7 @@ function mount(router, guards, userOf, routes = ROUTES) {
 function buildRouter() {
   const r = mount(express.Router(), [admin, sameOrigin], (req) => ({ email: req.user.email, role: 'admin', via: 'web' }), [...ROUTES, ...PERSON_ROUTES]);
   require('./receipt-routes').mountReceipts(r, [admin, sameOrigin]);
+  require('./adjust-files').mountAdjustFiles(r, [admin, sameOrigin]);
   return require('./letter-routes').mountFiles(r, [admin, sameOrigin]);
 }
 

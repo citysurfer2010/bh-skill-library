@@ -56,7 +56,7 @@ window.PropLedgerPage = (() => {
       const last = new Date(Date.UTC(Number(before.slice(0, 4)), Number(before.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
       const left = before > starts ? hint(`Vertragsbeginn ${UI.month(starts)}. Für ${UI.month(starts)}${last > starts ? ` bis ${UI.month(last)}` : ''} wurden keine Zahlungen gefunden, diese Monate zählen nicht mit.`) : '';
       box.innerHTML = `${UI.failed(out.fetch_failed)}${UI.failedRuns(out.failed)}<p><strong>Vorschlag: Buchungsbeginn ${UI.month(row.ledger_from)}</strong></p>
-        <p>${row.payments_found ? 'Der erste Monat, für den Zahlungen vorliegen.' : 'Es wurden keine Zahlungen gefunden, deshalb der laufende Monat.'} Damit stehen ${esc(euro(row.due_total_cents))} Soll gegen ${esc(euro(row.paid_cents))} Ist: ${esc(UI.balance(row.open_cents))}.</p>${left}
+        <p>${row.payments_found ? 'Der erste Monat, für den Zahlungen vorliegen.' : 'Es wurden keine Zahlungen gefunden, deshalb der laufende Monat.'} Damit stehen ${esc(euro(row.due_total_cents))} Soll gegen ${esc(euro(row.paid_cents))} Ist: ${esc(UI.balance(row.open_cents))}.${row.payments_found && !row.paid_cents ? ' Die Zahlungen warten danach unter Zuzuordnen.' : ''}</p>${left}
         <div class="pr-actions"><button type="button" class="bh-btn bh-btn-primary" data-take>So übernehmen</button>${left ? '<button type="button" class="bh-btn" data-from-start>Ab Vertragsbeginn</button>' : ''}<a class="bh-btn" href="${esc(UI.href(a.agreement, { modal: 'setup' }))}">Anders festlegen</a></div>`;
       for (const [selector, ledger_from] of [['[data-take]', row.ledger_from], ['[data-from-start]', starts]]) {
         const button = box.querySelector(selector);

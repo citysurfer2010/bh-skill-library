@@ -87,3 +87,22 @@
 - Wird die App mitten im Tageslauf neu gestartet, ist der Tag verbraucht: Der Rest geht erst am nächsten Tag raus (am letzten Tag vor Beginn also gar nicht).
 - Die Liste zeigt je Mietverhältnis die nächste Stufe; spätere werden bestätigt, sobald sie die nächste sind.
 - „Versendet“ heißt: Gmail hat angenommen; Rückläufer stehen nur im Postfach.
+
+## Mietanpassungen
+
+- Berichtigen lassen sich Versandtag und Zugang nur, solange keine Antwort eingetragen, für die neue Miete kein Soll gebucht und die angelegte Position nicht von Hand geändert oder überholt ist.
+- Ist ein Teil einer Sendung raus und der Monat der Freigabe vorbei, bleibt die offene Sendung in BH Versand liegen: dort nicht mehr versenden.
+
+- Vergleichsmiete nur mit Mietspiegel begründet, nicht mit Mietdatenbank, Gutachten oder Vergleichswohnungen.
+- Die Kappung vergleicht nur die Kaltmiete. Ausnahmen nach § 549 BGB werden nicht geprüft.
+- Mietpreisbremse bei Staffeln nur als Hinweis.
+- Befristete Mietverhältnisse gelten für die Vergleichsmiete als ausgeschlossen, bis eine Vereinbarung eingetragen ist (ein Merkmal „Zimmer“ gibt es nicht).
+- Vorauszahlungen: Die Seiten folgen der Art der Abrechnungszeilen; stecken Heizkosten in einem Posten der Betriebskosten, zählt er dort.
+- § 560 Abs. 4 nennt keinen Zeitpunkt (umstritten); vorsichtig festgelegt ist der übernächste Monat. Regeln eines Ortes trägt ein Admin in der App ein (ohne Vorbelegung, auch nicht nach dem Ausrollen): bis dahin ist dort jede Vergleichsmiete gesperrt. Ein Werkzeug dafür gibt es nicht. Orte werden über den Namen am Gebäude gefunden (Groß- und Kleinschreibung egal, sonst genau).
+- Feiertage für § 193 BGB: nur die bundesweiten.
+- Eine Sendung gilt in BH Versand bis zum Monatsende der Freigabe. Was außerhalb von BH Versand verschickt wird, prüft niemand; die Daten im Brief sind deshalb bedingt formuliert.
+- Modernisierung: die Ankündigung wird nur abgefragt, nicht geprüft; kein vereinfachtes Verfahren, keine Sondergrenzen beim Heizungstausch.
+- Index-Reform: Sobald sie „gilt ab“ bekommt, wird gesperrt statt gerechnet.
+- Zugang vor Ablauf der Jahresfrist wird abgelehnt; die Anpassung ist dann zu verwerfen und neu anzulegen.
+- Verschickt und zugegangen trägt eine Person ein; „Verschickt“ liest der Lauf auch aus BH Versand.
+

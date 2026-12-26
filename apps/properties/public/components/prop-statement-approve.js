@@ -3,7 +3,7 @@
 window.PropApprove = (() => {
   const { esc, euro, date } = PropUI;
   const enc = encodeURIComponent;
-  const CREDIT = { payout: 'Du zahlst es dem Mieter aus. So steht es im Brief.', offset: 'Es wird mit dem Mietrückstand verrechnet. So steht es im Brief.' };
+  const CREDIT = { payout: 'Wird dem Mieter ausgezahlt. So steht es im Brief.', offset: 'Es wird mit dem Mietrückstand verrechnet. So steht es im Brief.' };
   const row = (name, value) => (value ? `<div><dt>${name}</dt><dd>${value}</dd></div>` : '');
 
   const block = (title, inner) => (inner ? `<section class="pr-approve"><h4>${title}</h4>${inner}</section>` : '');
@@ -11,7 +11,7 @@ window.PropApprove = (() => {
   /** What „Freigeben“ says yes to, each with its name. */
   function confirmed(p, credit) {
     const rows = `${row('Guthaben', credit && esc(CREDIT[credit]))}${row('Vorauszahlungen', !p.released && p.scheduled ? 'Abgerechnet wird, was laut Vertrag zu zahlen war (Soll), nicht was wirklich einging.' : '')}
-      ${row('CO2-Kosten', !p.released && p.needs_co2_check ? 'Du hast geprüft, dass der Anteil des Vermieters stimmt.' : '')}`;
+      ${row('CO2-Kosten', !p.released && p.needs_co2_check ? 'Der Anteil des Vermieters ist geprüft und stimmt.' : '')}`;
     return rows.trim() ? block('Das bestätigst du mit „Freigeben“', `<dl class="pr-check-list">${rows}</dl>`) : '';
   }
 

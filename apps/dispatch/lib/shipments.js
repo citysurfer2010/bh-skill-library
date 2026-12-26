@@ -101,7 +101,7 @@ async function create(input, user) {
   const at = nowIso(); const stored = [];
   try {
     const id = tx(() => {
-      const row = { kind: 'Brief', ...f, subject: rules.caseSubject(f.subject || f.title, f.case_ref), ...channelRow(ways), ...print(input), channels_manual: Object.keys(chosen).length ? 1 : 0, external_key: input.external_key ? String(input.external_key).slice(0, 120) : null, created_by: user.email, created_at: at, updated_at: at };
+      const row = { kind: 'Brief', ...f, valid_until: rules.untilOf(input), subject: rules.caseSubject(f.subject || f.title, f.case_ref), ...channelRow(ways), ...print(input), channels_manual: Object.keys(chosen).length ? 1 : 0, external_key: input.external_key ? String(input.external_key).slice(0, 120) : null, created_by: user.email, created_at: at, updated_at: at };
       const newId = Number(insert('shipments', row).lastInsertRowid);
       update('shipments', newId, { number: `VS-${String(newId).padStart(4, '0')}` });
       for (const r of list) insert('recipients', { shipment_id: newId, ...r });

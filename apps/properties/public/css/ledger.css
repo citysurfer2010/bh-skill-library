@@ -94,6 +94,7 @@
 }
 /* sideways phone: one line of head */
 @media (max-height: 500px) {
+  .ld-effect { position: static; }
   .ld-who { flex-basis: 200px; }
   .ld-who p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ld-amount { font-size: 20px; }

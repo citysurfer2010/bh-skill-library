@@ -14,7 +14,7 @@ const { nameIn, wishOf } = require('./ledger-text');
 const { put, rest } = require('./ledger-shares');
 const reconcile = require('./ledger-reconcile');
 const deposits = require('./ledger-deposit-hints');
-const { numberOf, countsFrom, settingsOf, tenantsOf, unitLabel, note } = require('./ledger-common');
+const { numberOf, countsFrom, isSetUp, settingsOf, tenantsOf, unitLabel, note } = require('./ledger-common');
 
 const DEPOSIT_WORD = /kaution|mietsicherheit/i;
 const PAYOUT_WORD = /guthaben|kaution|erstattung|abrechnung/i;
@@ -24,6 +24,9 @@ const paidFrom = (a, iban) => !!iban && !!one("SELECT 1 FROM ledger_share s JOIN
 const named = (a, text) => tenantsOf(a).some((name) => nameIn(name, text));
 const knownSender = (p, list) => list.some((a) => payersOf(a).includes(p.iban) || paidFrom(a, p.iban) || named(a, p.counterparty));
 const people = (a) => tenantsOf(a).map((n) => n.toLowerCase()).sort().join('|');
+/** The payer or the text points to this tenancy, whether or not its account is set up. */
+const related = (a, p) => (!!p.iban && payersOf(a).includes(p.iban)) || paidFrom(a, p.iban) || named(a, p.counterparty) || named(a, p.text);
+const running = (a, day) => a.start_on <= day && (!a.end_on || a.end_on >= day);
 
 /** What a month costs around the booking day: this one or the next. */
 const monthlyOf = (a, p) => [cal.monthOf(p.booked_on), cal.nextMonth(cal.monthOf(p.booked_on))].map((m) => soll.monthRows(a, m).rows.reduce((s, r) => s + r.amount_cents, 0));
@@ -48,14 +51,18 @@ function candidates(p, list) {
   }).filter((c) => c.score > 0).sort((x, y) => x.ended - y.ended || y.score - x.score);
 }
 
+/** Somebody else of this account is named, also one whose account is not set up or does not count this day. */
+const namesOther = (a, p, list) => list.some((o) => o.id !== a.id && people(o) !== people(a) && (named(o, p.counterparty) || named(o, p.text))
+  && !(isSetUp(o) && o.end_on && o.end_on < p.booked_on && stateOf(o).balance <= 0));
+
 /** → { sure: the one tenancy to book to } or { doubt: why a person has to look } */
-function judge(p, found) {
-  const running = found.filter((c) => !c.ended);
-  const clear = running.filter((c) => c.iban || (c.name && c.fits));
+function judge(p, found, list) {
+  const open = found.filter((c) => !c.ended);
+  const clear = open.filter((c) => c.iban || (c.name && c.fits));
   if (clear.length !== 1) return { doubt: clear.length ? 'Passt zu mehreren Mietverhältnissen' : null };
   const [c] = clear;
-  const others = running.filter((o) => o !== c);
-  if (others.some((o) => (o.name || o.mentioned) && people(o.a) !== people(c.a))) return { doubt: 'Nennt einen anderen Mieter dieses Kontos' };
+  const others = open.filter((o) => o !== c);
+  if (namesOther(c.a, p, list)) return { doubt: 'Nennt einen anderen Mieter dieses Kontos' };
   if (!c.fits && others.some((o) => o.fits)) return { doubt: 'Der Betrag passt zu einem anderen Mietverhältnis' };
   if (c.deposit || DEPOSIT_WORD.test(p.text)) return { doubt: 'Passt zur Kaution' };
   // while the deposit is not paid in full, more than a month and not just what is open may contain a part of it
@@ -93,7 +100,8 @@ function auto(map, actor) {
   for (const p of fresh) {
     if (!rest(p) || reconcile.waits(p.id)) continue;
     if (p.amount_cents < 0) { if (returned(p, actor)) count += 1; continue; }
-    const { sure } = judge(p, candidates(p, map.get(p.account) || []));
+    const list = map.get(p.account) || [];
+    const { sure } = judge(p, candidates(p, list), list);
     if (!sure || linkable(p).length) continue;
     put(p, { target: 'rent', agreement: sure.a }, sure.iban ? 'auto_iban' : 'auto_name', actor);
     note(sure.a.id, actor, 'payment_auto', numberOf('payment', p.id));
@@ -112,20 +120,47 @@ function returnsOf(p, amount_cents) {
       reason: `Rückgabe der Zahlung vom ${date(i.booked_on)}`, reasons: [`gleicher Betrag wie der Eingang vom ${date(i.booked_on)}`] }));
 }
 
-/** Proposals for one unassigned booking; each is ready to be sent to the assign route. */
+/**
+ * Whom an incoming payment is offered to. Payer or text point to somebody: only to those, also to one who cannot be booked yet.
+ * Otherwise a fitting amount of a tenancy that has begun, and "it was paid into this account" only when exactly one runs that day.
+ */
+function offeredTo(p, list, found) {
+  const scored = (a) => found.find((c) => c.a.id === a.id);
+  const plain = (a, reason) => ({ a, reasons: [reason] });
+  const named_ = list.filter((a) => related(a, p));
+  if (named_.length) {
+    return named_.map((a) => scored(a) || plain(a, named(a, p.counterparty) ? 'Name des Mieters' : named(a, p.text) ? 'Name im Verwendungszweck' : 'hat schon von diesem Konto gezahlt'))
+      .sort((x, y) => !!x.ended - !!y.ended || (y.score || 0) - (x.score || 0)).map((c) => ({ ...c, related: true }));
+  }
+  const only = list.filter((a) => running(a, p.booked_on));
+  const sole = (c) => only.length === 1 && only[0].id === c.a.id;
+  const fitting = found.filter((c) => c.a.start_on <= p.booked_on);
+  if (fitting.length) return fitting.map((c) => ({ ...c, related: sole(c) }));
+  return only.length === 1 ? [{ ...plain(only[0], 'zahlt auf dieses Mietkonto'), related: true }] : [];
+}
+
+/** Why this one cannot be booked to right away, or nothing. */
+const blocked = (a, p) => (!isSetUp(a) ? 'Konto noch nicht eingerichtet' : p.booked_on < countsFrom(a) ? 'liegt vor dem Buchungsbeginn dieses Kontos' : null);
+
+/** Proposals for one unassigned booking; each is ready to be sent to the assign route (setup false: the account is set up first). */
 function proposals(p, list) {
   const amount_cents = rest(p);
-  // nothing speaks for anybody: an incoming payment is still offered to the tenancies of the account
   const found = candidates(p, list);
-  const offered = found.length || p.amount_cents < 0 ? found : list.filter((a) => p.booked_on >= countsFrom(a)).map((a) => ({ a, reasons: ['zahlt auf dieses Mietkonto'] }));
-  let out = offered.slice(0, 4).map((c) => ({ target: c.deposit && !c.fits ? 'deposit' : 'rent', ...shownFor(c.a), amount_cents, reasons: c.reasons }));
-  if (out.length && p.amount_cents > 0) out = [...deposits.split(offered[0], amount_cents, monthlyOf(offered[0].a, p), shownFor(offered[0].a)), ...out];
-  const { doubt } = p.amount_cents > 0 ? judge(p, found) : {};
+  const offered = p.amount_cents > 0 ? offeredTo(p, list, found) : found;
+  let out = offered.slice(0, 4).map((c) => {
+    const why = p.amount_cents > 0 && blocked(c.a, p);
+    return { target: c.deposit && !c.fits ? 'deposit' : 'rent', ...shownFor(c.a), amount_cents, reasons: why ? [why, ...c.reasons] : c.reasons, related: !!c.related, ...(isSetUp(c.a) ? {} : { setup: false }) };
+  });
+  const [first] = offered;
+  if (first && p.amount_cents > 0 && !blocked(first.a, p)) {
+    out = [...deposits.split(first, amount_cents, monthlyOf(first.a, p), shownFor(first.a)).map((x) => ({ ...x, related: !!first.related })), ...out];
+  }
+  const { doubt } = p.amount_cents > 0 ? judge(p, found, list) : {};
   const old = reconcile.replacementOf(p.id);
   const why = [doubt, old && `ersetzt vermutlich ${numberOf('payment', old)}: erst dort die Zuordnung lösen`].filter(Boolean);
-  if (why.length && out.length) out[0] = { ...out[0], reasons: [...why, ...out[0].reasons] };
+  if (why.length && out.length) out[0] = { ...out[0], reasons: out[0].setup === false ? [...out[0].reasons, ...why] : [...why, ...out[0].reasons] };
   const links = linkable(p).map((m) => ({ target: 'link', payment: numberOf('payment', m.id), amount_cents, reasons: [`passt zur Zahlung vom ${date(m.booked_on)}`] }));
   return [...links, ...(p.amount_cents < 0 ? returnsOf(p, amount_cents) : []), ...out];
 }
 
-module.exports = { auto, proposals, knownSender };
+module.exports = { auto, proposals, knownSender, namesOther };

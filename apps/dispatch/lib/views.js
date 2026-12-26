@@ -16,7 +16,7 @@ const store = () => require('./shipments'); // required late: shipments.js answe
 function brief({ s, recipients, attachments, deliveries }) {
   const ways = rules.defaults(recipients, s.amount_cents, settings.get());
   return {
-    number: s.number, title: s.title, kind: s.kind, subject: s.subject, amount_cents: s.amount_cents, due_on: s.due_on, period_from: s.period_from, period_to: s.period_to, tenant: s.tenant, case_ref: s.case_ref, context: s.context,
+    number: s.number, title: s.title, kind: s.kind, subject: s.subject, amount_cents: s.amount_cents, due_on: s.due_on, valid_until: s.valid_until, period_from: s.period_from, period_to: s.period_to, tenant: s.tenant, case_ref: s.case_ref, context: s.context,
     status: rules.status(s, recipients, attachments, deliveries), version: s.version, email_on: !!s.email_on, post_on: !!s.post_on, registered: s.registered, color: !!s.color, duplex: !!s.duplex,
     reviewed: s.reviewed_at ? { by: s.reviewed_by, at: s.reviewed_at } : null, locked: rules.isLocked(deliveries), pages: attachments[0]?.pages || 0,
     recipients: recipients.map(({ id, shipment_id, ...r }) => r), reason: s.channels_manual ? 'Von Hand festgelegt' : s.post_on ? ways.reason : '', manual: !!s.channels_manual, blockers: rules.blockers(s, recipients, attachments),

@@ -131,4 +131,14 @@ function status(s, recipients, attachments, deliveries) {
 /** JJMMTT of today in Berlin, as our file names start. */
 const fileDay = () => berlinDay(new Date().toISOString()).slice(2).replace(/-/g, '');
 
-module.exports = { AUTO, isAuto, keepTools, fileDay, providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };
+/** A letter whose dates hold only until a day (German time): after it, only a new release goes out. → reason | '' */
+const expired = (s) => (s.valid_until && s.valid_until < berlinDay(new Date().toISOString())
+  ? `war nur bis ${s.valid_until.split('-').reverse().join('.')} gültig und geht nicht mehr raus: bitte in der App, aus der das Schreiben kommt, neu freigeben` : '');
+
+/** Set only when a shipment is made: nobody lengthens it later, a new release makes a new shipment. */
+function untilOf({ valid_until: until }) {
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw fail('valid_until: Datum als JJJJ-MM-TT');
+  return until || null;
+}
+
+module.exports = { untilOf, expired, AUTO, isAuto, keepTools, fileDay, providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };

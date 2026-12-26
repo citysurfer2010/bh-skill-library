@@ -21,6 +21,7 @@ Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und F
 
 ## Änderungen
 
+- 26.12.18: Mietanpassungen, Teil 1 (Matti 26.12.2026): Regelwerk, Rechner, Objekt MA-… mit Status, täglicher Lauf (nur Vorschläge und Fristen), Schreiben mit Bestätigung durch eine Person, Übergabe an BH Versand. Noch ohne Oberfläche.
 - 26.12.16: Mieterkonten (Matti 26.12.2026): monatliche Sollstellung aus den gültigen Positionen, Zahlungen aus dem Mietkonto und von Hand dagegen gebucht, Buchungsarten, offene Posten, Ratenpläne, Hinweise. Entschieden: Buchungen unveränderlich, Verrechnung wird berechnet statt gespeichert. Ohne Buchungsbeginn wird nichts gebucht. Oberfläche: Module als Reiter, Unterseiten in der Seitenleiste; „Mieterkonten“ mit Liste, Konto, „Buchung erfassen“ und „Zuzuordnen“.
 - 26.12.15: Automatische Erinnerung an Mieter vor jeder Staffel (Anlass: neue Mieten wurden Monate zu spät gezahlt). Einzige E-Mail, die ohne Klick rausgeht; deshalb fester Text, Schalter nur für eine Person, Versand über BH Versand.
 - 26.12.14: Schritt „Freigeben“ in benannten Abschnitten: was im Brief steht, was mit dem Guthaben passiert, was bestätigt wird, Hinweise.

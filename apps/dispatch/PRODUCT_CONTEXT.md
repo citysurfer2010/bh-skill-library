@@ -19,6 +19,7 @@ Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, 
 
 ## Änderungen
 
+- 26.12.14: Sendungen können „gültig bis“ tragen (BH Immobilien: Mietanpassungen bis Monatsende der Freigabe); danach wird nicht mehr gesendet.
 - 26.12.13: Staffel-Erinnerung von BH Immobilien geht ohne Klick raus, nur bei dort eingeschaltetem Schalter; kein freier Text, keine freien Empfänger.
 - 26.12.4: „Geprüft“ ist kein eigener Klick mehr, die Bestätigung beim Versenden setzt es; in der Liste wird ausgewählt, was zusammen rausgeht.
 - 26.12.5: der gemeinsame Dokumenten-Viewer (skills/bh-ui-modules) zeigt die Anhänge einer Sendung.

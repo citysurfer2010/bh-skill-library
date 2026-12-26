@@ -24,7 +24,7 @@ window.PropDelivery = (() => {
     const field = (i) => PropFields.html(names[i][0], fields[names[i][1]], s[names[i][1]]);
     const help = (text) => `<p class="pr-muted">${text}</p>`;
     BHModal.open({ title: out ? 'Zugang beim Mieter eintragen' : 'Versand selbst eintragen', submitLabel: 'Speichern',
-      body: `<p>${out ? 'Wann ist der Brief beim Mieter angekommen? Der Versand ist schon eingetragen.' : 'Nur ausfüllen, wenn du den Brief selbst verschickt oder übergeben hast. Hier wird nichts gesendet.'}</p>
+      body: `<p>${out ? 'Wann ist der Brief beim Mieter angekommen? Der Versand ist schon eingetragen.' : 'Nur ausfüllen, wenn der Brief selbst verschickt oder übergeben wurde. Hier wird nichts gesendet.'}</p>
         <section><h3>${out ? 'Versand' : '1. Wann und wie verschickt?'}</h3><div class="pr-delivery-pair">${field(0)}${field(1)}</div></section>
         <section><h3>${out ? 'Zugang' : '2. Wann angekommen?'}</h3>${field(2)}${help(`${out ? '' : 'Noch nicht bekannt? Leer lassen und später nachtragen. '}Bei Post der Tag im Briefkasten, bei E-Mail meist der Tag des Versands.`)}</section>
         <section>${field(3)}${help('Dokument aus BH Dokumente, z. B. der Zustellnachweis des Einschreibens.')}</section>

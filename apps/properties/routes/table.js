@@ -29,6 +29,14 @@ const payments = require('../lib/payments');
 const rentOverview = require('../lib/rent-overview');
 const rentSettings = require('../lib/rent-settings');
 const { resolve } = require('../lib/values');
+const adjust = require('../lib/adjust-store');
+const adjustView = require('../lib/adjust-view');
+const adjustProgress = require('../lib/adjust-progress');
+const adjustSend = require('../lib/adjust-send');
+const adjustAnswer = require('../lib/adjust-answer');
+const adjustRun = require('../lib/adjust-run');
+const adjustValues = require('../lib/adjust-values');
+const adjustCorrect = require('../lib/adjust-correct');
 const { periodOf } = utility;
 const { schema } = require('../lib/schema-info');
 
@@ -108,6 +116,14 @@ const ROUTES = [
   ['get', '/rent-steps/preview', 'rent_reminder_preview', (req, user) => rentOverview.preview(req.query, user)],
   ['get', '/rent-steps/settings', 'rent_reminder_settings', () => rentSettings.get()],
   ['post', '/rent-steps/settings', 'rent_reminder_save', (req, user) => rentSettings.save(req.body || {}, user)],
+  ['get', '/rent-adjustments', 'rent_adjustments', (req, user) => adjustView.list(short(req, user))],
+  ['get', '/rent-adjustments/:ref', 'rent_adjustment', (req) => adjustView.detail(req.params.ref)],
+  ['get', '/agreements/:ref/rent-development', 'rent_development', (req) => adjustView.development(req.params.ref)],
+  ['post', '/agreements/:ref/rent-adjustments/calculate', 'rent_adjustment_calculate', (req) => adjust.calculation(req.params.ref, req.body || {}).calc],
+  ['post', '/agreements/:ref/rent-adjustments', 'rent_adjustment_propose', (req, user) => adjustView.detail(adjust.propose(req.params.ref, req.body || {}, user).number)],
+  ['post', '/rent-adjustments/run', 'rent_adjustment_run', (req, user) => adjustRun.runNow(req.body || {}, user)],
+  ['post', '/rent-adjustments/:ref/discard', 'rent_adjustment_discard', async (req, user) => adjustView.detail((await adjustAnswer.discard(req.params.ref, req.body || {}, user)).number)],
+  ['get', '/rent-values', 'rent_values', () => adjustValues.list()],
   ['get', '/link-targets', 'search_targets', (req, user) => other.targets(req.query, user)],
   ['get', '/suggestions', 'suggestions', (req, user) => other.suggestions(user, short(req, user).limit)],
   ['post', '/suggestions/take-over', 'take_over', (req, user) => other.takeOver(req.body || {}, user)],
@@ -120,6 +136,22 @@ const PERSON_ROUTES = [['post', '/standing-orders/:ref/confirm', null, (req, use
   // „bitte prüfen“ on a tenant account is answered by the person who looked
   ['post', '/ledger/:ref/confirm-notice', null, (req, user) => ledgerSettings.confirm(req.params.ref, req.body || {}, user)],
   // „Stimmt so“ to the values of a rent reminder: a person only
-  ['post', '/rent-steps/confirm', null, (req, user) => rentOverview.confirm(req.body || {}, user)]];
+  ['post', '/rent-steps/confirm', null, (req, user) => rentOverview.confirm(req.body || {}, user)],
+  // rent adjustments: releasing, sending, receipt, consent and entered values are for a person only
+  ['get', '/rent-adjustments/:ref/preview', null, (req, user) => adjustSend.preview(req.params.ref, user)],
+  ['get', '/rent-adjustments/:ref/outlook', null, (req) => adjustProgress.outlook(req.params.ref, req.query.received_on)],
+  ['post', '/rent-adjustments/:ref/send', null, async (req, user) => adjustView.detail((await adjustSend.send(req.params.ref, req.body || {}, user)).number)],
+  ['post', '/rent-adjustments/:ref/sent', null, (req, user) => adjustView.detail(adjustProgress.sent(req.params.ref, req.body || {}, user).number)],
+  ['post', '/rent-adjustments/:ref/receipt', null, (req, user) => { const out = adjustProgress.receipt(req.params.ref, req.body || {}, user); return { ...adjustView.detail(out.number), warnings: out.warnings }; }],
+  ['post', '/rent-adjustments/:ref/termination', null, async (req, user) => { const out = await adjustAnswer.termination(req.params.ref, req.body || {}, user); return { ...adjustView.detail(out.number), warnings: out.warnings }; }],
+  ['post', '/rent-adjustments/:ref/rest-settled', null, (req, user) => adjustView.detail(adjustProgress.restSettled(req.params.ref, req.body || {}, user).number)],
+  ['post', '/rent-adjustments/:ref/consent', null, (req, user) => adjustView.detail(adjustProgress.consent(req.params.ref, req.body || {}, user).number)],
+  ['get', '/rent-adjustments/:ref/sent-back', null, (req, user) => adjustCorrect.takeBackSent(req.params.ref, user)],
+  ['post', '/rent-adjustments/:ref/correct-sent', null, async (req, user) => adjustView.detail((await adjustCorrect.sent(req.params.ref, req.body || {}, user)).number)],
+  ['post', '/rent-adjustments/:ref/correct-receipt', null, async (req, user) => { const out = await adjustCorrect.receipt(req.params.ref, req.body || {}, user); return { ...adjustView.detail(out.number), warnings: out.warnings || [] }; }],
+  ['post', '/rent-adjustments/:ref/rest-reopen', null, (req, user) => adjustView.detail(adjustCorrect.restReopen(req.params.ref, req.body || {}, user).number)],
+  ['post', '/rent-adjustments/:ref/undo', null, (req, user) => adjustView.detail(adjustProgress.undo(req.params.ref, req.body || {}, user).number)],
+  ['post', '/agreements/:ref/rent-adjustments/settings', null, (req, user) => adjustValues.saveSetting(req.params.ref, req.body || {}, user)],
+  ['post', '/rent-values', null, (req, user) => adjustValues.save(req.body || {}, user)]];
 
 module.exports = { ROUTES, PERSON_ROUTES };

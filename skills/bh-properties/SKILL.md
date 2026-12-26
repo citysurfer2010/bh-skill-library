@@ -39,6 +39,8 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | `ledger_payers`, `ledger_payer_save` | Bestätigte Zahler eines Mietverhältnisses |
 | `rent_steps`, `rent_reminder_preview` | Nächste Staffeln mit Stand der Erinnerungs-E-Mail; Vorschau der E-Mail (versendet nichts) |
 | `rent_reminder_settings`, `rent_reminder_save` | Schalter der automatischen Erinnerung lesen; ausschalten, Vorlauf ändern (nur solange aus). Einschalten nur in der App |
+| `rent_adjustments`, `rent_development`, `rent_adjustment`, `rent_values` | Mietanpassungen lesen: was wann möglich ist, Sperrgründe, Potenzial, Verlauf, eingetragene Index- und Mietspiegelwerte |
+| `rent_adjustment_calculate`, `rent_adjustment_propose`, `rent_adjustment_discard`, `rent_adjustment_run` | rechnen, Vorschlag anlegen, Vorschlag verwerfen, Lauf anstoßen. Freigeben, verschicken, Zugang und Zustimmung eintragen nur eine Person in der App |
 
 ## Regeln für Agenten
 

@@ -62,3 +62,8 @@ Nach dem Versand kommen PDF (als ausgehende Post) und Versandnachweis ins DMS, w
 ## Versand aus BH Immobilien
 
 Das Abrechnungsfenster benutzt im Browser der angemeldeten Person dieselben Adressen wie diese App (`/dispatch/api/…`: Vorschau, Wege, `review`, `send`, Laufstatus, Vorgang). Es gibt keinen weiteren Weg: Apps und Werkzeuge bekommen dort weiter 403.
+
+## Gültig bis
+
+- Eine App kann beim Anlegen `valid_until` (JJJJ-MM-TT) setzen; ändern lässt es sich nicht.
+- Nach diesem Tag (deutsche Zeit) wird nichts mehr gesendet, weder beim Klick noch in einem laufenden Versand. Die Meldung verweist auf eine neue Freigabe in der App, aus der das Schreiben kommt.

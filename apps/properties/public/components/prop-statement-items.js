@@ -40,7 +40,7 @@ window.PropStatementItems = (() => {
     const remove = can && i.removable ? icon(BIN, 'Entfernen', `data-item-remove="${esc(i.number)}"`) : '';
     const shown = i.allocatable ? sum : i.amount_cents;
     const changed = Number.isInteger(i.paper_cents) && i.paper_cents !== i.amount_cents;
-    const more = [i.excluded ? EXCLUDED : '', i.removable ? 'Von dir hinzugefügt' : '', changed ? `Von dir geändert, laut Beleg ${amount(i.paper_cents)} €` : i.amount_cents !== shown ? `Laut Beleg ${amount(i.amount_cents)} €` : '', i.document_ref ? '' : 'Kein Beleg hinterlegt.', i.allocatable && !lines.length && !m.itemBusy ? 'Zählt in dieser Abrechnung nicht mit.' : ''];
+    const more = [i.excluded ? EXCLUDED : '', i.removable ? 'Von Hand hinzugefügt' : '', changed ? `Von Hand geändert, laut Beleg ${amount(i.paper_cents)} €` : i.amount_cents !== shown ? `Laut Beleg ${amount(i.amount_cents)} €` : '', i.document_ref ? '' : 'Kein Beleg hinterlegt.', i.allocatable && !lines.length && !m.itemBusy ? 'Zählt in dieser Abrechnung nicht mit.' : ''];
     return `<li class="pr-line${i.allocatable ? '' : ' is-off'}${m.itemBusy === i.number ? ' is-busy' : ''}" data-item="${esc(i.number)}"><div class="pr-row${can ? ' is-switchable' : ''}">${can ? (i.excluded ? '<span></span>' : toggle(i, m)) : ''}
       <div class="pr-row-text"><span class="pr-line-name">${esc(i.label)}</span>${more.filter(Boolean).map((t) => `<span class="pr-muted">${esc(t)}</span>`).join('')}${i.allocatable ? calc : ''}</div><span class="pr-num">${esc(euro(shown))}</span><div class="pr-icons">${show}${edit}${remove}</div></div>${hints}${found ? `<p class="pr-line-found${found.none ? ' is-none' : ''}" role="status">${esc(found.text)}</p>` : ''}</li>`;
   }

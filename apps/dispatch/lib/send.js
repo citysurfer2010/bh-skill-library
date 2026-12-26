@@ -65,6 +65,7 @@ function pick(items, channels) {
     const say = (text) => problems.push({ number: s.number, text });
     if (item.version !== s.version) throw fail(`${s.number} wurde inzwischen geändert, bitte neu laden`, 409, { code: 'version' });
     if (s.discarded_at) { say('ist verworfen'); continue; }
+    if (rules.expired(s)) { say(rules.expired(s)); continue; }
     if (!s.reviewed_at) { say('ist nicht als „Geprüft“ markiert'); continue; }
     const blocked = rules.blockers(s, all.recipients, all.attachments);
     if (blocked.length) { say(blocked.join(' · ')); continue; }
@@ -148,4 +149,4 @@ const busy = () => !!current;
 /** Resolves when the deliveries of the run under way are over; archiving may still go on. */
 const delivered = () => current;
 
-module.exports = { start, preview, recover, settled, busy, delivered };
+module.exports = { planDeliveries, start, preview, recover, settled, busy, delivered };

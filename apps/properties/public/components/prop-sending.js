@@ -15,7 +15,7 @@ window.PropSending = (() => {
   const choice = (name, label, on, [no, yes]) => `<fieldset class="pr-choice"><legend>${label}</legend>${[[false, no], [true, yes]].map(([v, text]) => `<label><input type="radio" name="${name}" value="${v}" data-send-print="${name}"${on === v ? ' checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>`;
 
   /** s: the shipment, q: what would go out now, quote: the account → { html, blocked, label } */
-  function body(s, q, quote, caseRef) {
+  function body(s, q, quote, caseRef, lead, changed) {
     const people = s.recipients || []; const mails = [...new Set(people.map((r) => r.email).filter(Boolean))]; const addressed = people.find((r) => r.street && r.zip && r.city);
     const out = (channel) => (s.deliveries || []).some((d) => d.channel === channel && ['gesendet', 'zugestellt'].includes(d.state));
     const letter = q.letter; const email = q.emails.length > 0; const cost = letter ? q.postage_cents : 0; const extra = q.registered_cents;
@@ -25,7 +25,7 @@ window.PropSending = (() => {
     const without = people.filter((r) => !r.email).map((r) => r.name);
 
     const mail = `<section class="pr-way-box">${way('email', 'Per E-Mail', out('email') ? 'Schon gesendet' : mails.length ? esc(mails.join(', ')) : `Nicht möglich: Für ${esc(without.join(', '))} ist keine E-Mail-Adresse hinterlegt.`, email || out('email'), !mails.length || out('email'))}
-      ${email ? `<details class="pr-more"><summary>Text der E-Mail ansehen</summary><p><span class="pr-muted">Betreff</span> <strong>${esc(q.subject)}</strong></p><div class="pr-nk-mail${q.body_html ? '' : ' is-plain'}" tabindex="0">${q.body_html || esc(q.body)}</div></details>` : ''}</section>`;
+      ${email ? `${changed ? PropUI.hint('Der Text wurde in BH Versand geändert: bitte vor dem Versenden lesen.', 'warning') : ''}<details class="pr-more"${changed ? ' open' : ''}><summary>Text der E-Mail ansehen</summary><p><span class="pr-muted">Betreff</span> <strong>${esc(q.subject)}</strong></p><div class="pr-nk-mail${q.body_html ? '' : ' is-plain'}" tabindex="0">${q.body_html || esc(q.body)}</div></details>` : ''}</section>`;
     const print = !letter ? '' : `<div class="pr-way-more">${way('registered', REGISTERED[q.registered] || REGISTERED.einwurf, `Nachweis, dass der Brief zugestellt wurde${Number.isInteger(extra) ? `, kostet ${esc(euro(extra))} extra` : ''}`, registered)}
       <div class="pr-choices">${choice('color', 'Druck', !!q.color, ['Schwarz-Weiß', 'Farbe'])}${pages > 1 ? choice('duplex', 'Papier', !!q.duplex, ['Einseitig', 'Beidseitig']) : ''}</div></div>`;
     const post = `<section class="pr-way-box">${way('post', 'Per Post', out('post') ? 'Schon gesendet' : addressed ? esc(`${addressed.name}, ${addressed.street}, ${addressed.zip} ${addressed.city}`) : 'Nicht möglich: Es ist keine vollständige Anschrift hinterlegt.', !!letter || out('post'), !addressed || out('post'))}${print}</section>`;
@@ -35,7 +35,7 @@ window.PropSending = (() => {
     const costs = !letter ? (email ? '<p>Die E-Mail kostet nichts.</p>' : '') : `<dl class="pr-costs">${split ? line(`Brief mit Druck, ${sheets} Blatt`, esc(euro(cost - extra))) + line(esc(REGISTERED[q.registered]), esc(euro(extra))) : ''}
       ${line(split ? 'Zusammen' : `Brief mit Druck, ${sheets} Blatt`, cost === null ? 'Nicht abrufbar' : esc(euro(cost)), 'is-sum')}</dl>${unknown || rest < 0 ? '' : `<p class="pr-muted">Wird vom LetterXpress-Guthaben abgezogen: ${esc(euro(quote.balance_cents))}, danach ${esc(euro(rest))}.</p>`}`;
     const files = q.files.map((f) => `<a class="pr-link" href="/dispatch/api${one(s.number)}/attachments/${f.id}/file" target="_blank" rel="noopener">${esc(f.name)}</a>, ${PropLetterView.pageCount(f.pages)}`).join('<br>');
-    const html = `<p>So geht die Abrechnung raus. E-Mail und Post kannst du auch zusammen einschalten.</p>${mail}${post}
+    const html = `<p>${esc(lead)} E-Mail und Post lassen sich auch zusammen einschalten.</p>${mail}${post}
       <section><h3>Was verschickt wird</h3><p>${files}</p></section>${costs ? `<section><h3>Kosten</h3>${costs}</section>` : ''}
       ${problems.map((t) => PropUI.hint(t, 'blocking')).join('')}${letter && (rest < 0 || unknown) ? '<p><a class="pr-link" href="/dispatch/credit">Guthaben aufladen</a></p>' : ''}
       <p class="pr-muted">${caseRef ? `Der Vorgang ${esc(caseRef)} wird danach auf „Versendet“ gesetzt. ` : ''}Nach dem Versenden lässt sich nichts mehr zurückholen. ${open(s.number, 'Sendung in BH Versand öffnen', 'pr-link')}</p>`;
@@ -58,12 +58,16 @@ window.PropSending = (() => {
   }
 
   /** onStarted(run id) once BH Versand has taken the run over; onClose() whenever the dialog is gone. */
-  async function confirm(number, { onStarted, onClose }) {
+  /** expected: { subject, body } as released; a text changed in BH Versand since then is shown open. */
+  const flat = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const differs = (s, expected) => !!expected && ((s.subject !== undefined && flat(s.subject) !== flat(expected.subject)) || (s.body !== undefined && flat(s.body) !== flat(expected.body)));
+
+  async function confirm(number, { onStarted, onClose, title = 'Abrechnung verschicken', lead = 'So geht die Abrechnung raus.', expected }) {
     let now = await look(number); let dialog; let blocked = false;
     const caseRef = (await api('GET', `${one(number)}/case`).catch(() => ({}))).ref || '';
     const draw = () => {
       const seen = dialog.querySelector('.pr-way-box details')?.open;
-      const out = body(now.s, now.q, now.quote, caseRef);
+      const out = body(now.s, now.q, now.quote, caseRef, lead, differs(now.s, expected));
       blocked = out.blocked;
       dialog.querySelector('.bh-modal-body').innerHTML = out.html;
       const fold = dialog.querySelector('.pr-way-box details'); if (fold && seen) fold.open = true;
@@ -80,7 +84,7 @@ window.PropSending = (() => {
       draw();
       dialog.querySelector(sendPrint ? `[data-send-print="${sendPrint}"]:checked` : `[data-send-way="${sendWay}"]`)?.focus();
     }
-    BHModal.open({ title: 'Abrechnung verschicken', submitLabel: 'Verbindlich versenden', busyLabel: 'Wird geprüft …', body: '',
+    BHModal.open({ title, submitLabel: 'Verbindlich versenden', busyLabel: 'Wird geprüft …', body: '',
       onOpen: (d) => {
         dialog = d; d.classList.add('pr-send'); draw();
         d.addEventListener('close', onClose);

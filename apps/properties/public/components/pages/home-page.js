@@ -151,21 +151,25 @@
       return;
     }
     PropLedgerRoute.leave();
+    const adjust = PropAdjustRoute.match(p);
+    if (!adjust) PropAdjustRoute.leave();
     const [segment, number] = recordOf(p);
-    const view = segment ? PropPaths.PANELS[segment][1] : VIEWS[p.slice(1)] ? p.slice(1) : 'units';
+    const view = adjust ? 'rent-adjustments' : segment ? PropPaths.PANELS[segment][1] : VIEWS[p.slice(1)] ? p.slice(1) : 'units';
     const params = new URLSearchParams(location.search);
-    if (!segment && state[view]) Object.keys(state[view]).forEach((k) => { state[view][k] = params.get(k) || ''; });
+    if (!segment && state[view] && !(adjust && (adjust.ref || params.get('modal')))) Object.keys(state[view]).forEach((k) => { state[view][k] = params.get(k) || ''; }); // a dialog of the adjustments has its own address: what stands behind it stays
     tab = params.get('tab') || 'details';
     sidebar(view);
     if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS[view]), PropApi.me()); count(); }
     draw();
+    if (adjust?.values) { shown = ''; opened += 1; ticket += 1; BHSideDrawer.close({ silent: true }); host.dataset.view = view; crumbs(view, 'Werte und Regeln'); await PropAdjustRoute.values(host, { go, fail }); return; }
     const fresh = shown !== view || !host.contains(page?.root);
     if (fresh) build(view); else if (!segment && page.searchEl) page.searchEl.value = state[view].q;
     if (segment) { if (fresh) await load(view); await detail(segment, number.toUpperCase()); return; }
     crumbs(view);
     opened += 1;
     BHSideDrawer.close({ silent: true });
-    await load(view);
+    if (!adjust || fresh || !adjust.ref) await load(view);
+    if (adjust) await PropAdjustRoute.show(adjust, { go, fail, reload: () => load(view) });
   }
 
   const fail = (e) => Toast.show(e.message || 'Fehler beim Laden', 'error');

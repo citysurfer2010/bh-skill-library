@@ -133,6 +133,7 @@ CREATE TRIGGER IF NOT EXISTS bank_account_weg_kept BEFORE UPDATE OF kind, weg_pr
 };
 
 const RENT_SQL = require('./rent-sql');
+const ADJUST_SQL = require('./adjust-sql');
 
 const EVENTS = `
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, via TEXT NOT NULL, object TEXT NOT NULL,
@@ -153,6 +154,7 @@ function schema() {
     ...objects.filter((o) => o.noOverlap).map(noOverlap),
     guard('unit_taken', 'agreement_unit', clash('au_id'), 'OCCUPIED'), guard('unit_taken_dates', 'agreement', clash('agreement_id'), 'OCCUPIED'),
     frozen(), RENT_SQL, TAX_ONCE, TERM_EARLY, TERM_UNIT, OWNER_SHARE, BELONGS, DEPOSIT_SQL, METER_SQL, STATEMENT_OVERLAP, ibanKept(), EVENTS, LETTER_SQL, LEDGER_SQL,
+    ADJUST_SQL,
   ].join('\n');
 }
 
