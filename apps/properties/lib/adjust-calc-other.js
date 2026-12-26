@@ -18,7 +18,7 @@ function staffel(input) {
   const since = history.lastChange(terms.filter((t) => t.valid_from < next.valid_from));
   if (since && next.valid_from < cal.after(since, 12)) out.notes.push(`Achtung: weniger als ein Jahr nach dem Stand ab ${date(since)} (§ 557a Abs. 2 BGB). Bitte die Staffel prüfen.`);
   const brake = rules_.ruleFor('rent_brake', place, next.valid_from, rules);
-  if (!brake) out.notes.push(`${rules_.missing(place)}: ob die Mietpreisbremse gilt, ist nicht eingetragen.`);
+  if (!brake) out.notes.push(place ? `${rules_.missing(place)}: ob die Mietpreisbremse gilt, ist nicht eingetragen.` : rules_.missing(place));
   if (brake?.value) out.notes.push(`In ${place} gilt die Mietpreisbremse, sie gilt für jede Stufe (§ 557a Abs. 4 BGB). Bitte die Höhe prüfen.`, rules_.hintOf(brake));
   return { ...done(out), possible: false };
 }

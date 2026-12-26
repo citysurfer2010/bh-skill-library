@@ -102,10 +102,9 @@ test('RBAC: Werkzeuge lesen, rechnen, vorschlagen, verwerfen; freigeben und eint
   assert.equal(refused.status, 403);
 });
 
-test('Vorauszahlung: fehlen die Heizkosten in der Abrechnung, bleibt nur die Betriebskostenseite, mit Hinweis', () => {
+test('Vorauszahlung: zwei vereinbart, aber keine Heizkosten in der Abrechnung erkennbar: gar kein Betrag', () => {
   const t = tenancy({ table: 0 });
   statement(t, '2025-01-01', '2025-12-31', [['cost', 192000]]);
   const { calc } = store.calculation(t.number, { type: 'advance' });
-  assert.deepEqual(calc.positions.map((p) => [p.term_kind, p.new_cents]), [['service_advance', 16000]]);
-  assert.match(calc.notes.join(' '), /fehlen die Heizkosten/);
+  assert.deepEqual([calc.positions, calc.possible, calc.blockers], [[], false, ['Heizkosten in der Abrechnung nicht erkennbar']]);
 });

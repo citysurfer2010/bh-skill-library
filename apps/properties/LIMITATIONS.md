@@ -98,6 +98,7 @@
 - Mietpreisbremse bei Staffeln nur als Hinweis.
 - Befristete Mietverhältnisse gelten für die Vergleichsmiete als ausgeschlossen, bis eine Vereinbarung eingetragen ist (ein Merkmal „Zimmer“ gibt es nicht).
 - Vorauszahlungen: Die Seiten folgen der Art der Abrechnungszeilen; stecken Heizkosten in einem Posten der Betriebskosten, zählt er dort.
+- Vorauszahlungen: Heizposten werden an CO2-Zeile, Kostenart oder Text (Heiz…, Warmwasser, Fernwärme) erkannt. Ein Posten ohne all das (z. B. „Erdgas“ unter „Sonstige Betriebskosten“) zählt zu den Betriebskosten. Schon freigegebene, verschickte oder zugegangene Anpassungen rechnet die App nicht neu: solche aus der Zeit vor 26.12.19 bitte von Hand prüfen.
 - § 560 Abs. 4 nennt keinen Zeitpunkt (umstritten); vorsichtig festgelegt ist der übernächste Monat. Regeln eines Ortes trägt ein Admin in der App ein (ohne Vorbelegung, auch nicht nach dem Ausrollen): bis dahin ist dort jede Vergleichsmiete gesperrt. Ein Werkzeug dafür gibt es nicht. Orte werden über den Namen am Gebäude gefunden (Groß- und Kleinschreibung egal, sonst genau).
 - Feiertage für § 193 BGB: nur die bundesweiten.
 - Eine Sendung gilt in BH Versand bis zum Monatsende der Freigabe. Was außerhalb von BH Versand verschickt wird, prüft niemand; die Daten im Brief sind deshalb bedingt formuliert.

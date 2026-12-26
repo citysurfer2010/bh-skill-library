@@ -25,7 +25,8 @@ const RULES = [
   rule('simplified_modernization', '*', 2000000, null, '', 'Reform: § 559c BGB bis 20.000 €', { reform: true, review_on: '2027-01-29' }),
 ];
 
-const norm = (place) => String(place || '').trim().toLowerCase();
+/** Towns are compared by their name: spaces, case and the way of writing an umlaut make no difference. */
+const norm = (place) => String(place || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 const inForce = (r, day) => (!r.reform || !!r.from) && (!r.from || r.from <= day) && (!r.to || r.to >= day);
 
 /** → the rule of a key for a place on a day, or null */
@@ -43,4 +44,4 @@ const hintOf = (r) => {
 };
 const describe = (r) => `${r.source}${r.to ? `, gilt bis ${date(r.to)}` : ''}${r.checked_on ? `, geprüft am ${date(r.checked_on)}` : ''}`;
 
-module.exports = { RULES, CAP_PCT, PLACE_KEYS, ruleFor, inForce, missing, hintOf, describe };
+module.exports = { RULES, CAP_PCT, PLACE_KEYS, norm, ruleFor, inForce, missing, hintOf, describe };

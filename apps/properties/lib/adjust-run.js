@@ -9,23 +9,13 @@ const { only } = require('./values');
 const facts = require('./adjust-facts');
 const store = require('./adjust-store');
 const { settle } = require('./adjust-progress');
+const { refresh, recheck } = require('./adjust-recheck');
 const term = require('./adjust-term');
 const { holdOf } = require('./adjust-hold');
 const { due } = require('./adjust-due');
 
 const SYSTEM = { email: 'system', via: 'run' };
 const running = (now) => all('SELECT * FROM agreement WHERE archived_at IS NULL AND coalesce(draft, 0) = 0 AND (end_on IS NULL OR end_on >= ?) ORDER BY id', now);
-
-/** A proposal of the run follows the data: updated, or discarded once its grounds are gone. */
-function refresh(row, calc, out) {
-  if (!calc?.possible) {
-    store.move(row, 'discarded', SYSTEM, { discard_reason: `Voraussetzungen entfallen: ${calc?.blockers.join(' ') || 'keine Grundlage'}`, basis_key: null });
-    out.discarded += 1;
-  } else if (calc.new_cents !== row.new_cents || calc.old_cents !== row.old_cents || (calc.positions && JSON.stringify(calc.positions) !== row.positions)) {
-    const kept = JSON.parse(row.calc);
-    store.update(row, { old_cents: calc.old_cents, new_cents: calc.new_cents, effective_on: calc.effective_on, basis_key: calc.basis_key, positions: calc.positions ? JSON.stringify(calc.positions) : null, calc: JSON.stringify({ ...kept, lines: calc.lines, notes: calc.notes, base: calc.base || null, index: calc.index || null }) }, SYSTEM);
-  } else if (calc.effective_on !== row.effective_on) store.update(row, { effective_on: calc.effective_on, calc: JSON.stringify({ ...JSON.parse(row.calc), lines: calc.lines }) }, SYSTEM);
-}
 
 function propose(a, now, out) {
   const f = facts.factsOf(a, now);
@@ -60,6 +50,7 @@ function follow(id, now, out) {
 
 /** Statuses the calendar decides; one failure does not stop the others. */
 function calendar(now, out) {
+  recheck(out);
   for (const row of all("SELECT x.* FROM adjust x JOIN agreement a ON a.id = x.agreement WHERE x.status = 'proposed' AND x.origin = 'run' AND (a.end_on < ? OR a.archived_at IS NOT NULL)", now)) guarded(() => refresh(row, null, out));
   for (const row of all("SELECT * FROM adjust WHERE status IN ('delivered', 'consented', 'partly_consented')")) {
     try { guarded(() => follow(row.id, now, out)); } catch (e) { out.failed.push({ adjustment: row.number, message: e.message }); }

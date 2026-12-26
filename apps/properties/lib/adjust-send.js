@@ -16,6 +16,7 @@ const store = require('./adjust-store');
 const { withdraw, stale, outOf } = require('./adjust-answer');
 const { build, unreceived } = require('./adjust-letter');
 const cal = require('./adjust-calendar');
+const { recheck } = require('./adjust-recheck');
 const { render } = require('./adjust-pdf');
 
 const letterOf = (row) => one('SELECT * FROM adjust_letter WHERE adjust = ? ORDER BY id DESC', row.id);
@@ -39,6 +40,7 @@ function stored(row) {
 
 /** What would go out; stores nothing. */
 async function preview(ref, user) {
+  recheck();
   const row = store.rowOf(ref);
   const made = stored(row);
   const again = stale(row);
@@ -80,6 +82,7 @@ async function handOver(row, user) {
 /** input: { version, fingerprint } — a person only. A checked one without a shipment is handed over again. */
 async function send(ref, input, user) {
   only(input, ['version', 'fingerprint']);
+  recheck();
   let row = store.versioned(ref, input);
   const again = stale(row);
   if (row.status === 'checked' && letterOf(row) && !again) return handOver(row, user);

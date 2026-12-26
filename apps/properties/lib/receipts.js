@@ -8,7 +8,7 @@ const { PDFDocument } = require('pdf-lib');
 const { all } = require('./db');
 const apps = require('./apps');
 const { gather, addressee } = require('./utility-data');
-const { partsOf } = require('./utility-items');
+const { sourcesOf } = require('./heating-lines');
 const { periodOf } = require('./utility');
 const repairs = require('./repairs');
 const { resolve } = require('./values');
@@ -54,26 +54,6 @@ function group(data, notices) {
     r.allocatable_cents += n.annual_cents;
   }
   return [...out.values()].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-}
-
-/** Which receipt a line of the calculation comes from: found again by its label and the amount of the paper. */
-function sourcesOf(data, notices, period) {
-  const out = [];
-  const add = (label, base, ref, heating, item = null) => out.push({ label, base_cents: base, document_ref: ref || null, heating: !!heating, item });
-  for (const i of data.items) {
-    const unit = data.units.find((u) => u.unit === i.unit);
-    if (!unit) continue;
-    // as entered and split into heating and hot water: the calculation uses one of both
-    for (const part of [...partsOf(i, null, { heating: null, hot: null }, [], ''), ...partsOf(i, 'degree_days', { heating: null, hot: null }, [], '')]) {
-      add(`${unit.label}: ${part.label}`, part.amount, i.document_ref || i.statement_ref, i.heating, i.number);
-      if (part.co2) add(`${unit.label}: CO2-Anteil Vermieter (${part.label})`, -part.co2, i.document_ref || i.statement_ref, true, i.number);
-    }
-  }
-  for (const n of notices) {
-    const unit = data.units.find((u) => u.unit === n.unit);
-    for (let year = Number(period.from.slice(0, 4)); unit && year <= Number(period.to.slice(0, 4)); year += 1) add(`${unit.label}: Grundsteuer ${year}`, n.annual_cents, n.document_ref, false);
-  }
-  return out;
 }
 
 function collect(ref, query) {

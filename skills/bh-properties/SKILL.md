@@ -81,6 +81,7 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
+26.12.19 (Mietanpassung der Vorauszahlungen: Heizung und CO2-Anteil richtig zugeordnet, offene Vorschläge werden neu gerechnet)
 26.12.17 (Mieterkonten: `ledger_*`; Staffel-Erinnerung: `rent_steps`, `rent_reminder_*`)
 26.12.6 (`statement_item*`, `statement_read_house_money`)
 26.12.2 (Listenansichten `list_view`, Datensätze `get_dossier`, neue Felder, Kaution als eigenes Objekt mit Abrechnung, Zähler)

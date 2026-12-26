@@ -11,6 +11,7 @@ const placeRules = require('./adjust-place-rules');
 const facts = require('./adjust-facts');
 const store = require('./adjust-store');
 const { holdOf, lateOf } = require('./adjust-hold');
+const { recheck } = require('./adjust-recheck');
 
 const VIEWS = { possible: 'Jetzt möglich', soon: 'Demnächst', waiting: 'Wartet auf Zustimmung', todo: 'Erledigen', effective: 'Wirksam', blocked: 'Gesperrt', all: 'Alle' };
 const RENT = ['step', 'index', 'comparable'];
@@ -88,6 +89,7 @@ function viewsOf(row, now) {
 /** query: { view, q } */
 function list(query = {}) {
   const now = today();
+  recheck();
   const records = store.all();
   const rows = all('SELECT * FROM agreement WHERE archived_at IS NULL AND coalesce(draft, 0) = 0 ORDER BY id').flatMap((a) => rowsOf(a, now, records)).map((r) => ({ ...r, views: viewsOf(r, now) }));
   const q = String(query.q || '').trim().toLowerCase();
@@ -99,6 +101,7 @@ function list(query = {}) {
 }
 
 function detail(ref) {
+  recheck();
   const r = store.rowOf(ref);
   // the row as the list shows it: with tenants, place and what holds it
   const row = rowsOf(one('SELECT * FROM agreement WHERE id = ?', r.agreement), today(), [r]).find((x) => x.number === r.number);
@@ -109,6 +112,7 @@ function detail(ref) {
 function development(ref) {
   const a = resolve('agreement', ref);
   const now = today();
+  recheck();
   const records = store.all();
   const history = all('SELECT number, kind, amount_cents, valid_from, valid_to, reason, note FROM term WHERE agreement = ? AND archived_at IS NULL ORDER BY valid_from, id', a.id);
   const rows = rowsOf(a, now, records);

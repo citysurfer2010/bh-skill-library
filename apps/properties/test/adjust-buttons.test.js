@@ -83,6 +83,9 @@ for (const ended of [false, true]) {
         const first = view.detail(await reach(kind, status, ended));
         const offered = buttons(first);
         assert.ok(offered.length, `${name}: kein Knopf`);
+        // an open proposal of advances follows the data: once the tenancy ends it is discarded on opening
+        const dropped = ended && kind === 'advance' && status === 'proposed';
+        if (dropped) { assert.equal(first.status, 'discarded'); continue; }
         if (ended) {
           assert.equal(offered[0], 'discard', name);
           assert.ok(!offered.some((b) => ['send', 'sent', 'receipt', 'consent'].includes(b)), name);

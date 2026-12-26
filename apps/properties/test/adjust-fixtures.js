@@ -76,17 +76,18 @@ function tenancy({ city = 'Musterstadt', start = '2020-01-01', terms, table = 10
   return { number, unit, row: () => db.one('SELECT * FROM agreement WHERE number = ?', number), terms: () => db.all("SELECT t.* FROM term t JOIN agreement a ON a.id = t.agreement WHERE a.number = ? AND t.kind = 'cold_rent' AND t.archived_at IS NULL ORDER BY valid_from", number) };
 }
 
-let nk = 9500;
-/** A released utility statement; lines: [[kind, cents]]. */
-function statement(t, from, to, lines) {
-  const number = `NK-${++nk}`;
-  db.run(`INSERT INTO utility_statement (number, agreement, period_from, period_to, status, revision, repairs_only, result_cents, created_by, created_at, updated_by, updated_at)
-    VALUES (?, ?, ?, ?, 'draft', 1, 0, 0, 'x', ?, 'x', 'x')`, number, t.row().id, from, to, new Date().toISOString());
-  const id = db.one('SELECT id FROM utility_statement WHERE number = ?', number).id;
-  lines.forEach(([kind, cents], i) => db.run("INSERT INTO utility_line (number, utility_statement, position, kind, label, amount_cents, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'x', 'x', 'x', 'x')",
-    `NL-${nk}-${i}`, id, i, kind, kind, cents));
-  db.run("UPDATE utility_statement SET status = 'released' WHERE id = ?", id);
-  return number;
+/**
+ * A released utility statement, made the way the app makes one: entries of the owners' statement, draft, release.
+ * costs: [[kind, cents, co2 of the landlord]], kind 'cost' or 'heating'. → its number
+ */
+function statement(t, from, to, costs, draftInput = {}) {
+  const utility = require('../lib/utility');
+  const paper = make('cost_statement', { unit: t.unit, period_from: from, period_to: to, source: 'weg', status: 'complete' });
+  costs.forEach(([kind, amount_cents, co2]) => make('cost_item', { cost_statement: paper, amount_cents, ...(kind === 'heating'
+    ? { cost_type: 'combined_heating', title: 'Heizung und Warmwasser', ...(co2 ? { co2_landlord_cents: co2 } : {}) } : { cost_type: 'caretaker', title: 'Hauswart' }) }));
+  const draft = utility.saveDraft(t.number, { period_from: from, period_to: to, ...draftInput }, me);
+  utility.release(draft.statement.number, { version: draft.statement.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Testfall' }, me);
+  return draft.statement.number;
 }
 
 module.exports = { setDay, statement, fx, me, make, records, db, SECRET, setup, teardown, tenancy };

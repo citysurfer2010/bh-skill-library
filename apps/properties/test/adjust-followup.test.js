@@ -71,7 +71,7 @@ test('Kündigung vor Fristende, erst nach „Wirksam“ erfasst: Aktion für ein
 
 test('ein Schreiben nach dem anderen: keine Freigabe, solange eines ohne Zugang unterwegs ist', async () => {
   setDay();
-  const t = tenancy();
+  const t = tenancy({ heating_arrangement: 'flat_rate' });
   statement(t, '2025-01-01', '2025-12-31', [['cost', 240000]]);
   const first = store.propose(t.number, { type: 'comparable' }, me).number;
   const second = store.propose(t.number, { type: 'advance' }, me).number;
@@ -101,7 +101,7 @@ test('das PDF einer Freigabe aus früherem Monat wird nicht wiederverwendet; die
 
 test('§ 560 Abs. 4: die neue Vorauszahlung gilt mit Beginn des übernächsten Monats nach Zugang', async () => {
   setDay();
-  const t = tenancy({ table: 0 });
+  const t = tenancy({ table: 0, heating_arrangement: 'flat_rate' });
   statement(t, '2025-01-01', '2025-12-31', [['cost', 240000]]);
   const { number } = store.propose(t.number, { type: 'advance' }, me);
   assert.match((await release(number)).body, /mit Beginn des übernächsten Monats nach Zugang/);

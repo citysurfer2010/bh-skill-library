@@ -11,6 +11,7 @@ const { degreeWeight, permille } = require('./heating');
 const { euro, date } = require('./format');
 const interim = require('./interim');
 const { share, monthly } = require('./prorate');
+const { costLabel, co2Label } = require('./heating-lines');
 const { keyOfItem, itemProblem, partsOf } = require('./utility-items');
 const { sourcesOf, oneSource, sourceChoice, missingCosts } = require('./utility-checks');
 
@@ -114,8 +115,8 @@ function calculate(input) {
           const own = degreeWeight(span, input.degree_days); const all = degreeWeight(period, input.degree_days);
           return line(kind, label, base, null, null, share(base, own, all), `${shown?.way || ''}${euro(base)} × ${permille(own)} / ${permille(all)} Gradtagsanteile${estimate}`, shown?.extra);
         };
-        scale('cost', `${u.label}: ${part.label}`, part.amount);
-        if (part.co2) scale('co2', `${u.label}: CO2-Anteil Vermieter (${part.label})`, -part.co2);
+        scale('cost', costLabel(u.label, part.label), part.amount);
+        if (part.co2) scale('co2', co2Label(u.label, part.label), -part.co2);
       }
     }
     if (n < periodDays && cold === null && itemsOf(u).some((i) => interim.kindOf(i) === 'cold' && i.allocation_key === 'consumption')) {

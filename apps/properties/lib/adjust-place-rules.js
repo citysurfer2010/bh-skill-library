@@ -13,7 +13,7 @@ const rules = require('./adjust-rules');
 
 const OBJECT = 'adjust_rule';
 const COLUMNS = ['rule', 'place', 'value', 'valid_from', 'valid_to', 'source', 'checked_on', 'uncertain', 'qualified'];
-const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+const clean = (v) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 300);
 
 const stored = () => all('SELECT * FROM adjust_rule WHERE archived_at IS NULL ORDER BY place COLLATE NOCASE, rule, valid_from, id');
 /** A stored row in the shape the calculators read. */
@@ -51,7 +51,7 @@ function rowOf(input) {
 
 /** Two rules of one kind for one town never hold on the same day: which one counts would be a guess. */
 function free(row, id) {
-  const clash = stored().find((r) => r.id !== id && r.rule === row.rule && r.place.toLowerCase() === row.place.toLowerCase()
+  const clash = stored().find((r) => r.id !== id && r.rule === row.rule && rules.norm(r.place) === rules.norm(row.place)
     && (!r.valid_from || !row.valid_to || r.valid_from <= row.valid_to) && (!r.valid_to || !row.valid_from || r.valid_to >= row.valid_from));
   if (clash) throw fail(`Für ${clash.place} gibt es in diesem Zeitraum schon eine solche Regel${clash.valid_to ? ` (bis ${date(clash.valid_to)})` : ''}: bitte diese ändern oder archivieren.`, 409, { code: 'overlap' });
 }

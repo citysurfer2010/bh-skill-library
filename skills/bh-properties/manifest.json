@@ -1,7 +1,7 @@
 {
   "skill_id": "bh-properties",
   "name": "bh-properties",
-  "version": "26.12.18",
+  "version": "26.12.19",
   "description": "BH Immobilien: Stammdaten vermieteter Wohnungen und Nebenkosten-Vorschau",
   "author": "bh-platform",
   "schema_version": "2.0"

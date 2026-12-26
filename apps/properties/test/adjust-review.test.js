@@ -58,7 +58,7 @@ test('P1: beim Zugang wird gewarnt, wenn die Daten im Brief nicht mehr passen', 
 
 test('P2: die Abrechnung des Folgejahres passt die Vorauszahlung wieder an', () => {
   const term = (kind, amount_cents, reason = 'initial', valid_from = '2020-01-01', valid_to) => ({ kind, amount_cents, valid_from, reason, ...(valid_to ? { valid_to } : {}) });
-  const t = tenancy({ table: 0, terms: [term('cold_rent', 70000), term('service_advance', 15000, 'initial', '2020-01-01', '2025-12-31'), term('service_advance', 15000, 'after_statement', '2026-01-01')] });
+  const t = tenancy({ table: 0, heating_arrangement: 'flat_rate', terms: [term('cold_rent', 70000), term('service_advance', 15000, 'initial', '2020-01-01', '2025-12-31'), term('service_advance', 15000, 'after_statement', '2026-01-01')] });
   setDay('2027-03-01');
   statement(t, '2026-01-01', '2026-12-31', [['cost', 240000]]);
   statement(t, '2025-01-01', '2025-12-31', [['cost', 200000]]);
@@ -86,7 +86,7 @@ test('P3: beide Vorauszahlungen in einem Vorgang und einem Schreiben mit dem ric
 
 test('P4: Heizkosten unter zwölf Monaten geben keinen Betrag, Betriebskosten einen Hinweis', () => {
   const t = tenancy({ table: 0, start: '2025-12-01' });
-  statement(t, '2025-01-01', '2025-12-31', [['cost', 20000], ['heating', 30000]]);
+  statement(t, '2025-01-01', '2025-12-31', [['cost', 365000], ['heating', 30000]], { heating_method: 'days' });
   const { calc } = store.calculation(t.number, { type: 'advance' });
   assert.deepEqual(calc.positions.map((p) => p.term_kind), ['service_advance']);
   assert.match(calc.notes.join(' '), /nur 1 Monate abgerechnet/);
