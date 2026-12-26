@@ -162,3 +162,17 @@ test("Film: ein verlassener Film laedt auch die Musik nicht mehr", async () => {
     for (let i = 0; i < 2; i++) assert.equal((await next(g.base, id)).k, null);
   } finally { await g.stop(); }
 });
+
+test("Film: ein passendes Bild ohne Aufnahmedaten geht unveraendert durch, sonst wird es neu geschrieben", async () => {
+  const g = await small({ mediaWait: 100 });
+  try {
+    const picture = (width, exif) => { const img = sharp({ create: { width, height: 1080, channels: 3, background: "#963" } }).jpeg({ quality: 85 }); return (exif ? img.withExif({ IFD0: { Copyright: "Musterdorf" } }) : img).toBuffer(); };
+    const id = await announce(g.base, { film: film(["photo", "photo", "photo"], null) });
+    const sent = [await picture(1920, false), await picture(1920, true), await picture(2400, false)];
+    const got = [];
+    for (const [k, body] of sent.entries()) { await put(g.base, id, k, body); got.push(Buffer.from(await (await fetch(`${g.base}/screen/lesen/film/${id}/${k}`)).arrayBuffer())); }
+    assert.ok(got[0].equals(sent[0]));
+    assert.equal((await sharp(got[1]).metadata()).exif, undefined);
+    assert.equal((await sharp(got[2]).metadata()).width, 1920);
+  } finally { await g.stop(); }
+});

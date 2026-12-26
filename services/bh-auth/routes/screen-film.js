@@ -4,7 +4,7 @@ import { shrink } from "./screen-picture.js";
 
 // Memory films: one at a time. The storyboard comes first, then only the media the Beamer is about to show,
 // held in memory and never written to disk.
-const CAP_BYTES = 60 * 1024 * 1024; const AHEAD = 8; const KEEP_BEHIND = 5; // the Beamer asks a few ahead of what it shows
+const CAP_BYTES = 60 * 1024 * 1024; const AHEAD = 16; const KEEP_BEHIND = 5; // loaded ahead of what the Beamer shows, within the cap
 const MAX_CLIP = 8 * 1024 * 1024; const MAX_MUSIC = 16 * 1024 * 1024;
 const WAIT_MS = 25_000; const MEDIA_WAIT_MS = 35_000;
 // A paused show: after IDLE_MS the media leave the memory, the storyboard stays and they are loaded again.

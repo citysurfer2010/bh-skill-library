@@ -17,6 +17,7 @@ import engine  # noqa: E402
 from engine import analyze  # noqa: E402
 
 MAX_BODY = 16 * 1024 * 1024
+FILM = {"box": (1920, 1080), "quality": 85}  # /jpeg?fit=film: a picture of a memory film
 FRAME_SCORE = 0.8
 
 # The only model of this process, a very small one: faces in the frames of a video while it is cut.
@@ -63,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route.path == "/jpeg":
                 with engine.turn():
-                    jpeg = screen_jpeg(body)
+                    jpeg = screen_jpeg(body, **(FILM if parse_qs(route.query).get("fit") == ["film"] else {}))
                 if not jpeg:
                     self.reply(422, {"error": "not an image"})
                     return

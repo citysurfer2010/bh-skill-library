@@ -105,7 +105,7 @@ test('Ohne Musik, unbekannte Masse, Beenden, Pause haelt den Schnitt fern', asyn
 
 test('Ein abbrechender Schnitt wird nach drei Versuchen zurueckgestellt, volle Platte und Ausfall nicht', async () => {
   let code = 'ECONNRESET';
-  prepare.setWorker({ put: async (job, at, size, body) => { if (!Buffer.isBuffer(body)) for await (const c of body) assert.ok(c); }, clip: async () => { throw Object.assign(new Error('weg'), { code }); }, drop: async () => {} });
+  prepare.setWorker({ put: async (job, at, size, body) => { if (!Buffer.isBuffer(body)) for await (const c of body) assert.ok(c); }, clip: async () => { throw Object.assign(new Error('weg'), { code }); }, drop: async () => {} }, ['clip']);
   for (const other of ['ENOSPC', 'ECONNREFUSED', 'BUSY', 'ENOSPC']) { code = other; await assert.rejects(prepare.prepare(), /weg/); }
   code = 'ECONNRESET';
   await assert.rejects(prepare.prepare(), /weg/); await assert.rejects(prepare.prepare(), /weg/);

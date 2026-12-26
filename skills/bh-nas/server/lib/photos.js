@@ -6,6 +6,7 @@ const { sources } = require('./photo-sources.js');
 const lookalikes = require('./photo-twins.js');
 const shows = require('./photo-shows.js');
 const { topicFilter } = require('./photo-topics.js');
+const { imageSize } = require('./image-size.js');
 
 const ALBUM_MAX = 60;
 const PER_RANDOM_ALBUM = 12;
@@ -18,9 +19,9 @@ const SCREEN_TIMEOUT_MS = 60_000;
 const list = async (dir) => (await call('SYNO.FileStation.List', 2, 'list', { folder_path: dir, limit: '2000', additional: JSON.stringify(['size', 'time']) })).files;
 
 /** Tizen cannot show HEIC: the isolated face worker turns it into an upright JPEG sized for the beamer. */
-async function realConvert(body) {
+async function realConvert(body, fit) {
   if (!process.env.BH_FACES_URL) return null;
-  const res = await fetch(`${process.env.BH_FACES_URL}/jpeg`, { method: 'POST', headers: { 'content-type': 'image/heic' }, body, signal: AbortSignal.timeout(SCREEN_TIMEOUT_MS) });
+  const res = await fetch(`${process.env.BH_FACES_URL}/jpeg${fit ? `?fit=${fit}` : ''}`, { method: 'POST', headers: { 'content-type': 'image/heic' }, body, signal: AbortSignal.timeout(SCREEN_TIMEOUT_MS) });
   return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
 }
 let convert = realConvert;
@@ -110,13 +111,18 @@ async function nextEntry(s) {
   return s.queue.shift() || null;
 }
 
-/** One picture as JPEG, HEIC converted on the server; null if it cannot be shown. */
-async function loadPicture(file) {
+const FILM_BYTES = 1.5 * 1024 * 1024;
+const small = (b) => { const s = imageSize(b); return !!s && s.width <= 1920 && s.height <= 1080 && b.length <= FILM_BYTES; };
+
+/** One picture as JPEG, HEIC converted on the server; null if it cannot be shown. fit 'film' also shrinks a big JPEG. */
+async function loadPicture(file, fit) {
   const res = await download(file, MAX_FILE_BYTES + 1);
   if (res.truncated) return null;
-  if (isJpeg(res.body)) return res.body;
-  if (!isHeif(res.body)) return null;
-  try { const body = await convert(res.body); return body && isJpeg(body) ? body : null; } catch { return null; }
+  const jpeg = isJpeg(res.body);
+  if (!jpeg && !isHeif(res.body)) return null;
+  if (jpeg && (!fit || small(res.body))) return res.body;
+  try { const body = await convert(res.body, fit); if (body && isJpeg(body)) return body; } catch { /* below */ }
+  return jpeg ? res.body : null; // without the converter the display service shrinks it
 }
 
 async function pushNext(start) {

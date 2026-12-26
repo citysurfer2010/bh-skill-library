@@ -158,6 +158,14 @@ async function readRange(file, start, length, options = {}) {
   return Buffer.concat(parts).subarray(0, length);
 }
 
+/** A promise with a limit: whatever hangs behind it, the caller goes on. */
+function within(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Synology antwortet nicht')), ms); })]).finally(() => clearTimeout(timer));
+}
+/** Is the Synology there? Then a file that hangs is the file's own fault. */
+const answers = () => within(call('SYNO.FileStation.Info', 2, 'get'), 10_000).then(() => true, (e) => typeof e.code === 'number');
+
 /** Writes one file; the caller decides the folder. Existing files stay untouched. */
 async function upload(dir, name, source) {
   if (!sid) await login();
@@ -178,4 +186,4 @@ const TLS_CODES = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_
 const failed = (e) => ({ content: [{ type: 'text', text: TLS_CODES.has(e.code) ? 'Das Zertifikat der Synology ist noch nicht eingerichtet (siehe LIMITATIONS.md im Skill bh-nas).' : e.message }], isError: true });
 const guarded = (fn) => async (args) => { try { return ok(await fn(args || {})); } catch (e) { return failed(e); } };
 
-module.exports = { upload, setUploadTransport, call, download, checkPath, guarded, setTransport, tlsOptions, openFile, readRange, setOpener };
+module.exports = { upload, setUploadTransport, call, download, checkPath, guarded, setTransport, tlsOptions, openFile, readRange, setOpener, within, answers };

@@ -19,4 +19,7 @@
 - Filme: Maße eines Fotos, die weder Index noch Dateikopf hergeben, gehen als 0 an den Beamer.
 - Filme: Progressiv gespeicherte Bilder über 16 Megapixel zeigt der Anzeigedienst nicht (Speicher).
 - Filme: Der Index der Themen wird als Ganzes oder gar nicht gelesen; ist er gesperrt oder kaputt, schlagen Schauen fehl, statt berufliche Bilder durchzulassen.
+- Filme: Ob die Bilder rechtzeitig kommen, ist aus der zuletzt gemessenen Ladezeit geschätzt. Wird die Synology mitten im Film deutlich langsamer, kann eine Szene kurz stehen bleiben.
+- Filme: Beim ersten Film eines Ereignisses vor der Nachtarbeit dauert jedes HEIC-Foto Sekunden; danach liegt es bereit.
+- Filme: Antwortet die Synology beim Start nicht in 3 Sekunden, kann ein inzwischen gelöschtes Foto noch einmal erscheinen.
 - Filme: Eine Einordnung als beruflich wirkt in Filmen sofort, in der Liste der Schauen erst nach dem nächsten Neuaufbau (höchstens 6 Stunden).

@@ -11,15 +11,23 @@ const data = require('./film-data.js');
 const cache = require('./film-cache.js');
 const { send } = require('./film-source.js');
 const realWorker = require('./film-worker.js');
+const night = require('./film-night.js');
+const { recheck } = require('./film-fresh.js');
+const { stamps } = require('./film-stamps.js');
+const { within, answers } = require('./dsm.js');
 
 // Not reached at all: no fault of the video, so no attempt is counted.
+const HUNG = ['ECONNRESET', 'ETIMEDOUT', 'EPIPE'];
 const UNREACHED = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOSPC', 'BUSY'];
 const PER_PART = 10; const LIVE_PER_PART = 4; const NEWEST = 5; const ANSWER_AFTER_MS = 40_000;
 
 const paused = () => fs.existsSync(path.join(process.env.BH_FAMILY_DIR || '/nonexistent', 'nas-pause'));
-let worker = realWorker; let running = null; let stop = null;
-const setWorker = (fake) => { worker = fake || realWorker; running = null; stop = null; };
+let worker = realWorker; let running = null; let stop = null; let photoTurn = false; let kinds = null;
+/** only: the kinds of work to do, for tests. */
+const setWorker = (fake, only) => { worker = fake || realWorker; kinds = only || null; running = null; stop = null; photoTurn = false; };
 const abort = () => stop?.abort();
+/** Waits a moment until the running step has let go of the Synology. */
+const quiet = (ms) => (running ? within(running, ms).catch(() => {}) : Promise.resolve());
 
 /** Spread over the days, longer videos first; live pictures of photos with people count most. */
 function ranked(videos) {
@@ -32,14 +40,13 @@ function ranked(videos) {
   return out;
 }
 
-/** The next video to prepare, or null. */
-function next() {
-  const parts = shows.everything();
+/** Which video of an event is to be prepared next: (part, no) -> video or null. */
+function clipFinder(parts) {
   const videosOf = data.videosOfParts(parts);
   const full = cache.full();
   const ready = parts.flatMap(videosOf).filter((v) => cache.get(v.path, v.size));
   const prepared = (v) => cache.get(v.path, v.size) || ready.some((x) => data.sameVideo(x, v));
-  for (const [no, part] of parts.entries()) {
+  return (part, no) => {
     if (full && no >= NEWEST) return null; // a full cache is only worth changing for new events
     const list = videosOf(part);
     for (const [live, limit] of [[false, PER_PART - LIVE_PER_PART], [true, LIVE_PER_PART]]) {
@@ -48,27 +55,63 @@ function next() {
       const open = ranked(same).find((v) => !prepared(v) && !cache.failed(v.path) && (live || !(v.duration < 2)));
       if (open) return open;
     }
-  }
+    return null;
+  };
+}
+
+/** The next video to prepare, or null. */
+function next() {
+  const parts = shows.everything(); const find = clipFinder(parts);
+  for (const [no, part] of parts.entries()) { const video = find(part, no); if (video) return video; }
   return null;
 }
 
 async function render(video, signal) {
   const job = crypto.randomBytes(8).toString('hex');
   try {
-    const window = await send(video, job, worker, signal);
+    // The size as it is now: the index keeps the one from when the album was first read.
+    const origin = (await within(stamps([video.path]), 3000).catch(() => new Map())).get(video.path);
+    const window = await send(origin ? { ...video, size: origin.size } : video, job, worker, signal);
     if (!window) { cache.fail(video.path); return { failed: true }; }
     const out = await worker.clip(job, { live: !!video.live_of, ...window }, signal);
     if (!out) { cache.fail(video.path); return { failed: true }; }
     const { video: clip, still, last, ...meta } = out;
     const bytes = (b) => b && Buffer.from(b, 'base64');
-    cache.put(video.path, video.size, { clip: bytes(clip), still: bytes(still), last: bytes(last), meta });
+    cache.put(video.path, video.size, { clip: bytes(clip), still: bytes(still), last: bytes(last), meta: { ...meta, ...(origin ? { origin: [origin.size, origin.mtime] } : {}) } });
     return { rendered: true };
   } catch (e) {
     if (signal.aborted) return { aborted: true };
     if (typeof e.code === 'number') { cache.fail(video.path); return { failed: true }; } // the Synology's verdict on this file
-    if (!UNREACHED.includes(e.code) && cache.attempt(video.path)) return { failed: true };
+    if (UNREACHED.includes(e.code)) throw e;
+    // A file that hangs while the Synology otherwise answers is counted and the night goes on.
+    const hung = /antwortet nicht|aborted/.test(e.message) || HUNG.includes(e.code);
+    if (cache.attempt(video.path) || (hung && await answers())) return { failed: true };
     throw e;
   } finally { await worker.drop(job).catch(() => {}); }
+}
+
+/** Event by event, the newest first: its video headers, then its clips and pictures in turns. */
+async function work(signal) {
+  const does = (kind) => !kinds || kinds.includes(kind);
+  await recheck().catch(() => {});
+  const parts = shows.everything();
+  const find = does('clip') ? clipFinder(parts) : () => null;
+  let failed = null;
+  for (const [no, part] of parts.entries()) {
+    if (does('headers') && !failed) {
+      // Headers that cannot be read must not keep clips and pictures from being made.
+      try { const read = await night.headers(part, signal); if (read) return read; } catch (e) { failed = e; }
+    }
+    const clip = async () => { const video = find(part, no); return video ? render(video, signal) : null; };
+    const photos = async () => (does('photos') ? night.photos(part, no, signal) : null);
+    for (const job of photoTurn ? [photos, clip] : [clip, photos]) {
+      const result = await job();
+      if (result) { photoTurn = !photoTurn; return result; }
+    }
+    if (signal.aborted) return { aborted: true };
+  }
+  if (failed) throw failed;
+  return { done: true };
 }
 
 /** One step. A long cut keeps running and the next calls report { working } until it is done. */
@@ -76,10 +119,8 @@ async function prepare(wait = ANSWER_AFTER_MS) {
   if (paused()) return { paused: true };
   if (!running) {
     if (!cache.room()) return { paused: true };
-    const video = next();
-    if (!video) return { done: true };
     stop = new AbortController();
-    const current = render(video, stop.signal).then((result) => ({ result }), (error) => ({ error }));
+    const current = work(stop.signal).then((result) => ({ result }), (error) => ({ error }));
     running = current;
   }
   const current = running; let timer;
@@ -91,4 +132,4 @@ async function prepare(wait = ANSWER_AFTER_MS) {
   return out.result;
 }
 
-module.exports = { prepare, abort, next, setWorker };
+module.exports = { prepare, abort, quiet, next, setWorker };

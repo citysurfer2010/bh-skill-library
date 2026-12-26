@@ -64,6 +64,8 @@ big = Image.fromarray(np.ascontiguousarray(np.tile(base, (4, 3, 1))))  # 4800 x 
 screen = Image.open(io.BytesIO(analyze.screen_jpeg(encoded("HEIF", big))))
 assert screen.format == "JPEG" and screen.size == (2880, 2160), f"screen size {screen.size}"
 assert not screen.getexif(), "screen JPEG carries no EXIF"
+fitted = Image.open(io.BytesIO(analyze.screen_jpeg(encoded("HEIF", big), box=(1920, 1080), quality=85)))
+assert fitted.size == (1440, 1080), f"film size {fitted.size}"
 
 assert analyze.analyze(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 64) is None, "broken HEIC must be rejected"
 assert analyze.analyze(b"not a picture at all") is None

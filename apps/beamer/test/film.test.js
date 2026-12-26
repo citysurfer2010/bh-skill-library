@@ -74,6 +74,8 @@ test('Nachtarbeit: Clips von 22 bis 6 Uhr, nie waehrend einer Schau, ein laufend
   assert.equal(await prep.round(23), 7200000);
   assert.equal(await prep.round(23), 300000);
   assert.equal(await prep.round(23), 600000);
+  answers({ photos_film_prepare: [{ photos: 40 }, { headers: 15 }] });
+  assert.equal(await prep.round(23), 30000, 'pictures and headers are light work'); assert.equal(await prep.round(23), 30000);
   answers({ photos_film: { error: 'empty' } }); await film.handle(id); calls.length = 0;
   assert.equal(await prep.round(23), 300000); assert.equal(calls.length, 0);
 });

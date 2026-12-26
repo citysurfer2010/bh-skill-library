@@ -77,10 +77,10 @@ def phash(image):
     return f"{sum(1 << i for i, bit in enumerate(bits) if bit):016x}"
 
 
-def screen_jpeg(body):
+def screen_jpeg(body, box=SCREEN_BOX, quality=SCREEN_QUALITY):
     """Upright JPEG for the beamer (Tizen cannot show HEIC). No EXIF, so the screen cannot turn it a second time."""
-    image = decode(body, SCREEN_BOX)
+    image = decode(body, box)
     if image is None:
         return None
-    ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, SCREEN_QUALITY])
+    ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])
     return jpeg.tobytes() if ok else None

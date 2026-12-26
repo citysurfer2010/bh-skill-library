@@ -161,7 +161,7 @@ test('Vorbereitung: ein Video je Schritt in den Worker, Ergebnis im Speicher, Ab
     clip: async (job, opts, signal) => { if (release === false) await new Promise((resolve, reject) => { signal.addEventListener('abort', () => reject(new Error('aborted'))); }); return { video: Buffer.from('mp4').toString('base64'), still: Buffer.from('jpg').toString('base64'), ms: 6000, w: 1920, h: 1080, sound: false, faces: 1, focus: [0.5, 0.5] }; },
     drop: async () => { dropped++; },
   };
-  prepare.setWorker(worker);
+  prepare.setWorker(worker, ['clip']);
   assert.deepEqual(await prepare.prepare(), { rendered: true });
   assert.deepEqual(await prepare.prepare(), { rendered: true });
   assert.deepEqual(await prepare.prepare(), { done: true });
@@ -176,7 +176,7 @@ test('Vorbereitung: ein Video je Schritt in den Worker, Ergebnis im Speicher, Ab
   fs.writeFileSync(path.join(dir, 'nas-pause'), '');
   assert.deepEqual(await prepare.prepare(), { paused: true });
   fs.rmSync(path.join(dir, 'nas-pause'));
-  prepare.setWorker({ ...worker, clip: async () => null });
+  prepare.setWorker({ ...worker, clip: async () => null }, ['clip']);
   assert.deepEqual(await prepare.prepare(), { failed: true });
   assert.ok(cache.failed(CLIP) || cache.failed(LIVE));
 });

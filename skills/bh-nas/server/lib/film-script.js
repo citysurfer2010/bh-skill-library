@@ -21,15 +21,16 @@ function subtitle(show) {
   return [named ? `${month} ${part.year}` : part.year, place].filter(Boolean).join(', ');
 }
 
-function beatsFor(scene, bpm) {
+/** slow: still scenes stand longer, when the pictures arrive slowly. */
+function beatsFor(scene, bpm, slow = 1) {
   const clip = scene.type === 'clip' ? scene.items[0] : null;
-  const length = !clip ? SECONDS[scene.type] : clip.live_of ? SECONDS.live : clip.meta.ms / 1000;
+  const length = !clip ? SECONDS[scene.type] * slow : clip.live_of ? SECONDS.live : clip.meta.ms / 1000;
   if (!bpm) return Math.max(1, clip && !clip.live_of ? Math.floor(length) : Math.round(length));
   const pairs = (length * bpm) / 120; // half the number of beats, so that changes fall on every second beat
   return Math.max(1, clip && !clip.live_of ? Math.floor(pairs) : Math.round(pairs)) * 2;
 }
 
-const secondsOf = (scenes, bpm) => scenes.reduce((n, s) => n + beatsFor(s, bpm) * (bpm ? 60 / bpm : 1), 0);
+const secondsOf = (scenes, bpm, slow) => scenes.reduce((n, s) => n + beatsFor(s, bpm, slow) * (bpm ? 60 / bpm : 1), 0);
 const strength = (s) => Math.max(...s.items.map((p) => (s.type === 'clip' ? Math.min(p.meta.faces || 0, 4) + (p.meta.sound ? 1 : 0) + p.rank : p.quality)));
 const still = (s) => !['title', 'chapter', 'end', 'clip'].includes(s.type);
 
@@ -52,8 +53,8 @@ function backdrop(photos, after, pool) {
 }
 
 /** Shortens to the limits: weak clips while there are many of them, otherwise weak stills. */
-function fit(scenes, kept, { seconds, count }, bpm) {
-  while (secondsOf(scenes, bpm) > seconds || scenes.length > count) {
+function fit(scenes, kept, { seconds, count }, bpm, slow) {
+  while (secondsOf(scenes, bpm, slow) > seconds || scenes.length > count) {
     const clips = scenes.filter((s) => s.type === 'clip'); const loose = scenes.filter((s) => still(s) && !kept.has(s));
     const from = clips.length && (clips.length * STILLS_PER_CLIP > scenes.filter(still).length || !loose.length) ? clips : loose;
     if (!from.length) break;
@@ -66,7 +67,7 @@ function fit(scenes, kept, { seconds, count }, bpm) {
  * photos: chosen pictures, clips: videos with a prepared clip ({ meta, rank }). Returns { film, sources };
  * sources[k] says where medium k comes from and is never sent to the Beamer.
  */
-function build({ show, photos, clips, music = null }) {
+function build({ show, photos, clips, music = null, slow = 1 }) {
   const bpm = music?.bpm || 0; const series = show.type !== 'event';
   const base = series ? LIMIT.series : LIMIT.single;
   // The music has to last until the end.
@@ -91,23 +92,23 @@ function build({ show, photos, clips, music = null }) {
     }
     if (cover) scenes.unshift({ type: 'title', text: show.label, sub: subtitle(show), items: [cover] });
     if (group) scenes.push({ type: 'end', text: END_TEXT, items: [group] });
-    fit(scenes, kept, limit, bpm);
+    fit(scenes, kept, limit, bpm, slow);
     // Chosen only now: what follows a chapter card is known after the film was shortened.
     scenes.forEach((s, i) => { if (s.type === 'chapter') s.items = backdrop(s.photos, scenes[i + 1], pool); });
     return scenes;
   };
   // Many portraits shown three at a time make a short film: then fewer of them share a scene.
   let scenes = assemble(3);
-  for (const most of [2, 1]) if (secondsOf(scenes, bpm) < MIN_SECONDS && scenes.some((s) => s.type === 'pair' || s.type === 'trio')) scenes = assemble(most);
+  for (const most of [2, 1]) if (secondsOf(scenes, bpm, slow) < MIN_SECONDS && scenes.some((s) => s.type === 'pair' || s.type === 'trio')) scenes = assemble(most);
 
   const list = collect(); let section = '';
   const out = scenes.map((s) => {
     // In series and own shows the first picture of every event says where it was.
     const part = s.items[0] && show.parts[s.items[0].part]; const caption = series && part && !['title', 'chapter', 'end'].includes(s.type) && part !== section ? [part.label, part.when].filter((x, i) => x && (!i || !part.label.includes(x))).join(' · ') : '';
     if (caption) section = part;
-    return { type: s.type, media: s.items.map((x) => (s.type === 'clip' ? list.clip(x) : list.photo(x))), ...(s.text ? { text: s.text } : {}), ...(s.sub ? { sub: s.sub } : {}), ...(caption ? { caption } : {}), beats: beatsFor(s, bpm) };
+    return { type: s.type, media: s.items.map((x) => (s.type === 'clip' ? list.clip(x) : list.photo(x))), ...(s.text ? { text: s.text } : {}), ...(s.sub ? { sub: s.sub } : {}), ...(caption ? { caption } : {}), beats: beatsFor(s, bpm, slow) };
   });
-  const film = { show: show.id, title: show.label, subtitle: subtitle(show), kind: show.type === 'own' ? 'own' : show.kind, music, seconds: Math.round(secondsOf(scenes, bpm)), scenes: out, media: list.media };
+  const film = { show: show.id, title: show.label, subtitle: subtitle(show), kind: show.type === 'own' ? 'own' : show.kind, music, seconds: Math.round(secondsOf(scenes, bpm, slow)), scenes: out, media: list.media };
   return { film, sources: list.sources };
 }
 

@@ -50,7 +50,7 @@ const view = (p) => (!p.faces.length ? 'place' : area(p) > 0.03 ? 'near' : 'wide
 /** n pictures: the best three always, then day by day in turns. Returned in the order they were taken. */
 function choose(photos, n, random) {
   const who = persons(photos); const shown = new Map(); const views = { place: 0, near: 0, wide: 0 };
-  const pool = photos.filter((p) => !isJunk(p)).map((p) => { const q = quality(p); return { ...p, quality: q, rank: q + random() * 1.5 }; });
+  const pool = photos.filter((p) => !isJunk(p)).map((p) => { const q = quality(p); return { ...p, quality: q, rank: q + random() * 1.5 + (p.ready ? 1.5 : 0) }; });
   const picked = [];
   const take = (p) => {
     picked.push(p); views[view(p)]++;
