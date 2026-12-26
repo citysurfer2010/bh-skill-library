@@ -69,14 +69,19 @@
   }
 
   // Drawer (phone/tablet): the app's modules (tabs) and the sidebar entries with labels and counts.
+  // Tabs that carry their own `items` are listed as one group each, the pages below their module.
   function drawerHtml(o, sb, activeTab) {
     const item = (href, inner, on) => `<a class="bhs-sb-item${on ? ' active' : ''}" href="${esc(href)}" data-bhs-link${on ? ' aria-current="page"' : ''}>${inner}</a>`;
     const tabs = (o.tabs || []).filter((t) => !t.disabled);
     const items = (sb && sb.items) || [];
-    return `<div class="bhs-drawer-head"><span>${esc(o.app.name)}</span><button type="button" class="bhs-drawer-close" aria-label="Menü schließen">${ICONS.x}</button></div>`
+    const entry = (i, on) => item(i.href, `<span class="bhs-sb-icon">${ICONS[i.icon] || i.iconSvg || ''}</span><span class="bhs-sb-label">${esc(i.label)}</span>${i.count != null && i.count !== '' ? `<span class="bhs-sb-badge">${esc(i.count)}</span>` : ''}`, on);
+    const head = `<div class="bhs-drawer-head"><span>${esc(o.app.name)}</span><button type="button" class="bhs-drawer-close" aria-label="Menü schließen">${ICONS.x}</button></div>`;
+    if (tabs.some((t) => (t.items || []).length)) {
+      return head + tabs.map((t) => `<div class="bhs-drawer-sec">${esc(t.label)}</div><div class="bhs-drawer-nav">${(t.items || []).map((i) => entry(i, t.id === activeTab && !!sb && i.id === sb.active)).join('')}</div>`).join('');
+    }
+    return head
       + (tabs.length ? `<div class="bhs-drawer-sec">Bereiche</div><div class="bhs-drawer-nav">${tabs.map((t) => item(t.href, `<span class="bhs-sb-label">${esc(t.label)}</span>`, t.id === activeTab)).join('')}</div>` : '')
-      + (items.length ? `<div class="bhs-drawer-sec">${esc(sb.title || 'Navigation')}</div><div class="bhs-drawer-nav">${items.map((i) => item(i.href,
-        `<span class="bhs-sb-icon">${ICONS[i.icon] || i.iconSvg || ''}</span><span class="bhs-sb-label">${esc(i.label)}</span>${i.count != null && i.count !== '' ? `<span class="bhs-sb-badge">${esc(i.count)}</span>` : ''}`, i.id === sb.active)).join('')}</div>` : '');
+      + (items.length ? `<div class="bhs-drawer-sec">${esc(sb.title || 'Navigation')}</div><div class="bhs-drawer-nav">${items.map((i) => entry(i, i.id === sb.active)).join('')}</div>` : '');
   }
 
   function mount(o) {

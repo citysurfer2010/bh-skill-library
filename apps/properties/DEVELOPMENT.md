@@ -13,6 +13,7 @@ lib/computed.js                    Berechnete Werte (nie gespeichert)
 lib/deposit-*.js, deposits.js      Kaution: berechneter Stand, Regeln neuer Bewegungen, Storno; model/deposit-sql.js Kontoblatt und Sperren
 lib/retention.js                   Vorschlag Nebenkosten-Einbehalt
 lib/meter-state.js, meter-check.js Zähler: Verbrauch und Hinweise, Regeln neuer Stände; model/meter-sql.js Sperren; model/append-only.js für unveränderliche Tabellen
+lib/ledger-*.js                    Mieterkonten: soll/post/statements (Sollstellung), allocate (Verrechnung, eine Liste), offsets (nicht gezahlte Vorauszahlungen), state, view/months/notices, payments/match/assign/shares, reconcile/deposit-hints, bookings, setup (Vorschlag Buchungsbeginn), plan (Raten über mehrere Posten), run; model/ledger-sql.js eigene Tabellen (CREATE IF NOT EXISTS, kein Schritt in migrate.js)
 lib/interim.js                     Ablesewerte der Zwischenablesung
 lib/refusals.js                    Ablehnungen der Datenbank als Meldungen
 lib/utility-calc.js    Nebenkosten-Rechnung ohne Datenbank; heating.js Gradtage
@@ -20,6 +21,8 @@ lib/utility.js         Vorschau, Entwurf, Freigabe, Korrektur; utility-data.js s
 lib/external-apps.js   Finanzen, Kontakte, DMS, Vorgänge
 routes/table.js        Alle Routen einmal, je Route der Name des Werkzeugs (skills/bh-properties)
 public/components/pages/home-page.js   Adressen, Listenseite, Seitenpanel
+public/components/modules.js           die eine Beschreibung Modul → Unterseiten (Reiter, Seitenleiste, Handy-Menü, Brotkrumen); prop-nav.js zeichnet daraus
+public/components/prop-ledger-*.js     Mieterkonten: -api, -blocks (Hinweise, Vereinbarungen, Guthaben), -list, -page (Konto), -months, -route (Adressen, ?modal=), -booking, -forms, -assign, -payments; Stil css/ledger.css. Das Bündel ist alphabetisch: beim Laden nur auf frühere Dateien zugreifen
 public/components/prop-lists*.js   Spalten, Handy-Zeile, Leerzustand und „Neu“ je Liste
 public/components/prop-record.js   Aufbau jeder Datensatzseite; prop-rec-*.js Kopf, Details, Verwandt je Objekt
 public/components/prop-*.js        Formulare, Buchungen der Kaution, Nebenkosten
@@ -28,11 +31,16 @@ public/components/prop-statement-*.js  Modal einer Abrechnung: -route (Adressen,
 lib/receipts.js, routes/receipt-routes.js  Belege und Seitenzahlen, nur lesend, nur Browser; lib/statement-items.js  Kostenzeilen eines Entwurfs
 public/components/prop-send.js         „Jetzt verschicken“ über die Browser-Adressen von BH Versand (/dispatch/api)
 public/components/prop-preview.js      Rechnung, Eingaben, Rückfragen; prop-letter*.js Vorschau und Brief (PDF nur über mountPdf in prop-letter-view.js)
+lib/rent-*.js, clock.js                Staffel-Erinnerung: -steps (Stufen), -mail (fester Text), -facts, -notices (genau einmal), -confirm (Fingerabdruck des bestätigten Inhalts), -attempts (Fehlversuche), -run (Tageslauf, `server.js`), -overview, -actions, -settings; model/rent-sql.js
+routes/rent-notice-route.js            nur für BH Versand: Text einer vorgemerkten Stufe (kein Werkzeug, nicht für die Seite)
+public/components/prop-rent-steps.js   Seite /rent-steps „Staffel-Erinnerung“; css/rent-steps.css
 lib/letter-mail.js, mail-markup.js     E-Mail zur Abrechnung (mail-markup.js steht gleich in apps/dispatch/lib, ein Test vergleicht)
 test/                  model, calc ohne Server; browser*.test.js brauchen Playwright (sonst übersprungen)
 ```
 
-Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/statements`, `/contracts`, `/accounts` (`?view=&q=&year=`), Datensätze `/units/`, `/buildings/`, `/properties/`, `/agreements/`, `/deposits/`, `/contracts/`, `/accounts/`, `/meters/<Nummer>` (`?tab=`), Abrechnungen `/statements/<NK>` oder `/statements/<RA>/<Jahr>`. Eine neue Art von Datensatz kommt in `public/components/prop-paths.js` (Server und Oberfläche lesen dieselbe Datei); nirgends sonst einen Pfad fest hinschreiben. Ein Datensatz bekommt ein Modal mit eigener Adresse über `BHRecordModal` und eine Route wie `prop-statement-route.js`.
+Adressen: Listen `/units`, `/buildings`, `/agreements`, `/deposits`, `/rent-steps`, `/statements`, `/contracts`, `/accounts`, `/ledger`, `/ledger/payments` (`?view=&q=&year=`), Konto `/ledger/<RA>`, Datensätze `/units/`, `/buildings/`, `/properties/`, `/agreements/`, `/deposits/`, `/contracts/`, `/accounts/`, `/meters/<Nummer>` (`?tab=`), Abrechnungen `/statements/<NK>` oder `/statements/<RA>/<Jahr>`. Eine neue Art von Datensatz kommt in `public/components/prop-paths.js` (Server und Oberfläche lesen dieselbe Datei); nirgends sonst einen Pfad fest hinschreiben. Ein Datensatz bekommt ein Modal mit eigener Adresse über `BHRecordModal` und eine Route wie `prop-statement-route.js`.
+
+Die Uhr der Staffel-Erinnerung stellt man in Tests mit `lib/clock.js` `set()`.
 
 Neues Feld: in `lib/model` und in `docs/DATA_MODEL.md`. Die Tabellen entstehen mit `CREATE TABLE IF NOT EXISTS`: ein neues Feld braucht zusätzlich einen Schritt in `lib/migrate.js` (`rebuildAll` bringt jede Tabelle auf die Definition). Neue Route: in `routes/table.js` und als Werkzeug (Test dort vergleicht beides).
 

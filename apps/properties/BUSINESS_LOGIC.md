@@ -103,6 +103,39 @@ Quelle der Kosten ist BH Vorgänge (`GET /api/external/costs?unit=&from=&to=&typ
 - Mietminderung wird als positiver Betrag erfasst und von der Gesamtmiete abgezogen.
 - Positionen dürfen eine Einheit nennen; je Art und Einheit keine Überschneidung (zwei Stellplätze gleichzeitig).
 
+## Mieterkonten
+
+Code: `lib/ledger-*.js`, Tabellen `lib/model/ledger-sql.js`. Beträge in Cent; positiver Saldo = der Mieter schuldet. Es wird nie etwas verschickt, gemahnt oder überwiesen, kein Sprachmodell.
+
+Sollstellung:
+- Je Mietverhältnis, Monat, Positionsart und Einheit eine unveränderliche Zeile, nur aus den in diesem Monat gültigen Positionen, tagesgenau, je Zeile einmal gerundet. Mietminderung als eigene negative Zeile.
+- Geführt wird ein Konto erst mit Buchungsbeginn; ohne ihn bucht nichts und das Konto heißt „Noch nicht eingerichtet“. Mietverhältnisse, die nach dem Einschalten der Mieterkonten beginnen, starten von selbst mit dem Vertragsbeginn. Der Probelauf (`dry_run`) schlägt je Mietverhältnis den ersten Monat mit Zahlungen vor, mit Soll, Ist und Saldo, und schreibt nichts.
+- Vom Buchungsbeginn bis zum laufenden Monat, nie in der Zukunft; die nächsten 12 Monate sind nur Vorschau. Lauf beim Start und stündlich; ein zweiter bucht nichts. Scheitert ein Konto, laufen die anderen weiter und das Konto trägt einen Hinweis.
+- Fällig am dritten Werktag (Montag bis Freitag ohne bundesweite Feiertage, § 556b Abs. 1 BGB, BGH VIII ZR 129/09), bei Beginn im Monat frühestens am ersten Tag des Vertrags.
+- Geänderte Angaben: Gegenbuchung und neue Zeile mit Grund. Entwürfe und archivierte Mietverhältnisse bekommen nichts. Gekündigt ohne Ende: läuft weiter, mit Hinweis.
+- Anfangssaldo (mit Notiz) zum Ersten des Buchungsbeginns. Es gilt ein Schnitt für Posten und Zahlungen: Liegt der Buchungsbeginn nach dem Vertragsbeginn (oder gibt es einen Anfangssaldo), stecken Abrechnungs- und Handbuchungen mit Datum davor sowie Zahlungen, die mehr als 10 Tage davor gebucht sind, darin und zählen nicht; Buchungen mit Datum davor werden abgelehnt. Läuft das Konto ab Vertragsbeginn ohne Anfangssaldo, zählen Zahlungen ab 90 Tage vor Beginn (oder ab Unterschrift).
+- Freigegebene Abrechnung: Nachzahlung erst mit Zugangsdatum, fällig 30 Tage danach; Guthaben mit Versand oder Zugang; samt übernommener Reparaturen; je Fassung einmal, Korrektur und Storno buchen die Differenz (eine Fassung im Anfangssaldo zählt als gebucht). Nach Ablauf der Abrechnungsfrist wird keine Differenz zu Lasten des Mieters gebucht, nur gemeldet (§ 556 Abs. 3 S. 3 BGB). Ein geändertes Zugangsdatum bucht mit neuer Fälligkeit um. Buchung von Hand für dasselbe Jahr: nur Hinweis; was der Lauf zurückhält, ist mit Grund von Hand buchbar.
+- Mit gezahlten Vorauszahlungen abgerechnet („Tatsächlich gezahlt“): die nicht gezahlten Vorauszahlungen des Zeitraums stehen schon im Ergebnis und werden je Monat gegengebucht (gebuchte Vorauszahlungen minus angerechnete, höchstens Soll minus angerechnete). Nach Soll abgerechnet: keine Gegenbuchung.
+- Rückt der Buchungsbeginn hinter eine schon gebuchte Abrechnung, gilt sie als im Anfangssaldo enthalten und das Konto sagt es je Jahr („bitte prüfen“), bis eine Person den Betrag bestätigt (nur im Browser) oder ihn mit Grund von Hand bucht. Auch bei der Handbuchung werden nicht gezahlte Vorauszahlungen zurückgenommen bzw. gegen den Anfangssaldo vorgeschlagen. Stehen derselbe Betrag eines Jahres aus Abrechnung und von Hand im Konto, gibt es einen Hinweis.
+- Eine Regel für Gutschriften, die nur eine Forderung zurücknehmen (Erlass, Gegenbuchung der Vorauszahlung, Gutschrift gegen den Anfangssaldo): sie zählen genau solange, wie ihr Bezug gebucht ist und mitzählt. Die Gegenbuchung lebt nur, solange ein Ergebnis des Zeitraums im Konto steht (von selbst oder von Hand gebucht); ein Erlass auf einen weggefallenen Posten zählt nicht und wird gemeldet.
+- Stecken nicht gezahlte Vorauszahlungen im Anfangssaldo, wird eine Gutschrift mit Betrag nur vorgeschlagen (Hinweis); erst die Bestätigung einer Person bucht sie (`opening_offset`).
+
+Buchung erfassen (unveränderlich, Storno mit Grund per Gegenbuchung):
+- Forderungen (brauchen „Fällig am“): NKA-Nachzahlung mit Jahr, Kleinreparatur, Schaden, Strom, Reinigung, Schlüssel, Mahnkosten, Rücklastschriftgebühr, Sonstiges. Gutschriften: NKA-Guthaben mit Jahr, ausgelegte Reparatur, Erstattung, Kulanz, Erlass (Grund Pflicht, höchstens offen), Sonstiges, Verrechnung mit der Kaution.
+- Mietminderung: Betrag je Monat oder Prozent der Bruttomiete (Kaltmiete, Vorauszahlungen, Pauschale; BGH XII ZR 225/03), tagesgenau, Grund Pflicht, „strittig“ möglich (wird gutgeschrieben, mit Hinweis). Nicht neben einer Position „Mietminderung“. Überschneiden sich erfasste Minderungen, nur mit zusätzlichem Grund und zusammen höchstens 100 % der Miete.
+- Kleinreparatur: Beleg oder Vorgang; fehlende Klausel oder überschrittene Grenze nur mit Grund. Nicht, was schon in der Nebenkostenabrechnung übernommen ist.
+- Kaution: nur auf eine Verrechnung im Kautionskonto, einmal; wird sie dort storniert, nimmt der Lauf sie zurück.
+- Ratenzahlung: offener Betrag eines Postens in Raten, Summe gleich; überfällig nach den Raten. Über mehrere Posten (`items`) gilt eine Rate je Monat, die Posten werden nach Fälligkeit nacheinander gefüllt; alle Pläne entstehen und enden gemeinsam. Ein Betrag, der zufällig zu einer Rate passt, überspringt keine frühere: für Raten gilt „älteste zuerst“. Status im Mieterkonto: „Ausgeglichen“ nur bei Saldo 0, „Offen“ (oder mit laufendem Plan „Ratenplan“), solange nichts überfällig ist.
+
+Zahlungen:
+- Buchungen der Mietkonten aus BH Finanzen (lesend), jede einmal; Ausgänge nur, wenn sie an jemanden gehen, der hier zahlt oder mietet, „Rücklast“/„Rückgabe“ nennen oder den Betrag eines Eingangs der letzten 60 Tage haben. Fehlt eine gespeicherte Buchung bei einem Abruf oder ist sie geändert, gibt es einen Hinweis; kommt sie unter neuer Nummer wieder (gleicher Betrag, 3 Tage), wird die neue nicht von selbst zugeordnet. Stündlich geholte Buchungen gehören `system`. Von Hand: Plattform (mit Gebühr), bar, Überweisung; der Bankeingang dazu wird verknüpft.
+- Automatisch nur bei genau einem Treffer: bestätigte Zahler-IBAN oder voller Name eines Mieters mit passendem Betrag (Monatssoll oder offene Summe). Nie bei Kaution (Text oder Betrag; solange die Kaution nicht voll ist, auch nicht über der Monatsmiete, außer genau die offene Summe), bei passender Plattformzahlung, zwei Treffern, wenn ein anderer Mieter des Kontos genannt ist oder der Betrag nur zu einem anderen passt, oder wenn der Text einen Monat vor dem Buchungsbeginn nennt. Beendete Verträge ohne offenen Betrag zählen nicht mit. Der Vorschlag nennt den Grund; Miete und Kaution in einem Betrag werden getrennt vorgeschlagen. „Miete und Nebenkosten“ ist Miete, Nebenkosten nur mit „Abrechnung“ oder „Nachzahlung“. Eine Zahlung von Hand mit gleichem Betrag innerhalb von 5 Tagen wird erst nachgefragt. „Zurückgegangen“ nur mit Gegenbuchung und Grund. Wer von Hand zuordnet, bestätigt den Zahler.
+- Gleicher Betrag innerhalb von 30 Tagen zurück an dieselbe IBAN: Zuordnung wird gelöst. Bei Guthaben oder Text zu Guthaben/Kaution/Erstattung nur Vorschlag (Auszahlung).
+
+Verrechnung (§§ 366, 367 BGB; eine Liste in `lib/ledger-allocate.js`, berechnet, nicht gespeichert): Mietminderung auf den eigenen Monat (zuerst Kaltmiete), Korrektur auf ihre Forderung, Gutschrift auf die genannte, sonst die älteste; Zahlung: was der Zahler nennt (Monat, Zweck, Posten), sonst der genau passende Betrag genau eines offenen Monats oder Postens (unter den am Zahltag bestehenden; nur wenn sonst nichts offen ist, die des nächsten Monats), sonst die älteste fällige, im Monat erst Vorauszahlungen, dann Kaltmiete (BGH VIII ZR 84/17); Auszahlung nimmt freies Guthaben zurück. Rest bleibt Guthaben. Abweichend von § 367 Abs. 1 BGB werden Kosten (Mahnkosten, Rücklastschriftgebühr) nach der Miete getilgt, zugunsten des Mieters. „Nicht automatisch verrechnen“ und „nicht als überfällig melden (bis)“ je Forderung mit Grund.
+
+Hinweise (nur Anzeige): dreimal dieselbe Abweichung; Rückstand ab einer Monatsmiete; Grenze des § 543 Abs. 2 Nr. 3 BGB (zwei aufeinanderfolgende Monate zusammen über einer Miete oder insgesamt zwei Mieten; gerechnet mit der vereinbarten vollen Monatsmiete); nichts bis zum 10.; Verjährung (3 Jahre ab Jahresende) in 90 Tagen; beim Anfangssaldo „Alter unbekannt“. Gezahlte Vorauszahlungen je Jahr stehen lesend im Konto; die Abrechnung nutzt sie noch nicht.
+
 ## Kaution
 
 - Eigenes Objekt je Mietverhältnis, mehrere möglich. Geld bewegt sich nur durch Bewegungen; Ist und Bestand werden daraus berechnet.
@@ -166,4 +199,21 @@ Nur Admins. Von außen nur mit App-Schlüssel (act-as).
 - Die Zeilen gehören zur Wohnung. Haben zwei Mieter denselben Zeitraum, gilt eine Änderung für beide Abrechnungen; das Fenster sagt es.
 - Schritt 1 gilt erst nach „Weiter“ als geprüft, und nach jeder Änderung an den Zeilen erneut nicht.
 - Nur die Abrechnung mit eingeschalteten Zeilen zählt: Ausgeblendetes steht nicht im Brief und nicht in der Summe.
+
+## Erinnerung vor jeder Staffel
+
+- Schalter „Aus / An“ und Vorlauf in Tagen (1 bis 180, Standard 30) unter `/properties/rent-steps`. Nach dem Ausrollen „Aus“. Einschalten nur im Browser; aus dem Postfach der Person, die eingeschaltet hat, wird gesendet. Werkzeuge dürfen ausschalten und den Vorlauf ändern, solange aus.
+- Lauf: einmal am Tag zwischen 9 und 18 Uhr (Berlin), nur bei „An“. Fällig ist eine Stufe ab „Beginn minus Vorlauf“, solange der Beginn in der Zukunft liegt (auch zu spät erfasste).
+- Stufe: Vertragsposition mit Grund „Staffel“, nicht archiviert, deren Betrag von der vorherigen derselben Art (und Einheit) abweicht. Alle Stufen eines Mietverhältnisses mit demselben Beginn ergeben eine E-Mail. Index und andere Gründe lösen nichts aus.
+- Keine E-Mail: Entwurf, archiviert oder vor dem Stichtag beendet (erscheinen nicht). Vor dem Stichtag gekündigt: keine E-Mail, Hinweis in der Liste und Aktion „Staffel prüfen“, aber keine Aktion am letzten Tag.
+- Keine E-Mail, sondern Hinweis: Die Stufe oder eine frühere löst den Stand davor nach weniger als einem Jahr ab (§ 557a Abs. 2 BGB, gerechnet ab dem Tag, seit dem der Betrag galt); vor der Stufe ist kein Betrag erfasst; kein gültiges Mietkonto mit IBAN und Inhaber zum Beginn.
+- Empfänger: die heutigen Mieter, die bei Stufenbeginn noch Mieter sind, mit E-Mail in BH Kontakte, gemeinsam in einer E-Mail. Hat keiner eine: Aktion „Brief schicken“.
+- Inhalt: fester Text (`lib/rent-mail.js`), Beträge nur aus den Vertragspositionen (Vortag gegen Stichtag), Mietkonto aus der App, Verwendungszweck Wohnung und Name, Betreff mit der Mietverhältnis-Nummer.
+- Genau einmal je Stufe: Schlüssel aus Position, Beginn und Betrag (`rent_notice`), in BH Versand eine Sendung je Mietverhältnis und Beginn. Ändern sich Betrag oder Datum nach dem Versand, gibt es keine zweite E-Mail, sondern einen Hinweis.
+- Ein sicher fehlgeschlagener Versand wird am nächsten Lauf wiederholt, ein unklarer nie von selbst.
+- Hinweise für eine Person werden beim Lauf zu einem Vorgang mit Aktion in BH Vorgänge, je Stufe und Grund einmal.
+- Bestätigung: Eine Stufe geht nur raus, wenn eine Person im Browser genau ihren Inhalt bestätigt hat („Stimmt so“ unter dem vollen Text in der Vorschau, oder „E-Mails prüfen“ → Dialog `?modal=review` mit allen Texten → „Alle geprüft“). Der Fingerabdruck umfasst Betreff, vollständigen Text und Empfängeradressen; ändert sich davon etwas, wartet die Stufe wieder. Werkzeuge können nicht bestätigen. Wartet sie 14 Tage vor dem geplanten Versand noch: Aktion „Staffel-Erinnerung bestätigen“.
+- Hinweis statt Versand auch bei: archiviertem Kontakt, zwei gültigen Mietkonten, keiner gültigen Miete am Vortag. Ohne erfassten Eigentümer unterschreibt der Kontoinhaber.
+- BH Versand oder BH Kontakte nicht erreichbar: ein zweiter Versuch nach kurzer Pause, die Liste zeigt den Fehlversuch; Aktion nach zwei Tagen oder ab sieben Tagen vor Beginn. Am letzten Tag vor Beginn gibt es immer eine Aktion, wenn nichts raus ist.
+- Nach dem Versand werden Gesamtbetrag und IBAN täglich verglichen; Abweichung: Hinweis und Aktion.
 

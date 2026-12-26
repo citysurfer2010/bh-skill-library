@@ -6,6 +6,7 @@
  */
 window.PropRelated = () => {
   const { esc } = PropUI;
+  const PENCIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
   const blocks = [];
   const actions = [];
 
@@ -14,7 +15,7 @@ window.PropRelated = () => {
     const amount = b.amount?.(r);
     const inner = `<span class="pr-row-text"><span>${esc(b.main(r))}</span><span class="pr-muted">${esc(b.sub ? b.sub(r) : '')}</span></span>${amount ? `<span class="pr-num">${esc(amount)}</span>` : ''}`;
     const href = b.href?.(r);
-    const change = b.change ? `<button type="button" class="bh-btn" data-edit="${i}:${j}" aria-label="${esc(`${b.main(r)} bearbeiten`)}">Ändern</button>` : '';
+    const change = b.change ? `<button type="button" class="pr-pencil" data-edit="${i}:${j}" aria-label="${esc(`${b.main(r)} bearbeiten`)}" title="Ändern">${PENCIL}</button>` : '';
     if (href) return `<li><a class="pr-row" href="${esc(href)}">${inner}</a>${change}</li>`;
     const open = b.open?.(r);
     const outward = open ? `<a class="bh-btn" href="${esc(open)}" target="_blank" rel="noopener">Öffnen</a>` : '';
@@ -31,7 +32,12 @@ window.PropRelated = () => {
   }
 
   /** A button with its own action inside any block. */
-  const button = (label, run, cls = '') => `<button type="button" class="bh-btn ${cls}" data-act="${actions.push(run) - 1}">${esc(label)}</button>`;
+  const button = (label, run, cls = '') => {
+    const act = actions.push(run) - 1;
+    // editing is always the pencil, never a worded button
+    return label === 'Ändern' ? `<button type="button" class="pr-pencil" data-act="${act}" aria-label="Ändern" title="Ändern">${PENCIL}</button>`
+      : `<button type="button" class="bh-btn ${cls}" data-act="${act}">${esc(label)}</button>`;
+  };
 
   function bind(root, reload) {
     root.prRelated = { blocks, actions, reload };

@@ -20,6 +20,8 @@ function migrate(conn) {
       version INTEGER NOT NULL DEFAULT 1
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_external ON shipments(created_by, external_key) WHERE external_key IS NOT NULL;
+    -- one automatic reminder per tenancy and rent step, whoever sends it (lib/rent-notice.js)
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_auto ON shipments(external_key) WHERE substr(external_key, 1, 10) = 'auto-rent:';
     CREATE TABLE IF NOT EXISTS recipients (
       id INTEGER PRIMARY KEY AUTOINCREMENT, shipment_id INTEGER NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
       contact TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', street TEXT NOT NULL DEFAULT '',

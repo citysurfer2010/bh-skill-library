@@ -15,6 +15,8 @@ window.PropApi = (() => {
   const enc = encodeURIComponent;
 
   return {
+    request: req,
+    query,
     me: () => req('GET', '/api/me'),
     schema: () => req('GET', '/api/schema'),
     lists: (name, filter = {}) => req('GET', `/api/lists/${name}?${query(filter)}`),
@@ -41,6 +43,11 @@ window.PropApi = (() => {
     managementChange: (property, body) => req('POST', `/api/places/${enc(property)}/management-change`, body),
     reverseSettlement: (n, body) => req('POST', `/api/settlements/${enc(n)}/reverse`, body),
     suggestions: () => req('GET', '/api/suggestions'),
+    rentSteps: (lead_days) => req('GET', `/api/rent-steps?${query({ lead_days })}`),
+    rentConfirm: (body) => req('POST', '/api/rent-steps/confirm', body),
+    rentSettings: () => req('GET', '/api/rent-steps/settings'),
+    saveRentSettings: (body) => req('POST', '/api/rent-steps/settings', body),
+    rentPreview: (key) => req('GET', `/api/rent-steps/preview?${query({ key })}`),
     takeOver: (body) => req('POST', '/api/suggestions/take-over', body),
   };
 })();

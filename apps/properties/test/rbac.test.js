@@ -10,9 +10,9 @@ const SECRET = 'testschluessel-'.padEnd(48, 'x');
 process.env.DATA_DIR = tmpDir();
 process.env.BH_ACT_AS_FILE = path.join(process.env.DATA_DIR, 'act-as');
 fs.writeFileSync(process.env.BH_ACT_AS_FILE, SECRET);
-const { ROUTES } = require('../routes/table');
+const { ROUTES, PERSON_ROUTES } = require('../routes/table');
 
-const PAGES = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/suggestions', '/archive', '/units/U-0001', '/buildings/B-0001', '/agreements/RA-0001', '/deposits/KT-0001', '/contracts/SC-0001', '/accounts/BA-0001', '/statements/NK-0001', '/statements/RA-0001/2025'];
+const PAGES = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/suggestions', '/archive', '/rent-steps', '/units/U-0001', '/buildings/B-0001', '/agreements/RA-0001', '/deposits/KT-0001', '/contracts/SC-0001', '/accounts/BA-0001', '/statements/NK-0001', '/statements/RA-0001/2025'];
 const API = [['GET', '/api/me'], ...ROUTES.map(([m, p]) => [m.toUpperCase(), `/api${p.replace(':object', 'unit').replace(':ref', 'U-0001')}`])];
 const admin = { as: 'a@beispiel.de', role: 'admin' };
 const user = { as: 'u@beispiel.de', role: 'user' };
@@ -27,6 +27,14 @@ test('ohne Anmeldung 401, mit Rolle user 403: alle Seiten und alle Routen', asyn
     for (const url of PAGES) assert.equal((await t.call(url, who)).status, status, url);
     for (const [method, url] of API) assert.equal((await t.call(url, { ...who, method, body: method === 'GET' ? undefined : {} })).status, status, `${method} ${url}`);
   }
+});
+
+test('Hinweis bestätigen: nur Admin im Browser, nicht von außen', async () => {
+  const path_ = '/ledger/:ref/confirm-notice';
+  assert.ok(PERSON_ROUTES.some(([m, p]) => m === 'post' && p === path_) && !ROUTES.some(([, p]) => p === path_));
+  for (const [who, status] of [[{}, 401], [user, 403]]) assert.equal((await t.call('/api/ledger/RA-0001/confirm-notice', { ...who, method: 'POST', body: {} })).status, status);
+  const outside = await t.call('/api/external/ledger/RA-0001/confirm-notice', { method: 'POST', body: {}, headers: { 'x-act-as-secret': SECRET, 'x-act-as-email': 'a@beispiel.de', 'x-act-as-role': 'admin' } });
+  assert.equal(outside.status, 404);
 });
 
 test('Admin: Seiten kommen; Änderungen nur von der eigenen Herkunft', async () => {

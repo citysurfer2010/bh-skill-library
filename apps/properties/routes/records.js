@@ -16,7 +16,7 @@ function sameOrigin(req, res, next) {
   return sendError(req, res, { status: 403, message: 'Falsche Herkunft' });
 }
 
-const CREATES = new Set(['create', 'statement_item_add', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse']);
+const CREATES = new Set(['create', 'statement_item_add', 'take_over', 'deposit_reverse', 'deposit_settlement_reverse', 'ledger_book', 'ledger_payment']);
 const wrap = (handler, userOf, creates = false) => async (req, res, next) => {
   try {
     const out = await handler(req, userOf(req));
@@ -46,6 +46,7 @@ function buildExternalRouter() {
     try { req.caller = callerOf(req); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
     return next();
   });
+  require('./rent-notice-route').mountNotice(r);
   return mount(r, [], (req) => req.caller);
 }
 

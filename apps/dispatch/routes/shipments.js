@@ -20,6 +20,7 @@ const contactLinks = require('../lib/contact-links');
 const credit = require('../lib/credit');
 const files = require('../lib/files');
 const letters = require('../lib/letters');
+const rentNotice = require('../lib/rent-notice');
 const { fail } = require('../lib/errors');
 
 const admin = requireRole('admin');
@@ -107,6 +108,8 @@ function buildExternalRouter() {
     return next();
   });
   for (const [method, path] of PERSON) r[method](path, (_req, res) => res.status(403).json({ error: 'Versenden und Freigaben gibt es nur im Browser durch eine angemeldete Person' }));
+  // the one exception, no tool: the rent step reminder, which takes nothing but the key of a stage (lib/rent-notice.js)
+  r.post('/rent-notices', wrap((req, user) => rentNotice.send(req.body || {}, user), (req) => req.caller));
   return mount(r, [], (req) => req.caller);
 }
 

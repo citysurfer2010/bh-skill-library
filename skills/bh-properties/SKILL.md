@@ -30,6 +30,15 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | `weg_account`, `weg_change` | WEG-Konto einer Wohnung zum heutigen Tag; Wechsel von Verwaltung oder Hausgeldkonto |
 | `search_targets` | Kontakte, Dokumente und Vorgänge suchen |
 | `suggestions`, `take_over` | Wohnungen und Verträge aus Finanzen übernehmen |
+| `ledger_list`, `ledger_account` | Mieterkonten: Salden, Rückstände, Hinweise; ein Konto mit Buchungen, Monaten, offenen Posten, gezahlten Vorauszahlungen |
+| `ledger_run`, `ledger_fetch` | Sollstellung (auch als Probelauf `dry_run`); Zahlungen aus BH Finanzen abrufen und klare Treffer zuordnen |
+| `ledger_payments`, `ledger_assign`, `ledger_release` | Zuzuordnen mit Vorschlägen; Zahlung zuordnen oder aufteilen; Zuordnung lösen |
+| `ledger_payment`, `ledger_payment_cancel` | Zahlung oder Auszahlung von Hand erfassen bzw. stornieren |
+| `ledger_book`, `ledger_cancel` | Forderung, Gutschrift, Mietminderung, Ratenplan buchen bzw. stornieren |
+| `ledger_start`, `ledger_flag` | Buchungsbeginn und Anfangssaldo; Kennzeichen „nicht automatisch verrechnen“, „nicht als überfällig melden“ |
+| `ledger_payers`, `ledger_payer_save` | Bestätigte Zahler eines Mietverhältnisses |
+| `rent_steps`, `rent_reminder_preview` | Nächste Staffeln mit Stand der Erinnerungs-E-Mail; Vorschau der E-Mail (versendet nichts) |
+| `rent_reminder_settings`, `rent_reminder_save` | Schalter der automatischen Erinnerung lesen; ausschalten, Vorlauf ändern (nur solange aus). Einschalten nur in der App |
 
 ## Regeln für Agenten
 
@@ -60,6 +69,9 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 - Daueraufträge (`standing_order`): die App ändert nichts bei der Bank. „In der Bank geändert“ und „IBAN telefonisch bestätigt“ kann nur ein Mensch im Browser sagen. Vor jeder Änderung einer IBAN auf den Anruf hinweisen.
 - Reparaturen: „Reparaturen konnten nicht geprüft werden“ heißt nie „keine Reparaturen“. Die Person entscheidet.
 - Die Vorschau ist keine Abrechnung an Mieter: Es wird nichts versendet und kein Brief erzeugt.
+- Mieterkonten: Beträge in Cent, positiver Saldo heißt, der Mieter schuldet. Vor einem ersten Lauf immer `ledger_run` mit `dry_run: true` und der Person die Summen zeigen. Buchen, zuordnen, lösen, stornieren, Buchungsbeginn, Kennzeichen und Zahler nur auf ausdrücklichen Wunsch bzw. nach Bestätigung; nie einen Grund selbst erfinden. Hinweise (auch zu § 543 BGB) nur zeigen: es wird nichts gemahnt, gekündigt oder überwiesen.
+- Die Erinnerung vor einer Staffel geht, wenn eingeschaltet, von selbst raus. Nie selbst eine zweite E-Mail dazu anlegen; Hinweise aus `rent_steps` der Person zeigen.
+- Jede Erinnerung geht erst raus, nachdem eine Person ihren Inhalt auf der Seite bestätigt hat („Stimmt so“ in der Vorschau oder „E-Mails prüfen“); Werkzeuge können das nicht. Nach jeder Änderung an Betrag, Konto, Namen oder Adresse neu. Das vorher sagen.
 
 ## Einrichtung
 
@@ -67,6 +79,7 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
+26.12.17 (Mieterkonten: `ledger_*`; Staffel-Erinnerung: `rent_steps`, `rent_reminder_*`)
 26.12.6 (`statement_item*`, `statement_read_house_money`)
 26.12.2 (Listenansichten `list_view`, Datensätze `get_dossier`, neue Felder, Kaution als eigenes Objekt mit Abrechnung, Zähler)
 26.12.1 (erste Fassung)

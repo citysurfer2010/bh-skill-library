@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * bh-properties MCP Server v26.12.6
+ * bh-properties MCP Server v26.12.17
  *
  * Architecture:
  *   server.js          — MCP protocol handler (this file, ~70 lines)
@@ -32,7 +32,7 @@ rl.on('line', async (line) => {
       result: {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities:    { tools: {} },
-        serverInfo:      { name: 'bh-properties', version: '26.12.6' },
+        serverInfo:      { name: 'bh-properties', version: '26.12.17' },
       },
     });
     return;
@@ -68,4 +68,4 @@ rl.on('line', async (line) => {
 rl.on('close', () => process.exit(0));
 process.stdin.on('error', () => {});
 
-process.stderr.write(`[bh-properties] v26.12.6 started — ${TOOL_NAMES.length} Tools registriert.\n`);
+process.stderr.write(`[bh-properties] v26.12.17 started — ${TOOL_NAMES.length} Tools registriert.\n`);

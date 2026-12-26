@@ -1,0 +1,17 @@
+/* "Staffel-Erinnerung": list of stages and the mail preview. Colors only from tokens.css. */
+.pr-list.pr-steps li { padding-bottom: 8px; column-gap: 16px; }
+.pr-steps li > .pr-step-head, .pr-steps li > .pr-hint, .pr-steps li > .pr-actions { flex: 1 0 100%; }
+.pr-step-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pr-step-head > .pr-row { flex: 1 1 0; }
+.pr-step-head > .pr-link { flex: none; font-size: 13px; }
+.pr-muted.pr-nowrap { white-space: nowrap; }
+.pr-steps li > .pr-link { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; }
+.pr-list.pr-steps li.pr-step-on { background: var(--bh-primary-soft); border-left: 4px solid var(--bh-primary); padding-left: 8px; padding-right: 8px; }
+.pr-step-on .pr-muted { color: var(--bh-text); }
+.pr-mail { min-width: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.pr-mail p { margin: 0 0 12px; }
+.pr-mail ul { margin: 0 0 12px; padding-left: 20px; }
+.pr-facts.pr-mail-head { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--bh-border-light); }
+@media (pointer: coarse), (max-width: 720px) { .pr-steps li > .pr-link, .pr-step-head > .pr-link { display: inline-flex; align-items: center; min-height: 44px; } }
+.pr-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 12px; }
+.bh-rm-head #bh-rm-title { margin: 0; font-size: 18px; line-height: 36px; }

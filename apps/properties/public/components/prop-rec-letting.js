@@ -32,12 +32,16 @@ window.PropRecords = window.PropRecords || {};
       ${account ? `<div data-block="deposit-account">${account}</div>` : ''}`;
   }
 
+  /** „Mieterkonto“ in the head: the balance with the way to the account. */
+  const ledger = (a) => (!a ? 'Gerade nicht lesbar' : { html: `<a class="pr-link" href="/properties/ledger/${esc(a.agreement)}">${esc(a.setup ? PropLedgerUI.balance(a.summary.balance_cents) : 'Noch nicht eingerichtet')}</a>` });
+
   PropRecords.agreement = {
+    load: async (d) => ({ ledger: await PropLedgerApi.account(d.record.number).catch(() => null) }),
     head(d, r, rel) {
       const a = d.record; const k = d.deposits[0];
       return { title: tenantsOf(d).map((p) => p.title).join(', ') || a.number, status: badge(a.status_label, tone[a.status_label]), trail: `${esc(a.number)} · ${unitLinks(d)}`,
         facts: [['Gesamtmiete', euro(a.total_rent_cents) || 'Nicht erfasst'], ['Beginn', date(a.start_on)], ['Ende', a.end_on ? date(a.end_on) : 'Unbefristet'],
-          ['Kaution', a.no_deposit ? 'Keine' : k ? { html: link('deposit', k.number, k.status_label) } : 'Nicht erfasst']],
+          ['Kaution', a.no_deposit ? 'Keine' : k ? { html: link('deposit', k.number, k.status_label) } : 'Nicht erfasst'], ['Mieterkonto', ledger(d.more?.ledger)]],
         actions: `${r.button('Dokument erstellen', () => PropDocuments.open(a.number))}${r.button('Ändern', () => rel.edit('agreement', a))}` };
     },
     details(d, r, rel) {

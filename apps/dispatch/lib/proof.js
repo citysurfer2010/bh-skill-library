@@ -1,11 +1,10 @@
 'use strict';
 /** The proof of dispatch as a PDF: ways, times, addresses, the text of the e-mail, checksums, job and tracking numbers, price. */
-const { PDFDocument, StandardFonts } = require('pdf-lib');
+const render = require('./pdf-text');
 const { dayTime, amountText, euro } = require('./format');
 const { trackingUrl } = require('./tracking-link');
 const markup = require('./mail-markup');
 
-const WIDTH = 595; const HEIGHT = 842; const LEFT = 56; const LINE = 14;
 const REGISTERED = { none: '', einwurf: 'Einschreiben Einwurf', einschreiben: 'Einschreiben' };
 
 function lines({ s, attachments, deliveries }, sender) {
@@ -25,26 +24,6 @@ function lines({ s, attachments, deliveries }, sender) {
   return out;
 }
 
-async function build(all, sender) {
-  const doc = await PDFDocument.create();
-  const fonts = [await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold)];
-  const known = new Set(fonts[0].getCharacterSet());
-  const safe = (t) => [...String(t)].map((c) => (known.has(c.codePointAt(0)) ? c : c === '\t' ? ' ' : '?')).join('');
-  let page = doc.addPage([WIDTH, HEIGHT]); let y = HEIGHT - 60;
-  for (const [text, size = 10, bold = false] of lines(all, sender)) {
-    const font = fonts[bold ? 1 : 0];
-    const parts = []; let line = '';
-    for (const word of safe(text).split(' ')) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && font.widthOfTextAtSize(next, size) > WIDTH - 2 * LEFT) { parts.push(line); line = word; } else line = next;
-    }
-    for (const part of [...parts, line]) {
-      if (y < 60) { page = doc.addPage([WIDTH, HEIGHT]); y = HEIGHT - 60; }
-      if (part) page.drawText(part, { x: LEFT, y, size, font });
-      y -= Math.max(LINE, size + 6);
-    }
-  }
-  return Buffer.from(await doc.save());
-}
+const build = (all, sender) => render(lines(all, sender));
 
 module.exports = { build, lines };

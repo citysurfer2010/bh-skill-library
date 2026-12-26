@@ -1,6 +1,7 @@
 'use strict';
 /** Pure rules: which ways are preselected, who gets what, and the status of a shipment (computed, never stored). */
 const { berlinDay, euro } = require('./format');
+const { fail } = require('./errors');
 
 const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const hasAddress = (r) => !!(r.street && r.zip && r.city);
@@ -72,10 +73,18 @@ function blockers(s, recipients, attachments) {
 
 const isGermany = (c) => ['', 'deutschland', 'de', 'germany'].includes(String(c || '').trim().toLowerCase());
 
-/** The deliveries a shipment should have: one e-mail per recipient with address, one letter. */
+/** Shipments of the automatic rent step reminder (lib/rent-notice.js): nobody else makes them, and no tool changes them. */
+const AUTO = 'auto-rent:';
+const isAuto = (key) => String(key || '').startsWith(AUTO);
+const keepTools = (s, user) => { if (isAuto(s.external_key) && user.via === 'api') throw fail('Die automatische Staffel-Erinnerung ändert nur eine Person in der App', 403); };
+
+/** The deliveries a shipment should have: one e-mail per recipient with address (the reminder: one for all), one letter. */
 function wanted(s, recipients) {
   const out = [];
-  if (s.email_on) for (const r of recipients) if (r.email) out.push({ channel: 'email', recipient: r });
+  const mailed = s.email_on ? recipients.filter((r) => r.email) : [];
+  // the rent step reminder is one e-mail to all tenants together (lib/rent-notice.js)
+  if (mailed.length && isAuto(s.external_key)) out.push({ channel: 'email', recipient: { ...mailed[0], name: mailed.map((r) => r.name).join(', '), email: mailed.map((r) => r.email).join(', ') } });
+  else for (const r of mailed) out.push({ channel: 'email', recipient: r });
   const addressed = recipients.find(hasAddress);
   if (s.post_on && addressed) out.push({ channel: 'post', recipient: addressed });
   return out;
@@ -122,4 +131,4 @@ function status(s, recipients, attachments, deliveries) {
 /** JJMMTT of today in Berlin, as our file names start. */
 const fileDay = () => berlinDay(new Date().toISOString()).slice(2).replace(/-/g, '');
 
-module.exports = { fileDay, providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };
+module.exports = { AUTO, isAuto, keepTools, fileDay, providerState, RETRY_MS, CANCEL_MS, caseSubject, EMAIL, hasAddress, isGermany, defaults, blockers, wanted, keyOf, latest, isLocked, status, SENT };

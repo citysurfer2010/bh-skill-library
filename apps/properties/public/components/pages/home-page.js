@@ -12,32 +12,22 @@
   const esc = AppShell.esc;
   const BASE = '/properties';
   const host = document.getElementById('page-host');
-  const VIEWS = { units: 'Einheiten', buildings: 'Gebäude', agreements: 'Mietverhältnisse', deposits: 'Kautionen', statements: 'Nebenkosten', repairs: 'Reparaturen', payments: 'Laufende Zahlungen', contracts: 'Verträge', accounts: 'Konten', suggestions: 'Aus Finanzen übernehmen', archive: 'Archiv' };
-  const ICONS = { units: 'home', buildings: 'building', agreements: 'users', deposits: 'euro', statements: 'calendar', repairs: 'page', payments: 'euro', contracts: 'page', accounts: 'grid', suggestions: 'inbox', archive: 'folder' };
+  const VIEWS = Object.fromEntries(PropModules.PAGES.map((p) => [p.id, p.title]));
   const state = Object.fromEntries(Object.keys(PropLists).map((k) => [k, { view: '', q: '', year: '' }]));
-  let me = null; let page = null; let shown = ''; let items = []; let ticket = 0; let opened = 0; let tab = 'details'; let open = 0;
+  let me = null; let page = null; let shown = ''; let items = []; let ticket = 0; let opened = 0; let tab = 'details';
 
   const path = () => location.pathname.slice(BASE.length).replace(/\/$/, '') || '/';
   /** → [segment, number] of a record in the side panel, else []. */
   const recordOf = (p) => { const [, segment = '', number] = /^\/([a-z]+)\/([A-Z]+-\d+)$/i.exec(p) || []; return PropPaths.PANELS[segment.toLowerCase()] ? [segment.toLowerCase(), number] : []; };
   const isRecord = () => !!recordOf(path())[0] || PropStatementRoute.isDialog(path());
   const query = (view) => { const s = state[view]; const q = s ? new URLSearchParams(Object.entries(s).filter(([, v]) => v)).toString() : ''; return q ? `?${q}` : ''; };
-  const listUrl = (view) => `${BASE}/${view}${query(view)}`;
+  const listUrl = (view) => `${BASE}${PropModules.pageOf(view).path}${query(view)}`;
   /** The address of the shown list follows its view and search, so going back finds both again. */
   const keep = (view) => { if (!isRecord()) history.replaceState(history.state, '', listUrl(view)); };
 
-  const sidebar = (active) => ModuleSidebar.show({ title: 'Immobilien', active, storageKey: 'properties-sidebar-collapsed',
-    items: Object.entries(VIEWS).map(([id, label]) => ({ id, label, href: listUrl(id), icon: ICONS[id], count: id === 'suggestions' && open ? open : '' })) });
-
-  /** Only when something is open; finance being away is no reason for a message here. */
-  async function countSuggestions() {
-    try {
-      const s = await PropApi.suggestions();
-      const total = (text) => Number(String(text || '').split(' von ')[1]) || 0;
-      open = total(s.units_shown) + total(s.contracts_shown);
-    } catch { open = 0; }
-    if (open) sidebar(shown);
-  }
+  const nav = PropNav.create((view) => listUrl(view));
+  const { sidebar, crumbs, count } = nav;
+  const draw = () => nav.draw(me);
 
   function build(view) {
     shown = view; host.dataset.view = view;
@@ -48,8 +38,8 @@
     page = BHListPage.render(host, {
       title: VIEWS[view], countLabel: def ? [def.one, def.many] : undefined, toolbar: !!def, topActions: add ? [add] : [],
       search: def ? { placeholder: def.search, value: state[view].q, onInput: (q) => { state[view].q = q; keep(view); load(view).catch(fail); } } : undefined,
-      toolbarRight: def?.year ? '<div class="pr-yearpick" data-year-pick></div>' : '',
-      onChip: (key) => { state[view].view = key; keep(view); load(view).catch(fail); },
+      toolbarRight: def?.year ? '<div class="pr-yearpick" data-year-pick></div>' : def?.toolbar || '',
+      onChip: (key) => { if (def.links?.[key]) { go(def.links[key]); return; } state[view].view = key; keep(view); load(view).catch(fail); },
       content: def ? '' : undefined,
       table: table ? { storageKey: `properties-${view}`, rowId: def.rowId, rowHref: def.href, emptyMessage: def.empty, columns: def.columns(),
         onChange: (n) => page?.contentEl.classList.toggle('pr-onepage', n <= 50) } : undefined,
@@ -73,7 +63,7 @@
 
   async function list(view, mine) {
     const def = PropLists[view];
-    const data = await PropUI.slow(() => page.table?.setLoading(true), PropApi.lists(view, state[view]));
+    const data = await PropUI.slow(() => page.table?.setLoading(true), def.fetch ? def.fetch(state[view]) : PropApi.lists(view, state[view]));
     await def.prepare?.(data);
     if (mine !== ticket || shown !== view) return;
     items = data.items;
@@ -94,10 +84,10 @@
     const mine = ++ticket;
     try {
       if (PropLists[view]) { await list(view, mine); return; }
-      const data = await PropUI.slow(() => { page.contentEl.innerHTML = AppShell.skeleton('cards'); }, view === 'buildings' ? PropApi.portfolio() : view === 'archive' ? PropArchive.load() : PropApi.suggestions());
+      const data = await PropUI.slow(() => { page.contentEl.innerHTML = AppShell.skeleton('cards'); }, view === 'buildings' ? PropApi.portfolio() : view === 'archive' ? PropArchive.load() : view === 'rent-steps' ? PropRentSteps.load() : PropApi.suggestions());
       if (mine !== ticket || shown !== view) return;
       items = [];
-      ({ buildings: PropPlace, suggestions: PropSuggest, archive: PropArchive })[view].view(page.contentEl, data, () => load(view));
+      ({ buildings: PropPlace, suggestions: PropSuggest, archive: PropArchive, 'rent-steps': PropRentSteps })[view].view(page.contentEl, data, () => load(view));
     } catch (e) {
       if (mine !== ticket) return;
       if (page.table) page.table.setRows([]); else page.contentEl.innerHTML = `<div class="pr-grid">${PropUI.hint(e.message, 'blocking')}</div>`;
@@ -127,7 +117,7 @@
       onData: (name) => {
         root.querySelector('[data-wait]')?.remove();
         const head = document.getElementById('bh-sd-title'); if (head) head.textContent = name;
-        AppShell.crumbs([['BH Immobilien', `${BASE}/`], [VIEWS[view], listUrl(view)], [name]]);
+        crumbs(view, name);
       } };
     try { await PropRecord.show(root, object, number, ctx); } catch (e) {
       if (ctx.alive()) root.innerHTML = PropUI.hint(e.message, 'blocking');
@@ -139,25 +129,40 @@
   async function route() {
     statement.forward();
     if (statement.is()) {
-      if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS.statements), PropApi.me()); countSuggestions(); }
-      Navbar.render('home', me);
+      sidebar('statements');
+      if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS.statements), PropApi.me()); count(); }
+      draw();
       await statement.show();
       return;
     }
     statement.leave();
     const p = path();
+    const ledger = PropLedgerRoute.match(p);
+    if (ledger) {
+      const view = ledger.view;
+      sidebar(view);
+      if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS[view]), PropApi.me()); count(); }
+      draw();
+      shown = ''; opened += 1; ticket += 1;
+      BHSideDrawer.close({ silent: true });
+      host.dataset.view = view;
+      if (!ledger.number) crumbs(view);
+      await PropLedgerRoute.show(host, ledger, { go, fail, title: (name) => crumbs('ledger', name), changed: () => count() });
+      return;
+    }
+    PropLedgerRoute.leave();
     const [segment, number] = recordOf(p);
     const view = segment ? PropPaths.PANELS[segment][1] : VIEWS[p.slice(1)] ? p.slice(1) : 'units';
     const params = new URLSearchParams(location.search);
     if (!segment && state[view]) Object.keys(state[view]).forEach((k) => { state[view][k] = params.get(k) || ''; });
     tab = params.get('tab') || 'details';
     sidebar(view);
-    if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS[view]), PropApi.me()); countSuggestions(); }
-    Navbar.render('home', me);
+    if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS[view]), PropApi.me()); count(); }
+    draw();
     const fresh = shown !== view || !host.contains(page?.root);
     if (fresh) build(view); else if (!segment && page.searchEl) page.searchEl.value = state[view].q;
     if (segment) { if (fresh) await load(view); await detail(segment, number.toUpperCase()); return; }
-    AppShell.crumbs([['BH Immobilien', `${BASE}/`], [VIEWS[view]]]);
+    crumbs(view);
     opened += 1;
     BHSideDrawer.close({ silent: true });
     await load(view);
@@ -171,7 +176,7 @@
       if (page && host.contains(page.root)) return;
       Object.assign(state.statements, { view: '', q: '', year: String(year) });
       sidebar('statements'); build('statements');
-      AppShell.crumbs([['BH Immobilien', `${BASE}/`], [VIEWS.statements, listUrl('statements')]]);
+      crumbs('statements');
       await load('statements');
     },
   });
@@ -185,6 +190,6 @@
   };
   AppShell.links(`${BASE}/`, (href) => go(href));
   window.addEventListener('popstate', () => route().catch(fail));
-  Navbar.render('home', null);
+  Navbar.render('estate', null);
   route().catch(fail);
 })();

@@ -1,0 +1,108 @@
+/* Tenant accounts: head that stays, month rows with one right edge for all amounts, cards to assign. Colors from tokens.css. */
+.ld-page { display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
+.ld-head { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 24px; border-bottom: 1px solid var(--bh-border); background: var(--bh-surface); }
+.ld-who { flex: 1 1 240px; min-width: 0; }
+.ld-who h1 { margin: 0; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.ld-who p { margin: 0; color: var(--bh-muted); font-size: 13px; }
+.ld-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ld-amount { font-size: 28px; font-weight: 700; white-space: nowrap; }
+.ld-amount.is-bad { color: var(--bh-danger); }
+.ld-caption { color: var(--bh-muted); font-size: 13px; }
+.ld-actions { display: flex; align-items: center; gap: 8px; }
+.ld-actions .bh-btn, .ld-body .bh-btn { min-height: 40px; text-decoration: none; }
+.ld-pencil { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--bh-radius-sm); color: var(--bh-text); }
+.ld-pencil:hover { background: var(--bh-bg-subtle); color: var(--bh-primary); }
+.ld-body { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 960px; padding: 16px 24px 32px; box-sizing: border-box; }
+.ld-body > .pr-muted, .ld-body p { margin: 0; }
+.ld-body .pr-actions { margin-top: 12px; }
+.ld-body [data-proposal] .pr-hint { margin-top: 8px; }
+.ld-facts .pr-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ld-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ld-title h2 { margin: 0; font-size: 16px; }
+.ld-info > summary { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; list-style: none; cursor: pointer; }
+.ld-info > summary::-webkit-details-marker { display: none; }
+.ld-info > summary > span { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--bh-input-border); border-radius: 999px; color: var(--bh-muted); font-size: 12px; font-weight: 700; }
+.ld-info[open] { flex-basis: 100%; }
+.ld-info > p { margin: 0 0 8px; padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-bg-subtle); font-size: 13px; font-weight: 400; }
+/* one grid for every row: name | Soll | Ist | Offen */
+.ld-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 112px); column-gap: 8px; align-items: center; margin: 0; font-size: 14px; }
+.ld-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.ld-num { text-align: right; white-space: nowrap; }
+.ld-columns { padding: 4px 0; color: var(--bh-muted); font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--bh-border); }
+.ld-columns .ld-num { font-size: 12px; }
+.ld-year { min-height: 40px; margin-top: 16px; border-bottom: 2px solid var(--bh-border); font-weight: 700; font-size: 14px; }
+.ld-month { border-bottom: 1px solid var(--bh-border-light); }
+.ld-month summary { min-height: 48px; list-style: none; cursor: pointer; }
+.ld-month summary::-webkit-details-marker { display: none; }
+.ld-month summary .ld-name::before { content: "▸"; display: inline-block; width: 14px; color: var(--bh-muted); }
+.ld-month details[open] > summary .ld-name::before { content: "▾"; }
+.ld-month summary:hover { background: var(--bh-bg-subtle); }
+.ld-lines { list-style: none; margin: 0; padding: 0; }
+.ld-lines li { padding: 6px 0; }
+.ld-month .ld-lines .ld-name { padding-left: 14px; }
+.ld-lines small { color: var(--bh-muted); }
+.ld-extra { border-top: 1px dashed var(--bh-border-light); }
+.ld-note { grid-column: 1 / -1; padding-left: 14px; color: var(--bh-muted); font-size: 13px; overflow-wrap: anywhere; }
+.ld-act { display: inline-flex; align-items: center; min-height: 40px; font-size: 13px; font-weight: 600; text-decoration: none; }
+.ld-row > .ld-act { grid-column: 1 / -1; justify-self: start; min-height: 32px; padding-left: 14px; }
+.ld-void { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--bh-border-light); color: var(--bh-muted); font-size: 13px; }
+.ld-void small { display: block; }
+/* Zuzuordnen */
+.ld-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ld-card small { display: block; color: var(--bh-muted); font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }
+.ld-card-head, .ld-proposal { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ld-card-head > span:first-child, .ld-proposal > span { min-width: 0; overflow-wrap: anywhere; }
+.ld-card-head { align-items: flex-start; font-size: 15px; }
+.ld-text { font-size: 14px; overflow-wrap: anywhere; }
+.ld-proposals { list-style: none; margin: 0; padding: 0; }
+.ld-proposal { flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--bh-border-light); font-size: 14px; }
+.ld-proposal > span { flex: 1 1 220px; }
+.ld-card-acts { display: flex; flex-wrap: wrap; column-gap: 24px; }
+.ld-empty { padding: 32px 0; color: var(--bh-muted); }
+.ld-body > .pr-hint + .pr-actions { margin-top: -8px; }
+.ld-arrears { display: flex; flex-direction: column; gap: 4px; }
+.ld-agreements h2 { margin: 0 0 4px; font-size: 16px; }
+.ld-agreed { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; border-bottom: 1px solid var(--bh-border-light); font-size: 14px; }
+.ld-agreed > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ld-agreed small { display: block; color: var(--bh-muted); font-size: 13px; }
+.ld-views { display: flex; gap: 8px; }
+.ld-views a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--bh-input-border); border-radius: var(--bh-radius-sm); color: var(--bh-text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.ld-views a[aria-current] { background: var(--bh-primary); border-color: var(--bh-primary); color: var(--bh-on-primary); }
+.ld-rest { margin: 0; font-weight: 600; font-size: 13px; }
+/* dialogs */
+.ld-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ld-field[hidden] { display: none; }
+.ld-label { font-size: 13px; font-weight: 600; }
+.ld-effect { position: sticky; bottom: 69px; z-index: 1; margin: 0; padding: 10px 12px; border-radius: var(--bh-radius-sm); background: var(--bh-info-bg); font-weight: 600; font-size: 13px; }
+.ld-part { display: grid; gap: 8px; min-width: 0; margin: 0 0 8px; padding: 8px 0 0; border: 0; border-top: 1px solid var(--bh-border); }
+.ld-part legend { padding: 0; font-weight: 700; }
+@media (max-width: 720px), (max-height: 500px) {
+  .ld-head { padding: 8px 12px; gap: 4px 12px; }
+  .ld-body { padding: 12px 12px 32px; }
+  .ld-who h1 { font-size: 18px; }
+  .ld-amount { font-size: 24px; }
+  .ld-row { grid-template-columns: minmax(0, 1fr) repeat(3, 76px); column-gap: 4px; font-size: 13px; }
+  .ld-month summary .pr-badge { display: table; margin: 2px 0 0 14px; }
+  .ld-facts .pr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ld-card.pr-box { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--bh-border); border-radius: 0; }
+}
+/* phone upright: balance and main action stay within reach */
+@media (max-width: 720px) {
+  .ld-who { flex-basis: 100%; }
+  .ld-sum { flex: 1; }
+  .ld-head-plain .ld-who { flex: 1 1 0; flex-basis: auto; }
+}
+/* sideways phone: one line of head */
+@media (max-height: 500px) {
+  .ld-who { flex-basis: 200px; }
+  .ld-who p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ld-amount { font-size: 20px; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .ld-actions .bh-btn, .ld-body .bh-btn, .ld-act, .ld-row > .ld-act, .bh-modal .bh-input { min-height: 44px; }
+  .ld-pencil, .ld-info > summary { width: 44px; height: 44px; }
+  .ld-views a { min-height: 44px; }
+  .bh-modal .bh-modal-actions .bh-btn { min-height: 44px; }
+  .ld-who .pr-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .bh-modal .ld-field .bh-input { font-size: 16px; }
+}

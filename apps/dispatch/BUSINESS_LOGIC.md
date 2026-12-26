@@ -2,13 +2,22 @@
 
 ## Senden
 
-- Nur der Klick einer angemeldeten Person im Browser sendet. Apps und Werkzeuge bekommen auf `send`, `review`, `confirm`, `release`, `cancel` 403; ein Werkzeug dafür gibt es nicht.
+- Nur der Klick einer angemeldeten Person im Browser sendet. Apps und Werkzeuge bekommen auf `send`, `review`, `confirm`, `release`, `cancel` 403; ein Werkzeug dafür gibt es nicht. Einzige Ausnahme: die Staffel-Erinnerung (unten).
 - Nur Sendungen mit „Geprüft“ (wer, wann, welche Datei), für genau diese Version. Einen eigenen Klick dafür gibt es nicht (26.12.4): „Versenden“ öffnet die Bestätigung mit der ganzen Vorschau, „Verbindlich versenden“ markiert jede gezeigte Sendung als geprüft und sendet sie dann, beides mit Versionsprüfung; „Abbrechen“ ändert nichts. Für mehrere zusammen wählt man sie in der Liste aus, die Bestätigung zeigt alle. Änderung an Inhalt, Empfänger oder Dokument hebt es auf, ebenso jede Änderung durch ein Werkzeug. Ein Klick der Person auf einen Weg hebt es nicht auf (der Dialog zeigt die Wege vor dem Senden).
 - Hat eine Sendung des Laufs ein Problem (Anschrift, fehlende Angabe), geht vom ganzen Lauf nichts raus.
 - Der Bestätigungsdialog zeigt Empfänger, Betreff, Text und Anhang so, wie sie rausgehen. Ein leerer E-Mail-Text ist ein Sperrgrund.
 - Solange in der Ansicht Eingaben nicht gespeichert sind, ist „Versenden“ gesperrt („Erst speichern“). Wurden die Empfänger inzwischen auf dem Server geändert, werden getippte Empfängerfelder nicht übernommen, sondern mit ihrem Wert als Hinweis gezeigt.
 - Die schnellen Prüfungen antworten sofort; dauern Anschrift, Preis oder Guthaben länger als 5 Sekunden, läuft der Versand im Hintergrund weiter und die Seite meldet das Ergebnis (`GET /api/run?id=`), ebenso bei „Anschrift prüfen“, bei einem Neustart dazwischen und bei übersprungenen Sendungen. Ist der Stand fünfmal hintereinander nicht abrufbar, hört die Seite auf zu fragen („Status nicht abrufbar, Seite neu laden“).
 - Nach dem ersten (auch nur möglichen) Versand bleiben Inhalt, Empfänger und Dokumente unverändert.
+
+## Staffel-Erinnerung (ohne Klick)
+
+- Nur `POST /api/external/rent-notices` mit App-Schlüssel, als Angabe allein die Stufe (`RA-0001:2027-01-01`). Kein Werkzeug.
+- Text, Empfänger und sendendes Postfach holt BH Versand selbst bei BH Immobilien. Die geben sie nur heraus, solange der Schalter dort „An“ ist, zwischen 9 und 18 Uhr und während ihr eigener Lauf die Stufe vorgemerkt hat. Der Aufrufer bestimmt nichts davon.
+- Nur E-Mail, eine an alle Mieter gemeinsam, mit dem Text als PDF. Eine Sendung je Stufe (`external_key auto-rent:…`, nur so anlegbar); Werkzeuge ändern oder verwerfen sie nicht.
+- Sie steht wie jede Sendung mit Verlauf, Versandnachweis und DMS-Ablage da. „Freigegeben“ trägt „Automatisch (Staffel-Erinnerung)“.
+- Läuft gerade ein anderer Versand, wartet die Erinnerung kurz. Zählt „Versendet“ der Sendung, auch wenn eine Person die Adresse korrigiert und selbst gesendet hat.
+- Versand wie immer genau einmal. Sicher fehlgeschlagen: neuer Versuch beim nächsten Lauf, nur wenn Betreff, Text und Empfänger unverändert sind. Unklar oder verworfen: nie von selbst.
 
 ## Wege
 

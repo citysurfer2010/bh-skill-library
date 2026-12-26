@@ -195,4 +195,4 @@ const expected = (unit, table) => living(unit) || (unit.legal_form ? unit.legal_
 const taxExpected = (unit) => expected(unit, 'tax_notice');
 const statementExpected = (unit) => expected(unit, 'cost_statement');
 
-module.exports = { computed, living, nextCheck, dayOf, rentDay, tenantsOn, landlordsOf, unitsOf, accountOf, assignedAccount, taxExpected, statementExpected };
+module.exports = { computed, living, nextCheck, dayOf, rentDay, tenantsOn, landlordsOf, unitsOf, accountOf, assignedAccount, accountNotices, taxExpected, statementExpected };

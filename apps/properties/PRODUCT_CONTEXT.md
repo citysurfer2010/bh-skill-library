@@ -11,15 +11,18 @@ Eine Quelle für privat gehaltene, vermietete Wohnungen statt einer Tabelle, und
 - Archivieren statt Löschen.
 - Die Kaution ist ein eigenes Objekt: Soll an der Kaution, Ist und Bestand nur aus Bewegungen, Bewegungen nur per Gegenbuchung korrigierbar.
 - Die Nebenkosten-Vorschau rechnet nur. Kein Brief, kein Versand.
+- Mieterkonten führen Soll und Ist, verschicken und überweisen nichts.
 - Ein neuer Stand (Miete, Hausgeld, Grundsteuer) beendet den offenen davor am Vortag; andere Überschneidungen werden abgelehnt.
 - Finanzen bleibt unverändert; Übernahme nur nach Bestätigung mit fester Kennung.
 
 ## Nachbarn
 
-Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und Firmen), DMS (Dokumente), Vorgänge (offene Vorgänge), MCP-Gateway über den Skill `bh-properties`.
+Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und Firmen), DMS (Dokumente), Vorgänge (offene Vorgänge, Aktionen zur Staffel-Erinnerung), Versand (Briefe, Staffel-Erinnerung), MCP-Gateway über den Skill `bh-properties`.
 
 ## Änderungen
 
+- 26.12.16: Mieterkonten (Matti 26.12.2026): monatliche Sollstellung aus den gültigen Positionen, Zahlungen aus dem Mietkonto und von Hand dagegen gebucht, Buchungsarten, offene Posten, Ratenpläne, Hinweise. Entschieden: Buchungen unveränderlich, Verrechnung wird berechnet statt gespeichert. Ohne Buchungsbeginn wird nichts gebucht. Oberfläche: Module als Reiter, Unterseiten in der Seitenleiste; „Mieterkonten“ mit Liste, Konto, „Buchung erfassen“ und „Zuzuordnen“.
+- 26.12.15: Automatische Erinnerung an Mieter vor jeder Staffel (Anlass: neue Mieten wurden Monate zu spät gezahlt). Einzige E-Mail, die ohne Klick rausgeht; deshalb fester Text, Schalter nur für eine Person, Versand über BH Versand.
 - 26.12.14: Schritt „Freigeben“ in benannten Abschnitten: was im Brief steht, was mit dem Guthaben passiert, was bestätigt wird, Hinweise.
 - 26.12.13: Freies Feld „Hinweise“ bei Versand und Zugang (`delivery_note`, Schema 9, nur intern); Eingabefelder nach Art (`bh-field-kinds`): Datum mit Kalender, Beträge mit Euro-Zeichen, IBAN in Viererblöcken.
 - 26.12.12: „Im Beleg zeigen“ als kleiner Knopf mit Lupe; mehr Abstand in der Fußleiste, eine einzelne Aktion steht dort ohne Menü. Anlagen: Klick auf die Karte zeigt sie im Brief, kleine Symbole ändern sie. Verschicken: Empfänger als Karte mit Kontakt-Nummer, Frist, ein Fenster mit Schaltern für E-Mail, Post und Einschreiben, Druck und Papier, Kosten einzeln (`prop-sending.js`).

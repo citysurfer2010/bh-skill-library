@@ -39,7 +39,7 @@ async function ask(app, route, user, body, { method = body ? 'POST' : 'GET', tim
 }
 
 const get = (app, route, user, timeout) => ask(app, route, user, undefined, { timeout });
-const post = (app, route, body, user) => ask(app, route, user, body);
+const post = (app, route, body, user, timeout) => ask(app, route, user, body, { timeout });
 const patch = (app, route, body, user) => ask(app, route, user, body, { method: 'PATCH' });
 
 module.exports = { get, post, patch, urlOf };

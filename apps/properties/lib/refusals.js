@@ -7,6 +7,9 @@ const { fail } = require('./errors');
 function guarded(fn) {
   try { return tx(fn); } catch (e) {
     const m = String(e.message);
+    // the tenant accounts first: their names would else match the rules of statements and deposits
+    if (/LEDGER_SHARE/.test(m)) throw fail('Mehr als der Betrag der Zahlung lässt sich nicht zuordnen', 409);
+    if (/LEDGER_/.test(m)) throw fail('Im Mieterkonto wird nichts geändert oder doppelt gebucht; bitte neu laden', 409);
     if (/OCCUPIED/.test(m)) throw fail('Für diese Einheit läuft in diesem Zeitraum schon ein Mietverhältnis', 409);
     const overlap = /OVERLAP:(.+)/.exec(m);
     if (overlap) throw fail(`${overlap[1]}: Der Zeitraum überschneidet sich mit einem vorhandenen Eintrag`, 409);

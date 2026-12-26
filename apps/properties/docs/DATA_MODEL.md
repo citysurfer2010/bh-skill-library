@@ -64,6 +64,21 @@ erDiagram
 
 Stammdaten mit festem Schlüssel: `unit_kinds`, `cost_types` (§ 2 BetrKV mit Vorgabe umlagefähig, Kennzeichen Heizung), `roles`, `contract_types`, `account_purposes`, `term_types`, `degree_days` (Gradtagstabelle in Tausendsteln: Jan 170, Feb 150, Mär 130, Apr 80, Mai 40, Jun–Aug 40, Sep 30, Okt 80, Nov 120, Dez 160).
 
+## Mieterkonten
+
+Eigene Tabellen (`lib/model/ledger-sql.js`), keine Objekte der allgemeinen Routen. Nummern: MP- Posten, ZB- Zahlung, MB- Buchung.
+
+| Tabelle | Inhalt |
+|---|---|
+| `ledger_account` | je Mietverhältnis Buchungsbeginn (Monat), Anfangssaldo mit Notiz, version |
+| `ledger_item` | Forderung, Gutschrift, Saldovortrag: Monat, Art, Einheit, Datum, fällig, Betrag (Gutschrift negativ), Herkunft, Anteilstage, RT-Verweise, Abrechnung, Buchung, Schlüssel `slot`, Gegenbuchung, Grund |
+| `ledger_booking` | Kopf einer Buchung von Hand samt Angaben je Art (Minderung, Raten, Kaution); storniert, nie geändert |
+| `ledger_payment` | Bankbuchung (eindeutige Finanz-ID) oder Zahlung von Hand |
+| `ledger_share` | Teil einer Zahlung: Miete, Kaution (Vermerk), nicht Miete, verknüpft, zurückgegangen; einmal lösbar |
+| `ledger_payer`, `ledger_flag`, `ledger_state` | bestätigte Zahler; Kennzeichen je Forderung; Stand des Laufs, je Konto verschwundene oder geänderte Buchungen (`gone:`) und Ersatz (`replaces:`) |
+
+Sperren: nichts wird gelöscht, ersetzt oder geändert außer Storno bzw. Lösen; je `slot` höchstens eine nicht stornierte Zeile; je Zeile eine Gegenbuchung mit gleichem Betrag; Anteile höchstens so hoch wie die Zahlung. Verrechnung, Salden, Status werden berechnet, nie gespeichert.
+
 ## Version 5: Kosten, Verträge, Konten
 
 | Objekt | Neu | Entfallen |

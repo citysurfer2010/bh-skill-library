@@ -15,10 +15,11 @@ Die Versandzentrale der Familie: jede ausgehende Post wird angelegt, in einer An
 
 ## Wer
 
-Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, `/api/external`), nie senden.
+Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, `/api/external`), nie senden. Ausnahme mit festem Zweck: die Erinnerung an Mieter vor einer Staffel (BUSINESS_LOGIC.md).
 
 ## Änderungen
 
+- 26.12.13: Staffel-Erinnerung von BH Immobilien geht ohne Klick raus, nur bei dort eingeschaltetem Schalter; kein freier Text, keine freien Empfänger.
 - 26.12.4: „Geprüft“ ist kein eigener Klick mehr, die Bestätigung beim Versenden setzt es; in der Liste wird ausgewählt, was zusammen rausgeht.
 - 26.12.5: der gemeinsame Dokumenten-Viewer (skills/bh-ui-modules) zeigt die Anhänge einer Sendung.
 - 26.12.12: Sendungsnummer mit Link zur Sendungsverfolgung in Liste, Sendung, Versandnachweis; die Nummer auch in der Notiz am Vorgang. Einschreiben ohne Nummer sagt, dass sie noch kommt.

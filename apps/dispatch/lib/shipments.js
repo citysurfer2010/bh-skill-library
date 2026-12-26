@@ -80,6 +80,7 @@ function channels(input) {
 }
 
 async function create(input, user) {
+  if (rules.isAuto(input.external_key) && user.via !== 'auto') throw fail(`external_key „${rules.AUTO}…“ ist für die App selbst`, 403);
   if (input.external_key) {
     const key = String(input.external_key).slice(0, 120);
     // a statement of BH Immobilien is one letter, whoever of the admins hands it over
@@ -115,6 +116,7 @@ async function create(input, user) {
 /** input.version is required. Content or recipient changes take "Geprüft" away; so does any change by an app or tool. */
 async function change(ref, input, user) {
   const before = load(ref);
+  rules.keepTools(before.s, user);
   const f = fields(input); const ways = channels(input);
   if (f.title === '') throw fail('Titel fehlt');
   if (f.subject === '') throw fail('Betreff fehlt');
@@ -185,6 +187,7 @@ function review(ref, input, user) {
 function discard(ref, user) {
   return tx(() => {
     const { s, deliveries } = load(ref);
+    rules.keepTools(s, user);
     if (deliveries.some((d) => ['läuft', 'gesendet', 'zugestellt', 'unklar', 'angehalten'].includes(d.state))) throw fail('Schon (vielleicht) versendet, nicht mehr verwerfbar', 409);
     getDb().prepare("DELETE FROM deliveries WHERE shipment_id = ? AND state = 'geplant'").run(s.id);
     if (!s.discarded_at) { update('shipments', s.id, { discarded_at: nowIso(), reviewed_by: null, reviewed_at: null, version: s.version + 1, updated_at: nowIso() }); addEvent(s.id, user.email, 'Verworfen'); }

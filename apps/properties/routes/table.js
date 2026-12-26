@@ -19,7 +19,15 @@ const letterDiscard = require('../lib/letter-discard');
 const weg = require('../lib/weg');
 const documents = require('../lib/documents');
 const houseMoney = require('../lib/house-money-import');
+const ledger = require('../lib/ledger-view');
+const ledgerRun = require('../lib/ledger-run');
+const ledgerAssign = require('../lib/ledger-assign');
+const ledgerPayments = require('../lib/ledger-payments');
+const ledgerBookings = require('../lib/ledger-bookings');
+const ledgerSettings = require('../lib/ledger-account-settings');
 const payments = require('../lib/payments');
+const rentOverview = require('../lib/rent-overview');
+const rentSettings = require('../lib/rent-settings');
 const { resolve } = require('../lib/values');
 const { periodOf } = utility;
 const { schema } = require('../lib/schema-info');
@@ -81,6 +89,25 @@ const ROUTES = [
   ['post', '/places/:ref/management-change', 'weg_change', (req, user) => weg.change(req.params.ref, req.body || {}, user)],
   ['post', '/movements/:ref/reverse', 'deposit_reverse', (req, user) => deposits.reverse(req.params.ref, req.body || {}, user)],
   ['post', '/settlements/:ref/reverse', 'deposit_settlement_reverse', (req, user) => deposits.reverseSettlement(req.params.ref, req.body || {}, user)],
+  ['get', '/ledger', 'ledger_list', (req, user) => ledger.list(short(req, user))],
+  ['get', '/ledger/:ref', 'ledger_account', (req) => ledger.account(req.params.ref, req.query)],
+  ['post', '/ledger/run', 'ledger_run', (req, user) => ledgerRun.run(req.body || {}, user)],
+  ['post', '/ledger/fetch', 'ledger_fetch', (req, user) => ledgerRun.fetchPayments(req.body || {}, user)],
+  ['post', '/ledger/:ref/settings', 'ledger_start', (req, user) => ledgerSettings.save(req.params.ref, req.body || {}, user)],
+  ['post', '/ledger/:ref/flags', 'ledger_flag', (req, user) => ledgerSettings.flag(req.params.ref, req.body || {}, user)],
+  ['post', '/ledger/:ref/bookings', 'ledger_book', (req, user) => ledgerBookings.book(req.params.ref, req.body || {}, user)],
+  ['post', '/ledger-bookings/:ref/cancel', 'ledger_cancel', (req, user) => ledgerBookings.cancel(req.params.ref, req.body || {}, user)],
+  ['get', '/ledger-payments', 'ledger_payments', (req, user) => ledgerAssign.payments(short(req, user))],
+  ['post', '/ledger-payments', 'ledger_payment', (req, user) => ledgerPayments.manual(req.body || {}, user)],
+  ['post', '/ledger-payments/:ref/assign', 'ledger_assign', (req, user) => ledgerAssign.assign(req.params.ref, req.body || {}, user)],
+  ['post', '/ledger-payments/:ref/release', 'ledger_release', (req, user) => ledgerAssign.release(req.params.ref, req.body || {}, user)],
+  ['post', '/ledger-payments/:ref/cancel', 'ledger_payment_cancel', (req, user) => ledgerPayments.cancel(req.params.ref, req.body || {}, user)],
+  ['get', '/ledger/:ref/payers', 'ledger_payers', (req) => ledgerAssign.payers(req.params.ref)],
+  ['post', '/ledger/:ref/payers', 'ledger_payer_save', (req, user) => ledgerAssign.savePayer(req.params.ref, req.body || {}, user)],
+  ['get', '/rent-steps', 'rent_steps', (req, user) => rentOverview.list(user, req.query)],
+  ['get', '/rent-steps/preview', 'rent_reminder_preview', (req, user) => rentOverview.preview(req.query, user)],
+  ['get', '/rent-steps/settings', 'rent_reminder_settings', () => rentSettings.get()],
+  ['post', '/rent-steps/settings', 'rent_reminder_save', (req, user) => rentSettings.save(req.body || {}, user)],
   ['get', '/link-targets', 'search_targets', (req, user) => other.targets(req.query, user)],
   ['get', '/suggestions', 'suggestions', (req, user) => other.suggestions(user, short(req, user).limit)],
   ['post', '/suggestions/take-over', 'take_over', (req, user) => other.takeOver(req.body || {}, user)],
@@ -89,6 +116,10 @@ const ROUTES = [
 /** Only for a person at the browser: there is no tool and no route for apps. */
 const PERSON_ROUTES = [['post', '/standing-orders/:ref/confirm', null, (req, user) => payments.confirm(req.params.ref, req.body || {}, user)],
   // releasing the letter is for a person in the browser only
-  ['post', '/statements/:ref/letter', null, (req, user) => letter.release(req.params.ref, req.body || {}, user)]];
+  ['post', '/statements/:ref/letter', null, (req, user) => letter.release(req.params.ref, req.body || {}, user)],
+  // „bitte prüfen“ on a tenant account is answered by the person who looked
+  ['post', '/ledger/:ref/confirm-notice', null, (req, user) => ledgerSettings.confirm(req.params.ref, req.body || {}, user)],
+  // „Stimmt so“ to the values of a rent reminder: a person only
+  ['post', '/rent-steps/confirm', null, (req, user) => rentOverview.confirm(req.body || {}, user)]];
 
 module.exports = { ROUTES, PERSON_ROUTES };

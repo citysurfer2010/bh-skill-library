@@ -1,6 +1,6 @@
 # BH Immobilien: Grenzen
 
-- Keine Briefe, kein Versand, keine Zahlungen.
+- Keine Zahlungen (die Mieterkonten erfassen sie nur). Selbst versendet die App nichts; Briefe und die Staffel-Erinnerung gehen über BH Versand.
 - Abrechnet werden nur Hausgeldabrechnungen mit genau dem Abrechnungszeitraum; abweichende Zeiträume werden nicht aufgeteilt.
 - Posten werden je Einheit erfasst; die Verteilung eines Gesamtbetrags nach Schlüssel rechnet die App nicht (der Schlüssel ist Angabe).
 - Stammdatenlisten (Kostenarten, Einheitenarten, Rollen, Vertragsarten) sind fest und haben keine Einstellungsseite.
@@ -59,3 +59,31 @@
 - Die Pfeile gehen durch die Liste „Nebenkosten je Jahr“, wie sie beim Öffnen war; aus einem Datensatz heraus gibt es keine.
 - Ein offener Teil eines Jahres neben einer gespeicherten Abrechnung hat keine eigene Adresse: `/statements/<RA>/<Jahr>` rechnet das ganze Jahr (wie zuvor).
 - Einlesen der Hausgeldabrechnung: nur die ersten 12 Seiten, höchstens 6 davon mit Inhalt; Scans dauern bis zu zwei Minuten. Was gelesen, aber nicht übernommen ist, geht beim Neustart verloren und wird neu gelesen.
+
+## Mieterkonten (26.12.16)
+
+- Ein Ratenplan über mehrere Posten füllt die Posten nacheinander und wird nur als Ganzes storniert.
+- „Erledigt“ und „Aussortiert“ unter „Zuzuordnen“ zeigen die neuesten 100 Zahlungen; „Mehr laden“ holt je 100 weitere (höchstens 2000).
+- Die Oberfläche zeigt nicht: Kennzeichen „nicht automatisch“ und „nicht überfällig“, Zahlerverwaltung, Vorschau der nächsten 12 Monate, die Ansicht „Mit Hinweis“ (nur Schnittstelle und Werkzeuge).
+- Bestehende Mietverhältnisse stehen nach dem Ausrollen als „Noch nicht eingerichtet“, bis je Konto der Buchungsbeginn übernommen oder gesetzt ist.
+- Die Verrechnung wird bei jedem Aufruf neu berechnet: eine nachträglich gebuchte ältere Forderung kann ein bezahltes Konto anders aufteilen (der Saldo bleibt gleich).
+- Werktage: nur bundesweite Feiertage. Verjährung ohne Hemmung oder Neubeginn. Der Hinweis zu § 543 BGB ist vereinfacht und zählt strittige Minderungen als Gutschrift.
+- Mietkonto: gelesen werden die Konten, die zu Beginn, zum Buchungsbeginn oder heute zugeordnet sind; dazwischen gewechselte nicht. Konten, die BH Finanzen nicht von der Bank abruft, fehlen.
+- Eine Rücklastschrift ohne IBAN wird nicht von selbst gebucht; sie steht unter „Zuzuordnen“ und wird von Hand gegengebucht.
+- Eine vertraglich abweichende Fälligkeit (z. B. zum 15.) gibt es nicht: fällig ist immer der dritte Werktag.
+- Zahlung für einen noch nicht gebuchten Monat: bis zur Sollstellung geht sie an die älteste offene Forderung. Beispiel: Dezember offen, am 28.12. kommt „Miete Januar“: bis 31.12. steht der Dezember als bezahlt da, ab 01.01. ist der Januar bezahlt und der Dezember wieder offen. Der Saldo stimmt immer; Rückstandshinweis, Erlass und Ratenplan sehen in diesen Tagen den falschen offenen Betrag.
+- Gegenbuchung nicht gezahlter Vorauszahlungen: erkannt nur an „Tatsächlich gezahlt“; Monate vor dem Buchungsbeginn stecken im Anfangssaldo. Werden mehr Vorauszahlungen angerechnet als vereinbart, gibt es nur einen Hinweis.
+- Verschwundene Bankbuchungen werden nur im abgerufenen Zeitraum erkannt. Die Nachfrage bei doppelter Zahlung gilt nur beim Erfassen von Hand.
+- Kaution: erkannt wird nur eine im Kautionskonto angelegte.
+- Abrechnung und Buchung von Hand schließen sich je Jahr (Ende des Zeitraums) aus. Ein Ratenplan gilt für einen Posten.
+- Ein neues Mietverhältnis bekommt sein Soll mit dem nächsten stündlichen Lauf oder mit „Lauf starten“.
+
+## Staffel-Erinnerung
+
+- Kein Nachfassen bei ausgebliebener neuer Miete: Mieteingänge lassen sich nicht verlässlich einem Mietverhältnis zuordnen (keine bestätigte Zahler-IBAN je Mietverhältnis, abweichende Zahler, Teil- und Sammelzahlungen; Konten aus CSV ohne Buchungsabruf).
+- Die Jahresregel rechnet mit den erfassten Positionen. Wurde eine Miete mit späterem „Gültig ab“ nacherfasst als sie tatsächlich galt, kann sie zu Unrecht sperren.
+- Eine am Tag vor dem Beginn nach dem Lauf erfasste Stufe bekommt keine E-Mail mehr.
+- Bekommt ein Mieter erst nach der Aktion „Brief schicken“ eine E-Mail-Adresse, geht nach der Bestätigung zusätzlich eine E-Mail raus.
+- Wird die App mitten im Tageslauf neu gestartet, ist der Tag verbraucht: Der Rest geht erst am nächsten Tag raus (am letzten Tag vor Beginn also gar nicht).
+- Die Liste zeigt je Mietverhältnis die nächste Stufe; spätere werden bestätigt, sobald sie die nächste sind.
+- „Versendet“ heißt: Gmail hat angenommen; Rückläufer stehen nur im Postfach.

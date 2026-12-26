@@ -11,6 +11,7 @@ routes/shipments.js       Routen nur für die Person im Browser (senden, prüfen
 lib/rules.js              reine Regeln: Vorauswahl, Sperrgründe, Status, Betreff
 lib/shipments.js, views.js, sources.js, files.js   anlegen, ändern, lesen, PDFs
 lib/send.js, deliver.js, preview.js, resolve.js    prüfen und starten, zustellen, Vorschau, unklare Ausgänge und Storno
+lib/rent-notice.js, pdf-text.js                    Staffel-Erinnerung ohne Klick (holt Text bei BH Immobilien, `BH_PROPERTIES_URL`); Zeilen als PDF
 lib/runs.js, address.js                            Stand längerer Läufe, Anschrift prüfen
 lib/postage.js, credit.js, tracking.js             Preis, Guthaben, Anschrift, Sendungsstatus
 lib/archive.js, proof.js, case-link.js             DMS, Versandnachweis, Vorgang

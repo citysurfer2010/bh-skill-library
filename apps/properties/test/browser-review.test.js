@@ -153,7 +153,7 @@ test('Konto im selben Schritt zugeordnet; Archiv stellt wieder her; Abgleich ver
     assert.doesNotMatch(await view.locator('#page-host').textContent(), /0 von 0/);
     if (width > 500) {
       const icon = (label) => view.locator('.bhs-sb-label', { hasText: label }).first().locator('xpath=..').locator('.bhs-sb-icon').innerHTML();
-      assert.notEqual(await icon('Aus Finanzen übernehmen'), await icon('Gebäude'), 'Die Übernahme hat ein eigenes Symbol');
+      assert.notEqual(await icon('Aus Finanzen übernehmen'), await icon('Verträge'), 'Die Übernahme hat ein eigenes Symbol');
     }
     assert.deepEqual(await overflow(view), []);
     const text = await view.locator('.pr-list .pr-row-text').first().boundingBox();

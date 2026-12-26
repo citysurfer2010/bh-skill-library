@@ -145,5 +145,7 @@ async function start(user, input) {
 
 const settled = async () => { await current; await archiving; };
 const busy = () => !!current;
+/** Resolves when the deliveries of the run under way are over; archiving may still go on. */
+const delivered = () => current;
 
-module.exports = { start, preview, recover, settled, busy };
+module.exports = { start, preview, recover, settled, busy, delivered };

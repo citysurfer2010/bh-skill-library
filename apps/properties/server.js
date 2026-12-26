@@ -15,6 +15,7 @@ const errorPage = require('./lib/error-page');
 const people = require('./lib/people');
 const recordRoutes = require('./routes/records');
 const paths = require('./public/components/prop-paths');
+const modules = require('./public/components/modules');
 
 const APP_BASE = '/properties';
 const APP_ID = 'properties';
@@ -79,8 +80,8 @@ require('./lib/bh-pdfjs-assets').mount(app); // pdf.js for the document viewer, 
 app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 // Every view is a real path.
-const LISTS = ['/', '/units', '/buildings', '/agreements', '/deposits', '/statements', '/contracts', '/accounts', '/payments', '/repairs', '/suggestions', '/archive'];
-const RECORDS = [...Object.keys(paths.PANELS).map((segment) => `/${segment}/:number`), '/statements/:number', '/statements/:number/:year'];
+const LISTS = ['/', ...modules.PAGES.map((p) => p.path)];
+const RECORDS = [...Object.keys(paths.PANELS).map((segment) => `/${segment}/:number`), '/statements/:number', '/statements/:number/:year', '/ledger/:number'];
 app.get([...LISTS, ...RECORDS], (_req, res) => sendPage(res, INDEX_HTML));
 
 // The short addresses of earlier versions (shared links) lead on for good; what stands behind the "?" stays.
@@ -103,6 +104,8 @@ app.use(errorPage.errorHandler);
 
 if (require.main === module) {
   getDb();
+  require('./lib/ledger-run').start(); // Sollstellung and bank bookings of the tenant accounts
+  require('./lib/rent-run').start(); // reminders before a rent step, only while switched on
   const server = app.listen(PORT, HOST, () => console.log(`[${APP_ID}] läuft auf http://${HOST}:${PORT} (Pfad: "${APP_BASE}")`));
   const stop = () => server.close(() => { closeDb(); process.exit(0); });
   process.on('SIGTERM', stop);

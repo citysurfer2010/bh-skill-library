@@ -5,7 +5,7 @@ const path = require('path');
 const { secret } = require('./app-caller');
 const { fail } = require('./errors');
 
-const USUAL = { contacts: 3303, dms: 3304 };
+const USUAL = { contacts: 3303, dms: 3304, properties: 3500 };
 
 function urlOf(app, env = process.env) {
   const set = env[`BH_${app.toUpperCase()}_URL`];

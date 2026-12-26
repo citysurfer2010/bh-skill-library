@@ -1,0 +1,13 @@
+/* Shared by several pages: the edit pencil, the year picker beside the filters, touch targets in the menu and the panel. */
+.pr-pencil { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px -8px -10px 0; padding: 0; border: 0; background: none; color: var(--bh-muted); cursor: pointer; }
+.pr-pencil:hover { color: var(--bh-primary); }
+.pr-actions .pr-pencil, .pr-list .pr-pencil { flex: none; margin: 0; align-self: center; }
+@media (min-width: 721px) {
+  #page-host .bhlp-toolbar:has(.pr-yearpick) { justify-content: flex-start; }
+  #page-host .bhlp-toolbar:has(.pr-yearpick) .bhlp-toolbar-left { flex: 0 1 auto; }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .bhs-drawer .bhs-sb-item { min-height: 44px; }
+  /* the 44 px of a linked value must not push it below its neighbours */
+  .bh-sd-panel .pr-facts .pr-link { margin-block: -12px; }
+}

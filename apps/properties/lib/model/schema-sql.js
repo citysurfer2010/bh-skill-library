@@ -4,6 +4,7 @@ const { OBJECTS, referencesTo } = require('./index');
 const { DEPOSIT_SQL } = require('./deposit-sql');
 const { METER_SQL } = require('./meter-sql');
 const { LETTER_SQL } = require('../letter-store');
+const LEDGER_SQL = require('./ledger-sql');
 
 const SQL = { text: 'TEXT', int: 'INTEGER', real: 'REAL', cents: 'INTEGER', date: 'TEXT', bool: 'INTEGER', enum: 'TEXT', ref: 'INTEGER', master: 'TEXT', contact: 'TEXT', iban: 'TEXT', doc: 'TEXT', bic: 'TEXT' };
 const DAY = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
@@ -131,6 +132,8 @@ CREATE TRIGGER IF NOT EXISTS bank_account_weg_kept BEFORE UPDATE OF kind, weg_pr
   AND ${paid} BEGIN SELECT RAISE(ABORT, 'IBAN_USED'); END;`;
 };
 
+const RENT_SQL = require('./rent-sql');
+
 const EVENTS = `
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, via TEXT NOT NULL, object TEXT NOT NULL,
   record INTEGER NOT NULL, kind TEXT NOT NULL, field TEXT NOT NULL DEFAULT '', old_value TEXT NOT NULL DEFAULT '', new_value TEXT NOT NULL DEFAULT '');
@@ -149,7 +152,7 @@ function schema() {
     ...objects.map(table), OCCUPANCY,
     ...objects.filter((o) => o.noOverlap).map(noOverlap),
     guard('unit_taken', 'agreement_unit', clash('au_id'), 'OCCUPIED'), guard('unit_taken_dates', 'agreement', clash('agreement_id'), 'OCCUPIED'),
-    frozen(), TAX_ONCE, TERM_EARLY, TERM_UNIT, OWNER_SHARE, BELONGS, DEPOSIT_SQL, METER_SQL, STATEMENT_OVERLAP, ibanKept(), EVENTS, LETTER_SQL,
+    frozen(), RENT_SQL, TAX_ONCE, TERM_EARLY, TERM_UNIT, OWNER_SHARE, BELONGS, DEPOSIT_SQL, METER_SQL, STATEMENT_OVERLAP, ibanKept(), EVENTS, LETTER_SQL, LEDGER_SQL,
   ].join('\n');
 }
 

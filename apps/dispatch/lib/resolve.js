@@ -39,7 +39,7 @@ async function searchMail(email, d, earlier) {
   const since = Math.floor(Math.min(...tries.map((t) => Date.parse(t.started_at || t.created_at))) / 1000) - 300;
   const seen = new Set(getDb().prepare("SELECT external_id FROM deliveries WHERE channel = 'email' AND id != ? AND state IN ('gesendet', 'zugestellt')").all(d.id).map((r) => r.external_id));
   const subjects = [...new Set(tries.map((t) => t.subject.replace(/"/g, ' ')).filter(Boolean))];
-  const queries = [...tries.map((t) => `in:sent filename:${t.token}`), ...subjects.map((s) => `in:sent to:${d.to_address} subject:("${s}") after:${since}`)];
+  const queries = [...tries.map((t) => `in:sent filename:${t.token}`), ...subjects.map((s) => `in:sent to:${d.to_address.split(',')[0]} subject:("${s}") after:${since}`)];
   let similar = ''; let before = '';
   for (const query of queries) {
     const out = await gateway.callTool(email, 'google_gmail_search', { query, maxResults: 5 });
