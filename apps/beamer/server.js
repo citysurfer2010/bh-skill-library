@@ -73,6 +73,8 @@ app.use((req, res, next) => (worksWithoutUser(req.path) ? next() : requireUser(r
 app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) => sendPage(res, ADMIN_HTML));
 app.get(['/photos/topics', '/topics.html'], requireRole('admin'), (_req, res) => sendPage(res, path.join(PUBLIC_DIR, 'topics.html')));
 
+app.get(['/people', '/people.html'], requireRole('admin'), (_req, res) => sendPage(res, path.join(PUBLIC_DIR, 'people.html')));
+
 // Pages are only served by their routes: a static HTML file would skip the role check (e.g. /%74opics.html).
 const assetFiles = express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') });
 app.use((req, res, next) => (/\.html?(\/|$)|%/i.test(req.path) ? next() : assetFiles(req, res, next)));
@@ -93,6 +95,7 @@ app.use('/api', require('./routes/today').buildRouter());
 app.use('/api', beamer);
 app.use('/api/shows', require('./routes/shows').buildRouter());
 app.use('/api/topics', require('./routes/topics').buildRouter());
+app.use('/api/people', require('./routes/people').buildRouter());
 
 app.use(errorPage.notFound);
 app.use(errorPage.errorHandler);

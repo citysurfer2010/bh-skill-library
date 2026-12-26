@@ -6,6 +6,7 @@ const { sources } = require('./photo-sources.js');
 const lookalikes = require('./photo-twins.js');
 const shows = require('./photo-shows.js');
 const { topicFilter } = require('./photo-topics.js');
+const { hiddenPhotos } = require('./photo-people.js');
 const { imageSize } = require('./image-size.js');
 
 const ALBUM_MAX = 60;
@@ -74,7 +75,8 @@ async function picturesIn(dir, depth = 0) {
 
 async function fill(s, album, count) {
   const copies = lookalikes.paths();
-  const files = (await picturesIn(album.path)).filter((f) => !copies.has(f.path));
+  const hidden = hiddenPhotos(); // "nicht zeigen" has no exception, also not for a picked album
+  const files = (await picturesIn(album.path)).filter((f) => !copies.has(f.path) && !hidden.has(f.path));
   const pick = (list) => spread(withoutDuplicates(list, s.seen), count);
   // A picked album that a person named shows all. A month album of a phone, picked too, leaves work and paperwork out
   // (unsure stays, as on a trip) unless nothing would remain.
@@ -108,7 +110,10 @@ async function nextEntry(s) {
     if (!s.bag.length) { s.bag = shuffled(s.pool); s.seen = new Set(); }
     await fill(s, s.bag.pop(), PER_RANDOM_ALBUM);
   }
-  return s.queue.shift() || null;
+  const hidden = hiddenPhotos(); // someone may have been hidden while the stream runs
+  let entry = s.queue.shift();
+  while (entry && hidden.has(entry.path)) entry = s.queue.shift();
+  return entry || null;
 }
 
 const FILM_BYTES = 1.5 * 1024 * 1024;

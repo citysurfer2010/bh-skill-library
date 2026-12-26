@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const events = require('./photo-events.js');
+const people = require('./photo-people.js');
 
 const TRIPS = new Set(['ski', 'summer', 'travel']);
 const AWAY_KM = 60; // as far as a trip starts (photo-events.js)
@@ -36,7 +37,9 @@ function topicFilter() {
       if (!/no such table/.test(e.message)) throw e;
     } finally { db.close(); }
   }
+  const hidden = people.hiddenPhotos(); // "nicht zeigen" counts everywhere, whatever the topic
   return (photo, faces, trip = false) => {
+    if (hidden.has(photo)) return false;
     const t = topics.get(photo);
     if (!t) return true;
     if (t.topic === 'unsure') return trip || (faces ?? t.faces ?? 0) > 0;

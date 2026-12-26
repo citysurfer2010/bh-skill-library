@@ -15,6 +15,7 @@ const { choose, seeded } = require('./film-select.js');
 const { build } = require('./film-script.js');
 const soundtrack = require('./film-music.js');
 const prepare = require('./film-prepare.js');
+const { hiddenPhotos } = require('./photo-people.js');
 
 const PICTURES = { single: 46, series: 64 };
 const HEADER_BUDGET_MS = 6000; const WAIT_S = 20; const MAX_TRIES = 3;
@@ -171,6 +172,8 @@ async function step(filmId) {
     if (tries < MAX_TRIES && typeof e.code !== 'number') return { retry: true };
   }
   if (session !== s) return { done: true };
+  // Someone may have been hidden while the film runs, also after this picture was loaded ahead.
+  if (hiddenPhotos().has(s.sources[next.k]?.path)) loaded = { body: null };
   const route = `/screen-film/${filmId}/${next.k}`;
   if (loaded.body) await auth('PUT', route, { body: loaded.body, type: loaded.type }); else await auth('PUT', `${route}?missing=1`);
   s.sent.add(next.k);

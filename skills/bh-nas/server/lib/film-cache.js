@@ -39,13 +39,15 @@ function entries() {
     return { key, bytes, used };
   });
 }
+/** The videos that have a clip, without asking for each video of the index. */
+const clipped = () => new Set(entries().map((e) => readMeta(e.key)?.path));
 const total = () => entries().reduce((n, e) => n + e.bytes, 0);
 function prune() {
   const list = entries().sort((a, b) => a.used - b.used);
   let bytes = list.reduce((n, e) => n + e.bytes, 0);
   for (const e of list) {
     if (bytes <= cap()) break;
-    for (const ext of EXT) fs.rmSync(at(e.key, ext), { force: true });
+    removed++; for (const ext of EXT) fs.rmSync(at(e.key, ext), { force: true });
     bytes -= e.bytes;
   }
 }
@@ -60,7 +62,8 @@ function put(video, size, { clip, still, last, meta }) {
   for (const e of ['fail', 'tries']) fs.rmSync(at(key, e), { force: true });
   prune();
 }
-function remove(video) { for (const e of EXT) fs.rmSync(at(keyOf(video), e), { force: true }); }
+let removed = 0; // counts clips taken out, so that the night looks at its events again
+function remove(video) { removed++; for (const e of EXT) fs.rmSync(at(keyOf(video), e), { force: true }); }
 /** Notes what the Synology said about the original of a stored clip; the index never learns that a video was replaced. */
 function stamp(video, { size, mtime }) { const key = keyOf(video); const meta = readMeta(key); if (meta) try { write(at(key, 'json'), JSON.stringify({ ...meta, origin: [size, mtime] })); } catch { /* asked again next time */ } }
 function fail(video) { fs.mkdirSync(dir(), { recursive: true, mode: 0o700 }); write(at(keyOf(video), 'fail'), ''); }
@@ -85,4 +88,4 @@ function stillOf(video) { try { return fs.readFileSync(at(keyOf(video), 'jpg'));
 /** Every video that has a still, as { path, file }. */
 const stills = () => entries().map((e) => ({ path: readMeta(e.key)?.path, file: at(e.key, 'jpg') })).filter((s) => s.path && fs.existsSync(s.file));
 
-module.exports = { get, put, touch, remove, stamp, fail, failed, attempt, room, full, total, prune, stillOf, stills, keyOf, dir };
+module.exports = { get, put, touch, remove, clipped, generation: () => removed, stamp, fail, failed, attempt, room, full, total, prune, stillOf, stills, keyOf, dir };

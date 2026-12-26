@@ -15,7 +15,7 @@ fs.writeFileSync(path.join(dir, '.config/bh-nas/.env'), 'BH_NAS_USER=a\nBH_NAS_P
 
 const month = (m) => `/m/2024/2024-${m}`;
 const db = new DatabaseSync(process.env.BH_FACES_DB);
-db.exec(`CREATE TABLE photo (path TEXT PRIMARY KEY, size INTEGER, status TEXT, kind TEXT, twin_of TEXT, face_count INTEGER);
+db.exec(`CREATE TABLE photo (path TEXT PRIMARY KEY, size INTEGER, status TEXT, kind TEXT, twin_of TEXT, face_count INTEGER, taken TEXT);
 CREATE TABLE photo_topic (path TEXT PRIMARY KEY, topic TEXT, score REAL, set_by TEXT);`);
 const tree = {
   '/Bilder': ['2024_07 Fest'], '/m': ['2024'], '/m/2024': ['2024-05', '2024-06'],
@@ -55,4 +55,19 @@ test('Monatsalbum ohne Arbeit und Belege; benanntes Album zeigt alles; nie leer'
   assert.deepEqual(await play('2024-05'), ['family.jpg', 'unsure.jpg']);
   assert.deepEqual(await play('2024_07 Fest'), ['a.jpg']);
   assert.deepEqual(await play('2024-06'), ['site.jpg'], 'nothing would be left');
+});
+
+test('Regression: „Nicht zeigen“ gilt auch im gewählten Album und wenn sonst nichts übrig bliebe', async () => {
+  const d = new DatabaseSync(process.env.BH_FACES_DB);
+  d.exec(`CREATE TABLE person (id INTEGER PRIMARY KEY, hidden INTEGER); CREATE TABLE face (id INTEGER PRIMARY KEY, photo TEXT); CREATE TABLE face_person (face INTEGER, person INTEGER);
+    INSERT INTO person VALUES (1, 1)`);
+  for (const [i, p] of ['/Bilder/2024_07 Fest/a.jpg', `${month('05')}/family.jpg`, `${month('06')}/site.jpg`].entries()) {
+    d.prepare("INSERT INTO photo(path, size, status, kind) VALUES (?, ?, 'done', 'jpeg')").run(p, i + 1);
+    d.prepare('INSERT INTO face VALUES (?, ?)').run(i + 1, p);
+    d.prepare('INSERT INTO face_person VALUES (?, 1)').run(i + 1);
+  }
+  d.close();
+  assert.deepEqual(await play('2024_07 Fest'), []);
+  assert.deepEqual(await play('2024-05'), ['unsure.jpg']);
+  assert.deepEqual(await play('2024-06'), []);
 });

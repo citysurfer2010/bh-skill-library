@@ -33,6 +33,9 @@ _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 ### Fotos sortieren (`/beamer/photos/topics`, nur Admin)
 Berufliche Bilder und Dokumente sollen nicht in Familienschauen laufen (Matti 26.12.2026). Die Erkennung liegt im Skill `bh-faces`; die Seite zeigt die Ansichten Beruflich, Dokumente, Unsicher und Privat und lässt umstellen. In „Privat“ stehen Bilder ohne Gesicht mit dem höchsten Arbeitswert vorn, damit übersehene Arbeitsbilder gefunden werden. Während eine Änderung läuft, ist nichts anklickbar; danach bleibt man an derselben Stelle. „Alle auf dieser Seite wählen“ und „Groß ansehen“ ersetzen am Handy Umschalt-Klick und genaues Hinschauen. Die App speichert dazu nichts selbst. HTML-Seiten gibt es nur über ihre Route, nie als statische Datei.
 
+### Personen (`/beamer/people`, nur Admin)
+Personen einmal benennen, dann nur noch kurze Ja/Nein-Reihen, zuerst dort, wo eine Antwort die meisten Gesichter klärt. Jede Änderung ist zurücknehmbar, Löschen wird bestätigt. Gäste werden nie beschriftet, ihre Gruppen kann man überspringen. Solange weniger als zwei Personen benannt sind, rät die Seite, zuerst alle Kinder zu benennen; das Geburtsjahr ist freiwillig. Entwürfe und Personen-Nummern verlassen den Server nicht über die Liste der Schauen. „Film erstellen“ wählt Personen, Zeitraum, Titel und Musik und startet oder speichert. Die App speichert dazu nichts selbst; Gesichter, Namen und Regeln liegen in den Skills `bh-faces` und `bh-nas`.
+
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|

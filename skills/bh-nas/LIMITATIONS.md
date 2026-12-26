@@ -23,3 +23,5 @@
 - Filme: Beim ersten Film eines Ereignisses vor der Nachtarbeit dauert jedes HEIC-Foto Sekunden; danach liegt es bereit.
 - Filme: Antwortet die Synology beim Start nicht in 3 Sekunden, kann ein inzwischen gelöschtes Foto noch einmal erscheinen.
 - Filme: Eine Einordnung als beruflich wirkt in Filmen sofort, in der Liste der Schauen erst nach dem nächsten Neuaufbau (höchstens 6 Stunden).
+
+- Personenfilme gibt es nur für benannte Personen; wie vollständig sie sind, hängt von der Erkennung im Skill `bh-faces` ab. Ein Foto, auf dem eine verborgene Person nicht erkannt wurde, läuft weiter.

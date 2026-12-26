@@ -17,7 +17,7 @@ let events = [];
 let eventsLoaded = false;
 let work = null;
 let photoAlbums = []; let photoShows = [];
-const pushMenu = () => gateway.call('beamer_menu_set', { menu: { ...beamerMenu(), schedule, alerts, board, birthdays, onThisDay, rooms, heating, events, photoAlbums, photoShows } });
+const pushMenu = () => gateway.call('beamer_menu_set', { menu: { ...beamerMenu(), schedule, alerts, board, birthdays, onThisDay, rooms, heating, events, photoAlbums, photoShows: photoShows.filter((s) => !s.draft) } });
 
 // Until 7:00 the substitution plan is set; at 16:05 the display jumps to the next school day.
 const SCHEDULE_AT = ['06:30', '06:45', '07:00', '10:00', '13:00', '16:05'];

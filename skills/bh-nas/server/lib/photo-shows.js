@@ -11,6 +11,8 @@ const events = require('./photo-events.js');
 const places = require('./photo-places.js');
 const music = require('./photo-music.js');
 const { topicFilter, withTripViews } = require('./photo-topics.js');
+const personShows = require('./photo-person-shows.js');
+const { hiddenStamp } = require('./photo-people.js');
 
 const TTL_MS = 6 * 3600_000; const MAX_PHOTOS = 200; const MAX_SHOWS = 100; const MIN_SERIES = 2; const MIN_SINGLE = 8; // fewer pictures only appear in the series
 const MIN_BYTES = 150 * 1024; const MAX_BYTES = 14 * 1024 * 1024;
@@ -39,14 +41,15 @@ function readIndex() {
 }
 
 function build() {
-  if (cache && Date.now() - cachedAt < TTL_MS) return cache;
+  const stamp = JSON.stringify(hiddenStamp());
+  if (cache && cache.stamp === stamp && Date.now() - cachedAt < TTL_MS) return cache; // "nicht zeigen" counts at once
   const { photos, held, albums } = readIndex(); const name = places.open();
   const dated = albums.filter((a) => a.source === 'bilder');
   const found = withTripViews(events.detect({ photos, albums: dated, placeName: (spot, tour) => name(spot, tour, events.km) }), { photos, held, albums: dated });
   const byAlbum = new Map(); for (const p of photos) { if (!byAlbum.has(p.album)) byAlbum.set(p.album, []); byAlbum.get(p.album).push(p); }
   const parts = new Map(found.map((e) => [e.id, e]));
   for (const a of albums) if (byAlbum.has(a.path)) parts.set(a.id, { id: a.id, kind: 'album', label: a.label, when: a.when, year: a.year, from: `${a.year}-${a.sort.slice(4)}`, photos: byAlbum.get(a.path), music: 'relax' });
-  cache = { found, parts }; cachedAt = Date.now();
+  cache = { found, parts, photos, albums, stamp }; cachedAt = Date.now();
   return cache;
 }
 
@@ -61,15 +64,17 @@ function resolve(saved) {
 
 /** Every show with its parts, for playing. Order: own shows, series, single events (newest first). */
 function all() {
-  const { found } = build(); const { shows, hidden } = own();
-  const mine = shows.map((s) => ({ id: s.id, type: 'own', kind: 'own', label: s.title, parts: [...new Set(s.parts.map(resolve).filter(Boolean))], per: s.perPart, music: s.music }))
+  const { found, photos, albums } = build(); const data = own();
+  if (personShows.forgetGone(data)) save(data);
+  const { shows, hidden } = data;
+  const mine = shows.map((s) => (s.people ? personShows.showOf(s, photos, albums) : { id: s.id, type: 'own', kind: 'own', label: s.title, parts: [...new Set(s.parts.map(resolve).filter(Boolean))], per: s.perPart, music: s.music })).filter(Boolean)
     .map((s) => ({ ...s, when: s.parts.length ? span(s.parts) : 'Keine Fotos gefunden' }));
   const series = Object.entries(events.KINDS).map(([kind, k]) => { const list = found.filter((e) => e.kind === kind); return { id: `series${kind}`, type: 'series', kind, label: k.series, parts: list, per: k.perPart, music: k.music, when: list.length ? span(list) : '' }; }).filter((s) => s.parts.length >= MIN_SERIES);
   const single = [...found].reverse().filter((e) => e.photos.length >= MIN_SINGLE).map((e) => ({ id: e.id, type: 'event', kind: e.kind, label: e.label, when: e.when, parts: [e], per: 60, music: e.music }));
   return [...mine, ...series, ...single].filter((s) => !hidden.includes(s.id));
 }
 
-const list = () => all().map((s) => ({ id: s.id, type: s.type, kind: s.kind, label: s.label, when: s.when, year: s.type === 'event' ? s.parts[0].year : '', photos: count(s.parts, s.per), music: music.of(s.music), ...(s.type === 'own' ? { parts: s.parts.map((p) => p.id), per_part: s.per } : {}) }));
+const list = () => all().map((s) => ({ id: s.id, type: s.type, kind: s.kind, label: s.label, when: s.when, year: s.type === 'event' ? s.parts[0].year : '', photos: count(s.parts, s.per), music: music.of(s.music), ...(s.people ? { people: s.people, draft: s.draft } : s.type === 'own' ? { parts: s.parts.map((p) => p.id), per_part: s.per } : {}) }));
 
 /** The pictures of one show in the order they were taken, or null if the id is unknown. */
 function play(id) {
@@ -104,7 +109,7 @@ function store({ show: id, title, parts, per_part: per = 12, music: theme = 'rel
   if (ids.some((p) => !known.has(p))) throw new Error('Mindestens ein Ereignis oder Album gibt es nicht');
   if (!music.has(theme)) throw new Error(`Diese Musik gibt es nicht. Möglich: ${music.names().join(', ')}`);
   const data = own();
-  const at = data.shows.findIndex((s) => s.id === id);
+  const at = data.shows.findIndex((s) => s.id === id && !s.people);
   if (id && at < 0) throw new Error('Diese eigene Bilderschau gibt es nicht');
   if (!id && data.shows.length >= MAX_SHOWS) throw new Error('Es gibt schon sehr viele eigene Bilderschauen, bitte erst eine löschen');
   const show = { id: id || `own${crypto.randomBytes(6).toString('hex')}`, title: name, parts: ids.map((p) => { const { kind, from, to = from } = known.get(p); return { id: p, kind, from, to }; }), perPart: Math.min(60, Math.max(1, Math.round(Number(per)) || 12)), music: theme };
@@ -125,4 +130,4 @@ function remove(id) {
 
 function restore(id) { const data = own(); data.hidden = data.hidden.filter((x) => x !== id); save(data); return { restored: id }; }
 
-module.exports = { find, everything, list, play, sources, store, remove, restore, reset };
+module.exports = { find, everything, list, play, sources, store, remove, restore, reset, base: build, own, save };

@@ -126,3 +126,20 @@ test('Ein haengender Videostrom wird gezaehlt, die Nacht geht weiter', async () 
   assert.equal(cache.failed('/cloud/2024-08/h.mov'), true);
   assert.deepEqual(await prepare.prepare(), { done: true });
 });
+
+test('regression-hidden-while-playing: wer im laufenden Film verborgen wird, erscheint nicht mehr', async () => {
+  fresh();
+  dsm.setOpener(async () => Object.assign(Readable.from([jpeg(4000, 3000)]), { statusCode: 206, headers: {} }));
+  db.exec("CREATE TABLE IF NOT EXISTS person (id INTEGER PRIMARY KEY, name TEXT, birth_year INTEGER, hidden INTEGER DEFAULT 0, created_at TEXT); CREATE TABLE IF NOT EXISTS person_photo (photo TEXT, person INTEGER)");
+  const sent = []; deliver.reset(fake(sent, [{ k: 0 }, { k: 1 }]));
+  await deliver.start(holiday(), 3);
+  await deliver.step('f1');
+  const put = () => sent.filter((s) => s.method === 'PUT');
+  assert.ok(put()[0].body, 'shown before');
+  db.exec("INSERT INTO person(id, name, hidden, created_at) VALUES (9, 'Ada', 1, ''); INSERT INTO person_photo SELECT path, 9 FROM photo");
+  try {
+    await deliver.step('f1');
+    assert.match(put()[1].route, /missing=1$/);
+    assert.equal(put()[1].body, undefined);
+  } finally { db.exec('DELETE FROM person_photo WHERE person = 9; DELETE FROM person WHERE id = 9'); }
+});

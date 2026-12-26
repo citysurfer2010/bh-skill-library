@@ -6,6 +6,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'film-speed-'));
+process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 Object.assign(process.env, { HOME: dir, BH_FAMILY_DIR: dir, BH_NAS_TOOLS: 'photos' });
 fs.mkdirSync(path.join(dir, '.config/bh-nas'), { recursive: true });
 fs.writeFileSync(path.join(dir, '.config/bh-nas/.env'), 'BH_NAS_USER=a\nBH_NAS_PASSWORD=b\n');

@@ -1,6 +1,11 @@
 # BH Faces: Bekannte Grenzen
 
-- Personen benennen und das KI-Album gibt es noch nicht. Bisher entsteht nur der Index.
+- Die Personen-Erkennung ist nur mit künstlichen Fingerabdrücken und wenigen Porträts Erwachsener geprüft, nicht mit Kindern. Wie viele Fragen und Fehlzuordnungen es in Wirklichkeit gibt, zeigt erst der echte Bestand.
+- Solange nur ein Geschwisterkind benannt ist, landen Fotos des anderen beim benannten; das berichtigt erst das Benennen des zweiten.
+- Nach jeder Entscheidung wird alles Automatische neu beurteilt, bei großem Bestand einige Sekunden im Hintergrund.
+- Zwillinge und sehr ähnliche Geschwister kann das Modell nicht sicher trennen; falsche Bilder auf der Personenseite entfernen.
+- Die Oberkörper-Farbe (`face_torso`) entsteht nur für Fotos, die seit dieser Version analysiert werden.
+- Der Weg über Apple Fotos ist nicht am Mac erprobt: ob unbenannte Personen der Mediathek als Gruppen lesbar sind, ob ihre Kennung nach einer neuen Analyse durch Apple gleich bleibt und ob osxphotos die installierte macOS-Version unterstützt, ist offen.
 - Kinder verändern sich stark. Ein einzelnes Beispielbild reicht deshalb nicht; je Person braucht es Beispiele aus mehreren Altersstufen.
 - Ordner ohne Jahreszahl (unsortierte Sammelordner) sind nicht im Index.
 - Sehr kleine, unscharfe oder stark seitliche Gesichter werden nicht zuverlässig erkannt.
@@ -9,7 +14,7 @@
 - Eine Kopie wird trotzdem einmal geladen und dekodiert, nur ihre Gesichter werden nicht behalten. Vorher lässt sich nicht wissen, dass es eine Kopie ist.
 - Stark bearbeitete Kopien (Ausschnitt, Filter, gedreht) erkennt der Hash nicht. Serienbilder in derselben Sekunde können als Kopie gelten, dann bleibt nur das größte im Index.
 - Selten können zwei verschiedene Fotos zufällig gleich groß sein, dann fehlt eines im Index.
-- In Videos werden keine Personen erkannt; nur beim Schneiden eines Clips werden Gesichter gezählt, nichts davon kommt in den Index.
+- In Videos werden keine Personen erkannt (ein Video gehört zu einem Personenfilm nur über die Zeit neben einem Foto); nur beim Schneiden eines Clips werden Gesichter gezählt, nichts davon kommt in den Index.
 - AVI, MKV und 3GP werden nur gezählt.
 - AVIF und RAW-Formate (DNG) werden nicht gelesen und als `other` gezählt.
 - PNG (meist Bildschirmfotos) sind nur im Index, nicht in der Slideshow.

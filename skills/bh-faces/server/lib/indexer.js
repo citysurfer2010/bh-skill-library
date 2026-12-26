@@ -138,6 +138,9 @@ async function analyzePhoto(photo, withFaces = true) {
   if (!result) return giveUp();
   const { twin } = store.saveResult(photo.path, result, withFaces);
   require('./topic-store.js').record(photo.path, result);
+  const people = require('./people-db.js');
+  people.saveTorsos(photo.path, result.faces);
+  people.restore(); // at once: "nicht zeigen" also holds for a larger copy that just took over
   const out = withFaces ? { faces: twin ? 0 : (result.faces || []).length } : { hashed: true };
   if (twin) out.twin = true;
   if (local) out.local = true;

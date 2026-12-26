@@ -13,6 +13,7 @@ const area = (p) => p.faces.reduce((m, f) => Math.max(m, f.w * f.h), 0);
 function quality(p) {
   let q = Math.min(p.faces.length, 5) * 0.6 + Math.min(area(p) * 20, 1.5) + Math.min((p.pixels || 0) / 8e6, 1);
   if (p.faces.length) q += clamp(Math.log10(Math.max(...p.faces.map((f) => f.sharpness || 1))) - 1.5, -1, 1.5);
+  if (p.lead) q += Math.min(p.lead.reduce((m, f) => Math.max(m, f.w * f.h), 0) * 20, 2); // a person film: their face large
   if (p.psharp) q += clamp(Math.log10(p.psharp) - 2, -1.5, 1);
   if (p.plight !== null && p.plight !== undefined && (p.plight < 45 || p.plight > 215)) q -= 2;
   return q;

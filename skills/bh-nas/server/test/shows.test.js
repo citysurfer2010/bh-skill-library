@@ -58,7 +58,7 @@ test('Ereignisse: Shootings, Ski, Sommer und Weihnachten werden erkannt, Ort und
 test('Ergebnis enthaelt weder Pfade noch Koordinaten', async () => {
   const text = JSON.stringify([await run('list'), await run('sources')]);
   assert.equal(/IMG_|icloud-test|\/bilder\/|46\.97/.test(text), false);
-  assert.deepEqual([...TOOL_NAMES].sort(), ['list', 'remove', 'save', 'sources']);
+  assert.deepEqual([...TOOL_NAMES].sort(), ['list', 'person_film', 'remove', 'save', 'sources']);
 });
 
 test('Abspielen: nach Aufnahmezeit, je Jahr begrenzt, Menschen zuerst, auf Reisen auch der Ort', () => {

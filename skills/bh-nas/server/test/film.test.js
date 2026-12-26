@@ -169,7 +169,7 @@ test('Vorbereitung: ein Video je Schritt in den Worker, Ergebnis im Speicher, Ab
   assert.equal(cache.stillOf(CLIP).toString(), 'jpg'); assert.equal(cache.stills().length, 2);
   assert.equal(fs.statSync(cache.get(CLIP).file).mode & 0o777, 0o600);
   fs.rmSync(cache.dir(), { recursive: true, force: true });
-  release = false;
+  release = false; prepare.setWorker(worker, ['clip']); // removed behind its back: the night looks again
   assert.deepEqual(await prepare.prepare(5), { working: true });
   prepare.abort();
   assert.deepEqual(await prepare.prepare(), { aborted: true });

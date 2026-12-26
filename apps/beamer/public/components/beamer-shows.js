@@ -10,7 +10,8 @@ window.BeamerShows = (() => {
   const FIRST = 8;
   let shows = []; let open = false; let el = null;
 
-  const tile = (s) => `<div class="bm-show"><button type="button" class="bm-station" data-send="/shows/play" data-label="${esc(s.label)}" data-body="${esc(JSON.stringify({ id: s.id }))}" data-now="show:${esc(s.id)}">${PICTURE}<span><b>${esc(s.label)}</b><small>${esc(s.when)}</small><small>${s.photos} Fotos · ${esc(s.music.label)}</small></span></button>${s.type === 'own' ? `<button type="button" class="bm-show-edit" data-show-edit="${esc(s.id)}" aria-label="${esc(s.label)} bearbeiten">${PENCIL}</button>` : ''}</div>`;
+  // A person film is edited on the page "Personen"; its not saved draft is no show of its own.
+  const tile = (s) => `<div class="bm-show"><button type="button" class="bm-station" data-send="/shows/play" data-label="${esc(s.label)}" data-body="${esc(JSON.stringify({ id: s.id }))}" data-now="show:${esc(s.id)}">${PICTURE}<span><b>${esc(s.label)}</b><small>${esc(s.when)}</small><small>${s.photos} Fotos · ${esc(s.music.label)}</small></span></button>${s.type === 'own' && !s.personal ? `<button type="button" class="bm-show-edit" data-show-edit="${esc(s.id)}" aria-label="${esc(s.label)} bearbeiten">${PENCIL}</button>` : ''}</div>`;
   function draw(state) {
     const list = open ? shows : shows.slice(0, FIRST);
     const body = state ? `<p class="bm-hint">${esc(state)}</p>` : shows.length ? `<div class="bm-stations bm-shows">${list.map(tile).join('')}</div>${shows.length > FIRST ? `<button type="button" class="bh-btn bm-show-more" data-show-more aria-expanded="${open}">${open ? 'Weniger zeigen' : `Alle ${shows.length} zeigen`}</button>` : ''}` : '<p class="bm-hint">Noch keine Bilderschau gefunden.</p>';
@@ -23,7 +24,7 @@ window.BeamerShows = (() => {
   const fold = (s) => s.toLowerCase();
 
   async function edit(id) {
-    const show = id ? shows.find((s) => s.id === id && s.type === 'own') : null;
+    const show = id ? shows.find((s) => s.id === id && s.type === 'own' && !s.personal) : null;
     if (id && !show) { Toast.error('Diese eigene Bilderschau gibt es nicht mehr.'); path('/'); return; }
     let data;
     try { data = await BeamerApi.shows.sources(); } catch (e) { Toast.error(e.message); path('/'); return; }

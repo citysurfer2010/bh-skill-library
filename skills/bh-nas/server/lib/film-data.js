@@ -5,6 +5,7 @@ const path = require('path');
 const events = require('./photo-events.js');
 const cache = require('./film-cache.js');
 const { TRIPS, topicFilter } = require('./photo-topics.js');
+const people = require('./photo-people.js');
 
 const PER_PART = 160; const PER_FILM = 1200;
 const OPTIONAL = ['phash', 'width', 'height', 'psharp', 'plight', 'paper'];
@@ -37,30 +38,35 @@ function belonging(videos, part, allowed) {
   const albums = new Set(part.photos.map((p) => p.album));
   const days = part.kind !== 'album' && part.from < part.to;
   const trip = TRIPS.has(part.kind);
-  return unique(videos.filter((v) => ((part.kind === 'album' || v.source === 'bilder') && albums.has(v.album)) || (days && v.day >= part.from && v.day <= part.to))
+  // A person film only takes videos that belong directly to one of the person's pictures.
+  const times = part.kind === 'person' && part.photos.map((p) => people.seconds(p.taken)).filter(Number.isFinite).sort((a, b) => a - b);
+  const stills = times && new Set(part.photos.map((p) => p.path));
+  const fits = (v) => (times ? stills.has(v.live_of) || people.near(times, people.seconds(v.taken)) : ((part.kind === 'album' || v.source === 'bilder') && albums.has(v.album)) || (days && v.day >= part.from && v.day <= part.to));
+  return unique(videos.filter(fits)
     .filter((v) => !SCREEN_RECORDING.test(v.path) && (!v.live_of || allowed(v.live_of, undefined, trip)) && allowed(v.path, cache.get(v.path, v.size)?.meta.faces, trip)));
 }
 
-function videosOfParts(parts) {
-  const db = openIndex();
-  if (!db) return () => [];
-  let rows;
-  try { rows = videoRows(db); } finally { db.close(); }
-  const allowed = topicFilter();
-  const done = new Map(parts.map((p) => [p, belonging(rows, p, allowed)]));
-  return (part) => done.get(part) || [];
+/** Index, work-picture filter and video rows, each read when first needed and then shared by many loads. */
+function snapshot() {
+  let db; let allowed; let rows;
+  return {
+    get db() { if (db === undefined) db = openIndex(); return db; },
+    get allowed() { allowed ||= topicFilter(); return allowed; },
+    get rows() { rows ||= this.db ? videoRows(this.db) : []; return rows; },
+    close() { db?.close(); db = undefined; },
+  };
 }
+const videosOf = (part, index) => belonging(index.rows, part, index.allowed);
 
 /** { photos, videos }: every entry carries the number of its part, so that years and events stay apart. */
-function load(show) {
-  const db = openIndex();
+function load(show, shared) {
+  const index = shared || snapshot(); const { db } = index;
   if (!db) return { photos: [], videos: [] };
   try {
-    const allowed = topicFilter();
+    const { allowed, rows } = index;
     const have = columns(db, 'photo');
     const extra = db.prepare(`SELECT ${OPTIONAL.map((c) => (have.has(c) ? c : `NULL ${c}`)).join(', ')} FROM photo WHERE path = ?`);
     const faces = db.prepare('SELECT box, score, sharpness, fingerprint FROM face WHERE photo = ?');
-    const rows = videoRows(db);
     const parts = [...show.parts].sort((a, b) => a.from.localeCompare(b.from));
     const perPart = Math.min(PER_PART, Math.ceil(PER_FILM / (parts.length || 1)));
     const seen = new Set(); const photos = []; const videos = [];
@@ -75,7 +81,7 @@ function load(show) {
       for (const v of belonging(rows, part, allowed)) if (!seen.has(v.path) && !videos.some((x) => sameVideo(x, v))) { seen.add(v.path); videos.push({ ...v, part: no }); }
     });
     return { photos, videos, parts };
-  } finally { db.close(); }
+  } finally { if (!shared) index.close(); }
 }
 
-module.exports = { load, videosOfParts, sameVideo };
+module.exports = { load, snapshot, videosOf, sameVideo };

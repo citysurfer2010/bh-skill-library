@@ -20,8 +20,9 @@ const dir = () => path.join(cache.dir(), 'photos');
 const fileOf = (photo) => path.join(dir(), `${cache.keyOf(photo)}.jpg`);
 const cap = () => Number(process.env.BH_PHOTO_CACHE_BYTES) || CAP_BYTES;
 
+let removed = 0; // counts pictures taken out, so that the night looks at its events again
 let state = null; let bytes = null; let known = new Map(); let limit = LOAD_LIMIT_MS;
-const reset = (loadLimit) => { state = null; bytes = null; known = new Map(); limit = loadLimit || LOAD_LIMIT_MS; };
+const reset = (loadLimit) => { removed++; state = null; bytes = null; known = new Map(); limit = loadLimit || LOAD_LIMIT_MS; };
 function index() {
   if (state && state.dir === dir()) return state;
   let saved = {};
@@ -41,7 +42,7 @@ function save() { const { dir: _, ...keep } = index(); try { write(path.join(dir
 const same = (photo, now) => { const o = index().origins[cache.keyOf(photo)]; return !!o && o[0] === now.size && o[1] === now.mtime; };
 function drop(photo) {
   const i = index(); const key = cache.keyOf(photo);
-  fs.rmSync(fileOf(photo), { force: true }); delete i.origins[key]; delete i.sizes[key]; known.delete(photo); bytes = null;
+  removed++; fs.rmSync(fileOf(photo), { force: true }); delete i.origins[key]; delete i.sizes[key]; known.delete(photo); bytes = null;
   save();
 }
 /** Stamps the Synology has just told, so that loading does not ask again. */
@@ -130,4 +131,4 @@ async function measure(photos, budgetMs) {
   save();
 }
 
-module.exports = { load, measure, has, size, remember, put, full, loadMs, record, save, reset, dir, same, drop, expect, defer, deferred, clearDeferred, hopeless, count };
+module.exports = { generation: () => removed, load, measure, has, size, remember, put, full, loadMs, record, save, reset, dir, same, drop, expect, defer, deferred, clearDeferred, hopeless, count };

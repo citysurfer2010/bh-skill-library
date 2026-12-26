@@ -15,6 +15,7 @@ import numpy as np  # noqa: E402
 
 import topic  # noqa: E402
 from look import look  # noqa: E402
+from torso import torso  # noqa: E402
 
 MIN_FACE_PX = 48
 SCORE_THRESHOLD = 0.8
@@ -53,6 +54,7 @@ def analyze(body, with_faces=True):
             "sharpness": round(float(cv2.Laplacian(grey, cv2.CV_64F).var()), 1),
             "fingerprint": b64(recognizer.feature(crop)[0].astype(np.float32).tobytes()),
             "crop": b64(jpeg.tobytes()) if ok else None,
+            "torso": torso(image, face),
         })
     result["faces"] = faces
     return result

@@ -19,6 +19,8 @@ const PROTECTED = [
   ['GET', '/admin', 'admin'],
   ['GET', '/photos/topics', 'admin'],
   ['GET', '/topics.html', 'admin'],
+  ['GET', '/people', 'admin'],
+  ['GET', '/people.html', 'admin'],
 ];
 
 let t;

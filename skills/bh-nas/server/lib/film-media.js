@@ -27,7 +27,7 @@ function collect() {
   const media = []; const sources = []; const index = new Map();
   const push = (entry, source) => { media.push(entry); sources.push(source); return media.length - 1; };
   function photo(x) {
-    if (!index.has(x.path)) index.set(x.path, push({ type: 'photo', ...frame(x), focus: focus(x.faces), faces: x.faces.length, ...around(area(x.faces)) }, { type: 'photo', path: x.path }));
+    if (!index.has(x.path)) index.set(x.path, push({ type: 'photo', ...frame(x), focus: focus(x.lead || x.faces), faces: x.faces.length, ...around(area(x.faces)) }, { type: 'photo', path: x.path }));
     return index.get(x.path);
   }
   /** A clip is followed by its last frame, a photo entry of its own (`still`). */

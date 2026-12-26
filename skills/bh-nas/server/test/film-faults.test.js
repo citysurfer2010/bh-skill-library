@@ -59,7 +59,7 @@ const posts = (sent) => sent.filter((s) => s.method === 'POST');
 
 test('Kopien und Bildschirmaufnahmen kommen nicht in den Film', () => {
   const [event] = shows.find(holiday()).parts;
-  const videos = data.videosOfParts([event])(event);
+  const videos = data.videosOf(event, data.snapshot());
   assert.equal(videos.length, 1); assert.match(videos[0].path, /800\.MOV$/);
 });
 

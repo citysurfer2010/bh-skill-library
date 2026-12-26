@@ -36,3 +36,5 @@ Details zu einem Modul: `docs/limitations/<modul>.md`.
 - Ruhebild mit Uhr und Wetter, wenn nichts läuft.
 - BH Home mit der echten Fernbedienung bedienen (Senderwahl per Pfeiltasten).
 - Szenen und Zeitpläne, z. B. „Abend“ = Kamin + Radio leise.
+
+- Seite „Personen“: nicht am echten Handy und nicht mit echtem Bestand erprobt. Gespeicherte Personenfilme lassen sich starten und löschen, nicht ändern.

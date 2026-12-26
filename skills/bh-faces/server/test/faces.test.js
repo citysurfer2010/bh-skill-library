@@ -58,7 +58,7 @@ test('Index: kaputtes Bild wird uebersprungen, ausgefallene Analyse bleibt offen
 });
 
 test('Werkzeuge geben nie Fingerabdruecke oder Gesichter zurueck', () => {
-  assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['index_step', 'status', 'topic_list', 'topic_set', 'topic_status', 'topic_thumb', 'topic_undo']);
+  assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['index_step', 'people_face', 'people_list', 'people_set', 'status', 'topic_list', 'topic_set', 'topic_status', 'topic_thumb', 'topic_undo']);
 });
 
 test('Index: dasselbe Bild zweimal ergibt keine doppelten Gesichter', async () => {

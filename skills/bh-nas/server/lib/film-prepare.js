@@ -22,9 +22,10 @@ const UNREACHED = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'EN
 const PER_PART = 10; const LIVE_PER_PART = 4; const NEWEST = 5; const ANSWER_AFTER_MS = 40_000;
 
 const paused = () => fs.existsSync(path.join(process.env.BH_FAMILY_DIR || '/nonexistent', 'nas-pause'));
+let finished = new WeakMap(); // event -> the index state at which there was nothing to do for it
 let worker = realWorker; let running = null; let stop = null; let photoTurn = false; let kinds = null;
 /** only: the kinds of work to do, for tests. */
-const setWorker = (fake, only) => { worker = fake || realWorker; kinds = only || null; running = null; stop = null; photoTurn = false; };
+const setWorker = (fake, only) => { worker = fake || realWorker; kinds = only || null; running = null; stop = null; photoTurn = false; finished = new WeakMap(); };
 const abort = () => stop?.abort();
 /** Waits a moment until the running step has let go of the Synology. */
 const quiet = (ms) => (running ? within(running, ms).catch(() => {}) : Promise.resolve());
@@ -41,14 +42,13 @@ function ranked(videos) {
 }
 
 /** Which video of an event is to be prepared next: (part, no) -> video or null. */
-function clipFinder(parts) {
-  const videosOf = data.videosOfParts(parts);
-  const full = cache.full();
-  const ready = parts.flatMap(videosOf).filter((v) => cache.get(v.path, v.size));
-  const prepared = (v) => cache.get(v.path, v.size) || ready.some((x) => data.sameVideo(x, v));
+function clipFinder(index) {
+  let ready; let full;
   return (part, no) => {
+    if (!ready) { const have = cache.clipped(); ready = index.rows.filter((v) => have.has(v.path) && cache.get(v.path, v.size)); full = cache.full(); }
     if (full && no >= NEWEST) return null; // a full cache is only worth changing for new events
-    const list = videosOf(part);
+    const list = data.videosOf(part, index);
+    const prepared = (v) => cache.get(v.path, v.size) || ready.some((x) => data.sameVideo(x, v));
     for (const [live, limit] of [[false, PER_PART - LIVE_PER_PART], [true, LIVE_PER_PART]]) {
       const same = list.filter((v) => !!v.live_of === live);
       if (same.filter(prepared).length >= limit) continue;
@@ -57,13 +57,6 @@ function clipFinder(parts) {
     }
     return null;
   };
-}
-
-/** The next video to prepare, or null. */
-function next() {
-  const parts = shows.everything(); const find = clipFinder(parts);
-  for (const [no, part] of parts.entries()) { const video = find(part, no); if (video) return video; }
-  return null;
 }
 
 async function render(video, signal) {
@@ -95,23 +88,33 @@ async function work(signal) {
   const does = (kind) => !kinds || kinds.includes(kind);
   await recheck().catch(() => {});
   const parts = shows.everything();
-  const find = does('clip') ? clipFinder(parts) : () => null;
-  let failed = null;
-  for (const [no, part] of parts.entries()) {
-    if (does('headers') && !failed) {
-      // Headers that cannot be read must not keep clips and pictures from being made.
-      try { const read = await night.headers(part, signal); if (read) return read; } catch (e) { failed = e; }
+  const index = data.snapshot(); // filter and videos are read once per step, and only if an event is still open
+  try {
+    const stand = night.standOf(index);
+    const find = does('clip') ? clipFinder(index) : () => null;
+    let unread; let failed = null;
+    for (const [no, part] of parts.entries()) {
+      if (finished.get(part) === stand) continue;
+      await night.breathe();
+      if (signal.aborted) return { aborted: true };
+      // Read one after the other, with air in between: together they would hold the process too long.
+      void index.allowed; await night.breathe();
+      void index.rows; await night.breathe();
+      if (does('headers') && !failed) {
+        // Headers that cannot be read must not keep clips and pictures from being made.
+        try { unread ||= night.unreadAlbums(index); const read = await night.headers(part, unread, signal); if (read) return read; } catch (e) { failed = e; }
+      }
+      const clip = async () => { const video = find(part, no); return video ? render(video, signal) : null; };
+      const photos = async () => (does('photos') ? night.photos(part, no, index, signal) : null);
+      for (const job of photoTurn ? [photos, clip] : [clip, photos]) {
+        const result = await job();
+        if (result) { photoTurn = !photoTurn; return result; }
+      }
+      if (!failed) finished.set(part, stand);
     }
-    const clip = async () => { const video = find(part, no); return video ? render(video, signal) : null; };
-    const photos = async () => (does('photos') ? night.photos(part, no, signal) : null);
-    for (const job of photoTurn ? [photos, clip] : [clip, photos]) {
-      const result = await job();
-      if (result) { photoTurn = !photoTurn; return result; }
-    }
-    if (signal.aborted) return { aborted: true };
-  }
-  if (failed) throw failed;
-  return { done: true };
+    if (failed) throw failed;
+    return { done: true };
+  } finally { index.close(); }
 }
 
 /** One step. A long cut keeps running and the next calls report { working } until it is done. */
@@ -132,4 +135,4 @@ async function prepare(wait = ANSWER_AFTER_MS) {
   return out.result;
 }
 
-module.exports = { prepare, abort, quiet, next, setWorker };
+module.exports = { prepare, abort, quiet, setWorker };

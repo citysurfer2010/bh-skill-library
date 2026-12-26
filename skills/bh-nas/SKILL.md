@@ -41,6 +41,7 @@ Der Server `photos` (`photos_albums`, `photos_push_next`) ist nur für die Beame
 |---|---|
 | `photoshows_list` | Eigene Schauen, Reihen über die Jahre und erkannte Ereignisse, mit Datum, Zahl der Fotos und Musik |
 | `photoshows_sources` | Bausteine für eine eigene Schau: Ereignisse, Alben, Musik |
+| `photoshows_person_film` | Film über benannte Personen in einem Zeitraum, starten oder speichern |
 | `photoshows_save` | Eigene Schau anlegen oder ändern |
 | `photoshows_remove` | Eigene Schau löschen oder einen Vorschlag ausblenden |
 

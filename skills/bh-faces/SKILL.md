@@ -21,7 +21,9 @@ Jedes Foto gehört zu einer **Quelle** (zum Beispiel `bilder` für die Alben, `i
 | `faces_topic_list`, `faces_topic_thumb` | Für die Seite „Fotos sortieren“: Bilder als Kennungen, kleine Vorschau |
 | `faces_topic_set`, `faces_topic_undo` | Art umstellen (Bilder oder ganzer Tag) und zurücknehmen |
 
-Beide sind nur für die Beamer-App freigegeben.
+| `faces_people_list`, `faces_people_set`, `faces_people_face` | Für die Seite „Personen“: benennen, Ja/Nein, zusammenlegen, verbergen, löschen; Gesichtsausschnitte |
+
+Die Werkzeuge `faces_*` sind nur für die Beamer-App freigegeben.
 
 ## Betrieb
 

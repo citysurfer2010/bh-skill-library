@@ -26,7 +26,9 @@ function buildRouter() {
     return { title, parts, per_part: Number(per) || 12, music: String(music || 'relax') };
   };
 
-  router.get('/', answer(async () => ({ shows: bridge.shows().length ? bridge.shows() : await bridge.refreshShows() })));
+  // Drafts and the numbers of persons stay on the server; a person film only says that it is one.
+  const visible = ({ people, draft: _, ...show }) => (people ? { ...show, personal: true } : show);
+  router.get('/', answer(async () => ({ shows: (bridge.shows().length ? bridge.shows() : await bridge.refreshShows()).filter((s) => !s.draft).map(visible) })));
   router.get('/sources', answer(async () => JSON.parse(await gateway.call('photoshows_sources', {}))));
   router.post('/', requireJson, answer((req) => write('photoshows_save', input(req.body)), 201));
   router.put('/:id', requireJson, answer((req) => write('photoshows_save', { show: idOf(req), ...input(req.body) })));

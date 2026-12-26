@@ -1,0 +1,6 @@
+const { guarded } = require('../../lib/dsm.js');
+const { personShow } = require('../../lib/photo-person-shows.js');
+const { names } = require('../../lib/photo-music.js');
+module.exports = { name: 'person_film', description: 'A film of one or several persons in a time window. Pass only names the user said; the tool never lists or suggests names. save: true keeps it as an own show (renews itself). Without save it returns a show id to start right away with beamer_play_photos (pass the returned title). preview: true only counts. Never returns pictures; naming persons is done on the admin page only.',
+  inputSchema: { type: 'object', required: ['people'], properties: { people: { type: 'array', items: { type: 'string' }, description: 'Names exactly as the user said them' }, mode: { type: 'string', enum: ['any', 'all'], description: 'all: together on the same picture; any: at least one of them (default)' }, from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' }, last_years: { type: 'number', description: 'Instead of from/to: the last n years, rolling' }, title: { type: 'string' }, music: { type: 'string', enum: names() }, save: { type: 'boolean' }, preview: { type: 'boolean' } } },
+  handler: guarded(async (args) => personShow(args)) };
