@@ -14,7 +14,7 @@ const KINDS = {
 };
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const AWAY_KM = 60; const MIN_DAYS = 3; const MAX_GAP_DAYS = 2; const MIN_PHOTOS = 20; const MIN_CHRISTMAS = 8;
-const SKI_ALTITUDE = 900; const TOUR_KM = 150; const DAY = 86_400_000;
+const SKI_ALTITUDE = 900; const HOLIDAY_DAYS = 5; const SKI_PHOTOS = 3; const SKI_DAYS = 2; const TOUR_KM = 150; const DAY = 86_400_000;
 
 const km = (a, b) => {
   const r = Math.PI / 180; const x = (b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r); const y = (b.lat - a.lat) * r;
@@ -47,11 +47,20 @@ function locatedDays(photos) {
   })).sort((a, b) => a.day.localeCompare(b.day));
 }
 
-function tripKind(first, alts) {
+/** length: days of the trip; high: its located pictures above the ski altitude. A long weekend is no summer holiday. */
+function tripKind(first, length, alts, high) {
   const month = Number(first.slice(5, 7));
-  const high = alts.length ? [...alts].sort((a, b) => a - b)[Math.floor(alts.length * 0.75)] : 0;
-  if ([12, 1, 2, 3, 4].includes(month) && high >= SKI_ALTITUDE) return 'ski';
-  return month >= 6 && month <= 9 ? 'summer' : 'travel';
+  const upper = alts.length ? [...alts].sort((a, b) => a - b)[Math.floor(alts.length * 0.75)] : 0;
+  // A ski week shows few pictures from the slope and many from the valley: several of them on different days are enough.
+  const slope = length >= HOLIDAY_DAYS && high.length >= SKI_PHOTOS && new Set(high.map((p) => p.day)).size >= SKI_DAYS;
+  if ([12, 1, 2, 3, 4].includes(month) && (upper >= SKI_ALTITUDE || slope)) return 'ski';
+  return month >= 6 && month <= 9 && length >= HOLIDAY_DAYS ? 'summer' : 'travel';
+}
+
+/** Where most pictures of a trip were taken, in cells of about ten kilometres. */
+function mainSpot(photos) {
+  const top = [...group(photos.filter((p) => p.lat != null), (p) => `${p.lat.toFixed(1)},${p.lon.toFixed(1)}`).values()].sort((a, b) => b.length - a.length)[0];
+  return { lat: median(top.map((p) => p.lat)), lon: median(top.map((p) => p.lon)) };
 }
 
 /** Runs of days far from home. A day at home ends the trip, a few days without pictures do not. */
@@ -66,9 +75,8 @@ function trips(photos) {
   return runs.map((r) => {
     const from = r[0].day; const to = r[r.length - 1].day; const list = [];
     for (let n = dayNo(from); n <= dayNo(to); n++) list.push(...(byDay.get(new Date(n * DAY).toISOString().slice(0, 10)) || []));
-    const cells = [...group(r, (d) => `${d.lat.toFixed(1)},${d.lon.toFixed(1)}`).values()].sort((a, b) => b.length - a.length);
-    const spot = { lat: median(cells[0].map((d) => d.lat)), lon: median(cells[0].map((d) => d.lon)) };
-    return { kind: tripKind(from, r.flatMap((d) => d.alts)), from, to, spot, tour: r.some((d) => km(d, spot) > TOUR_KM), photos: list };
+    const spot = mainSpot(list); const high = list.filter((p) => p.lat != null && p.alt >= SKI_ALTITUDE);
+    return { kind: tripKind(from, dayNo(to) - dayNo(from) + 1, r.flatMap((d) => d.alts), high), from, to, spot, tour: r.some((d) => km(d, spot) > TOUR_KM), photos: list };
   }).filter((t) => dayNo(t.to) - dayNo(t.from) + 1 >= MIN_DAYS && t.photos.length >= MIN_PHOTOS);
 }
 

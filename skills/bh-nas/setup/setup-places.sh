@@ -9,6 +9,7 @@ n = 0
 with zipfile.ZipFile(sys.argv[1]) as z, z.open('cities1000.txt') as f, open(sys.argv[2], 'w', encoding='utf-8') as out:
     for line in io.TextIOWrapper(f, encoding='utf-8'):
         c = line.rstrip('\n').split('\t')
+        if c[7] == 'PPLX': continue  # a district: the town says more
         out.write('\t'.join((c[1], c[4], c[5], c[8])) + '\n'); n += 1
 assert n > 100000, 'list is too short'
 print(f'{n} Orte')

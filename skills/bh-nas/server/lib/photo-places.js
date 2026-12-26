@@ -20,7 +20,8 @@ function open() {
       const d = km(spot, r); if (d < dist) { best = r; dist = d; }
     }
     if (!best) return '';
-    if (tour || dist > MAX_KM) return country(best.country);
+    // a tour abroad is named after the country, at home after the place with most pictures
+    if ((tour && best.country !== 'DE') || dist > MAX_KM) return country(best.country);
     return best.country === 'DE' ? best.name : `${best.name}, ${country(best.country)}`;
   };
 }

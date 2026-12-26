@@ -120,3 +120,31 @@ test('Alte Alben: Reiseziel im Namen genuegt, Laufnummer faellt weg, Besuch von 
   const found = detect({ photos, albums });
   assert.deepEqual(found.map((e) => [e.label, e.when, e.photos.length]), [['Kanada', 'September 2001', 50], ['Skiurlaub 2002', 'Januar', 50], ['Muster-Trip', 'Juni 2003', 25]]);
 });
+
+test('Regeln: Wochenende im Sommer ist kein Urlaub, Skiwoche auch mit wenigen Pistenfotos, Ort mit den meisten Fotos', () => {
+  const { detect, trips } = require('../lib/photo-events.js');
+  const HOME_AT = { lat: 10, lon: 10 }; const all = [];
+  const add = (day, spot, n, alt = 100) => { for (let i = 0; i < n; i++) all.push({ path: `${day}/${spot.lat}/${alt}/${i}`, album: 'a', day, taken: `${day} 10:00:${String(i % 60).padStart(2, '0')}`, ...spot, alt }); };
+  for (let m = 1; m <= 12; m++) for (let d = 14; d <= 16; d++) add(`2024-${String(m).padStart(2, '0')}-${d}`, HOME_AT, 1);
+  const LAKE = { lat: 12, lon: 10 }; const VALLEY = { lat: 8, lon: 10 }; const CITY = { lat: 10, lon: 13 }; const FAR = { lat: 10, lon: 16 };
+  for (const d of ['05', '06', '07']) add(`2024-07-${d}`, LAKE, 10); // weekend
+  for (const d of ['01', '02', '03', '04', '05']) add(`2024-08-${d}`, LAKE, 10); // five days
+  for (const d of ['05', '06', '07', '08', '09']) add(`2024-02-${d}`, VALLEY, 10, 400);
+  add('2024-02-06', VALLEY, 2, 1200); add('2024-02-08', VALLEY, 1, 1200); // three pictures from the slope
+  for (const d of ['20', '21', '22', '23', '24']) add(`2024-03-${d}`, VALLEY, 10, 400);
+  add('2024-03-21', VALLEY, 5, 1200); // only one day up there
+  add('2024-05-06', FAR, 5); add('2024-05-07', FAR, 5); add('2024-05-08', CITY, 40); // most days in one, most pictures in the other
+  assert.deepEqual(trips(all).map((t) => [t.kind, t.from]), [['ski', '2024-02-05'], ['travel', '2024-03-20'], ['travel', '2024-05-06'], ['travel', '2024-07-05'], ['summer', '2024-08-01']]);
+  const may = trips(all).find((t) => t.from === '2024-05-06');
+  assert.equal(may.tour, true); assert.equal(may.spot.lon, CITY.lon);
+  assert.equal(detect({ photos: all, albums: [] }).length, 5);
+});
+
+test('Ortsname einer Rundreise: im Ausland das Land, im Inland der Ort', () => {
+  const before = process.env.BH_PLACES_FILE; const file = path.join(dir, 'orte.tsv');
+  fs.writeFileSync(file, 'Musterstadt\t50\t10\tDE\nMeerort\t45\t15\tHR\n'); process.env.BH_PLACES_FILE = file;
+  try {
+    const name = require('../lib/photo-places.js').open(); const { km } = require('../lib/photo-events.js');
+    assert.equal(name({ lat: 50, lon: 10 }, true, km), 'Musterstadt'); assert.equal(name({ lat: 45, lon: 15 }, true, km), 'Kroatien'); assert.equal(name({ lat: 45, lon: 15 }, false, km), 'Meerort, Kroatien');
+  } finally { if (before === undefined) delete process.env.BH_PLACES_FILE; else process.env.BH_PLACES_FILE = before; }
+});

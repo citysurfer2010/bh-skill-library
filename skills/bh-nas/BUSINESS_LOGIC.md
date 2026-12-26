@@ -30,7 +30,8 @@ Quelle: Matti, 25.12.2026. Der Server `photoshows` findet Ereignisse und verwalt
 
 - Grundlage ist der Fotoindex von `bh-faces` (Aufnahmezeit, Ort, Zahl der Gesichter), nur lesend. Doppelte Fotos sind dort schon aussortiert.
 - **Reise:** mindestens 3 Tage und 20 Fotos, mehr als 60 km von zu Hause. Zu Hause ist, wo im jeweiligen Jahr an den meisten Tagen fotografiert wurde. Ein Tag zu Hause beendet die Reise, bis zu 2 Tage ohne Fotos nicht.
-- **Skiurlaub:** Reise von Dezember bis April in über 900 m Höhe. **Sommerurlaub:** Reise mit Beginn von Juni bis September. Alles andere heißt **Reise**.
+- **Skiurlaub:** Reise von Dezember bis April in über 900 m Höhe; ab 5 Tagen genügen 3 Fotos über 900 m an 2 verschiedenen Tagen. **Sommerurlaub:** Reise ab 5 Tagen mit Beginn von Juni bis September. Alles andere heißt **Reise**, auch ein Wochenende im Sommer. Quelle: Matti, 26.12.2026.
+- **Ort einer Reise:** wo die meisten Fotos entstanden. Eine Rundreise im Ausland heißt nach dem Land, im Inland nach diesem Ort. Stadtteile zählen als ihre Stadt. Quelle: Matti, 26.12.2026.
 - **Weihnachten:** 24. bis 26.12. mit mindestens 8 Fotos. **Familienshooting:** Album mit „Shooting“ im Namen.
 - Alte Alben ohne Ort werden am Namen erkannt (Skifahren, Winterurlaub, Urlaub, Reise, Weihnachten oder ein Reiseziel: Land, Meer, große Stadt im Ausland). Reisen brauchen auch hier 20 Fotos. Album und Handyfotos desselben Monats und derselben Art sind ein Ereignis.
 - Ereignisse mit weniger als 8 Fotos erscheinen nur in der Reihe, nicht einzeln.
