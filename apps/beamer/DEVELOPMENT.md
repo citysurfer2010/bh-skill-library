@@ -19,6 +19,8 @@ test/                  run-all.sh, Pflicht-Suiten und Ratchets
 
 Regel: höchstens 200 Zeilen je Datei. Das Commit-Gate blockt neue oder wachsende größere Dateien.
 
+Nachtarbeit (`lib/face-indexer.js`): Gesichtsindex (23 bis 7 Uhr) und Film-Clips (`lib/film-prep.js`, 22 bis 6 Uhr) laufen nacheinander, nie gleichzeitig. Ein Film selbst läuft über `lib/film-stream.js`.
+
 ## Starten
 
 ```bash

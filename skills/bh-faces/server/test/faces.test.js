@@ -10,7 +10,7 @@ process.env.HOME = dir; process.env.BH_FACES_DB = path.join(dir, 'f.db');
 fs.mkdirSync(path.join(dir, '.config/bh-nas'), { recursive: true });
 fs.writeFileSync(path.join(dir, '.config/bh-nas/.env'), 'BH_NAS_USER=a\nBH_NAS_PASSWORD=b\n');
 
-const dsm = require('../../../bh-nas/server/lib/dsm.js');
+const dsm = require('../../../bh-nas/server/lib/dsm.js'); const { opener } = require('../../../bh-nas/server/test/mp4-fixture.js');
 const store = require('../lib/store.js');
 const indexer = require('../lib/indexer.js');
 
@@ -58,7 +58,7 @@ test('Index: kaputtes Bild wird uebersprungen, ausgefallene Analyse bleibt offen
 });
 
 test('Werkzeuge geben nie Fingerabdruecke oder Gesichter zurueck', () => {
-  assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['index_step', 'status']);
+  assert.deepEqual([...require('../tools/index.js').TOOL_NAMES].sort(), ['index_step', 'status', 'topic_list', 'topic_set', 'topic_status', 'topic_thumb', 'topic_undo']);
 });
 
 test('Index: dasselbe Bild zweimal ergibt keine doppelten Gesichter', async () => {
@@ -91,7 +91,7 @@ const ICLOUD = 'bilder:albums:/Bilder, icloud-test:year-month:/photo/Mediathek';
 const dir2 = (name, mtime = 7) => ({ name, isdir: true, additional: { time: { mtime } } });
 
 function nasFiles(tree, bodies, downloads = []) {
-  dsm.setTransport(async (p) => {
+  dsm.setOpener(opener({})); dsm.setTransport(async (p) => {
     if (p.method === 'login') return json({ success: true, data: { sid: 'S' } });
     if (p.api === 'SYNO.FileStation.Download') { const f = JSON.parse(p.path)[0]; downloads.push(f); return { type: 'application/octet-stream', body: bodies[f] || JPEG, truncated: false }; }
     if (!(p.folder_path in tree)) return json({ success: false, error: { code: 408 } });
@@ -109,7 +109,7 @@ test('iCloud: Jahr/Jahr-Monat, HEIC und PNG kommen dran, Livefotos und Videos we
     indexer.setAnalyzer(async (body, type) => { types.push(type); return { faces: [] }; });
     assert.deepEqual(await indexer.step(), { scanned: '2026-11', added: 2, skipped: { live: 1, video: 1, other: 2 } });
     assert.deepEqual(await indexer.step(), { faces: 0 });
-    assert.deepEqual(await indexer.step(), { faces: 0 });
+    assert.deepEqual(await indexer.step(), { faces: 0 }); assert.deepEqual(await indexer.step(), { videos: 2 });
     assert.ok((await indexer.step()).places >= 1);
     assert.deepEqual(await indexer.step(), { done: true });
     assert.deepEqual(types.sort(), ['image/heic', 'image/png']);

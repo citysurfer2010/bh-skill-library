@@ -40,3 +40,27 @@ Quelle: Matti, 25.12.2026. Der Server `photoshows` findet Ereignisse und verwalt
 - Musik je Art: Klavier, Après-Ski, Chillout, Weihnachten, Entspannt; bei eigenen Schauen frei wählbar.
 - Ortsnamen kommen aus einer Liste auf dem Server (GeoNames, CC BY 4.0, `setup/setup-places.sh`). Koordinaten und Pfade erscheinen in keinem Ergebnis.
 - Eigene Schauen und ausgeblendete Vorschläge liegen in `photo-shows.json` im Familienordner. Löschen entfernt nur die Schau, nie ein Foto.
+
+## Erinnerungsfilme
+
+Quelle: Matti, 26.12.2026. Bilderschauen (Reihen, Ereignisse, eigene) laufen als Film mit Videos, Live-Bildern und Musik; einzelne Alben bleiben wie bisher.
+
+- Ablauf: Der Beamer bittet per `/request` um `film`, die Beamer-App ruft `photos_film` (Drehbuch) und dann `photos_film_step` (ein Medium nach dem anderen). `bh-auth` hält nur, was gleich gezeigt wird, höchstens 60 MB, nur im Arbeitsspeicher, eine Schau zugleich.
+- Drehbuch: rund 2 bis 3 Minuten und höchstens 45 Szenen, Reihen über Jahre bis 4 Minuten (höchstens 55 Szenen) mit Kapitel je Jahr; ab 13 Jahren teilen sich Jahre ein Kapitel, jedes Kapitel hat mindestens zwei Bilder. Titelbild ist das beste Foto, Schluss das beste Gruppenbild („Bis zum nächsten Mal“). Clips stehen an ihrer Stelle in der Zeit; ein Live-Bild ersetzt sein Foto. Videos doppelt aus zwei Quellen zählen einmal. Hochformat als Paar oder Dreier, 2 bis 4 Collagen, etwa jede fünfte Szene bewegt.
+- Auswahl: scharf, gut belichtet, Gesichter und verschiedene Personen bevorzugt, keine Serienbilder (Bild-Hash und Zeit), Tage gleichmäßig, Menschen und Orte gemischt, keine Screenshots, Bildschirmaufnahmen und Dokumente; gescannte Familienfotos sind erwünscht. Jeder Start mischt neu, die drei besten Fotos sind immer dabei.
+- `beats` einer Szene zählt Taktschläge der Musik (immer gerade Zahl), ohne Takt ganze Sekunden.
+- Clips entstehen nachts (22 bis 6 Uhr) im abgeschotteten Container von `bh-faces`, neueste Ereignisse zuerst, je Ereignis höchstens 6 Videos und 4 Live-Bilder, nie während einer Schau. Sie liegen im Familienordner (`film-cache`, nur für den Dienst lesbar), höchstens 6 GB, am längsten Ungenutztes zuerst weg. Ohne Clip nimmt der Film ein Foto.
+- Große Videos (ab 60 MB) werden per Bereichsabruf nur mit Kopf und 20 Sekunden geholt. Kann die Synology das nicht, wird die ganze Datei bis 400 MB durchgereicht, größere bleiben draußen. Bricht ein Schnitt dreimal ab, ruht das Video 14 Tage; unter 2 GB freiem Platz wird nicht geschnitten.
+- Musik: Stücke von Kevin MacLeod (CC BY 4.0, Vorführen erlaubt; Titel und Künstler gehen mit dem Film an den Beamer), Liste in `server/music.json`, laden mit `setup/setup-music.sh`. Nie zweimal hintereinander dasselbe. Ohne Datei läuft das Webradio. Die Stücke sind auf dem Server höchstens 250 s lang. Vom Handy „ohne Musik“ gestartet läuft weder Stück noch Radio.
+- Beenden am Beamer oder Stopp vom Handy verwirft den Film sofort. Nach 20 Minuten Pause verlassen die Medien den Speicher und werden beim Weiterschauen neu geladen; nach 3 Stunden ist der Film weg.
+
+## Berufliche Bilder
+
+Quelle: Matti, 26.12.2026: Baustellen, Immobilienhäuser und Ähnliches gehören nicht in die Familienbilder.
+
+- Die Einordnung steht in `faces.db`, Tabelle `photo_topic` (`private`, `work`, `paper`, `unsure`). Gelesen wird sie nur in `server/lib/photo-topics.js`. Ohne Tabelle oder Zeile gilt das Foto wie bisher.
+- `work` und `paper` kommen nie in Filme, Schauen, die Reiseerkennung (auch nicht in Zahl und Ort) und die Zufallsalben („Alle Alben“, Jahr). `unsure` nur mit Gesichtern. Für Videos zählt das Standbild.
+- Ausnahme für erkannte Reisen (Ski, Sommer, Reise): `unsure` ohne Gesicht bleibt in deren Schauen und Filmen (Landschaft, Museum, Altstadt), damit Urlaubsbilder nicht verloren gehen. Die Reise wird ohne diese Bilder erkannt und bekommt sie danach zurück: Aufnahmetag in der Reise und nicht näher als 60 km an zu Hause (ohne Ort zählt der Tag), bei Reisen aus einem datierten Ordner die Bilder des Ordners. In der Heimatregion, in Zufalls- und Jahresschauen bleiben sie draußen. Grund: Vorgabe 26.12.2026.
+- Eine Kopie zählt wie das behaltene Bild (über `twin_of`, ohne Verweis über gleiche Größe und Format), auch beim Live-Video daneben.
+- Ein einzeln gewähltes, von Menschen benanntes Album zeigt alles, was darin liegt. Die Monatsalben der Handyfotos sind automatisch entstanden und lassen auch einzeln gewählt `work` und `paper` weg (`unsure` bleibt); bliebe nichts übrig, zeigen sie alles. Grund: Vorgabe 26.12.2026.
+

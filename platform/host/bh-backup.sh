@@ -43,7 +43,8 @@ snap bh-auth /data/auth.db /data/.nightly-backup.db /srv/bh-auth/data/.nightly-b
 
 present=(); for f in "${FOLDERS[@]}"; do [ -e "$f" ] && present+=("${f#/}"); done
 out="$DEST/bh-backup-$stamp.tar.zst.gpg"
-tar -C / -cf - "${present[@]}" -C "$work" db \
+# Film clips and music can be built again at any time, they would only fill the archives.
+tar -C / --exclude=srv/mcp-gateway/family/film-cache --exclude=srv/mcp-gateway/family/music -cf - "${present[@]}" -C "$work" db \
   | zstd -q -T0 -10 \
   | gpg --batch --yes --quiet --symmetric --cipher-algo AES256 --passphrase-file "$KEY" -o "$out.part"
 mv "$out.part" "$out"; chmod 600 "$out"

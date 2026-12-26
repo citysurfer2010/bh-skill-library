@@ -30,6 +30,9 @@ Freie Stream-Adressen in der Radio-Liste (nur Katalog).
 ## 9. Kontext je Modul
 _(Geschäftslogik, Konstanten, Quellen je Modul.)_
 
+### Fotos sortieren (`/beamer/photos/topics`, nur Admin)
+Berufliche Bilder und Dokumente sollen nicht in Familienschauen laufen (Matti 26.12.2026). Die Erkennung liegt im Skill `bh-faces`; die Seite zeigt die Ansichten Beruflich, Dokumente, Unsicher und Privat und lässt umstellen. In „Privat“ stehen Bilder ohne Gesicht mit dem höchsten Arbeitswert vorn, damit übersehene Arbeitsbilder gefunden werden. Während eine Änderung läuft, ist nichts anklickbar; danach bleibt man an derselben Stelle. „Alle auf dieser Seite wählen“ und „Groß ansehen“ ersetzen am Handy Umschalt-Klick und genaues Hinschauen. Die App speichert dazu nichts selbst. HTML-Seiten gibt es nur über ihre Route, nie als statische Datei.
+
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|

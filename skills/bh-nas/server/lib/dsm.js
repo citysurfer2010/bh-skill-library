@@ -107,11 +107,55 @@ async function call(api, version, method, params = {}) {
   return r.data;
 }
 
-/** Reads at most maxBytes of a file. */
-async function download(file, maxBytes) {
-  const res = await request({ api: 'SYNO.FileStation.Download', version: '2', method: 'download', path: JSON.stringify([file]), mode: 'download' }, { limit: maxBytes });
+/** Reads at most maxBytes of a file, or with thumb the Synology's own preview of a picture (true: long side about 1280, or a size name). */
+async function download(file, maxBytes, { thumb = false } = {}) {
+  const params = thumb ? { api: 'SYNO.FileStation.Thumb', version: '2', method: 'get', path: file, size: thumb === true ? 'large' : thumb }
+    : { api: 'SYNO.FileStation.Download', version: '2', method: 'download', path: JSON.stringify([file]), mode: 'download' };
+  const res = await request(params, { limit: maxBytes });
   if (res.type.includes('application/json')) { const r = parse(res); if (r.success === false) throw fail(r.error?.code); }
   return res;
+}
+
+/** GET download as a stream, optionally one byte range. Resolves with the response once the headers are there. */
+function realOpen(params, { range, signal } = {}) {
+  const url = new URL(`/webapi/entry.cgi?${new URLSearchParams(params)}`, process.env.BH_NAS_URL);
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { ...tlsOptions(), timeout: 60_000, signal, headers: range ? { range: `bytes=${range[0]}-${range[1]}` } : {} }, resolve);
+    req.on('timeout', () => req.destroy(new Error('Synology antwortet nicht')));
+    req.on('error', reject);
+  });
+}
+let opener = realOpen;
+const setOpener = (fn) => { opener = fn || realOpen; };
+
+/**
+ * Opens a file for reading. With range [first, last] the answer says whether the Synology honoured it (206):
+ * if not, `ranged` is false and the stream carries the whole file.
+ */
+async function openFile(file, options = {}) {
+  if (!sid) await login();
+  const send = () => opener({ api: 'SYNO.FileStation.Download', version: '2', method: 'download', path: JSON.stringify([file]), mode: 'download', _sid: sid }, options);
+  let res = await send();
+  if (String(res.headers['content-type'] || '').includes('json')) {
+    const parts = []; for await (const c of res) parts.push(c);
+    const code = parse({ body: Buffer.concat(parts) }).error?.code;
+    if (!RELOGIN.has(code)) throw fail(code);
+    await login(); res = await send();
+    if (String(res.headers['content-type'] || '').includes('json')) { res.destroy(); throw fail(code); }
+  }
+  if (res.statusCode !== 200 && res.statusCode !== 206) { res.destroy(); throw new Error(`Synology antwortet mit ${res.statusCode}`); }
+  const total = Number(/\/(\d+)$/.exec(res.headers['content-range'] || '')?.[1]) || null;
+  return { stream: res, ranged: res.statusCode === 206, total };
+}
+
+/** Reads `length` bytes at `start`. Null if the Synology cannot do ranges and the piece is not the beginning. */
+async function readRange(file, start, length, options = {}) {
+  const { stream, ranged } = await openFile(file, { ...options, range: [start, start + length - 1] });
+  if (!ranged && start > 0) { stream.destroy(); return null; }
+  const parts = []; let size = 0;
+  for await (const c of stream) { parts.push(c); size += c.length; if (size >= length) break; }
+  stream.destroy();
+  return Buffer.concat(parts).subarray(0, length);
 }
 
 /** Writes one file; the caller decides the folder. Existing files stay untouched. */
@@ -134,4 +178,4 @@ const TLS_CODES = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_
 const failed = (e) => ({ content: [{ type: 'text', text: TLS_CODES.has(e.code) ? 'Das Zertifikat der Synology ist noch nicht eingerichtet (siehe LIMITATIONS.md im Skill bh-nas).' : e.message }], isError: true });
 const guarded = (fn) => async (args) => { try { return ok(await fn(args || {})); } catch (e) { return failed(e); } };
 
-module.exports = { upload, setUploadTransport, call, download, checkPath, guarded, setTransport, tlsOptions };
+module.exports = { upload, setUploadTransport, call, download, checkPath, guarded, setTransport, tlsOptions, openFile, readRange, setOpener };

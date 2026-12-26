@@ -3,6 +3,7 @@ import express, { Router } from "express";
 import { esc } from "../lib/views.js";
 import { screenJpeg } from "../lib/screen-image.js";
 import { photoRoutes } from "./screen-photos.js";
+import { filmRoutes } from "./screen-film.js";
 import { screenStore } from "../lib/screen-store.js";
 
 const same = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return b !== "" && x.length === y.length && timingSafeEqual(x, y); };
@@ -66,14 +67,21 @@ export function screenRoutes({ config, db }) {
   r.post("/screen/:token/request", express.text({ type: "*/*", limit: "2kb" }), (req, res, next) => {
     if (!same(req.params.token, config.screenRead)) return next();
     let body; try { body = JSON.parse(req.body); } catch { return res.status(400).json({ error: "unlesbar" }); }
-    if (!["radio", "mood", "back", "radiooff", "stop", "refresh", "temp", "photos"].includes(body?.kind) || !/^[a-z0-9]{1,40}$/.test(String(body?.id))) return res.status(400).json({ error: "ungueltig" });
+    if (!["radio", "mood", "back", "radiooff", "stop", "refresh", "temp", "photos", "film"].includes(body?.kind) || !/^[a-z0-9]{1,40}$/.test(String(body?.id))) return res.status(400).json({ error: "ungueltig" });
     if (body.kind === "photos" && body.id !== "next") photos.clear();
+    // One show at a time: leaving it, or starting another, frees the film.
+    if (["film", "stop", "back"].includes(body.kind) || (body.kind === "photos" && body.id !== "next")) films.clear();
     if (requests.length < 10) requests.push({ kind: body.kind, id: body.id });
     [...requestWaiters].forEach((w) => w());
     res.status(204).end();
   });
   const writer = (req) => { const a = /^Bearer (.+)$/.exec(req.get("authorization") || ""); return a && same(a[1], config.screenWrite); };
   const photos = photoRoutes(r, { reader: (t) => same(t, config.screenRead), writer });
+  const films = filmRoutes(r, { reader: (t) => same(t, config.screenRead), writer }, {
+    ...config.film,
+    // Started from the phone without music: a picture show on the display without a music address.
+    silent: (show) => { const c = load(); return c.mode === "photos" && c.text === show && !c.url; },
+  });
   // Long polling: the app waits for a selection instead of asking constantly.
   r.get("/screen-requests", (req, res) => {
     if (!writer(req)) return res.status(401).json({ error: "unauthorized" });
@@ -119,6 +127,8 @@ export function screenRoutes({ config, db }) {
     if (mode === "share" && !offer) return res.status(400).json({ error: "Angebot ungueltig" });
     const previous = load().mode;
     const session = mode === "share" || mode === "photos" ? randomBytes(9).toString("hex") : null;
+    // Stopped or replaced from outside: the film leaves the memory. A station chosen beside it does not end it.
+    if (mode === "url" || mode === "video" || mode === "share" || (mode === "text" && !req.body?.text && !req.body?.title)) films.clear();
     store.saveContent({ mode, title: clip(req.body?.title, 200), text: clip(req.body?.text, 1000), url, offer, session, answer: null, video, station: clip(req.body?.station, 100) });
     changed();
     res.json({ ok: true, previous, session });

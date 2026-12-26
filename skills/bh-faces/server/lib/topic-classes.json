@@ -1,0 +1,41 @@
+{
+  "work": {
+    "construction": ["a photo of a construction site with machines, gravel and building materials", "an excavator digging on a building site"],
+    "shell": ["a photo of an unfinished building shell with bare brick walls and concrete", "the interior of a house under construction with exposed walls"],
+    "scaffold": ["a photo of a building with scaffolding during renovation work", "a roof being repaired by roofers with tiles removed"],
+    "facade": ["a real estate photo of the facade of an apartment building", "a plain front view of a residential building for a property listing"],
+    "emptyroom": ["a photo of an empty unfurnished room with bare floor and white walls", "a vacant apartment without any furniture"],
+    "emptybath": ["a photo of a bathroom in a vacant rental apartment", "a real estate listing photo of a bathroom with toilet and shower"],
+    "emptykitchen": ["a real estate listing photo of an empty fitted kitchen", "a clean unused kitchen in a vacant apartment"],
+    "boiler": ["a photo of a heating boiler with pipes in a cellar", "a central heating system installation"],
+    "meter": ["a close-up photo of an electricity meter", "a photo of a water meter or gas meter with numbers"],
+    "technical": ["a photo of an electrical fuse box with cables", "pipes and valves in a technical room of a building"],
+    "damage": ["a photo of water damage and mold on a wall", "a close-up of a crack in a wall", "damaged plaster documented for an insurance claim"],
+    "floorplan": ["an architectural floor plan drawing of an apartment", "a blueprint of a house with room measurements"],
+    "expose": ["a real estate brochure page with property photos and price", "a property listing flyer"]
+  },
+  "paper": {
+    "screenshot": ["a screenshot of a smartphone app", "a screenshot of a computer program or website", "a screenshot of a chat conversation"],
+    "document": ["a scan of a typed letter", "a photo of a printed text document page", "an official form filled in"],
+    "receipt": ["a photo of a paper receipt from a shop", "an invoice with a table of prices"],
+    "note": ["a photo of a handwritten note on paper", "a whiteboard or information sign full of text"]
+  },
+  "private": {
+    "family": ["a family photo of people smiling", "a portrait of a person", "a selfie", "a group of friends together"],
+    "children": ["a photo of a child playing", "children on a playground", "a child playing in the sand"],
+    "living": ["a cozy lived-in living room with sofa, books and decorations", "a comfortable home with personal belongings and plants"],
+    "diy": ["people painting a wall together at home", "a family renovating their own home"],
+    "holidayhome": ["a charming holiday cottage with a garden in summer", "a mountain chalet on vacation", "a pretty country house surrounded by flowers and trees", "an old villa or chalet visited on holiday"],
+    "hotel": ["a vacation photo of a hotel room with a made bed", "a holiday apartment with a view"],
+    "oldtown": ["a tourist photo of a picturesque old town street", "historic half-timbered houses in an old town", "an old half-timbered house with dark wooden beams", "a village square with a fountain on vacation"],
+    "landmark": ["a tourist photo of a castle", "a famous cathedral or monument seen while sightseeing", "a ruin or ancient temple visited on holiday"],
+    "city": ["a panoramic view of a city skyline", "a lively city street with people and shops"],
+    "landscape": ["a beautiful landscape with mountains and forest", "a photo of the beach and the sea on holiday", "a sunset over a lake"],
+    "food": ["a photo of a meal on a plate", "a birthday cake", "drinks on a table in a restaurant"],
+    "animals": ["a photo of a pet dog or cat", "an animal in a zoo or on a farm"],
+    "garden": ["flowers and plants in a garden", "a terrace with garden furniture in summer"],
+    "festive": ["a christmas tree with presents", "a party with decorations", "fireworks at night"],
+    "activity": ["people skiing in the snow", "a sports event", "hiking or cycling on a trip"],
+    "things": ["a car on a road trip", "a museum exhibit", "a toy or a craft project"]
+  }
+}

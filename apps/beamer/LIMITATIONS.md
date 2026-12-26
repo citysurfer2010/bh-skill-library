@@ -9,7 +9,7 @@
 
 | Modul | Datei | Offene Punkte |
 |-------|-------|---------------|
-| _(noch keine Module)_ | | |
+| Fotos sortieren | `routes/topics.js`, `public/components/pages/topics-page.js` | „Privat“ kennt keinen „ganzen Tag“; Vorschaubilder dort laden beim Ansehen einzeln nach |
 
 ## Prozess
 
@@ -25,6 +25,9 @@ Details zu einem Modul: `docs/limitations/<modul>.md`.
 
 - Die Radio-Pause merkt sich der Beamer nur, solange BH Home läuft.
 - Am Geburtstag startet der Screen auf dem Reiter „Geburtstag“; Klausuren und Änderungen zeigt dort nur ein Punkt am Reiter „Heute“.
+
+- Startet die App während eines Films neu, liefert niemand mehr nach; der Film muss neu gestartet werden.
+- Während eines Clip-Schnitts ruht der Gesichtsindex; dazwischen liegen 2 Minuten.
 
 ## Backlog
 

@@ -6,6 +6,8 @@ const { call, download } = require('../../../bh-nas/server/lib/dsm.js');
 const { parseAlbum, isHidden } = require('../../../bh-nas/server/lib/photo-pick.js');
 const store = require('./store.js');
 const { readGps } = require('./exif-gps.js');
+const videos = require('./videos.js');
+const { imageSize } = require('../../../bh-nas/server/lib/image-size.js');
 const { sources, kindOfName, sniff, CONTENT_TYPE, classify } = require('./sources.js');
 
 // Touching this file stops all background work on the Synology, e.g. while it recovers from an update.
@@ -43,6 +45,7 @@ async function realAnalyze(body, contentType, { faces = true } = {}) {
     throw new AnalyzerError('Gesichtsanalyse nicht erreichbar', !['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH'].includes(code));
   }
   if (res.status === 422) return null;
+  if (res.status === 503) throw new AnalyzerError('Gesichtsanalyse ist beschäftigt', false); // busy: not the picture's fault
   if (!res.ok) throw new AnalyzerError(`Gesichtsanalyse antwortet mit ${res.status}`, true);
   return res.json();
 }
@@ -86,8 +89,13 @@ async function entriesIn(dir, depth = 0) {
   return found;
 }
 
+/** A folder that is gone must not stop the queue. */
+const folderOrNothing = (dir) => entriesIn(dir).catch((e) => { if (typeof e.code !== 'number') throw e; return []; });
+
 async function scan(album) {
-  const { pictures, skipped } = classify(await entriesIn(album.path));
+  const entries = await entriesIn(album.path);
+  const { pictures, skipped } = classify(entries);
+  videos.record(album, entries);
   let added = 0;
   for (const f of pictures) if (store.addPhoto(album, f, kindOfName(f.name))) added++;
   store.markScanned(album, skipped);
@@ -129,26 +137,43 @@ async function analyzePhoto(photo, withFaces = true) {
   }
   if (!result) return giveUp();
   const { twin } = store.saveResult(photo.path, result, withFaces);
+  require('./topic-store.js').record(photo.path, result);
   const out = withFaces ? { faces: twin ? 0 : (result.faces || []).length } : { hashed: true };
   if (twin) out.twin = true;
   if (local) out.local = true;
   return out;
 }
 
-/** Reads the place of a few pictures from the start of their files. The picture itself is neither loaded nor analysed. */
+/** Reads place and size of a few pictures from the start of their files. The picture itself is neither loaded nor analysed. */
 async function readPlaces(photos) {
   let known = 0;
   for (const photo of photos) {
     let body = localCopy(photo);
     if (!body) {
-      try { body = (await download(photo.path, HEADER_BYTES)).body; } catch (e) { if (typeof e.code !== 'number') throw e; store.savePlace(photo.path, 2); continue; }
+      try { body = (await download(photo.path, HEADER_BYTES)).body; } catch (e) { if (typeof e.code !== 'number') throw e; store.savePlace(photo.path, 2); store.saveSize(photo.path); continue; }
     }
+    store.saveSize(photo.path, imageSize(body.subarray(0, HEADER_BYTES * 2)));
     const { gps } = readGps(body.subarray(0, HEADER_BYTES * 2));
+    if (photo.place_state !== null && photo.place_state !== undefined) continue; // only the size was missing
     store.savePlace(photo.path, gps ? 1 : 0, gps);
     if (gps) known++;
   }
   return { places: photos.length, known };
 }
+
+/** Video data of one album or a few video headers; null if nothing of it waits. */
+async function videoData() {
+  const unread = videos.nextAlbum();
+  if (unread) return { videoAlbum: unread.name, videos: videos.record(unread, await folderOrNothing(unread.path)) };
+  const headers = videos.nextHeaders();
+  return headers.length ? videos.readHeaders(headers) : null;
+}
+async function placeData() {
+  const unplaced = store.nextPlaces(PLACE_BATCH);
+  return unplaced.length ? readPlaces(unplaced) : null;
+}
+/** Both, without any picture analysis: the topic run gives them every second step. */
+const metaStep = async () => (await videoData()) || placeData();
 
 /** One step: read a new album, or analyse the next picture. New albums come first, so the queue reflects everything known. */
 async function step() {
@@ -158,11 +183,13 @@ async function step() {
   if (album) return scan(album);
   const photo = store.nextPending();
   if (photo) return analyzePhoto(photo);
+  const video = await videoData();
+  if (video) return video;
   const older = store.nextBackfill();
   if (older) return analyzePhoto(older, false);
-  const unplaced = store.nextPlaces(PLACE_BATCH);
-  if (unplaced.length) return readPlaces(unplaced);
-  return { done: true };
+  return (await placeData()) || { done: true };
 }
 
-module.exports = { step, setAnalyzer, AnalyzerError };
+/** The configured analyzer and the local copy, for the topic run (topic-run.js). */
+const look = (body, type) => analyze(body, type, { faces: false });
+module.exports = { step, setAnalyzer, AnalyzerError, analyzePhoto, localCopy, look, nasPaused, metaStep };

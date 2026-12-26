@@ -22,6 +22,8 @@ const COLUMNS = {
     phash: 'TEXT', taken: 'TEXT', pixels: 'INTEGER', twin_of: 'TEXT', pb0: 'INTEGER', pb1: 'INTEGER', pb2: 'INTEGER', pb3: 'INTEGER',
     // Where the picture was taken (EXIF). place_state: NULL not read yet, 1 known, 0 no place in the file, 2 not readable.
     lat: 'REAL', lon: 'REAL', alt: 'REAL', place_state: 'INTEGER',
+    // For the memory films: upright proportions (0 = not readable) and how sharp, bright and paper-like the picture is.
+    width: 'INTEGER', height: 'INTEGER', psharp: 'REAL', plight: 'REAL', paper: 'REAL',
   },
 };
 const SCHEMA_VERSION = 3;
@@ -68,7 +70,6 @@ function open() {
   return db;
 }
 const close = () => { if (db) db.close(); db = null; };
-
 const getMeta = (key) => open().prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
 const setMeta = (key, value) => open().prepare('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
 
@@ -92,8 +93,7 @@ function addPhoto(album, f, kind) {
 }
 const nextPending = () => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'pending' ORDER BY a.sort DESC, p.path LIMIT 1").get() || null;
 const markPhoto = (p, status, count = null) => open().prepare('UPDATE photo SET status = ?, face_count = ? WHERE path = ?').run(status, count, p);
-/** Counts a failed analysis and returns how many there have been. */
-function addAttempt(p) {
+function addAttempt(p) { // counts a failed analysis
   open().prepare('UPDATE photo SET attempts = attempts + 1 WHERE path = ?').run(p);
   return open().prepare('SELECT attempts FROM photo WHERE path = ?').get(p)?.attempts || 0;
 }
@@ -121,6 +121,7 @@ function findTwin(d, photoPath, hash, taken) {
 
 /** Marks a lookalike as copy of the kept picture; its faces go, the picture itself stays recorded. */
 function demote(d, copy, kept) {
+  require('./topic-db.js').passChoice(d, copy, kept);
   d.prepare('DELETE FROM face WHERE photo = ?').run(copy);
   d.prepare("UPDATE photo SET status = 'duplicate', face_count = NULL, twin_of = ? WHERE path = ?").run(kept, copy);
   d.prepare('UPDATE photo SET twin_of = ? WHERE twin_of = ?').run(kept, copy);
@@ -138,6 +139,9 @@ function saveResult(photoPath, result, withFaces = true) {
   try {
     const bands = hash ? bandsOf(hash) : [null, null, null, null];
     d.prepare('UPDATE photo SET phash = ?, taken = ?, pixels = ?, pb0 = ?, pb1 = ?, pb2 = ?, pb3 = ? WHERE path = ?').run(hash, taken, pixels, ...bands, photoPath);
+    const look = result.look || {};
+    d.prepare('UPDATE photo SET width = COALESCE(?, width), height = COALESCE(?, height), psharp = ?, plight = ?, paper = ? WHERE path = ?')
+      .run(result.width || null, result.height || null, look.sharp ?? null, look.light ?? null, look.paper ?? null, photoPath);
     const twin = findTwin(d, photoPath, hash, taken);
     let copy = false;
     if (twin && !((pixels || 0) > (twin.pixels || 0))) { demote(d, photoPath, twin.path); copy = true; }
@@ -158,8 +162,9 @@ function saveResult(photoPath, result, withFaces = true) {
 /** Pictures analysed before hashes existed; they come after the queue, so new photos are never held up. */
 const nextBackfill = () => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND p.phash IS NULL ORDER BY a.sort DESC, p.path LIMIT 1").get() || null;
 /** Pictures whose place was not read yet: phone libraries first, they know it most often. */
-const nextPlaces = (n) => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND p.place_state IS NULL AND p.kind IN ('jpeg', 'heif') ORDER BY p.source = 'bilder', a.sort DESC, p.path LIMIT ?").all(n);
+const nextPlaces = (n) => open().prepare("SELECT p.* FROM photo p JOIN album a ON a.path = p.album WHERE p.status = 'done' AND (p.place_state IS NULL OR p.width IS NULL) AND p.kind IN ('jpeg', 'heif') ORDER BY p.source = 'bilder', a.sort DESC, p.path LIMIT ?").all(n);
 const savePlace = (p, state, gps = null) => open().prepare('UPDATE photo SET place_state = ?, lat = ?, lon = ?, alt = ? WHERE path = ?').run(state, gps?.lat ?? null, gps?.lon ?? null, gps?.alt ?? null, p);
+const saveSize = (p, size) => open().prepare('UPDATE photo SET width = ?, height = ? WHERE path = ?').run(size?.width || 0, size?.height || 0, p);
 const markHashless = (p) => open().prepare("UPDATE photo SET phash = '' WHERE path = ?").run(p);
 
 function saveFaces(photoPath, faces) {
@@ -175,7 +180,6 @@ function saveFaces(photoPath, faces) {
 }
 
 const emptyPhotos = () => ({ pending: 0, done: 0, duplicate: 0, error: 0 });
-
 /** Numbers only: overall, per source, and what was left out on purpose (videos, live photo clips, other files). */
 function counts() {
   const d = open(); const out = emptyPhotos(); const sources = {};
@@ -193,4 +197,4 @@ function counts() {
   return { photos: out, lookalikes, hashOpen, placesOpen, faces: d.prepare('SELECT COUNT(*) n FROM face').get().n, albumsOpen: d.prepare('SELECT COUNT(*) n FROM album WHERE scanned_mtime IS NULL OR scanned_mtime <> mtime').get().n, albums: d.prepare('SELECT COUNT(*) n FROM album').get().n, skipped, sources };
 }
 
-module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, nextBackfill, nextPlaces, savePlace, markHashless, markPhoto, addAttempt, saveFaces, saveResult, counts, distance };
+module.exports = { open, close, getMeta, setMeta, upsertAlbum, nextAlbum, markScanned, addPhoto, nextPending, nextBackfill, nextPlaces, savePlace, markHashless, saveSize, markPhoto, addAttempt, saveFaces, saveResult, counts, distance };

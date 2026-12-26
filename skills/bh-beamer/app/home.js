@@ -493,6 +493,11 @@ window.BHHome = (function () {
   // Channel rocker: step through stations while the radio plays, otherwise start the first one.
   api.channel = function (dir) { var st = step(dir); if (!st) return; if (api.isRadioOn()) tuneSoon(st); else api.onTune(st); };
   api.currentId = function () { return playingId; };
+  // The show after this one, for "Nächster Film" at the end of a film.
+  api.nextShow = function (id) {
+    for (var i = 0; i < allShows.length; i++) if (allShows[i].id === id) return allShows[(i + 1) % allShows.length];
+    return allShows[0] || null;
+  };
   api.step = step; api.setState = function (s) { audio = s; paint(); };
   api.setMenu = setMenu; api.setPlaying = setPlaying;
   paint();

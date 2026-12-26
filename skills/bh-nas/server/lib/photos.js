@@ -5,6 +5,7 @@ const { parseAlbum, albumId, isHidden, withoutDuplicates, spread, shuffled } = r
 const { sources } = require('./photo-sources.js');
 const lookalikes = require('./photo-twins.js');
 const shows = require('./photo-shows.js');
+const { topicFilter } = require('./photo-topics.js');
 
 const ALBUM_MAX = 60;
 const PER_RANDOM_ALBUM = 12;
@@ -43,7 +44,7 @@ async function albumsOf(src) {
     const out = [];
     for (const year of (await list(src.root)).filter((f) => f.isdir && /^(?:19|20)\d{2}$/.test(f.name))) {
       for (const m of (await list(year.path)).filter((f) => f.isdir && new RegExp(`^${year.name}-(0[1-9]|1[0-2])$`).test(f.name))) {
-        out.push(tag({ ...parseAlbum(m.name), path: m.path }));
+        out.push(tag({ ...parseAlbum(m.name), path: m.path, auto: true }));
       }
     }
     return out;
@@ -72,7 +73,13 @@ async function picturesIn(dir, depth = 0) {
 
 async function fill(s, album, count) {
   const copies = lookalikes.paths();
-  const chosen = spread(withoutDuplicates((await picturesIn(album.path)).filter((f) => !copies.has(f.path)), s.seen), count);
+  const files = (await picturesIn(album.path)).filter((f) => !copies.has(f.path));
+  const pick = (list) => spread(withoutDuplicates(list, s.seen), count);
+  // A picked album that a person named shows all. A month album of a phone, picked too, leaves work and paperwork out
+  // (unsure stays, as on a trip) unless nothing would remain.
+  const allowed = s.album && !album.auto ? () => true : topicFilter();
+  let chosen = pick(files.filter((f) => allowed(f.path, undefined, Boolean(s.album))));
+  if (!chosen.length && s.album) chosen = pick(files);
   chosen.forEach((f) => s.seen.add(f.additional.size));
   s.queue.push(...chosen.map((f) => ({ path: f.path, caption: album.when ? `${album.label} · ${album.when}` : album.label })));
 }
@@ -81,7 +88,8 @@ async function open(start) {
   if (/^(s[0-9a-f]{12}|series[a-z]+|own[0-9a-f]{12})$/.test(start)) {
     const queue = shows.play(start);
     if (!queue) throw new Error('Bilderschau nicht gefunden');
-    return { album: true, pool: [], queue, bag: [], seen: new Set(), shown: 0 };
+    const allowed = topicFilter(); // fresher than the cached events: a picture marked as work just now stays out
+    return { album: true, pool: [], queue: queue.filter((e) => allowed(e.path, undefined, e.trip)), bag: [], seen: new Set(), shown: 0 };
   }
   const all = await albums();
   const year = /^y(\d{4})$/.exec(start)?.[1];
@@ -102,21 +110,24 @@ async function nextEntry(s) {
   return s.queue.shift() || null;
 }
 
+/** One picture as JPEG, HEIC converted on the server; null if it cannot be shown. */
+async function loadPicture(file) {
+  const res = await download(file, MAX_FILE_BYTES + 1);
+  if (res.truncated) return null;
+  if (isJpeg(res.body)) return res.body;
+  if (!isHeif(res.body)) return null;
+  try { const body = await convert(res.body); return body && isJpeg(body) ? body : null; } catch { return null; }
+}
+
 async function pushNext(start) {
   if ((start && start !== 'next') || !session) { session = null; session = await open(start && start !== 'next' ? start : 'all'); }
   const s = session;
   for (let i = 0; i < MAX_TRIES; i++) {
     const entry = await nextEntry(s);
     if (!entry) { await sink({ done: true, empty: !s.shown }); return { done: true, shown: s.shown }; }
-    let res;
-    try { res = await download(entry.path, MAX_FILE_BYTES + 1); } catch { continue; }
-    if (res.truncated) continue;
-    let body = res.body;
-    if (!isJpeg(body)) {
-      if (!isHeif(body)) continue;
-      try { body = await convert(body); } catch { body = null; }
-      if (!body || !isJpeg(body)) continue;
-    }
+    let body;
+    try { body = await loadPicture(entry.path); } catch { continue; }
+    if (!body) continue;
     if (session !== s) return { stale: true };
     await sink({ data: body.toString('base64'), caption: entry.caption });
     s.shown++;
@@ -125,4 +136,4 @@ async function pushNext(start) {
   throw new Error('Die Synology liefert gerade keine Bilder');
 }
 
-module.exports = { albums, pushNext, reset, setConverter };
+module.exports = { albums, pushNext, loadPicture, reset, setConverter };

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import express from "express";
-import sharp from "sharp";
+import { shrink } from "./screen-picture.js";
 
 const KEEP = 3; const TTL_MS = 180_000; const WAIT_MS = 25_000; const MAX_BODY = "24mb";
 
@@ -18,7 +18,7 @@ export function photoRoutes(r, { reader, writer }) {
     if (req.body?.done) { add({ done: true, empty: !!req.body.empty }); return res.status(204).end(); }
     let jpeg;
     try {
-      jpeg = await sharp(Buffer.from(String(req.body?.data || ""), "base64"), { failOn: "none" }).rotate().resize(1920, 1080, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      jpeg = await shrink(Buffer.from(String(req.body?.data || ""), "base64"));
     } catch { return res.status(422).json({ error: "kein Bild" }); }
     add({ jpeg, caption: String(req.body?.caption ?? "").slice(0, 120) });
     res.status(204).end();

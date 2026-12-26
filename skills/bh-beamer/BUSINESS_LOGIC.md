@@ -1,6 +1,6 @@
 # BH Beamer: Business Logic
 
-Was wir über den Samsung-Beamer (The Premiere SP-LSP7TFAX, Tizen 5.5) gelernt haben und wie die Anbindung entstanden ist. Stand 08.11.2026.
+Was wir über den Samsung-Beamer (The Premiere SP-LSP7TFAX, Tizen 5.5) gelernt haben und wie die Anbindung entstanden ist. Stand 26.12.2026.
 
 ## Zugriff
 
@@ -67,11 +67,28 @@ Tizen-Web-App (`app/`), Kennung `bhscreen01.BHScreen`. Sie fragt alle 3 Sekunden
 
 - Unten in der Seitenleiste steht die installierte Version von BH Home, damit man sieht, was ausgerollt ist. Quelle: Matti, 09.11.2026.
 
+## Erinnerungsfilm
+
+- Bilderschauen (eigene, Reihen, Ereignisse) laufen als Film wie die „Erinnerungen“ bei Apple und Google; Alben und Jahre bleiben bei der Bilderschau Bild für Bild. Quelle: Matti, 26.12.2026.
+- Der Server stellt Drehbuch, Bilder, Clips und Musik zusammen (`/request` mit `film`, `film-wait`, `film/<Film>/<Nummer>`), die App spielt nur ab. Kennt der Server keinen Film (404 oder 75 Sekunden keine Antwort), läuft die Schau wie früher.
+- Aufbau: `film.js` Ablauf, `film-stage.js` Bühne und Übergänge, `film-scenes.js` Szenen, `film-frames.js` Bildausschnitt, `film-plan.js` Medien und Dauer je Szene, `film-watch.js` Bildschirmschoner und Messwerte, `film-fx.js` Effekte, `film-media.js` Vorausladen, `film-sound.js` Musik und Takt, `film.css`.
+- Szenen wechseln auf dem Taktschlag. Führend ist die Uhr des Tons; ohne Musikdatei zählen Sekunden.
+- Die Musik läuft über Web Audio, weil der Beamer nur einen Medienspieler hat und die Clips ihn brauchen. Deshalb läuft höchstens ein Video zugleich; beim Szenenwechsel bleibt sein letztes Bild als Standbild stehen. Dieses Bild liefert der Server (`still`); nur ohne es kopiert die App aus dem Video.
+- Eine Clip-Szene wird erst eingeblendet, wenn der Clip ein Bild hat (höchstens 2 Sekunden Wartezeit). Spielt er nicht, steht das letzte Bild; ohne beides fällt die Szene weg.
+- Die echten Maße eines Bildes kommen aus dem geladenen Bild, nicht aus dem Drehbuch.
+- Köpfe werden nicht abgeschnitten: Querformate füllen den Schirm mit Ausschnitt zu den Gesichtern, Hochformat und Panorama bleiben ganz vor weichem Hintergrund. Der Ausschnitt verschiebt sich so, dass der Umriss aller Gesichter samt Kamerafahrt mit Rand im Bild liegt; geht das nicht (oder fehlt der Umriss und mehr als 10 % der Höhe fielen weg), bleibt das Foto ganz. Text und Effekte weichen dem Umriss aller Gesichter aus (`area`). Fehlt er bei einem Bild mit Gesichtern, hat es keine Effekte.
+- Effekte: Ski Schnee, Sommer warmes Licht, Weihnachten goldenes Funkeln, höchstens 24 Teile. In der Pause schaltet ▲▼ sie ab und an, die Wahl bleibt gespeichert.
+- Fernbedienung: OK Pause, ◀ ▶ Szene, ▲▼ Tempo (bleibt gespeichert), Zurück beendet. Am Ende „Noch einmal“ und „Nächster Film“; beide senden vorher weder `back` noch `stop`, sonst verwirft der Server den Film.
+- Während eines Films wechselt CH oder das Handy den Sender erst für danach, damit die Filmmusik bis zum Schluss läuft.
+- Zurück meldet `film` mit `stop`, damit der Server den Film sofort verwirft. Mit `silent` (ohne Musik vom Handy) läuft auch kein Radio.
+- Während eines Films ist der Bildschirmschoner aus. Am Ende geht einmal eine Zeile Messwerte als `caps` mit der nächsten Inhaltsabfrage ins Zugriffsprotokoll: `film-fps…-gap…(längste Bildpause in ms)-skip…-clip…(Fehler und Codes)-heap/free… (MB)`, ohne Namen und Bilder.
+- Am Schluss steht klein der Titel, Künstler und die Lizenz der Musik (CC BY verlangt die Nennung).
+
 ## Fotos
 
 - Menüpunkt „Fotos“: zuerst die Bilderschauen (eigene, Reihen über die Jahre, einzelne Ereignisse), über die Leiste „Alle Alben“ und die Jahre. Erkennung und Bildauswahl stehen in `skills/bh-nas/BUSINESS_LOGIC.md`.
 - Ablauf: Die App bittet per `/request` um ein Bild, die Beamer-App ruft `photos_push_next`, das Bild geht verkleinert (1920×1080, gedreht nach EXIF) an `bh-auth` und liegt dort nur im Arbeitsspeicher, höchstens 3 Bilder für 3 Minuten. Die App holt es unter dem geheimen Anzeige-Link.
-- Fernbedienung: OK pausiert, ◀ blättert zurück (bis zu 19 Bilder, Quelle: Matti, 25.12.2026), ▶ blättert vor, ▲ schneller und ▼ langsamer (4, 6, 8, 12 oder 20 Sekunden, bleibt gespeichert), CH wechselt das Radio, Zurück beendet. Radio läuft weiter.
+- Fernbedienung bei Alben: OK pausiert, ◀ blättert zurück (bis zu 19 Bilder, Quelle: Matti, 25.12.2026), ▶ blättert vor, ▲ schneller und ▼ langsamer (4, 6, 8, 12 oder 20 Sekunden, bleibt gespeichert), CH wechselt das Radio, Zurück beendet. Radio läuft weiter.
 - Album und Bilderschau enden mit „Bilderschau zu Ende“ und führen nach 5 Sekunden zurück; ◀ zeigt vorher noch einmal das letzte Bild. „Alle Alben“ läuft endlos.
 - Eine Bilderschau bringt ihre Musik mit (Quelle: Matti, 25.12.2026). Danach läuft der Sender von vorher weiter; lief keiner, wird es still. Wer mit CH umschaltet, behält seinen Sender.
 - Start vom Handy oder über Zottel: `beamer_play_photos` setzt den Modus `photos`. Jeder Start bekommt eine eigene Sitzung, die der Beamer sich merkt, damit eine beendete Schau nie von selbst neu beginnt.

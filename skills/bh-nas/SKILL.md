@@ -44,7 +44,7 @@ Der Server `photos` (`photos_albums`, `photos_push_next`) ist nur für die Beame
 | `photoshows_save` | Eigene Schau anlegen oder ändern |
 | `photoshows_remove` | Eigene Schau löschen oder einen Vorschlag ausblenden |
 
-Abspielen: `beamer_play_photos`. Liste der Ortsnamen einmalig laden: `setup/setup-places.sh`.
+Abspielen: `beamer_play_photos`. Erinnerungsfilme: `photos_film`, `photos_film_step`, `photos_film_prepare` (nur Beamer-App); Musik einmalig laden mit `setup/setup-music.sh`. Liste der Ortsnamen einmalig laden: `setup/setup-places.sh`.
 
 ## Regeln
 

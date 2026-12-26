@@ -71,15 +71,17 @@ app.use((req, res, next) => (worksWithoutUser(req.path) ? next() : requireUser(r
 
 // Before express.static, otherwise admin.html would be reachable without a role check.
 app.get(['/admin', '/admin/', '/admin.html'], requireRole('admin'), (_req, res) => sendPage(res, ADMIN_HTML));
+app.get(['/photos/topics', '/topics.html'], requireRole('admin'), (_req, res) => sendPage(res, path.join(PUBLIC_DIR, 'topics.html')));
 
-// index:false so that GET / goes through sendPage with cache busters.
-app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+// Pages are only served by their routes: a static HTML file would skip the role check (e.g. /%74opics.html).
+const assetFiles = express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') });
+app.use((req, res, next) => (/\.html?(\/|$)|%/i.test(req.path) ? next() : assetFiles(req, res, next)));
 
 // Every view is a real path.
-app.get('/', (_req, res) => sendPage(res, INDEX_HTML));
+app.get(['/', '/index.html'], (_req, res) => sendPage(res, INDEX_HTML));
 // The control page with the picture show dialog open.
 app.get(['/shows/new', '/shows/:id'], (_req, res) => sendPage(res, INDEX_HTML));
-app.get('/today', (_req, res) => sendPage(res, TODAY_HTML));
+app.get(['/today', '/today.html'], (_req, res) => sendPage(res, TODAY_HTML));
 
 app.get('/api/me', (req, res) => {
   const { email, name, role } = req.user;
@@ -90,6 +92,7 @@ const beamer = beamerRoutes.buildRouter();
 app.use('/api', require('./routes/today').buildRouter());
 app.use('/api', beamer);
 app.use('/api/shows', require('./routes/shows').buildRouter());
+app.use('/api/topics', require('./routes/topics').buildRouter());
 
 app.use(errorPage.notFound);
 app.use(errorPage.errorHandler);

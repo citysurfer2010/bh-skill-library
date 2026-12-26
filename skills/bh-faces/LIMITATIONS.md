@@ -9,9 +9,16 @@
 - Eine Kopie wird trotzdem einmal geladen und dekodiert, nur ihre Gesichter werden nicht behalten. Vorher lässt sich nicht wissen, dass es eine Kopie ist.
 - Stark bearbeitete Kopien (Ausschnitt, Filter, gedreht) erkennt der Hash nicht. Serienbilder in derselben Sekunde können als Kopie gelten, dann bleibt nur das größte im Index.
 - Selten können zwei verschiedene Fotos zufällig gleich groß sein, dann fehlt eines im Index.
-- Videos werden nicht analysiert, auch nicht der Videoteil von Livefotos.
+- In Videos werden keine Personen erkannt; nur beim Schneiden eines Clips werden Gesichter gezählt, nichts davon kommt in den Index.
+- AVI, MKV und 3GP werden nur gezählt.
 - AVIF und RAW-Formate (DNG) werden nicht gelesen und als `other` gezählt.
 - PNG (meist Bildschirmfotos) sind nur im Index, nicht in der Slideshow.
 - Bilder über 60 Megapixel werden als Fehler übersprungen.
 - Neue iCloud-Fotos kommen erst in den Index, nachdem sie auf der Synology liegen und der Monatsordner neu eingelesen wurde (Albumliste höchstens einmal am Tag).
 - Der Analyse-Container enthält mit pillow-heif auch libx265 (GPL) und libde265/libheif (LGPL). Genutzt wird nur das Lesen, das Image wird nicht weitergegeben.
+- Art des Bildes (beruflich, Dokument, privat): Ein Hausfoto von außen ohne Menschen kann Objektfoto oder Sehenswürdigkeit sein; das erkennt das Modell nicht sicher. Handwerken im eigenen Zuhause ohne Gesicht sieht wie Baustelle aus. Nahaufnahmen von Schäden und Zählern werden öfter verfehlt als Baustellen.
+- Nur Fotos aus dem Index bekommen eine Art. Kleine Bilder unter 150 KB, Dateien über 14 MB und Alben ohne Jahr fehlen dort und laufen wie bisher mit.
+- Falsch als privat erkannte Arbeitsbilder findet man nur in der Ansicht „Privat“, Monat für Monat. Die kleinen Vorschaubilder der Synology für diese Ansicht sind nicht am echten Gerät erprobt.
+- Die Vorschaubild-Schnittstelle der Synology (`SYNO.FileStation.Thumb`) ist nicht am echten Gerät erprobt. Liefert sie nichts, wird die ganze Datei geladen.
+- Erster Durchlauf: rund 4.500 Fotos je Nacht, bei 45.000 Fotos etwa 10 Nächte.
+- Während ein Film-Clip geschnitten wird, sind die Modelle entladen: Die Analyse eines Fotos wartet bis zu 20 Sekunden und antwortet dann mit „beschäftigt“; der Index holt das später nach.

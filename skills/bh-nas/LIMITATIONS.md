@@ -12,4 +12,11 @@
 - Lesen ist auf Textdateien bis 256 KB begrenzt.
 - `nas_read_text` ist noch nicht gegen die echte Synology geprüft, nur mit Testdaten.
 - Bilderschauen: Einzelne Fotos lassen sich nicht von Hand auswählen, nur Ereignisse und Alben. Ein Ereignis ohne Aufnahmeort und ohne sprechenden Albumnamen wird nicht erkannt.
-- Die Musik sind Webradios. Ansagen und Titel lassen sich nicht steuern; fällt ein Sender aus, läuft die Schau still weiter.
+- Die Musik der Fotoschau sind Webradios. Ansagen und Titel lassen sich nicht steuern; fällt ein Sender aus, läuft die Schau still weiter.
+- Filme: Clips gibt es erst nach den Nächten, in denen sie geschnitten wurden. Ob die Synology Bereichsabrufe kann, ist noch nicht am echten Gerät geprüft.
+- Filme: Bildschärfe und Belichtung kennt der Index nur für Fotos, die seit dieser Version analysiert oder gehasht wurden; ältere werden nach Gesichtern und Auflösung gewählt.
+- Filme: Der Takt der freien Klavierstücke schwankt; dort fallen die Wechsel nicht genau auf den Schlag.
+- Filme: Maße eines Fotos, die weder Index noch Dateikopf hergeben, gehen als 0 an den Beamer.
+- Filme: Progressiv gespeicherte Bilder über 16 Megapixel zeigt der Anzeigedienst nicht (Speicher).
+- Filme: Der Index der Themen wird als Ganzes oder gar nicht gelesen; ist er gesperrt oder kaputt, schlagen Schauen fehl, statt berufliche Bilder durchzulassen.
+- Filme: Eine Einordnung als beruflich wirkt in Filmen sofort, in der Liste der Schauen erst nach dem nächsten Neuaufbau (höchstens 6 Stunden).

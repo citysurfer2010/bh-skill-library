@@ -17,6 +17,9 @@ Jedes Foto gehört zu einer **Quelle** (zum Beispiel `bilder` für die Alben, `i
 |---|---|
 | `faces_index_step` | Ein kleiner Schritt: ein Album einlesen oder ein Bild analysieren |
 | `faces_status` | Fortschritt als Zahlen, gesamt und je Quelle, dazu übersprungene Livefotos, Videos und sonstige Dateien, gefundene Doppelte (`lookalikes`) und noch fehlende Hashes (`hashOpen`) |
+| `faces_topic_status` | Zahlen je Art (privat, beruflich, Dokument, unsicher) und Stand des Laufs |
+| `faces_topic_list`, `faces_topic_thumb` | Für die Seite „Fotos sortieren“: Bilder als Kennungen, kleine Vorschau |
+| `faces_topic_set`, `faces_topic_undo` | Art umstellen (Bilder oder ganzer Tag) und zurücknehmen |
 
 Beide sind nur für die Beamer-App freigegeben.
 
@@ -28,3 +31,7 @@ Beide sind nur für die Beamer-App freigegeben.
 - Der Analyse-Container wandelt für die Slideshow (Skill `bh-nas`) HEIC in ein aufrechtes JPEG in Beamergröße um (`POST /jpeg`). Die Quellen-Liste (`BH_FACES_SOURCES`) teilen sich Index und Slideshow; der Parser liegt in `bh-nas/server/lib/photo-sources.js`.
 
 Regeln und Grenzen: `BUSINESS_LOGIC.md`, `LIMITATIONS.md`.
+
+## Modell zur Bildart
+
+CLIP ViT-B/32 von OpenAI, Lizenz MIT, als ONNX-Export `Xenova/clip-vit-base-patch32`, Stand `6b7c523703ae26e39be4b03774966f8571c7f523`, Datei `onnx/vision_model_uint8.onnx`, SHA-256 `b95448754a6ae56964ec80c570c80bb9863787ee85f51b664abed8c0e5f22a7a`. Der Build lädt und prüft sie; sie liegt nicht im Repo. Nach einer Änderung an `topic-classes.json` die Wortvektoren mit `setup/topic-vectors.py` neu erzeugen.

@@ -10,6 +10,7 @@ const { albumId, parseAlbum } = require('./photo-pick.js');
 const events = require('./photo-events.js');
 const places = require('./photo-places.js');
 const music = require('./photo-music.js');
+const { topicFilter, withTripViews } = require('./photo-topics.js');
 
 const TTL_MS = 6 * 3600_000; const MAX_PHOTOS = 200; const MAX_SHOWS = 100; const MIN_SERIES = 2; const MIN_SINGLE = 8; // fewer pictures only appear in the series
 const MIN_BYTES = 150 * 1024; const MAX_BYTES = 14 * 1024 * 1024;
@@ -23,7 +24,7 @@ function save(data) { const tmp = `${ownFile()}.${process.pid}.tmp`; fs.writeFil
 
 function readIndex() {
   const file = process.env.BH_FACES_DB || path.join(dir(), 'faces.db');
-  if (!fs.existsSync(file)) return { photos: [], albums: [] };
+  if (!fs.existsSync(file)) return { photos: [], held: [], albums: [] };
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(file, { readOnly: true });
   try {
@@ -31,15 +32,17 @@ function readIndex() {
     const place = cols.has('lat') ? 'lat, lon, alt' : 'NULL lat, NULL lon, NULL alt'; // older index without places
     const photos = db.prepare(`SELECT path, album, size, taken, pixels, face_count faces, ${place} FROM photo WHERE status = 'done' AND kind IN ('jpeg', 'heif') AND size BETWEEN ? AND ?`).all(MIN_BYTES, MAX_BYTES)
       .map((p) => ({ ...p, day: p.taken ? events.dayOf(p.taken) : null }));
+    const allowed = topicFilter(); // work pictures count nowhere: not for trips, places or albums
     const albums = db.prepare('SELECT path, name, source FROM album').all().map((a) => { const x = parseAlbum(a.name); return x && { ...x, path: a.path, source: a.source, id: a.source === 'bilder' ? x.id : albumId(`${a.source}/${a.name}`) }; }).filter(Boolean);
-    return { photos, albums };
+    return { photos: photos.filter((p) => allowed(p.path)), held: photos.filter((p) => !allowed(p.path) && allowed(p.path, undefined, true)), albums };
   } finally { db.close(); }
 }
 
 function build() {
   if (cache && Date.now() - cachedAt < TTL_MS) return cache;
-  const { photos, albums } = readIndex(); const name = places.open();
-  const found = events.detect({ photos, albums: albums.filter((a) => a.source === 'bilder'), placeName: (spot, tour) => name(spot, tour, events.km) });
+  const { photos, held, albums } = readIndex(); const name = places.open();
+  const dated = albums.filter((a) => a.source === 'bilder');
+  const found = withTripViews(events.detect({ photos, albums: dated, placeName: (spot, tour) => name(spot, tour, events.km) }), { photos, held, albums: dated });
   const byAlbum = new Map(); for (const p of photos) { if (!byAlbum.has(p.album)) byAlbum.set(p.album, []); byAlbum.get(p.album).push(p); }
   const parts = new Map(found.map((e) => [e.id, e]));
   for (const a of albums) if (byAlbum.has(a.path)) parts.set(a.id, { id: a.id, kind: 'album', label: a.label, when: a.when, year: a.year, from: `${a.year}-${a.sort.slice(4)}`, photos: byAlbum.get(a.path), music: 'relax' });
@@ -70,17 +73,25 @@ const list = () => all().map((s) => ({ id: s.id, type: s.type, kind: s.kind, lab
 
 /** The pictures of one show in the order they were taken, or null if the id is unknown. */
 function play(id) {
-  let show = all().find((s) => s.id === id);
-  if (!show) { reset(); show = all().find((s) => s.id === id); } // found by another process after this one last looked
+  const show = find(id);
   if (!show) return null;
   const seen = new Set(); const queue = [];
   for (const part of [...show.parts].sort((a, b) => a.from.localeCompare(b.from))) {
     const caption = part.when && !part.label.includes(part.when) ? `${part.label} · ${part.when}` : part.label;
-    for (const p of events.choose(part, show.per)) if (!seen.has(p.path)) { seen.add(p.path); queue.push({ path: p.path, caption }); }
+    for (const p of events.choose(part, show.per)) if (!seen.has(p.path)) { seen.add(p.path); queue.push({ path: p.path, caption, ...(p.trip ? { trip: true } : {}) }); }
   }
   // Too many pictures: thin out evenly, so that the last years are not cut off.
   return queue.length <= MAX_PHOTOS ? queue : Array.from({ length: MAX_PHOTOS }, (_, i) => queue[Math.floor((i * queue.length) / MAX_PHOTOS)]);
 }
+
+/** The show with its parts, or undefined; looks again if another process may have just created it. */
+function find(id) {
+  let show = all().find((s) => s.id === id);
+  if (!show) { reset(); show = all().find((s) => s.id === id); }
+  return show;
+}
+/** Every event (newest first), then the parts of the own shows: the order in which film clips are prepared. */
+const everything = () => [...new Set([...[...build().found].reverse(), ...all().filter((s) => s.type === 'own').flatMap((s) => s.parts)])];
 
 const sources = () => [...build().parts.values()].sort((a, b) => b.from.localeCompare(a.from)).map((p) => ({ id: p.id, kind: p.kind, label: p.label, when: p.when, year: p.year, photos: p.photos.length }));
 
@@ -114,4 +125,4 @@ function remove(id) {
 
 function restore(id) { const data = own(); data.hidden = data.hidden.filter((x) => x !== id); save(data); return { restored: id }; }
 
-module.exports = { list, play, sources, store, remove, restore, reset };
+module.exports = { find, everything, list, play, sources, store, remove, restore, reset };
