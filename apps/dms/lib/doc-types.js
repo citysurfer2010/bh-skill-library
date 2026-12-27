@@ -10,7 +10,7 @@
 // [category, code, label, keep_years, confidential_default, period_kind]
 const SEED = [
   ['immobilien', 'purchase_contract', 'Kaufvertrag', null, 0, 'none'], ['immobilien', 'land_register', 'Grundbuchauszug', null, 0, 'none'],
-  ['immobilien', 'declaration_of_division', 'Teilungserklärung', null, 0, 'none'], ['immobilien', 'rental_agreement', 'Mietvertrag', 3, 0, 'term'],
+  ['immobilien', 'declaration_of_division', 'Teilungserklärung', null, 0, 'none'], ['immobilien', 'energy_certificate', 'Energieausweis', null, 0, 'none'], ['immobilien', 'rental_agreement', 'Mietvertrag', 3, 0, 'term'],
   ['immobilien', 'rental_amendment', 'Nachtrag', 3, 0, 'term'], ['immobilien', 'rent_adjustment', 'Mietanpassung', 10, 0, 'none'],
   ['immobilien', 'termination', 'Kündigung', 10, 0, 'none'], ['immobilien', 'handover_protocol', 'Übergabeprotokoll', 10, 0, 'none'],
   ['immobilien', 'meeting_invitation', 'Einladung Eigentümerversammlung', 10, 0, 'none'], ['immobilien', 'meeting_minutes', 'Protokoll Eigentümerversammlung', null, 0, 'none'],

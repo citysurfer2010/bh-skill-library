@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, existsSync, statSync, readFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createGateway } from "../server/gateway.mjs";
+import { BackendPool } from "../server/lib/backend.mjs";
 import { storeGithubToken } from "../server/lib/connect.mjs";
 
 const stub = path.join(import.meta.dirname, "stub-server.mjs");
@@ -131,4 +132,21 @@ test("Dienst-Konto darf offene Server nur mit Freigabe nutzen", async () => {
   const pool = { get: () => ({ request: async () => ({ tools: [{ name: "x" }] }) }) };
   const reg = new Registry([{ id: "bvg", services: ["bh-apps"] }, { id: "offen" }], pool);
   assert.deepEqual((await reg.list("bh-apps")).map((t) => t.name), ["bvg_x"]);
+});
+
+test("regression-epipe: ein endender Werkzeug-Prozess reisst das Gateway nicht mit", async () => {
+  // Answers once, then closes its input without exiting: the next write fails with EPIPE.
+  const dying = path.join(mkdtempSync(path.join(tmpdir(), "gw-")), "dying.mjs");
+  writeFileSync(dying, `import fs from "node:fs"; const b = Buffer.alloc(4096); const n = fs.readSync(0, b);
+    fs.closeSync(0); console.log(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(String(b.subarray(0, n))).id, result: {} })); setTimeout(() => process.exit(0), 300);`);
+  const pool = new BackendPool(mkdtempSync(path.join(tmpdir(), "gw-")));
+  try {
+    const b = pool.get("anna", { id: "dying", command: [process.execPath, dying] });
+    await b.ready; await new Promise((r) => setTimeout(r, 100));
+    await assert.rejects(b.request("tools/call", {}), /beendet/);
+    await new Promise((r) => setTimeout(r, 50));
+    const next = pool.get("anna", { id: "demo", command: [process.execPath, stub] });
+    next.lastUsed = 0; pool.reapIdle();
+    assert.notEqual(pool.get("anna", { id: "demo", command: [process.execPath, stub] }), next, "a request never gets the process just ending");
+  } finally { pool.stopAll(); }
 });

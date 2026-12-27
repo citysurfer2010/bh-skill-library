@@ -148,6 +148,9 @@ test('Gesichtsindex: nur nachts, pausiert waehrend der Slideshow', async () => {
     stream.reset();
     assert.equal(await indexer.round(day), 300000); assert.equal(calls, 0);
     assert.equal(await indexer.round(night), 5000); assert.equal(calls, 1);
+    // Sorting a picture is quick: several in one round, anything else ends it.
+    calls = 0; gateway.setCaller(async () => { calls++; return calls < 4 ? '{"topic":1}' : '{"faces":1}'; });
+    assert.equal(await indexer.round(night), 5000); assert.equal(calls, 4);
     stream.handle('all');
     await new Promise(setImmediate);
     calls = 0; assert.equal(await indexer.round(night), 300000); assert.equal(calls, 0);

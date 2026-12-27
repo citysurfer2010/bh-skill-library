@@ -18,6 +18,8 @@ class Backend {
       stdio: ["pipe", "pipe", "inherit"],
     });
     this.child.stdout.setEncoding("utf8").on("data", (d) => this.onData(d));
+    // A process that ends while a request is being written must not take the gateway down; "exit" answers the caller.
+    this.child.stdin.on("error", (e) => console.error(`[backend] ${server.id}: ${e.code || e.message}`));
     this.child.on("exit", () => {
       for (const { reject, timer } of this.pending.values()) { clearTimeout(timer); reject(new Error("Werkzeug-Prozess beendet")); }
       this.pending.clear();
@@ -25,6 +27,7 @@ class Backend {
     });
     this.child.on("error", (e) => console.error(`[backend] ${e.message}`));
     this.ready = this.send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "bh-mcp-gateway", version: "1" } });
+    this.ready.catch(() => {}); // whoever asked gets the error from request()
   }
 
   onData(chunk) {
@@ -79,16 +82,18 @@ export class BackendPool {
   get(user, server) {
     const key = `${user}/${server.id}`;
     if (!this.backends.has(key)) {
-      this.backends.set(key, new Backend(server, this.homeOf(user), () => this.backends.delete(key)));
+      const made = new Backend(server, this.homeOf(user), () => { if (this.backends.get(key) === made) this.backends.delete(key); });
+      this.backends.set(key, made);
     }
     return this.backends.get(key);
   }
 
   reapIdle() {
-    for (const b of this.backends.values()) if (Date.now() - b.lastUsed > IDLE_MS) b.stop();
+    // Out of the list at once, so that a request arriving now gets a new process and not the one just ending.
+    for (const [key, b] of this.backends) if (Date.now() - b.lastUsed > IDLE_MS) { this.backends.delete(key); b.stop(); }
   }
 
-  stopUser(user) { for (const [key, b] of this.backends) if (key.startsWith(`${user}/`)) b.stop(); }
+  stopUser(user) { for (const [key, b] of this.backends) if (key.startsWith(`${user}/`)) { this.backends.delete(key); b.stop(); } }
 
   stopAll() { clearInterval(this.reaper); for (const b of this.backends.values()) b.stop(); }
 }

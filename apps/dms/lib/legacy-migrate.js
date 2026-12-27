@@ -14,7 +14,7 @@ const SUB = {
   rechnung: ['immobilien', 'invoice'], vertrag: ['immobilien', 'correspondence'], weg: ['immobilien', 'correspondence'], etv_protokoll: ['immobilien', 'meeting_minutes'], hausgeld: ['immobilien', 'hoa_statement'],
   wirtschaftsplan: ['immobilien', 'business_plan'], betriebskosten: ['immobilien', 'operating_costs'], nebenkosten: ['immobilien', 'operating_costs'], mieter: ['immobilien', 'correspondence'], sanierung: ['immobilien', 'correspondence'],
   steuer: ['immobilien', 'correspondence'], grundsteuer: ['immobilien', 'property_tax_notice'], darlehen: ['immobilien', 'correspondence'], kontoauszug: ['immobilien', 'correspondence'], notar: ['immobilien', 'purchase_contract'],
-  teilungserklaerung: ['immobilien', 'declaration_of_division'], energieausweis: ['immobilien', 'correspondence'], grundbuch: ['immobilien', 'land_register'], grundriss: ['immobilien', 'correspondence'], bewertung: ['immobilien', 'correspondence'],
+  teilungserklaerung: ['immobilien', 'declaration_of_division'], energieausweis: ['immobilien', 'energy_certificate'], grundbuch: ['immobilien', 'land_register'], grundriss: ['immobilien', 'correspondence'], bewertung: ['immobilien', 'correspondence'],
   bilder: ['immobilien', 'correspondence'], sonstiges: ['immobilien', 'correspondence'],
   g_arzt: ['gesundheit', 'doctor_invoice'], g_rezept: ['gesundheit', 'prescription'], g_bescheid: ['gesundheit', 'beihilfe_notice'], g_befund: ['gesundheit', 'medical_report'],
   v_police: ['versicherung', 'policy'], v_beitrag: ['versicherung', 'premium_invoice'], v_schaden: ['versicherung', 'claim_report'], v_post: ['versicherung', 'correspondence'],
