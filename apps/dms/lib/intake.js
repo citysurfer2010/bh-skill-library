@@ -5,6 +5,7 @@
  * and sender contact, invoices to pay go to finance (Zahlungen), then the file is renamed and moved to where it belongs (filing.js).
  * The same file twice (content hash, per owner) makes no second document: a hint on the first, the copy goes to „DMS Eingang/Dubletten“.
  * A file that fails is tried 3 times (error rows keep their try count), then it waits under „Zu prüfen“ without further calls. One run per person at a time.
+ * While the AI is not available (ai-pause.js) files that need it stay where they are and no try is counted.
  * Unclear ones (no category, property not found) go to „DMS Eingang/Zu prüfen“ and wait on the page.
  */
 const { getDb, nowIso } = require('./db');
@@ -26,6 +27,7 @@ const links = require('./links');
 const mailFields = require('./mail-fields');
 const { reviewReason, unsurePeriod } = require('./review-gate');
 const linkDetect = require('./link-detect');
+const aiPause = require('./ai-pause');
 
 const FOLDER = 'application/vnd.google-apps.folder';
 const MAX_TRIES = 3;
@@ -103,15 +105,17 @@ async function handle(user, w, f, result, defaults = {}) {
   let channel = defaults.channel || (known?.channel === 'upload' ? 'upload' : null); // an upload: its parts and package are uploads too, and it goes to finance like the inbox
   let origin = known?.origin_key || null; // the file this run is about: every part and the package carry its key (set once the file is read)
   const ctx = { record: (u, ff, o) => record(u, ff, { mail, originKey: origin, ...(channel ? { channel } : {}), ...o }), place: placeAuto, base: { ...mailFields.base(mail), ...(channel ? { channel } : {}) } };
-  if (known && known.status === 'error' && known.tries >= MAX_TRIES) { // given up: it waits for a person, no more calls
+  if (known && known.status !== 'error') return null;
+  const isPackage = known?.source_ref?.startsWith('package:'); // a package whose filing broke off goes through the split step again
+  const readBefore = !!known && !isPackage && !!(known.main_cat || known.text_excerpt);
+  if (!readBefore && aiPause.paused()) return tally(result, 'waiting');
+  if (known && known.tries >= MAX_TRIES) { // given up: it waits for a person, no more calls
     documents.update(known.id, { status: 'review', problem: `Nach ${MAX_TRIES} Versuchen nicht lesbar: ${known.problem}`.slice(0, 500) });
     return tally(result, 'review');
   }
-  if (known && known.status !== 'error') return null;
   const busyKey = mail && `${email}:${mail.part}`; if (busyKey) busy.add(busyKey);
   try {
-    const isPackage = known?.source_ref?.startsWith('package:'); // a package whose filing broke off goes through the split step again
-    if (known && !isPackage && (known.main_cat || known.text_excerpt)) return tally(result, (await placeAuto(user, { ...known, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
+    if (readBefore) return tally(result, (await placeAuto(user, { ...known, folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
     const { pdf, photo, name, hash, mime, fileId } = await load(user, f);
     origin = hash.slice(0, 16); ctx.base.origin_key = origin;
     const husk = !known && documents.huskOf(email, hash, hash.slice(0, 16)); // an earlier try at this very file that never got read, its file gone: this file takes the row over
@@ -128,14 +132,17 @@ async function handle(user, w, f, result, defaults = {}) {
     // no cutting apart of a whole mail, and none with wrong borders when pages are missing
     let broken = false; const pageCount = await split.pageCount(pdf).catch(() => { broken = true; return 0; }); // damaged: stays whole
     const parts = broken || missing ? null : saved ? split.withText(text, saved) : (photo && pageCount < 2) || mailFields.isWhole(mail) || known?.source_ref?.startsWith('split:') ? null
-      : await split.plan(text, pageCount).catch(() => null);
+      : await split.plan(text, pageCount).catch((e) => { if (e.aiUnavailable) throw e; return null; }); // never filed unsplit for lack of AI
     if (parts?.mode) try { return await intakeSplit.splitFile(ctx, user, w, f, { pdf, name, text, hash, mime: photo ? 'application/pdf' : mime, photo, known }, parts, result); } catch (e) {
       if (!e.broken) throw e;
       broken = true; // cutting comes first: nothing was made yet
     }
     const d = await record(user, f, { pdf, name, text, missing, hash, mime, existing: known, mail, originKey: origin, parent: known?.parent_id ? { id: known.parent_id } : null, doubt: broken ? pdfWork.BROKEN : parts?.doubt, ...(channel ? { channel } : {}), ...(sourceRef ? { sourceRef } : {}) });
     return tally(result, (await placeAuto(user, { ...d, folder_id: w.inbox_id }, { pdf, photo })).status === 'filed' ? 'filed' : 'review');
-  } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(email, f, e.message, { ...ctx.base, ...(sourceRef ? { source_ref: sourceRef } : {}) }); } finally { if (busyKey) busy.delete(busyKey); }
+  } catch (e) {
+    if (e.aiUnavailable) tally(result, 'waiting'); // the file and its row stay as they are
+    else { tally(result, 'error'); result.problem = e.message; documents.markError(email, f, e.message, { ...ctx.base, ...(sourceRef ? { source_ref: sourceRef } : {}) }); }
+  } finally { if (busyKey) busy.delete(busyKey); }
   return null;
 }
 

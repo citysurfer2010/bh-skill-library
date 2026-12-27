@@ -44,6 +44,8 @@ Neue Route: erst die Rollen-Frage, dann `requireRole('admin')` oder bewusst nur 
 
 Nur über `lib/llm.js`: Gateway `http://llm-gateway:18790/v1`, Token aus `/etc/devbox/llm/token`, Modelle `tier:fast`, `tier:balanced`, `tier:quality`. Nie direkt beim Anbieter.
 
+KI nicht verfügbar (`lib/ai-pause.js`): Antwortet das Gateway 402, 429, 503 oder 502 mit gesperrtem Anbieter, pausiert das DMS (Stand in `meta`). Ein neuer KI-Aufruf darf den Fehler nie verschlucken (`e.aiUnavailable` weiterwerfen). Probeaufruf (`tier:balanced`, `max_tokens` 1) alle 10 Minuten während der Pause, sonst stündlich ohne geglückten Aufruf; der Anbieter hat keine Abfrage für den Kontostand.
+
 ## Oberfläche (Pflicht)
 
 - **Farben:** nur `--bh-*` aus `public/css/tokens.css`, hell und dunkel.

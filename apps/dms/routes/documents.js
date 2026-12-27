@@ -14,6 +14,7 @@ const propertyFolders = require('../lib/property-folders');
 const nameApply = require('../lib/name-apply');
 const retry = require('../lib/retry');
 const content = require('../lib/content');
+const aiPause = require('../lib/ai-pause');
 const nameRoutes = require('./name-templates');
 
 function sameOrigin(req, res, next) {
@@ -47,7 +48,7 @@ function buildRouter() {
   r.get('/dms-meta', (_req, res) => res.json({ tree: categories.tree(), channels: documents.CHANNELS, directions: documents.DIRECTIONS, taxUses: documents.TAX_USES, linkKinds: links.KINDS }));
   // a filter given twice (?q=a&q=b) takes the first value; nothing but text reaches the query
   const one = (v) => (v === undefined ? undefined : String(Array.isArray(v) ? v[0] : v));
-  r.get('/documents', wrap((req) => documents.list(Object.fromEntries(['q', 'main', 'status', 'type', 'sender', 'link'].map((k) => [k, one(req.query[k])])), user(req))));
+  r.get('/documents', wrap((req) => ({ ...documents.list(Object.fromEntries(['q', 'main', 'status', 'type', 'sender', 'link'].map((k) => [k, one(req.query[k])])), user(req)), ai: aiPause.notice() })));
   r.get('/properties', wrap((req) => ({ items: documents.properties(user(req)) })));
   // a document the person may not see does not exist for them (confidential: admins and the owner)
   const visible = (req) => { const d = documents.get(req.params.ref, user(req)); if (!d) throw Object.assign(new Error('Dokument nicht gefunden'), { status: 404 }); return d; };

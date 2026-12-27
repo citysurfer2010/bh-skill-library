@@ -81,7 +81,7 @@ async function plan(text, pageCount) {
   const pages = pagesOf(text);
   if (pages.length < 2 || pages.some((p, i) => p.page !== i + 1)) return null;
   const ask = async (note) => {
-    try { return ranges(await chat({ model: 'tier:balanced', temperature: 0, messages: [{ role: 'system', content: PROMPT + note }, { role: 'user', content: outline(text, pages) }] }), pages.length); } catch { return null; }
+    try { return ranges(await chat({ model: 'tier:balanced', temperature: 0, messages: [{ role: 'system', content: PROMPT + note }, { role: 'user', content: outline(text, pages) }] }), pages.length); } catch (e) { if (e.aiUnavailable) throw e; return null; }
   };
   const missed = (r) => headlines.uncovered(pages, r?.parts || []);
   let r = await ask('');

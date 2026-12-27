@@ -6,7 +6,7 @@
  *  Inner extracts (a Heizkostenabrechnung inside a Hausgeldabrechnung) are documents of their own too.
  *  package:  the whole file is filed as one document (e.g. the owners' meeting invitation), each extract additionally,
  *            linked to it (parent) and to the same property.
- * A part that fails stays in the inbox for the next run (as an error row with a try counted). In a package a part that cannot even be
+ * A part that fails stays in the inbox for the next run (as an error row with a try counted, none while the AI is not available). In a package a part that cannot even be
  * made leaves a hint on the whole (which is filed and stays so). A repeated run goes on with what is there: the error row of the file
  * (known) is read again, not made twice; the whole carries source_ref „package:<id>“, so it is found when its filing broke off.
  */
@@ -59,7 +59,10 @@ async function splitFile(ctx, user, w, f, { pdf, name, text, hash, mime, photo =
     try {
       const d = await ctx.record(user, { id: m.part.drive_id, name: m.part.file_name, webViewLink: m.part.drive_url }, { pdf: m.buf, name: m.part.file_name, text: m.text, sourceRef: m.ref, parent, pages: m.part.pages, existing: m.part });
       tally(result, (await ctx.place(user, { ...documents.get(d.id), folder_id: w.inbox_id })).status === 'filed' ? 'filed' : 'review');
-    } catch (e) { tally(result, 'error'); result.problem = e.message; documents.markError(user.email, { id: m.part.drive_id, name: m.part.file_name }, e.message, ctx.base); }
+    } catch (e) {
+      if (e.aiUnavailable) { tally(result, 'waiting'); continue; }
+      tally(result, 'error'); result.problem = e.message; documents.markError(user.email, { id: m.part.drive_id, name: m.part.file_name }, e.message, ctx.base);
+    }
   }
 }
 

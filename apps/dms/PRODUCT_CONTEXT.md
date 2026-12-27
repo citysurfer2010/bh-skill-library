@@ -63,6 +63,8 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Technische Ursachen (Zeitüberschreitung, unvollständiger Text) kommen erst nach den automatischen Wiederholungen auf „Zu prüfen“.
 - „Erneut prüfen“ (`POST /api/documents/:id/retry`, nur eigene unter „Zu prüfen“ oder mit Fehler, Knopf im Panel): dieselbe Zeile wird neu gelesen (nie gelesene Dateien gehen wie neu durch den Eingang), von Hand Gesetztes bleibt, keine Doppel, Mail-Belege nie an die Finanzen.
 
+- KI-Pause (27.12.2026): Ist das Guthaben leer oder die KI nicht verfügbar, zählt kein Leseversuch, nichts wird aufgegeben, halb oder ungeteilt abgelegt. Eingang, Mail- und Upload-Dateien bleiben liegen, eine laufende Übernahme wartet an derselben Datei. Danach geht alles von selbst weiter, auch nachts; alte Dokumente mit „LLM-Gateway antwortet 429“ werden erneut gelesen. Admins sehen über der Liste einen Hinweis; „Guthaben ist leer“ steht dort nur, wenn die Antwort das hergibt. „Erneut prüfen“ ist während der Pause gesperrt.
+
 ## 5. Integrationen
 - Google Drive über das MCP-Gateway, immer im Namen der Person (lesen, Text mit OCR, umbenennen, verschieben, Ordner anlegen).
 - LLM-Gateway (`tier:balanced`) für die Metadaten.
@@ -81,11 +83,12 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 - Kein eigener Dateispeicher: Drive bleibt die Ablage, das DMS hält nur Metadaten und Links.
 
 ## 9. Kontext je Modul
-- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/adopt.js` Bestand erfassen ohne Verschieben · `lib/apps.js` andere Apps · `lib/mail-intake.js` + `routes/app-documents.js` + `lib/app-caller.js` Übergabe von Zottel (Gmail) · `lib/upload-intake.js` + `routes/upload.js` + `lib/file-kinds.js` Hochladen · `lib/drop-queue.js` + `lib/mail-status.js` Hintergrundlauf und Stand je Mail · `lib/read-text.js` alle Seiten · `lib/headlines.js` + `lib/review-gate.js` + `lib/place-match.js` Abrechnungen und Wohnung · `lib/drop-folders.js` + `lib/mail-cleanup.js` Unterordner „Mail“/„Upload“ und Aufräumen.
+- `lib/intake.js` Eingang · `lib/extract.js` Lesen · `lib/ai-pause.js` KI-Pause und Guthaben-Check · `lib/filing.js` und `lib/property-folders.js` Ablage · `lib/documents.js` Daten · `lib/adopt.js` Bestand erfassen ohne Verschieben · `lib/apps.js` andere Apps · `lib/mail-intake.js` + `routes/app-documents.js` + `lib/app-caller.js` Übergabe von Zottel (Gmail) · `lib/upload-intake.js` + `routes/upload.js` + `lib/file-kinds.js` Hochladen · `lib/drop-queue.js` + `lib/mail-status.js` Hintergrundlauf und Stand je Mail · `lib/read-text.js` alle Seiten · `lib/headlines.js` + `lib/review-gate.js` + `lib/place-match.js` Abrechnungen und Wohnung · `lib/drop-folders.js` + `lib/mail-cleanup.js` Unterordner „Mail“/„Upload“ und Aufräumen.
 
 ## 10. Changelog der Produkt-Entscheidungen
 | Datum | Was | Warum |
 |-------|-----|-------|
+| 27.12.2026 | KI-Pause mit selbsttätigem Weitermachen und Guthaben-Check | Leeres Guthaben ließ Dokumente nach drei Versuchen als nicht lesbar liegen |
 | 25.12.2026 | Bestand erfassen, ohne zu verschieben (`/api/imports/adopt`) | Objektunterlagen liegen in Drive schon richtig und sollen dort bleiben |
 | 21.12.2026 | Erster Echtlauf: weniger unnötig „Zu prüfen“, lange Scans bis 120 Seiten, „Erneut prüfen“ | Richtige Dokumente lagen wegen Mehrfachnennungen, Fehlalarm und fehlender Seiten zur Prüfung |
 | 21.12.2026 | App angelegt: Eingang, Metadaten, Ablage, Kreditor, Vertrag, Zahlung | Mattis Auftrag: alle Dokumente erfassen, mit Link in Drive |
@@ -93,3 +96,4 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 | 21.12.2026 | Gmail-Anhänge ins DMS (Kanal E-Mail, Route für Plattform-Apps) | Matti: Gmail-Rechnungen auch ins DMS; die Dateien liegen ohnehin im Drive |
 | 21.12.2026 | Mehrteilige PDFs teilen, ETV-Pakete ganz behalten plus Auszüge, Ansicht je Immobilie | Matti: nachvollziehen, welche Dokumente zu WE 10 gehören |
 | 21.12.2026 | Ganze Mail ins DMS, Scans per Mail, Heizkostenabrechnung, sicheres Auftrennen | Matti: Scans werden für die Nebenkostenabrechnung der vermieteten Wohnungen gebraucht |
+| 27.12.2026 | 27.12.1: Mietvertrag, Nachtrag, Mietanpassung, Kündigung und Übergabeprotokoll kommen in den Ordner des Mietverhältnisses (Mieter = verknüpfter Kontakt oder Absender); ohne eindeutigen Ordner weiter `06_Vermietung` | Eine Kündigung lag lose neben den Mieterordnern |

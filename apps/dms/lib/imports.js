@@ -12,6 +12,7 @@ const documents = require('./documents');
 const extract = require('./extract');
 const filing = require('./filing');
 const intake = require('./intake');
+const aiPause = require('./ai-pause');
 
 const FOLDER = 'application/vnd.google-apps.folder';
 const jobs = new Map(); // email → { kind, total, done, failed, problem, running }
@@ -35,14 +36,15 @@ async function scan(email, folderId) {
   const user = { email, role: w.role };
   (async () => {
     for (const f of files) {
-      try {
+      try { await aiPause.patiently(async () => {
+        if (documents.byDrive(f.id)) return; // taken meanwhile
         const { pdf, name, hash, fileId } = await intake.load(user, f);
         if (intake.duplicateOf(f, hash, email)) j.duplicates = (j.duplicates || 0) + 1; // a document has this file already: a hint there, nothing new
         else {
           const { text, missing } = await extract.textOf({ email, name, base64: pdf.toString('base64'), fileId });
           await plan(email, await intake.record(user, f, { pdf, name, text, missing, hash, channel: 'import', folderId, toFinance: false, status: 'new' }));
         }
-      } catch (e) { j.failed += 1; j.problem = `${f.name}: ${e.message}`; }
+      }); } catch (e) { j.failed += 1; j.problem = `${f.name}: ${e.message}`; }
       j.done += 1;
     }
     j.running = false;

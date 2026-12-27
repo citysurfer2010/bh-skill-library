@@ -13,6 +13,7 @@ const documents = require('./documents');
 const gateway = require('./gateway');
 const intake = require('./intake');
 const drop = require('./drop-folders');
+const aiPause = require('./ai-pause');
 
 const DAY_MS = 24 * 3600_000;
 const MAX_FILES = 5;
@@ -50,7 +51,7 @@ async function run(email, { fresh = false } = {}) {
     }
     const user = { email, role: w.role }; let handled = 0;
     for (const src of SOURCES) {
-      if (handled >= MAX_FILES || result.busy) break;
+      if (handled >= MAX_FILES || result.busy || aiPause.paused()) break;
       await drop.inSubfolder(email, w, src.folder, async (folder) => {
         const wm = { ...w, inbox_id: folder };
         const list = JSON.parse(await gateway.callTool(email, 'google_drive_list_folder', { folderId: folder, pageSize: 200, format: 'json' }));
@@ -59,7 +60,7 @@ async function run(email, { fresh = false } = {}) {
           if (known && known.status !== 'error') continue;
           if (fresh && known?.tries) continue;
           if (handled >= MAX_FILES) { result.left = true; break; } // the rest at the next round
-          if (!(await one(email, user, wm, f, src, result))) break;
+          if (aiPause.paused() || !(await one(email, user, wm, f, src, result))) break;
           handled += 1;
         }
       });

@@ -41,6 +41,7 @@
 | Steuer | lib/documents.js | Später: Mehrere Steuerjahre je Dokument gehen nur über Bezüge (`tax_year`), die Spalte hält ein Jahr. |
 | Suche | lib/documents.js | Später: Volltext nur über die ersten 4000 Zeichen |
 | Wiederaufnahme | lib/recovery.js, lib/split-store.js | Wichtig: Nach einem Neustart wird ein halb verarbeitetes Dokument neu gelesen (ohne Fehlversuch). Fehlerzeilen über 24 h außerhalb der gelesenen Ordner werden höchstens 10 je Durchgang geprüft (abgelegt oder „Zu prüfen“). Ein Auszug, der sich nicht hochladen lässt, bleibt ein Hinweis am Ganzen. Aufteilungen, die vor 26.12.11 abgebrochen sind, haben keinen gespeicherten Plan |
+| KI-Pause | lib/ai-pause.js | Wichtig: „Guthaben leer“ wird nur an HTTP 402 oder am Text der Antwort erkannt. Der Probeaufruf nutzt dieselbe Stufe wie das Lesen (`tier:balanced`). Läuft dieselbe Datei viermal in eine Pause, obwohl die KI dazwischen ging, gilt sie als fehlgeschlagen und die Übernahme geht weiter. Eine Übernahme steht nur im Speicher: nach einem Neustart neu anstoßen, Erfasstes wird übersprungen. |
 
 ## Prozess
 

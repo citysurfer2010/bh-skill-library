@@ -1,7 +1,7 @@
 'use strict';
 /**
  * "Verknüpfung hinzufügen": one field. Typing searches all apps at once and a click on a hit links it; a pasted address is recognised as
- * e-mail, Drive file or page and gets a name.   CaseLinkAdd.open({ links, number, onPick(link) → Promise, rejected with the reason })
+ * e-mail, Drive file or page and gets a name.   CaseLinkAdd.open({ links, number, only, onPick(link) → Promise, rejected with the reason })
  */
 window.CaseLinkAdd = (() => {
   const esc = (s) => CaseUI.esc(s);
@@ -10,6 +10,8 @@ window.CaseLinkAdd = (() => {
   const FEW = 5; // per kind while everything is searched
   /** A web address, also typed without https:// → the full address or '' */
   const addressOf = (text) => (/^https?:\/\/\S+$/i.test(text) ? text : /^(www\.|(drive|docs|mail)\.google\.com\/)\S+$/i.test(text) ? `https://${text}` : '');
+  /** A pasted address of BH DMS names the document itself → its number or '' */
+  const dmsNumber = (text) => /\/dms\/d\/(D\d{6})\b/.exec(text)?.[1] || '';
   const icon = (name) => BHAppShell.ICONS[name];
 
   /** What an address points to, by its host. */
@@ -18,13 +20,14 @@ window.CaseLinkAdd = (() => {
     return host === 'mail.google.com' ? 'mail' : host === 'drive.google.com' || host === 'docs.google.com' ? 'drive_file' : 'url';
   }
 
-  function open({ links, number, onPick }) {
-    let only = ''; let ticket = 0; let timer = null; let hits = [];
+  /** only: start with one kind ("Dokument hinzufügen"); the choice of kinds is left out then. */
+  function open({ links, number, onPick, only: fixed = '' }) {
+    let only = fixed; let ticket = 0; let timer = null; let hits = [];
     const taken = (kind, ref) => links.some((l) => l.kind === kind && l.ref === ref);
-    const body = `<div class="cs-find"><span class="cs-find-icon">${icon('search')}</span><input id="cs-find-q" name="q" class="bh-input" placeholder="Name, Nummer oder Link einfügen" aria-label="Suchen oder Link einfügen" autocomplete="off" autofocus></div>
+    const body = `<div class="cs-find"><span class="cs-find-icon">${icon('search')}</span><input id="cs-find-q" name="q" class="bh-input" placeholder="${fixed ? 'Name, Nummer, Drive-Link' : 'Name, Nummer oder Link'}" aria-label="Suchen oder Link einfügen" autocomplete="off" autofocus></div>
       <div class="cs-find-kinds" role="group" aria-label="Suchen in">${[['', 'Alles'], ...KINDS].map(([k, l]) => `<button type="button" data-only="${k}" aria-pressed="${!k}">${l}</button>`).join('')}</div>
       <div class="cs-find-hits" data-hits aria-live="polite"></div>`;
-    BHModal.open({ title: 'Verknüpfung hinzufügen', submitLabel: 'Verknüpfen', busyLabel: 'Verknüpft …', escape: 'close', body,
+    BHModal.open({ title: fixed ? 'Dokument hinzufügen' : 'Verknüpfung hinzufügen', submitLabel: 'Verknüpfen', busyLabel: 'Verknüpft …', escape: 'close', body,
       onOpen: (d) => {
         d.classList.add('cs-find-dialog');
         const q = d.querySelector('#cs-find-q'); const box = d.querySelector('[data-hits]'); const submit = d.querySelector('[type=submit]'); const problem = d.querySelector('.bh-modal-error'); const kinds = d.querySelector('.cs-find-kinds');
@@ -44,11 +47,12 @@ window.CaseLinkAdd = (() => {
         }
         async function look() {
           const mine = ++ticket; const text = q.value.trim(); problem.hidden = true;
-          const web = addressOf(text); submit.hidden = !web; kinds.hidden = web;
+          const web = fixed && dmsNumber(text) ? '' : addressOf(text); const foreign = fixed && web && (kindOf(web) !== 'drive_file' || web.includes('/folders/')); submit.hidden = !web || foreign; kinds.hidden = !!(web || fixed);
+          if (foreign) { hits = []; box.innerHTML = '<p class="cs-find-hint">Das ist kein Dokument aus BH DMS oder Drive. Andere Links fügst du unter „Verknüpfungen“ hinzu.</p>'; return; }
           if (web) { address(web); return; }
           if (!only && text.length < 2) { hits = []; box.innerHTML = '<p class="cs-find-hint">Tippe mindestens zwei Zeichen, zum Beispiel einen Namen, eine Straße oder eine Dokumentnummer. Eine E-Mail oder Drive-Datei fügst du als Link ein.</p>'; return; }
           const wanted = KINDS.filter(([k]) => !only || k === only);
-          const answers = await CaseUI.slow(() => { if (mine === ticket) box.innerHTML = '<p class="cs-find-hint">Sucht …</p>'; }, Promise.allSettled(wanted.map(([k]) => CasesApi.targets(k, text))));
+          const answers = await CaseUI.slow(() => { if (mine === ticket) box.innerHTML = '<p class="cs-find-hint">Sucht …</p>'; }, Promise.allSettled(wanted.map(([k]) => CasesApi.targets(k, (fixed && dmsNumber(text)) || text))));
           if (mine !== ticket) return;
           const next = [];
           const found = answers.map((a, i) => (a.status === 'fulfilled' ? group(wanted[i], a.value, next) : '')).join('');

@@ -12,6 +12,7 @@ const intake = require('./intake');
 const links = require('./links');
 const apps = require('./apps');
 const propertyFolders = require('./property-folders');
+const aiPause = require('./ai-pause');
 
 const FOLDER = 'application/vnd.google-apps.folder';
 const MAX_FILES = 200;
@@ -97,7 +98,7 @@ async function adopt(email, { files, unit } = {}) {
   try { place = await placeLink(user, unit); } catch (e) { if (before) jobs.set(email, before); else jobs.delete(email); throw e; }
   (async () => {
     for (const file of list) {
-      try { j[await one(user, file, place)] += 1; } catch (e) {
+      try { j[await aiPause.patiently(() => one(user, file, place))] += 1; } catch (e) {
         j.failed += 1; j.errors.push({ id: file.id, name: file.name || '', path: file.path, reason: String(e.message).slice(0, 300) });
       }
       j.done += 1;

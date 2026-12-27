@@ -12,6 +12,7 @@ const intake = require('./intake');
 const gateway = require('./gateway');
 const reread = require('./retry-read');
 const queue = require('./drop-queue');
+const aiPause = require('./ai-pause');
 const { isMachineHint } = require('./review-gate');
 
 const fail = (message, status = 409) => Object.assign(new Error(message), { status });
@@ -25,6 +26,7 @@ function check(user, d) {
   if (documents.isPending(d)) throw fail('Die Datei ist noch nicht angekommen');
   if (d.in_progress) throw fail('Das Dokument ist gerade in Arbeit');
   if (!intake.watchOf(user.email)?.inbox_id) throw fail('Erst den Eingangsordner wählen', 400);
+  if (aiPause.paused()) throw fail(aiPause.notice().message);
 }
 
 /** The file never gave anything: like a new one from the inbox, the row is taken over */
@@ -50,7 +52,7 @@ async function work(user, id) {
     if (!d.main_cat && !d.text_excerpt) await fresh(user, w, d, file, parent);
     else await reread.again(user, w, d, file, parent);
   } catch (e) {
-    if (documents.get(id)) documents.update(id, { problem: `Erneut prüfen fehlgeschlagen: ${e.message}`.slice(0, 500) });
+    if (!e.aiUnavailable && documents.get(id)) documents.update(id, { problem: `Erneut prüfen fehlgeschlagen: ${e.message}`.slice(0, 500) });
   } finally { if (busyKey) intake.busy.delete(busyKey); }
 }
 

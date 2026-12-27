@@ -20,8 +20,24 @@ async function find(email, { property, kind, year, tenant, sub }) {
   return { id: r.id, path: r.path, property: r.property };
 }
 
+/** document type → subfolder of the tenancy folder in 06_Vermietung */
+const TENANT_SUB = { rental_agreement: 'mietvertrag', rental_amendment: 'mietvertrag', rent_adjustment: 'mietvertrag', termination: 'mietvertrag', handover_protocol: 'übergabeprotokolle' };
+
+/** The tenancy folder for a tenant's document: the one folder the names lead to; none, several or an unclear name: the folder 06_Vermietung as before. */
+async function findTenancy(email, { property, docType, year, names }) {
+  const base = await find(email, { property, kind: 'mieter', year });
+  if (base.problem) return base;
+  let hit = null;
+  for (const tenant of names) {
+    const r = await find(email, { property, kind: 'mieter', year, tenant, sub: TENANT_SUB[docType] });
+    if (r.problem || (hit && r.id !== base.id && r.id !== hit.id)) return base;
+    if (r.id !== base.id) hit = r;
+  }
+  return hit || base;
+}
+
 /** The person's property roots [{ id, label }] and replacing them. */
 const roots = async (email) => JSON.parse(await gateway.callTool(email, 'google_drive_places', { action: 'get' })).roots;
 const setRoots = async (email, list) => JSON.parse(await gateway.callTool(email, 'google_drive_places', { action: 'set', roots: list })).roots;
 
-module.exports = { find, kindOf, roots, setRoots };
+module.exports = { find, findTenancy, TENANT_SUB, kindOf, roots, setRoots };

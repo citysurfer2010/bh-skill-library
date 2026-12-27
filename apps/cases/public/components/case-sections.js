@@ -1,11 +1,12 @@
 'use strict';
-/** Sub cases (add, tick off), links (adding: case-link-add.js) and the frame for notes and history (case-history.js). */
+/** Documents, sub cases (add, tick off), other links (adding: case-link-add.js) and the frame for notes and history (case-history.js). */
 window.CaseSections = (() => {
   const esc = (s) => CaseUI.esc(s);
   const WEB = ['url', 'mail', 'drive_file'];
 
   /** The part that stays: what is typed in these forms survives every save. */
-  const frame = () => `<section class="cs-box"><div data-r="subs" class="cs-stack"></div>
+  const frame = () => `<section class="cs-box"><div class="cs-title-row">${CaseInfo.head('Dokumente', 'files')}${CaseExtra.action('data-file-open', 'Dokument hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div><div data-r="files" class="cs-stack"></div></section>
+    <section class="cs-box"><div data-r="subs" class="cs-stack"></div>
       <form class="cs-add" data-sub><input class="bh-input" name="title" placeholder="Neuer Untervorgang" aria-label="Neuer Untervorgang" maxlength="200" autocomplete="off" required><button type="submit" class="bh-btn cs-do">${BHAppShell.ICONS.plus}<span>Anlegen</span></button></form><div data-r="followups" class="cs-stack"></div></section>
     <section class="cs-box"><div class="cs-title-row">${CaseInfo.head('Verknüpfungen', 'links')}${CaseExtra.action('data-link-open', 'Verknüpfung hinzufügen', 'plus', 'cs-do', 'Hinzufügen')}</div><div data-r="links" class="cs-stack"></div></section>
     ${CaseHistory.frame()}`;
@@ -19,13 +20,17 @@ window.CaseSections = (() => {
 
   const ICON = { unit: 'home', building: 'building', contact: 'users', document: 'page', drive_file: 'page', contract: 'book', payment: 'euro', mail: 'mail', url: 'compass', case: 'folder' };
   const ORDER = Object.keys(ICON);
+  const FILES = ['document', 'drive_file'];
   /** One line per link: icon, name, kind, and a small × to take it off. */
-  function links(c) {
+  function links(all, fixed = []) {
     const { ICONS } = BHAppShell;
-    const rows = [...c.links].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)).map((l) => `<li class="cs-link">${ICONS[ICON[l.kind]] || ICONS.page}<span class="cs-link-text"><a href="${esc(l.url)}" ${WEB.includes(l.kind) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(l.label || l.ref)}</a><span class="cs-muted">${esc(l.kind_label)}</span></span>
+    const rows = [...all].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)).map((l) => `<li class="cs-link">${ICONS[ICON[l.kind]] || ICONS.page}<span class="cs-link-text"><a href="${esc(l.url)}" ${WEB.includes(l.kind) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(l.label || l.ref)}</a><span class="cs-muted">${esc(l.kind_label)}</span></span>
       <button type="button" class="cs-icon" data-unlink="${esc(l.kind)}" data-ref="${esc(l.ref)}" title="Verknüpfung entfernen" aria-label="${esc(`${l.kind_label} ${l.label || l.ref} entfernen`)}">${ICONS.x}</button></li>`).join('');
-    return rows ? `<ul class="cs-list">${rows}</ul>` : '<p class="cs-muted">Noch keine.</p>';
+    const proofs = fixed.map((d) => `<li class="cs-link">${ICONS.page}<span class="cs-link-text"><a href="${esc(d.url)}" ${d.kind === 'document' ? '' : 'target="_blank" rel="noopener noreferrer"'}>${esc(d.label || d.ref)}</a><span class="cs-muted">${esc(d.item)}</span></span></li>`).join('');
+    return rows || proofs ? `<ul class="cs-list">${rows}${proofs}</ul>` : '<p class="cs-muted">Noch keine.</p>';
   }
+  /** Proofs of the checklist are documents of the case too; they are taken off there. */
+  const proofsOf = (c) => c.documents.filter((d) => d.ref && FILES.includes(d.kind) && !c.links.some((l) => l.kind === d.kind && l.ref === d.ref));
 
   /** Off at once, and back by "Rückgängig". */
   async function unlink(c, l, run) {
@@ -49,7 +54,9 @@ window.CaseSections = (() => {
     block('followups', next.length ? `${CaseInfo.head('Folgevorgänge', 'followups')}<div class="cs-do-row">${next.map((f) => CaseExtra.action(`data-followup="${esc(f.type)}"`, f.label)).join('')}</div>` : '',
       (el) => el.querySelectorAll('[data-followup]').forEach((b) => b.addEventListener('click', () => CaseExtra.followup(c, b.dataset.followup, run))));
     document.querySelector('[data-sub]').hidden = c.depth >= 3;
-    block('links', links(c), (el) => el.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', () => unlink(c, c.links.find((l) => l.kind === b.dataset.unlink && l.ref === b.dataset.ref), run))));
+    const wire = (el) => el.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', () => unlink(c, c.links.find((l) => l.kind === b.dataset.unlink && l.ref === b.dataset.ref), run)));
+    block('files', links(c.links.filter((l) => FILES.includes(l.kind)), proofsOf(c)), wire);
+    block('links', links(c.links.filter((l) => !FILES.includes(l.kind))), wire);
   }
 
   /** Wire the forms once. A text is cleared only after it was saved. */
@@ -62,8 +69,9 @@ window.CaseSections = (() => {
     });
     send('[data-sub]', async (title) => { await CasesApi.createSub(current().number, { title }); return reload(); });
     send('[data-comment]', (text) => CasesApi.comment(current().number, text));
-    root.querySelector('[data-link-open]').addEventListener('click', () => CaseLinkAdd.open({ links: current().links, number: current().number, // what went wrong is said in the dialog
+    const add = (selector, only) => root.querySelector(selector).addEventListener('click', () => CaseLinkAdd.open({ only, links: current().links, number: current().number, // what went wrong is said in the dialog
       onPick: (link) => new Promise((done, failed) => { run(() => CasesApi.link(current().number, link), 'Verknüpft', failed).then(done); }) }));
+    add('[data-file-open]', 'document'); add('[data-link-open]', '');
   }
 
   return { frame, paint, bind };

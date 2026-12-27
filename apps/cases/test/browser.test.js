@@ -318,13 +318,17 @@ run('Verknüpfungen: kompakt, entfernen mit Rückgängig, hinzufügen über ein 
   const c = await app.api('POST', '/api/cases', { title: 'Mit Unterlagen', type: 'other', assignee_kind: 'me', links: [
     { kind: 'mail', url: 'https://mail.beispiel.de/1', label: 'Frau Beispiel, 22.10.2026: Antwort zur Frage nach dem neuen Stellplatz' }, { kind: 'drive_file', url: 'https://drive.beispiel.de/1', label: 'Kaufvertrag' }, { kind: 'unit', ref: 'Musterstraße 3a WE 27', label: 'Musterstraße 3a, WE 27, WE 27' }] });
   for (const [w, h] of [[390, 844], [1440, 900]]) {
-    const page = await app.page(w, h); await page.go(`/c/${c.number}`); const rows = page.locator('.cs-link'); await rows.nth(2).waitFor();
-    assert.match(await rows.first().innerText(), /^Musterstraße 3a, WE 27\s+Wohnung$/);
+    const page = await app.page(w, h); await page.go(`/c/${c.number}`); const rows = page.locator('.cs-link'); await rows.nth(2).waitFor(); const files = page.locator('[data-r=files] .cs-link'); const others = page.locator('[data-r=links] .cs-link');
+    // documents have their own part, only once
+    assert.match(await files.first().innerText(), /^Kaufvertrag/); assert.equal(await others.filter({ hasText: 'Kaufvertrag' }).count(), 0);
+    assert.match(await others.first().innerText(), /^Musterstraße 3a, WE 27\s+Wohnung$/);
     const shot = async (name) => { if (process.env.SHOTS) { await page.locator('[data-link-open]').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
     await shot('links');
     await page.getByRole('button', { name: 'Drive-Datei Kaufvertrag entfernen' }).click(); await page.getByRole('button', { name: 'Rückgängig' }).waitFor(); const left = await rows.count();
     await page.getByRole('button', { name: 'Rückgängig' }).click(); await rows.nth(left).waitFor(); assert.equal(await page.locator('.cs-link a', { hasText: 'Kaufvertrag' }).getAttribute('href'), 'https://drive.beispiel.de/1');
     const dialog = page.locator('.cs-find-dialog'); const field = page.locator('#cs-find-q'); const pic = async (name) => { if (process.env.SHOTS) { await page.waitForTimeout(150); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png` }); } };
+    await page.route(/targets\W.*document/, (x) => x.fulfill({ json: { items: [{ ref: 'D000009', label: 'Grundriss', hint: 'D000009' }], total: 1 } }));
+    await page.getByRole('button', { name: 'Dokument hinzufügen' }).click(); await dialog.locator('.cs-hit').first().waitFor(); assert.equal(await dialog.locator('.cs-find-kinds').isHidden(), true); await field.fill('https://www.beispiel.de/x'); await dialog.getByText('kein Dokument aus BH DMS').waitFor(); assert.equal(await dialog.getByRole('button', { name: 'Verknüpfen' }).isHidden(), true); await field.fill('https://apps.beispiel.de/dms/d/D000009'); await dialog.locator('.cs-hit').first().waitFor(); await pic('file-find'); await dialog.getByRole('button', { name: /Grundriss/ }).click(); await dialog.waitFor({ state: 'detached' }); await files.filter({ hasText: 'Grundriss' }).waitFor(); await page.getByRole('button', { name: 'Dokument Grundriss entfernen' }).click(); await files.filter({ hasText: 'Grundriss' }).waitFor({ state: 'detached' }); await page.unroute(/targets\W.*document/);
     await page.getByRole('button', { name: 'Verknüpfung hinzufügen' }).click(); await field.waitFor(); await pic('link-find-empty');
     // everything at once: other people of the address book and cases; the own case is not offered
     await field.fill('person'); await dialog.getByRole('button', { name: /Alle \d+ Kontakte zeigen/ }).waitFor(); assert.equal(await dialog.locator('.cs-hit').count(), 5); await pic('link-find-hits'); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await pic('link-find-dark'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });

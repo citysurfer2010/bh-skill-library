@@ -39,11 +39,15 @@ async function ensure(email, parentId, names, cachePrefix) {
   return id;
 }
 
+/** Who may be the tenant: the linked contacts, then the sender. Whoever has no tenancy folder in this flat (the landlord too) is passed over. */
+const tenantsOf = (d) => [...new Set([...(d.links || []).filter((l) => l.kind === 'contact').map((l) => l.label), d.sender_name].map((n) => String(n || '').trim()).filter(Boolean))].slice(0, 4);
+
 /** → { id, path } | { problem } */
 async function target(email, watch, d, { dry = false } = {}) {
   if (!d.main_cat) return { problem: 'Kategorie fehlt' };
   const year = yearOf(d);
   if (d.main_cat === 'immobilien') {
+    if (propertyFolders.TENANT_SUB[d.doc_type]) return propertyFolders.findTenancy(email, { property: placeOf(d), docType: d.doc_type, year, names: tenantsOf(d) });
     return propertyFolders.find(email, { property: placeOf(d), kind: propertyFolders.kindOf(d.doc_type), year });
   }
   const names = [categories.labelOf(d.main_cat), clean(docTypes.labelOf(d.main_cat, d.doc_type)) || 'Ohne Art', year];

@@ -118,7 +118,12 @@ async function again(user, w, d, file, parent) {
   if (open.length) documents.update(d.id, { uncertain: [...new Set([...documents.get(d.id).uncertain, ...open])] });
   if (mail) mailFields.flagMultiple(documents.get(d.id));
   const splitOff = String(d.source_ref || '').startsWith('split:') || d.children.length > 0;
-  if (held && !missing && !splitOff && await splitUp(user, w, documents.get(d.id), { file, parent, pdf, photo, name, text, hash, mime }, mail)) return;
+  try {
+    if (held && !missing && !splitOff && await splitUp(user, w, documents.get(d.id), { file, parent, pdf, photo, name, text, hash, mime }, mail)) return;
+  } catch (e) {
+    if (e.aiUnavailable) for (const h of d.hints) documents.addHint(d.id, h); // still held back: the next reading splits it
+    throw e;
+  }
   const doubt = held && splitOff ? stillDoubted(d, text) : '';
   if (doubt) documents.addHint(d.id, doubt);
   await handOver(user, d.id, pdf, mail);

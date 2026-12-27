@@ -47,12 +47,14 @@
 .dm-facts dd { margin: 0; overflow-wrap: anywhere; }
 .dm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .dm-hint { margin: 0; color: var(--bh-muted); font-size: 13px; }
+.dm-ai-pause { margin: 0; padding: 8px 24px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--bh-warn); background: var(--bh-warn-bg); }
 .dm-sub { color: var(--bh-muted); font-size: 13px; }
 .dm-phone { display: none; }
 .dm-warn { color: var(--bh-warn); font-weight: 600; }
 .dm-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--bh-bg-subtle); color: var(--bh-muted); }
 .dm-badge.is-review, .dm-badge.is-error { color: var(--bh-warn); font-weight: 600; }
 @media (max-width: 720px) { .dm-grid { grid-template-columns: 1fr; } .dm-preview { height: 45vh; } .dm-viewer { height: 70vh; } .dm-actions .bh-btn { min-height: 44px; }
+  .dm-ai-pause { padding: 8px 16px; }
   .dm-settings { padding: 0 16px 16px; } .dm-phone { display: block; }
   #page-host th:first-child, #page-host td:first-child { padding-left: 16px; } #page-host .bhdt-resize { display: none; }
   #page-host[data-view="list"] th:nth-child(n+2):not(:nth-child(5)), #page-host[data-view="list"] td:nth-child(n+2):not(:nth-child(5)) { display: none; }

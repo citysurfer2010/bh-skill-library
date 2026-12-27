@@ -65,7 +65,7 @@
             { key: 'status', label: 'Stand', width: 120, render: badge }] } });
       if (!view.imports) DmsUpload.mount(page.root, { onChange: () => refreshRows(view) });
       page.table.setLoading(true);
-      const data = await DmsApi.list(view.filter);
+      const data = await DmsApi.list(view.filter); DmsAiNotice.show(page.root, data.ai);
       rows = view.imports ? data.items.filter((r) => r.channel === 'import') : data.items; counts = data.counts; loaded = true; page.table.setRows(rows); if (!view.imports) page.setKpis(kpis(), view.key);
     }
     sidebar(view.property ? 'properties' : view.key);
@@ -94,6 +94,7 @@
   async function refreshRows(view) {
     if (!page || view.imports || pageKey !== view.key || !host.contains(page.root)) return;
     const data = await DmsApi.list(view.filter).catch(() => null); if (!data || !page) return;
+    DmsAiNotice.show(page.root, data.ai);
     rows = data.items; counts = data.counts; loaded = true; page.table.setRows(rows); page.setKpis(kpisOf(view), view.key); sidebar(view.property ? 'properties' : view.key);
   }
 
@@ -103,7 +104,7 @@
   async function runNow() {
     try {
       const r = await DmsApi.run();
-      const parts = [r.filed && `${r.filed} abgelegt`, r.review && `${r.review} zu prüfen`, r.error && `${r.error} mit Fehler`].filter(Boolean);
+      const parts = [r.filed && `${r.filed} abgelegt`, r.review && `${r.review} zu prüfen`, r.error && `${r.error} mit Fehler`, r.waiting && `${r.waiting} warten auf die KI`].filter(Boolean);
       if (r.problem && !parts.length) Toast.error(r.problem); else Toast.success(parts.join(', ') || 'Nichts Neues im Eingang');
       page = null; route.counted = false; await route();
     } catch (e) { Toast.error(e.message); }
