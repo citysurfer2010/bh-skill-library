@@ -25,5 +25,5 @@
 - Nur Fotos aus dem Index bekommen eine Art. Kleine Bilder unter 150 KB, Dateien über 14 MB und Alben ohne Jahr fehlen dort und laufen wie bisher mit.
 - Falsch als privat erkannte Arbeitsbilder findet man nur in der Ansicht „Privat“, Monat für Monat. Die kleinen Vorschaubilder der Synology für diese Ansicht sind nicht am echten Gerät erprobt.
 - Die Vorschaubild-Schnittstelle der Synology (`SYNO.FileStation.Thumb`) ist nicht am echten Gerät erprobt. Liefert sie nichts, wird die ganze Datei geladen.
-- Erster Durchlauf: rund 4.500 Fotos je Nacht, bei 45.000 Fotos etwa 10 Nächte.
+- Erster Durchlauf: wie viele Fotos eine Nacht schafft, hängt von Synology, Filmclips und Texterkennung ab (gemessen 400 bis 1.100, vor der Korrektur vom 28.12.2026). Die angezeigten Restnächte rechnen mit der letzten Nacht.
 - Während ein Film-Clip geschnitten wird, sind die Modelle entladen: Die Analyse eines Fotos wartet bis zu 20 Sekunden und antwortet dann mit „beschäftigt“; der Index holt das später nach.

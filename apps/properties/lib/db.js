@@ -34,22 +34,41 @@ function getDb() {
 
 function closeDb() {
   if (db) db.close();
-  db = null;
+  db = null; probe = null; epoch += 1;
 }
 
 /** All or nothing; nested calls join the outer transaction. */
 let depth = 0;
+let epoch = 0;
 function tx(fn) {
   const conn = getDb();
   if (depth) return fn();
   conn.exec('BEGIN IMMEDIATE'); depth += 1;
-  try { const out = fn(); conn.exec('COMMIT'); return out; } catch (e) { conn.exec('ROLLBACK'); throw e; } finally { depth -= 1; }
+  try { const out = fn(); conn.exec('COMMIT'); return out; } catch (e) { conn.exec('ROLLBACK'); epoch += 1; throw e; } finally { depth -= 1; }
 }
 
 /** Rows as plain objects. */
 const all = (sql, ...args) => getDb().prepare(sql).all(...args).map((r) => ({ ...r }));
 const one = (sql, ...args) => { const r = getDb().prepare(sql).get(...args); return r ? { ...r } : null; };
 const run = (sql, ...args) => getDb().prepare(sql).run(...args);
+/** Changes with every write of this process, every rollback and every write of another one. */
+let probe = null; // the two statements belong to one connection
+function version() {
+  const conn = getDb();
+  if (probe?.conn !== conn) probe = { conn, own: conn.prepare('SELECT total_changes() AS n'), others: conn.prepare('PRAGMA data_version') };
+  return `${epoch}:${probe.own.get().n}:${probe.others.get().data_version}`;
+}
+/** A reading function that computes each key once until something is written. The result is shared: callers never change it. */
+function memo(fn, keyOf) {
+  let at = null; let known = new Map();
+  return (...args) => {
+    const now = version();
+    if (now !== at) { at = now; known = new Map(); }
+    const key = keyOf(...args);
+    if (!known.has(key)) known.set(key, fn(...args));
+    return known.get(key);
+  };
+}
 const nowIso = () => new Date().toISOString();
 
-module.exports = { getDb, closeDb, tx, all, one, run, nowIso, DB_PATH };
+module.exports = { getDb, closeDb, tx, all, one, run, memo, nowIso, DB_PATH };

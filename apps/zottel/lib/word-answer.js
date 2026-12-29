@@ -7,6 +7,7 @@
 const store = require('./store');
 const mailCard = require('./mail-card');
 const eventCard = require('./event-card');
+const dochubCard = require('./dochub-card');
 const { publish } = require('./events');
 
 const YES = new Set('ja jo jep jap jawohl yes ok okay okey oki passt mach machs machen los gerne gern einverstanden genau ausführen anlegen ändern speichern stimmt richtig super prima perfekt top gut fein'.split(' '));
@@ -44,6 +45,7 @@ async function answer(chat, email, text, values, agent) {
     const [card] = open;
     if (sends(card)) return { status: 409, error: 'Eine E-Mail geht nur mit „Senden“ auf der Karte raus.' };
     if (card.tool === 'zottel_submit_form') return { status: 409, error: 'Ein Formular geht nur mit „Absenden“ auf der Karte raus.' };
+    if (dochubCard.isGated(card.tool)) return { status: 409, error: 'Bei DocHub zählt nur der Knopf auf der Karte.' };
     if (card.tool === 'zottel_post_letter') return { status: 409, error: 'Ein Brief geht nur mit „Per Post senden“ auf der Karte raus.' };
     const args = values?.[card.id] && typeof values[card.id] === 'object' ? values[card.id] : undefined;
     const wrong = args && problem(card, args);

@@ -97,3 +97,4 @@ Admins der Plattform (Familie). Andere Nutzer sehen „Kein Zugang“.
 | 21.12.2026 | Mehrteilige PDFs teilen, ETV-Pakete ganz behalten plus Auszüge, Ansicht je Immobilie | Matti: nachvollziehen, welche Dokumente zu WE 10 gehören |
 | 21.12.2026 | Ganze Mail ins DMS, Scans per Mail, Heizkostenabrechnung, sicheres Auftrennen | Matti: Scans werden für die Nebenkostenabrechnung der vermieteten Wohnungen gebraucht |
 | 27.12.2026 | 27.12.1: Mietvertrag, Nachtrag, Mietanpassung, Kündigung und Übergabeprotokoll kommen in den Ordner des Mietverhältnisses (Mieter = verknüpfter Kontakt oder Absender); ohne eindeutigen Ordner weiter `06_Vermietung` | Eine Kündigung lag lose neben den Mieterordnern |
+| 27.12.2026 | 27.12.2: Dokumentsuche für Apps auch nach Bereich, Art und Verknüpfung, mit Kanal und Eingang | „Kündigung erfassen“ in BH Immobilien schlägt das Schreiben vor |

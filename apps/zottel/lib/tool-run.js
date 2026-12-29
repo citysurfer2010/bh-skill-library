@@ -12,6 +12,7 @@ const letterPost = require('./letter-post');
 const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
 const driveNames = require('./drive-names');
+const dochubCard = require('./dochub-card');
 const { chatProblem } = require('./mail-labels');
 const { CASE_TEXT, wasRead, readForeign, forAgent } = require('./card-rules');
 const { LOCAL_TOOLS } = require('./agent-tools');
@@ -156,6 +157,11 @@ async function runCall(chat, email, call) {
   if (quotes.length && !draftCheck.alreadyRetried(chat)) return { content: draftCheck.retryText(quotes), name };
   // Trusted actions run without a card, unless the text needs a look or others' text was read in this task.
   if (store.isTrusted(email, name) && !ALWAYS_CARD.has(name, toolArgs) && !mailCard.isMail(name) && !quotes.length && !agent && !caseText && !readForeign(chat)) return { content: await runPlatformTool(chat, email, name, toolArgs, true), name };
+  if (dochubCard.isGated(name)) {
+    const shown = await dochubCard.cardArgs(email, name, toolArgs);
+    if (shown.error) return { content: shown.error, name };
+    toolArgs = shown.args;
+  }
   publish(chat.id, { type: 'card', card: store.addCard(chat.id, { tool: name, args: toolArgs, toolCallId: call.id, hint: quotes.length ? `Nicht belegt, bitte prüfen: ${quotes.map((q) => `„${q}“`).join('; ')}` : null }) });
   return null;
 }

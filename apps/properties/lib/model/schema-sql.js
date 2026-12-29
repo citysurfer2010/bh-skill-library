@@ -5,6 +5,7 @@ const { DEPOSIT_SQL } = require('./deposit-sql');
 const { METER_SQL } = require('./meter-sql');
 const { LETTER_SQL } = require('../letter-store');
 const LEDGER_SQL = require('./ledger-sql');
+const NOTICE_SQL = require('./notice-sql');
 
 const SQL = { text: 'TEXT', int: 'INTEGER', real: 'REAL', cents: 'INTEGER', date: 'TEXT', bool: 'INTEGER', enum: 'TEXT', ref: 'INTEGER', master: 'TEXT', contact: 'TEXT', iban: 'TEXT', doc: 'TEXT', bic: 'TEXT' };
 const DAY = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
@@ -154,7 +155,7 @@ function schema() {
     ...objects.filter((o) => o.noOverlap).map(noOverlap),
     guard('unit_taken', 'agreement_unit', clash('au_id'), 'OCCUPIED'), guard('unit_taken_dates', 'agreement', clash('agreement_id'), 'OCCUPIED'),
     frozen(), RENT_SQL, TAX_ONCE, TERM_EARLY, TERM_UNIT, OWNER_SHARE, BELONGS, DEPOSIT_SQL, METER_SQL, STATEMENT_OVERLAP, ibanKept(), EVENTS, LETTER_SQL, LEDGER_SQL,
-    ADJUST_SQL,
+    ADJUST_SQL, NOTICE_SQL,
   ].join('\n');
 }
 

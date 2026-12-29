@@ -1,14 +1,23 @@
 'use strict';
 /** Hints and date suggestions a case type brings as data (extra.notices). A suggestion is never filled in by itself. */
-const { workingDayOfMonth } = require('./holidays');
+const { workingDayOfMonth, holidays } = require('./holidays');
+const { addDays } = require('./dates');
 
 const de = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const isoOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+/** A Saturday counts as a working day, but the period never ends on one (BGH VIII ZR 206/04). */
+function lastDayForNotice(month) {
+  const closed = (d) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()) || holidays(Number(d.slice(0, 4))).has(d);
+  let day = workingDayOfMonth(month, 3);
+  while (closed(day)) day = addDays(day, 1);
+  return day;
+}
+
 /** Notice by a tenant: received by the third working day → end of the month after next, later one month more. */
 function noticeEnd(received) {
   const [y, m] = received.split('-').map(Number);
-  const shift = received <= workingDayOfMonth(received, 3) ? 2 : 3;
+  const shift = received <= lastDayForNotice(received) ? 2 : 3;
   return isoOf(Date.UTC(y, m + shift, 0));
 }
 /** Same day n months later, the last day of the month when that day does not exist (§ 188 BGB). */

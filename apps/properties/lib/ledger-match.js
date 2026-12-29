@@ -4,7 +4,7 @@
  * together with a fitting amount, and nothing that speaks against it. Everything else is a proposal with its reason, booked with
  * one click.
  */
-const { all, one, run, nowIso } = require('./db');
+const { all, one, run, memo, nowIso } = require('./db');
 const { addDays } = require('./dates');
 const { date, euro } = require('./format');
 const cal = require('./ledger-calendar');
@@ -29,7 +29,8 @@ const related = (a, p) => (!!p.iban && payersOf(a).includes(p.iban)) || paidFrom
 const running = (a, day) => a.start_on <= day && (!a.end_on || a.end_on >= day);
 
 /** What a month costs around the booking day: this one or the next. */
-const monthlyOf = (a, p) => [cal.monthOf(p.booked_on), cal.nextMonth(cal.monthOf(p.booked_on))].map((m) => soll.monthRows(a, m).rows.reduce((s, r) => s + r.amount_cents, 0));
+const monthTotal = memo((a, m) => soll.monthRows(a, m).rows.reduce((s, r) => s + r.amount_cents, 0), (a, m) => `${a.id}:${m}`);
+const monthlyOf = (a, p) => [cal.monthOf(p.booked_on), cal.nextMonth(cal.monthOf(p.booked_on))].map((m) => monthTotal(a, m));
 const openOn = (state, day) => state.claims.filter((c) => c.date <= day).reduce((s, c) => s + c.open, 0);
 
 /** What speaks for each tenancy of the account, best first. */

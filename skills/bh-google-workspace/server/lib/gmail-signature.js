@@ -36,7 +36,9 @@ function withSignature(body, html, sig) {
   const text = htmlToText(sig);
   if (text && flat(htmlToText(html ? body : String(body).replace(/\n/g, '<br>'))).includes(flat(text))) return body;
   const own = stripOwn(body, html);
-  return html ? `${own}<br><br><span class="gmail_signature_prefix">-- </span><br><div dir="ltr" class="gmail_signature" data-smartmail="gmail_signature">${sig}</div>` : `${own}\n\n-- \n${text}`;
+  // many signatures bring their own "--" line: then no second one above it
+  const dashed = /^--\s*(\n|$)/.test(text);
+  return html ? `${own}<br><br>${dashed ? '' : '<span class="gmail_signature_prefix">-- </span><br>'}<div dir="ltr" class="gmail_signature" data-smartmail="gmail_signature">${sig}</div>` : `${own}\n\n${dashed ? '' : '-- \n'}${text}`;
 }
 
 async function sign(body, html, on = true) {

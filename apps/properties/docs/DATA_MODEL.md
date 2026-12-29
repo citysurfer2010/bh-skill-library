@@ -96,6 +96,10 @@ Sperren: nichts wird gelöscht, ersetzt oder geändert außer Storno bzw. Lösen
 
 Zwecke der Kontozuordnung: nur noch rent, deposit. Umstieg 4 → 5: Daten mit entfallenen Zwecken oder Kontoart Rücklage (auch archiviert) brechen den Start ab, nichts wird geändert. Je Wohnung mit Hausgeld entsteht der Vertrag, Zahlweise und Konto wandern dorthin; Konten ohne Beginn bekommen den ersten bekannten Tag, als geschätzt markiert. An einer freigegebenen Abrechnung dürfen nur Versand, Zugang, Beleg und die Versandnummer ergänzt werden.
 
+## Kündigung in einem Schritt (`lib/model/notice-sql.js`)
+
+`notice`: je erfasster Kündigung Mietverhältnis, „Schreiben vom“, DMS-Dokument, Sprache der Bestätigung, früheres Vertragsende (für das Zurücknehmen) und Fortschritt (Vorgangsnummern, Entwurf). Höchstens eine nicht zurückgenommene je Mietverhältnis. Kündigung, „Gekündigt von“ und Ende stehen nur am Mietverhältnis.
+
 ## Berechnet, nie gespeichert
 
 - Status des Mietverhältnisses: Entwurf, Beendet, Gekündigt, Noch nicht begonnen, Aktiv (aus Entwurf, Ende, Kündigung, Beginn und heute).

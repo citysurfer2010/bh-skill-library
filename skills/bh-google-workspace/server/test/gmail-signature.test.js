@@ -43,3 +43,12 @@ test('no signature in Gmail or settings not readable: the mail goes out unchange
   assert.equal(await sig.sign('Hi', false), 'Hi');
   assert.equal(sig.htmlToText('A&amp;B<br>C<div>D</div>'), 'A&B\nC\nD');
 });
+
+test('a signature that brings its own "--" line gets no second one', () => {
+  const own = '<div>--</div><div><br></div><div><b>Erika Mustermann</b></div>';
+  const html = sig.withSignature('<p>Hallo</p>', true, own);
+  assert.doesNotMatch(html, /gmail_signature_prefix/);
+  assert.equal(sig.htmlToText(html).match(/^--\s*$/gm).length, 1);
+  assert.equal(sig.withSignature('Hallo', false, own), 'Hallo\n\n--\nErika Mustermann');
+  assert.match(sig.withSignature('Hallo', false, 'Erika Mustermann'), /\n\n-- \nErika Mustermann$/);
+});

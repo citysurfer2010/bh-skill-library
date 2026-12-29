@@ -34,7 +34,10 @@ ENV=/srv/bh-platform/.env; val() { sed -n "s/^$1=//p" "$ENV" | tail -1; }
   # BH Versand tools (skills/bh-dispatch), same secret. No tool sends anything.
   printf 'BH_DISPATCH_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/dispatch/app.json 2>/dev/null)" >>"$D/nas.env"
   # BH Immobilien tools (skills/bh-properties); same secret.
-  printf 'BH_PROPERTIES_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/properties/app.json 2>/dev/null)" >>"$D/nas.env")
+  printf 'BH_PROPERTIES_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/properties/app.json 2>/dev/null)" >>"$D/nas.env"
+  # DocHub tools (skills/bh-dochub): the DMS app, and the account of its owner; address and password only in .env.
+  printf 'BH_DMS_URL=http://bh-apps:%s\n' "$(jq -r .port /srv/bh-apps/dms/app.json 2>/dev/null)" >>"$D/nas.env"
+  printf 'BH_DOCHUB_USER=%s\nBH_DOCHUB_PASSWORD=%s\nBH_DOCHUB_OWNER=%s\n' "$(val BH_DOCHUB_USER)" "$(val BH_DOCHUB_PASSWORD)" "$(val BH_DOCHUB_OWNER)" >>"$D/nas.env")
 docker build -q -t mcp-gateway:current /opt/bh-skill-library/services/bh-mcp-gateway
 docker network inspect mcp-gateway-net >/dev/null 2>&1 || docker network create mcp-gateway-net >/dev/null
 docker rm -f mcp-gateway >/dev/null 2>&1 || true

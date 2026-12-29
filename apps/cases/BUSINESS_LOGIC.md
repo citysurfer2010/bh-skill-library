@@ -38,6 +38,9 @@ Der Wortlaut der Regel steht nur in `lib/case-rule.js`; die Prüfung neuer E-Mai
 
 ## Vorgangsarten (Daten in `case_types`)
 Einstellbar: Bezeichnung, Symbol, Reihenfolge, Zusatzfelder (Text, Datum, Jahr, Zahl, Betrag, Kontakt, Auswahl, Summe), Status mit Phase, „nur nach“, Pflichtfeldern und „ohne Grund nur nach“, Vorlage (Untervorgänge), Unterlagen. Ein benutzter Status kann weder entfernt noch in eine andere Phase gelegt werden. Art der Untervorgänge, Titelvorlage, Fristregel und Status für vollständige Unterlagen kommen aus `lib/type-seed.js` und bleiben beim Speichern erhalten.
+`skip_steps` (Liste von Titeln) beim Anlegen lässt genau diese Schritte der Vorlage aus; für Aufrufer, die sie mit eigenen Vorgängen abdecken (BH Immobilien, „Kündigung erfassen“).
+Kündigungstermin eines Mieters (Vorschlag „Mietende“): Zugang bis zum dritten Werktag (Samstag zählt; fällt er auf einen Samstag, gilt der nächste Werktag) → Ablauf des übernächsten Monats.
+Die Nummer eines E-Mail-Entwurfs (`draft_id`) an einer Aktion sieht nur, wer sie angelegt hat.
 
 ## Nebenkostenabrechnung
 - „Nebenkostenabrechnungen <Jahr>“ (Art mit Titelvorlage), darunter je Mietverhältnis eine „Nebenkostenabrechnung“.

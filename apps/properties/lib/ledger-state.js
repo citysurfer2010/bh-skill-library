@@ -1,6 +1,6 @@
 'use strict';
 /** One account as it stands: the live items, the assigned payments and how they settle each other. */
-const { all } = require('./db');
+const { all, memo } = require('./db');
 const { today } = require('./dates');
 const { allocate } = require('./ledger-allocate');
 const { wishOf } = require('./ledger-text');
@@ -51,7 +51,7 @@ function moneyOf(items, shares) {
   return [...credits, ...payments];
 }
 
-function stateOf(a, now = today()) {
+function compute(a, now) {
   const items = countedItems(a);
   const shares = sharesOf(a);
   const flags = flagsOf(a, now);
@@ -66,5 +66,8 @@ function stateOf(a, now = today()) {
   return { items, shares, flags, broken, claims: result.claims, allocations: result.allocations, unapplied: result.unapplied, balance, open,
     due_cents: due, overdue_cents: overdue.reduce((s, c) => s + c.open, 0), oldest: overdue[0] || null, paid };
 }
+
+const remembered = memo(compute, (a, now) => `${a.id}:${now}`);
+const stateOf = (a, now = today()) => remembered(a, now);
 
 module.exports = { stateOf, sharesOf };

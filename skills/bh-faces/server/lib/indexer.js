@@ -175,7 +175,7 @@ async function placeData() {
   const unplaced = store.nextPlaces(PLACE_BATCH);
   return unplaced.length ? readPlaces(unplaced) : null;
 }
-/** Both, without any picture analysis: the topic run gives them every second step. */
+/** Both, without any picture analysis: the topic run gives them a step after every ten pictures. */
 const metaStep = async () => (await videoData()) || placeData();
 
 /** One step: read a new album, or analyse the next picture. New albums come first, so the queue reflects everything known. */

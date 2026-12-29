@@ -107,3 +107,13 @@
 - Zugang vor Ablauf der Jahresfrist wird abgelehnt; die Anpassung ist dann zu verwerfen und neu anzulegen.
 - Verschickt und zugegangen trägt eine Person ein; „Verschickt“ liest der Lauf auch aus BH Versand.
 
+
+## Kündigung erfassen (27.12.1)
+
+- Vorauswahl aus dem DMS und Weiterverwenden offener Vorgänge nur bei mit Finanzen abgeglichener Wohnung. Ein Vorgang ohne Bezug zur Wohnung wird nicht gefunden. Die DMS-Vorauswahl vergleicht den Nachnamen; abweichende Schreibweisen nur per Hand auswählen.
+- Die E-Mail-Warnung kommt vom Eingangskanal des DMS-Dokuments; ohne Dokument gibt es sie nicht.
+- Die Fristen gelten für Wohnraum (bundesweite Feiertage).
+- Vermieterkündigung: kein E-Mail-Entwurf, nur die Aktion zur anwaltlichen Prüfung und Zustellung.
+- Zurücknehmen lässt Vorgänge offen (Notiz) und den Entwurf in Gmail liegen; er wird nur als zu löschen genannt. Ob er schon gesendet wurde, prüft die App nicht.
+- „Schon bestätigt“ richtet sich nach dem Vorgang (Datum oder Status). Steht dort ein anderes Mietende, entsteht ein neuer Entwurf; fehlt es dort, gilt die Kündigung als bestätigt.
+- Nach einer Änderung am Mietverhältnis von Hand legt „Fortsetzen“ mit dessen aktuellen Daten an; schon angelegte Vorgänge werden nicht angepasst.

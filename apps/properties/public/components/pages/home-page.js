@@ -127,7 +127,7 @@
   }
 
   async function route() {
-    statement.forward();
+    statement.forward(); PropNotice.sync({ go, fail, reload: () => load(shown).then(route) });
     if (statement.is()) {
       sidebar('statements');
       if (!me) { me = await PropUI.slow(() => AppShell.loading(host, VIEWS.statements), PropApi.me()); count(); }

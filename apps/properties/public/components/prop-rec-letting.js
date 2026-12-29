@@ -37,20 +37,23 @@ window.PropRecords = window.PropRecords || {};
 
   PropRecords.agreement = {
     load: async (d) => {
-      const [ledgerData, rentData] = await Promise.all([PropLedgerApi.account(d.record.number).catch(() => null), PropAdjustApi.development(d.record.number).catch(() => null)]);
-      return { ledger: ledgerData, development: rentData };
+      const n = d.record.number;
+      const [ledgerData, rentData, notice] = await Promise.all([PropLedgerApi.account(n).catch(() => null), PropAdjustApi.development(n).catch(() => null),
+        d.record.terminated_on ? PropApi.request('GET', `/api/agreements/${n}/notice?state=1`).catch(() => null) : null]);
+      return { ledger: ledgerData, development: rentData, notice };
     },
     head(d, r, rel) {
       const a = d.record; const k = d.deposits[0];
-      return { title: tenantsOf(d).map((p) => p.title).join(', ') || a.number, status: badge(a.status_label, tone[a.status_label]), trail: `${esc(a.number)} · ${unitLinks(d)}`,
+      const status = a.status_label === 'Gekündigt' && a.end_on ? `Gekündigt zum ${date(a.end_on)}` : a.status_label;
+      return { title: tenantsOf(d).map((p) => p.title).join(', ') || a.number, status: badge(status, tone[a.status_label]), trail: `${esc(a.number)} · ${unitLinks(d)}`,
         facts: [['Gesamtmiete', euro(a.total_rent_cents) || 'Nicht erfasst'], ['Beginn', date(a.start_on)], ['Ende', a.end_on ? date(a.end_on) : 'Unbefristet'],
           ['Kaution', a.no_deposit ? 'Keine' : k ? { html: link('deposit', k.number, k.status_label) } : 'Nicht erfasst'], ['Mieterkonto', ledger(d.more?.ledger)]],
-        actions: `${r.button('Dokument erstellen', () => PropDocuments.open(a.number))}${r.button('Ändern', () => rel.edit('agreement', a))}` };
+        actions: `${PropNotice.actions(a, d.more?.notice)}${r.button('Dokument erstellen', () => PropDocuments.open(a.number))}${r.button('Ändern', () => rel.edit('agreement', a))}` };
     },
     details(d, r, rel) {
       const a = d.record; const acc = a.rent_account;
       const landlords = a.landlords.map((l) => l.name).join(', ');
-      return `${hints(a.notices)}${box('parties', 'Vertragspartner und Objekt', facts([['Mieter', tenantsOf(d).map((p) => p.title).join(', ')], ['Vermieter', landlords || 'Nicht erfasst (Eigentümer an der Einheit anlegen)'], ['Einheiten', linked(unitLinks(d))],
+      return `${hints(a.notices)}${PropNotice.box(a, d.more?.notice)}${box('parties', 'Vertragspartner und Objekt', facts([['Mieter', tenantsOf(d).map((p) => p.title).join(', ')], ['Vermieter', landlords || 'Nicht erfasst (Eigentümer an der Einheit anlegen)'], ['Einheiten', linked(unitLinks(d))],
         ['Gebäude', linked(d.buildings.map((b) => link('building', b.number, b.title)).join(', '))], ['Personen im Haushalt', a.household_size]]))}
         ${box('terms', 'Details und Vereinbarungen', facts([['Unterschrieben am', date(a.signed_on)], ['Beginn', date(a.start_on)], ['Ende', a.end_on ? date(a.end_on) : 'Unbefristet'], ['Kündigung eingegangen am', date(a.terminated_on)], ['Gekündigt von', a.labels.terminated_by], ['Kündigungsausschluss bis', date(a.notice_excluded_until)],
     ['Übergeben am', date(a.handed_over_on)], ['Zurückgegeben am', date(a.returned_on)], ['Schlüssel', a.keys_count], ['Schlüssel zurück', a.keys_returned], ['Mietanpassung', a.labels.rent_adjustment], ['Erhöhung frühestens', date(a.next_increase_on)],

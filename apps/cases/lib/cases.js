@@ -58,7 +58,9 @@ function create(input, actor) {
     if (parent && (!c.private || parent.private)) events.add(parent.id, actor, { kind: 'child', new: c.number, text: c.title });
     for (const link of [...taken.links, ...[].concat(input.links || [])]) links.add(c, link, actor);
     // the template of the type: steps as sub cases, only for a new main case
-    if (!parent && input.checklist !== false) for (const title of type.checklist) {
+    // skip_steps: titles of the template the caller covers with cases of their own
+    const skip = [].concat(input.skip_steps || []);
+    if (!parent && input.checklist !== false) for (const title of type.checklist.filter((t) => !skip.includes(t))) {
       insert({ type: type.key, title, topic: c.topic, status: status.key, phase: status.phase, parent_id: c.id, private: c.private, assignee_kind: c.assignee_kind, assignee_ref: c.assignee_ref, assignee_label: c.assignee_label }, actor);
     }
     return view.detail(c, actor);

@@ -26,8 +26,10 @@ function buildRouter() {
   r.get('/mail/:messageId', (req, res) => res.json(mailStatus.ofMail(req.appUser.email, req.params.messageId)));
   const admin = (req, res, next) => (req.appUser.role === 'admin' ? next() : res.status(403).json({ error: 'Nur für Admins' }));
   r.get('/', admin, (req, res) => {
-    const all = documents.list({ q: String(req.query.q || '') }, req.appUser).items;
-    res.json({ total: all.length, items: all.slice(0, 50).map((d) => ({ number: d.number, title: d.title, sender_name: d.sender_name, doc_date: d.doc_date })) });
+    // main, type, link ("unit:<key>") narrow the search (BH Immobilien: the notice of a flat)
+    const of = (k) => String(req.query[k] || '');
+    const all = documents.list({ q: of('q'), main: of('main'), type: of('type'), link: of('link') }, req.appUser).items;
+    res.json({ total: all.length, items: all.slice(0, 50).map((d) => ({ number: d.number, title: d.title, sender_name: d.sender_name, doc_date: d.doc_date, doc_type: d.doc_type, channel: d.channel, received_at: d.received_at, own_scan: !!d.mail_own_scan })) });
   });
   // What was filed in the last days, with the text a caller needs to say what it belongs to (BH Vorgänge). Only own documents, no outgoing post.
   r.get('/recent', admin, (req, res) => {

@@ -168,6 +168,8 @@ body.bh-sd-open #page-host .bhlp-top, body.bh-sd-open #page-host .bhlp-toolbar {
 
 /* running payments, repairs, delivery and WEG accounts */
 [data-field][hidden] { display: none !important; }
+/* phone: with the notice buttons the pencil of a tenancy stays in the head line */
+@media (max-width: 560px) { .pr-summary:has([data-notice-action]) { position: relative; } .pr-summary:has([data-notice-action]) .pr-status { padding-right: 44px; } .pr-summary [data-notice-action] ~ .pr-pencil { position: absolute; top: 0; right: -8px; } }
 .pr-offscreen { position: fixed; left: -9999px; }
 .pr-custom { overflow-y: auto; }
 .pr-grid.pr-stack { grid-template-columns: minmax(0, 960px); }

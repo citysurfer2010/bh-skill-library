@@ -108,3 +108,20 @@ run('phone: menu with search and actions, documents fill the screen, nothing run
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(page.errors, []); await page.context().close();
 });
+
+run('DocHub card: shows the preview of the server, nothing to edit, never „immer“, fits every width', async () => {
+  const chat = store.createChat(ME); store.setTitle(chat.id, 'Vertrag unterschreiben');
+  store.addMessage(chat.id, { role: 'user', content: 'Schick den Vertrag bitte zur Unterschrift.' });
+  store.addCard(chat.id, { tool: 'dochub_send', toolCallId: 'c1', args: { document: 'd1', confirm: true, check: '0123456789abcdef',
+    _preview: 'Anfrage senden: Mietvertrag Zimmer 2\nEmpfänger: max@beispiel.de, erika@beispiel.de\nFelder: 2\nBetreff: Bitte unterschreiben\nText: Hallo Max, hallo Erika,\nbitte unterschreibt den Vertrag bis zum 10.01.2027.\nPrüfen: https://boese.beispiel.de/x\nPrüfen: https://dochub.com/erika/abc/mietvertrag\nNoch 2 von 3 Dokumenten in diesem Monat frei.' } });
+  for (const [w, h] of [[1440, 900], [1280, 800], [390, 844], [844, 390]]) {
+    const page = await open(`/c/${chat.id}`, w, h); const card = page.locator('.zt-page .zt-card').first(); await card.waitFor();
+    assert.match(await card.innerText(), /max@beispiel\.de/); assert.doesNotMatch(await card.innerText(), /0123456789abcdef/);
+    assert.deepEqual(await card.locator('a').evaluateAll((l) => l.map((a) => a.href)), ['https://dochub.com/erika/abc/mietvertrag'], 'an address in the message is no link');
+    await card.getByRole('button', { name: 'Zur Unterschrift senden' }).waitFor();
+    assert.equal(await card.locator('textarea, input[type="text"]').count(), 0);
+    assert.equal(await card.getByRole('button', { name: /immer/i }).count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `no sideways scrolling at ${w}`);
+    await card.scrollIntoViewIfNeeded(); await shot(page, `dochub-card-${w}`); assert.deepEqual(page.errors, []); await page.context().close();
+  }
+});

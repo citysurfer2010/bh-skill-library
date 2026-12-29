@@ -51,6 +51,10 @@ function actingUser(req, caller, secret) {
   return /^[a-z][a-z0-9-]{1,30}$/.test(wanted) && !wanted.startsWith("bh-") ? wanted : null;
 }
 
+// These reach other people: executing needs the card of the assistant, so only a platform app acting for a person may do it.
+const NEEDS_CARD = /^dochub_(send|remind|void)$/;
+const withoutCard = (req, msg) => msg.method === "tools/call" && NEEDS_CARD.test(msg.params?.name) && ![undefined, null, false].includes(msg.params?.arguments?.confirm) && req.headers["x-act-as"] === undefined;
+
 export function createGateway({ servers, tokensFile, usersDir, loginNas = nasLogin, connectSecret = "", actAsSecret = "", fetchGoogle = fetch, loginIcloud = icloudLogin }) {
   const pool = new BackendPool(usersDir);
   const registry = new Registry(servers, pool);
@@ -89,6 +93,7 @@ export function createGateway({ servers, tokensFile, usersDir, loginNas = nasLog
       if (req.method !== "POST") return send(res, 405, { error: "nur POST" });
       const msg = JSON.parse(await readBody(req));
       if (msg.id === undefined) return send(res, 202);
+      if (withoutCard(req, msg)) return send(res, 200, { jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "Nur mit Bestätigung im Assistenten der Plattform möglich." } });
       try {
         return send(res, 200, await handleRpc(registry, user, msg));
       } catch (e) {

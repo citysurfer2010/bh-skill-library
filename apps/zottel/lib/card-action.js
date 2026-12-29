@@ -8,9 +8,11 @@ const photoTool = require('./photo-tool');
 const letterPost = require('./letter-post');
 const browserForm = require('./browser-form');
 const attachmentFile = require('./attachment-file');
+const dochubCard = require('./dochub-card');
 
 /** Only texts that were on the card can be changed, nothing can be added. */
 function editable(card, edits) {
+  if (dochubCard.isGated(card.tool)) return null;
   if (mailCard.isComposer(card.tool)) return mailCard.compose(card.args, edits && typeof edits === 'object' ? edits : {}, store.cardFiles(card.id));
   if (mailCard.isDraft(card.tool)) return edits && typeof edits === 'object' ? { ...card.args, compose: mailCard.composeDraft(edits, store.cardFiles(card.id)) } : null;
   // Mail and event cards may have been saved while typing: the model always learns the final version.
@@ -28,6 +30,7 @@ async function run(email, card, data) {
   if (letterPost.isPostLetter(card.tool)) return letterPost.send(email, card, data);
   if (browserForm.isSubmitForm(card.tool)) return browserForm.submit(email, card);
   if (attachmentFile.isFileAttachment(card.tool)) return attachmentFile.save(email, card);
+  if (dochubCard.isGated(card.tool)) return gateway.callTool(email, card.tool, dochubCard.callArgs(card.args));
   const { compose, ...args } = card.args;
   if (mailCard.isDraft(card.tool) && compose) {
     const { keep, ...mail } = mailCard.materialize(compose, data);

@@ -240,6 +240,20 @@ test('own Drive work runs without a card, deleting, sharing and mail keep it (20
   for (const n of ['dispatch_create', 'dispatch_update', 'dispatch_discard']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
 });
 
+test('DocHub: list and status run, what reaches other people always shows a card', () => {
+  const { ALWAYS_CARD, isSafe, isOwnWork } = require('../lib/tool-policy');
+  for (const n of ['dochub_list', 'dochub_status']) assert.equal(isSafe(n, {}), true, n);
+  for (const n of ['dochub_prepare', 'dochub_collect']) { assert.equal(isSafe(n, {}), false, n); assert.equal(isOwnWork(n, {}), false, n); }
+  // without confirm only a preview comes back, with confirm it is a card
+  for (const n of ['dochub_send', 'dochub_remind', 'dochub_void']) {
+    assert.equal(isSafe(n, { document: 'd1' }), true, n);
+    assert.equal(isSafe(n, { document: 'd1', confirm: true }), false, n);
+    assert.equal(isSafe(n, '{"confirm":true}'), false, n);
+    assert.equal(isOwnWork(n, { confirm: true }), false, n);
+    assert.equal(ALWAYS_CARD.has(n, {}), true, n);
+  }
+});
+
 test('BH Immobilien: money, accounts and what leaves the house always show a card (22.12.2026)', () => {
   const { ALWAYS_CARD, isSafe } = require('../lib/tool-policy');
   for (const n of ['repair_decide', 'weg_change', 'statement_release', 'statement_dispatch']) assert.equal(ALWAYS_CARD.has(`properties_${n}`, {}), true, n);

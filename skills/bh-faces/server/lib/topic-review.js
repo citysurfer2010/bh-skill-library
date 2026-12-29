@@ -1,6 +1,7 @@
 'use strict';
 /** What the review page and the tools need: numbers, pictures of one view by month, previews, choices with undo. */
 const store = require('./store.js');
+const pace = require('./topic-pace.js');
 const { db } = require('./topic-db.js');
 const topics = require('./topic-store.js');
 const { syncVideos } = require('./topic-videos.js');
@@ -9,7 +10,7 @@ const score = require('./topic-score.js');
 const VIEWS = ['work', 'paper', 'unsure', 'private'];
 const CHOICES = ['private', 'work', 'paper'];
 const PAGE = 120; const PRIVATE_PAGE = 60; // private previews are fetched while looking, so fewer at once
- const MAX_IDS = 2000; const KEPT_UNDO = 50; const PER_NIGHT = 4500;
+ const MAX_IDS = 2000; const KEPT_UNDO = 50;
 const DAY = /^\d{4}-\d\d-\d\d$/; const MONTH = /^(\d{4}-\d\d|unknown)$/;
 const MONTH_OF = "COALESCE(replace(substr(p.taken, 1, 7), ':', '-'), 'unknown')";
 const DAY_OF = "COALESCE(replace(substr(p.taken, 1, 10), ':', '-'), '')";
@@ -40,7 +41,7 @@ function status() {
   const seen = n("SELECT COUNT(*) n FROM photo p JOIN topic_view v ON v.path = p.path WHERE p.status = 'done' AND v.vec IS NOT NULL");
   const unreadable = n("SELECT COUNT(*) n FROM photo p JOIN topic_view v ON v.path = p.path WHERE p.status = 'done' AND v.vec IS NULL AND v.failed >= 3");
   const open = total - seen - unreadable + n("SELECT COUNT(*) n FROM photo WHERE status = 'pending'");
-  return { topics: found, byPerson, seen, open, unreadable, nightsLeft: Math.ceil(open / PER_NIGHT), lastRun: Number(store.getMeta('topicAt')) || null, modelMissing: Date.now() < Number(store.getMeta('topicOffUntil') || 0) };
+  return { topics: found, byPerson, seen, open, unreadable, nightsLeft: pace.nightsLeft(open), lastRun: Number(store.getMeta('topicAt')) || null, modelMissing: Date.now() < Number(store.getMeta('topicOffUntil') || 0) };
 }
 
 /** The pictures of one view: all months with their numbers, and one page of the chosen (else newest) month. */

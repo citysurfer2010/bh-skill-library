@@ -169,6 +169,16 @@ Vorjahr: Grundsteuerbescheid fehlt (Wohnung und Gewerbe; Stellplatz und Keller b
 
 Letzter Tag zum Kündigen = Ende der Laufzeit minus Frist; bei Verlängerung rollt die Laufzeit weiter. Ohne festes Ende und nach einer Kündigung („Kündigung am“) kein Termin. „Gekündigt“ heißt ein Vertrag nur mit „Kündigung am“; ohne Kündigung läuft ein Vertrag mit Verlängerung auch nach dem ersten Ende weiter.
 
+## Kündigung erfassen
+
+- Ein Schritt: zuerst das Mietverhältnis (Kündigung eingegangen am, Gekündigt von, Ende, mit Versionsprüfung), danach unabhängig voneinander die Vorgänge und die Bestätigung. Ein Fehler danach ändert am Mietverhältnis nichts; erneutes Speichern legt nur das Fehlende an.
+- Ende, Vorschlag (§ 573c BGB): Zugang bis zum dritten Werktag (Samstag zählt, der letzte Tag ist nie ein Samstag) → Ablauf des übernächsten Monats; Vermieter: nach fünf und acht Jahren seit Überlassung je drei Monate länger. Abweichungen sind Hinweise, keine Sperren. Bei befristetem Vertrag wird höchstens das vereinbarte Ende vorgeschlagen.
+- Vorgänge: Kündigung, Wohnungsabnahme (fällig zum Ende, Wiedervorlage sechs Wochen davor, drei Aktionen), Neuvermietung; Schritte der Vorlagen, die ein anderer der drei abdeckt, entfallen.
+- Bestätigung: nur Entwurf; ohne E-Mail-Adresse „Bestätigung per Brief schicken“. Kam die Kündigung per E-Mail, wird nur der Eingang bestätigt und der unterschriebene Brief erbeten; ein Ende vor der Frist heißt im Text „einvernehmlich“. Ist dasselbe Ende im Vorgang schon bestätigt, entsteht kein Entwurf.
+- Vorhandene Vorgänge: nur offene desselben Mietverhältnisses; ohne Mieterfeld nur mit Kontakt oder Mietername im Titel und angelegt nach Vertragsbeginn. Von Hand Gepflegtes bleibt (nur Leeres wird gefüllt). Vorgänge einer früheren Erfassung bekommen neue Titel und Termine; deren Gmail-Entwurf wird als zu löschen genannt. Abgeschlossene Aktionen zählen nur mit dem Entwurf dieser Erfassung.
+- DMS-Vorauswahl nur, wenn Absender oder Titel einen Mieter nennt; sonst nur Hinweis.
+- Eine Erfassung gilt nicht mehr, sobald „Kündigung eingegangen am“ von Hand geändert wurde. Zurücknehmen stellt die frühere Befristung wieder her (aus der Erfassung oder dem Verlauf), sonst wird das Ende geleert.
+
 ## Listenansichten
 
 - Mietverhältnisse: Aktiv (begonnen, nicht beendet, auch gekündigt), Noch nicht begonnen, Gekündigt (noch nicht beendet), Befristet, Beendet, Alle. Entwürfe stehen nur unter Alle. „Letzte Mietänderung“ ist die jüngste Kaltmiete nach Vertragsbeginn.

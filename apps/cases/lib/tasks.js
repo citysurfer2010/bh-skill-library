@@ -18,8 +18,8 @@ const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
 const rows = (caseId) => getDb().prepare('SELECT * FROM case_tasks WHERE case_id = ? ORDER BY done_at IS NOT NULL, sort, id').all(caseId);
 const row = (c, id) => { const t = getDb().prepare('SELECT * FROM case_tasks WHERE id = ? AND case_id = ?').get(Number(id) || 0, c.id); if (!t) throw fail('Aktion nicht gefunden', 404); return t; };
-/** A draft lies in one mailbox: only its owner can send it. */
-const stored = (t, viewer) => ({ id: t.id, kind: t.kind, title: t.title, detail: t.detail, due_on: t.due_on, url: t.url, done_at: t.done_at, reason: t.reason, sent: !!t.sent, ...(t.kind === 'mail' ? { own: t.created_by === viewer.email } : {}) });
+/** A draft lies in one mailbox: only its owner can send it and learns its id. */
+const stored = (t, viewer) => ({ id: t.id, kind: t.kind, title: t.title, detail: t.detail, due_on: t.due_on, url: t.url, done_at: t.done_at, reason: t.reason, sent: !!t.sent, ...(t.kind === 'mail' ? { own: t.created_by === viewer.email, ...(t.created_by === viewer.email ? { draft_id: t.draft_id } : {}) } : {}) });
 
 /** The payments that are open now: a later one asks again. */
 const paymentKey = (c) => `payment:${getDb().prepare('SELECT finance_id FROM case_payments WHERE case_id = ? AND paid_on IS NULL ORDER BY finance_id').all(c.id).map((p) => p.finance_id).join(',')}`;

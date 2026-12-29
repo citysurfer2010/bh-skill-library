@@ -56,7 +56,8 @@ window.BHModal = (() => {
         }
       });
       if (o.onOpen) o.onOpen(d);
-      (d.querySelector('[autofocus]') || (o.danger ? d.querySelector('[data-cancel]') : d.querySelector('input, select, textarea')) || submit).focus();
+      (d.querySelector('[autofocus]') || (o.danger ? d.querySelector('[data-cancel]') : d.querySelector('input, select, textarea')) || submit).focus({ preventScroll: true });
+      d.scrollTop = 0; // a follow-up starts with its title, also when only the button at the end can take the focus
     }
 
     document.body.appendChild(d); draw(first); d.showModal();

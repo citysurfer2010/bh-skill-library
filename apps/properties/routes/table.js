@@ -37,6 +37,7 @@ const adjustAnswer = require('../lib/adjust-answer');
 const adjustRun = require('../lib/adjust-run');
 const adjustValues = require('../lib/adjust-values');
 const adjustCorrect = require('../lib/adjust-correct');
+const notice = require('../lib/notice');
 const { periodOf } = utility;
 const { schema } = require('../lib/schema-info');
 
@@ -74,6 +75,8 @@ const ROUTES = [
   ['patch', '/records/:object/:ref', 'update', (req, user) => records.update(req.params.object, req.params.ref, req.body || {}, user)],
   ['delete', '/records/:object/:ref', 'archive', (req, user) => records.archive(req.params.object, req.params.ref, req.query, user)],
   ['post', '/records/:object/:ref/restore', 'restore', (req, user) => records.restore(req.params.object, req.params.ref, req.body || {}, user)],
+  ['get', '/agreements/:ref/notice', 'notice_prepare', (req, user) => notice.prepare(req.params.ref, req.query, user)],
+  ['post', '/agreements/:ref/notice', 'notice_record', (req, user) => notice.record(req.params.ref, req.body || {}, user)],
   ['get', '/agreements/:ref/preview', 'preview', async (req, user) => utility.preview(req.params.ref, req.query, await costs(req.params.ref, req.query, user))],
   ['post', '/agreements/:ref/statements', 'statement_save', async (req, user) => utility.saveDraft(req.params.ref, req.body || {}, user, await costs(req.params.ref, req.body || {}, user))],
   ['post', '/statements/:ref/release', 'statement_release', async (req, user) => utility.release(req.params.ref, req.body || {}, user, await statementCosts(req.params.ref, user))],
@@ -131,6 +134,8 @@ const ROUTES = [
 
 /** Only for a person at the browser: there is no tool and no route for apps. */
 const PERSON_ROUTES = [['post', '/standing-orders/:ref/confirm', null, (req, user) => payments.confirm(req.params.ref, req.body || {}, user)],
+  // taking a notice back is for a person in the browser
+  ['post', '/agreements/:ref/notice/withdraw', null, (req, user) => notice.withdraw(req.params.ref, req.body || {}, user)],
   // releasing the letter is for a person in the browser only
   ['post', '/statements/:ref/letter', null, (req, user) => letter.release(req.params.ref, req.body || {}, user)],
   // „bitte prüfen“ on a tenant account is answered by the person who looked

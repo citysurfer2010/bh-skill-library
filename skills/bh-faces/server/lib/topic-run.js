@@ -8,12 +8,14 @@ const indexer = require('./indexer.js');
 const store = require('./store.js');
 const { db } = require('./topic-db.js');
 const topics = require('./topic-store.js');
+const pace = require('./topic-pace.js');
 const { syncVideos } = require('./topic-videos.js');
 const { call, download } = require('../../../bh-nas/server/lib/dsm.js');
 const { sniff, CONTENT_TYPE, MAX_BYTES } = require('./sources.js');
 
 const OFF_MS = 6 * 3600_000; const VIDEO_MS = 6 * 3600_000; const MIN_THUMB = 3000;
 const ALBUMS_MS = 24 * 3600_000; // as often as the indexer lists the albums
+const META_EVERY = 10; // pictures between two steps for places and video data; one such step reads 20 files
 const HUNG = ['ECONNRESET', 'ETIMEDOUT', 'EPIPE'];
 
 /** Phone photos first, newest month first; a picture gets three tries, and one that failed waits until the others are done. */
@@ -67,9 +69,11 @@ async function topicStep() {
   if (store.nextAlbum() || store.nextPending()) return null;
   const photo = nextUnseen();
   if (photo) {
-    // Places and video data do not wait for the backfill: while it runs they take every second step.
-    const meta = store.getMeta('topicLast') === '1' && await indexer.metaStep();
-    store.setMeta('topicLast', meta ? '0' : '1');
+    // Places and video data do not wait for the backfill, but it goes first. The count is reset before the step:
+    // one that fails must not come up again before the next pictures.
+    const since = Number(store.getMeta('topicLast') || 0);
+    store.setMeta('topicLast', since >= META_EVERY ? 0 : since + 1);
+    const meta = since >= META_EVERY && await indexer.metaStep();
     if (meta) return meta;
     // Still without hash: load the file once for both. The analysis records the view itself.
     if (photo.phash === null) {
@@ -77,10 +81,12 @@ async function topicStep() {
       try { done = await indexer.analyzePhoto(photo, false); } catch (e) { return stuck(photo, e); }
       const seen = db().prepare('SELECT 1 FROM topic_view WHERE path = ?').get(photo.path);
       if (done.hashed && !done.twin && !seen) { store.setMeta('topicOffUntil', Date.now() + OFF_MS); return { ...done, topicUnavailable: true }; }
+      if (done.hashed) pace.count();
       store.setMeta('topicAt', Date.now());
       return done;
     }
     const done = await lookAt(photo);
+    if (done.topic) pace.count();
     store.setMeta('topicAt', Date.now());
     return done;
   }
@@ -92,7 +98,11 @@ async function topicStep() {
 
 async function step() {
   if (indexer.nasPaused()) return { paused: true };
-  return (await topicStep()) || indexer.step();
+  const topic = await topicStep();
+  if (topic) return topic;
+  const done = await indexer.step();
+  if (done.faces !== undefined) pace.count(); // a new picture brings its view along
+  return done;
 }
 
 module.exports = { step, topicStep, lookAt };

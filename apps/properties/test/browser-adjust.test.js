@@ -36,6 +36,7 @@ before(async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-user-email': x.me.email, 'x-user-name': 'Erika Mustermann', 'x-user-role': 'admin' } });
   await context.route('**/properties/**', (r) => r.continue({ url: r.request().url().replace('/properties', '') }));
   await context.route('**/dispatch/api/**', dispatch);
+  await context.clock.setFixedTime(new Date()); // the fixture's fixed day, which this process has: the browser would take the real one
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
 });

@@ -26,6 +26,7 @@ Eine Quelle für Liegenschaften, Gebäude, Einheiten, Mietverhältnisse, Verträ
 | `statement_read_house_money` | Zeilen aus der hinterlegten Hausgeldabrechnung in den Entwurf lesen; geht es nicht auf, wird nichts eingetragen |
 | `statement_letter`, `statement_attachments` | Brief und Anlagen einer Abrechnung; Freigeben nur in der App |
 | `letter_template`, `letter_template_save` | feste Texte des Briefs |
+| `notice_prepare`, `notice_record` | Kündigung eines Mietverhältnisses erfassen: zuerst Vorschlag und Hinweise zeigen und bestätigen lassen; dann Mietverhältnis, Vorgänge (Kündigung, Wohnungsabnahme, Neuvermietung) und Bestätigung als Gmail-Entwurf (wird nie gesendet). Zurücknehmen nur in der App |
 | `document_templates`, `document_fields`, `document_create` | Verträge und Schreiben aus unseren Vorlagen (Drive-Ordner `03_Vorlagen`): Ein Skript setzt die Werte des Mietverhältnisses ein, gefragt wird nur nach fehlenden Angaben; es wird nichts versendet |
 | `weg_account`, `weg_change` | WEG-Konto einer Wohnung zum heutigen Tag; Wechsel von Verwaltung oder Hausgeldkonto |
 | `search_targets` | Kontakte, Dokumente und Vorgänge suchen |
@@ -81,6 +82,7 @@ Am MCP-Gateway (`services/bh-mcp-gateway/servers.json`, Eintrag `properties`) mi
 
 ## Version
 
+27.12.1 („Kündigung erfassen“: `notice_prepare`, `notice_record`)
 26.12.19 (Mietanpassung der Vorauszahlungen: Heizung und CO2-Anteil richtig zugeordnet, offene Vorschläge werden neu gerechnet)
 26.12.17 (Mieterkonten: `ledger_*`; Staffel-Erinnerung: `rent_steps`, `rent_reminder_*`)
 26.12.6 (`statement_item*`, `statement_read_house_money`)

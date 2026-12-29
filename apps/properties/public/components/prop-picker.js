@@ -2,6 +2,7 @@
 /**
  * Choosing from a long list: the search runs at the server, the current value is always shown.
  *   PropPicker.create(host, { label, value, text, find(q) → { items: [{ ref, label }], shown, total }, onChange(ref, label), manual? })
+ * swap: true → the search field only shows while nothing is chosen.
  * manual(q) → true: what was typed is a valid value of its own (a number typed while the other app is away).
  */
 window.PropPicker = (() => {
@@ -15,6 +16,7 @@ window.PropPicker = (() => {
     const current = host.querySelector('[data-current]'); const input = host.querySelector('[data-q]'); const list = host.querySelector('[data-options]');
 
     function show() {
+      input.hidden = !!(o.swap && value);
       current.innerHTML = value ? `<span class="pr-row-text"><span>${esc(text)}</span><span class="pr-muted">${esc(value === text ? '' : value)}</span></span><button type="button" class="bh-btn" data-clear>Entfernen</button>` : '<span class="pr-muted">Noch nichts gewählt.</span>';
     }
     function choose(ref, label) { value = ref; text = label || ref; input.value = ''; list.hidden = true; show(); o.onChange(ref, ref ? text : ''); }

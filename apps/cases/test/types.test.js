@@ -80,11 +80,12 @@ test('subtypes: add, choose, filter, rename, hide; a used one cannot be removed'
 test('notice period of a tenant: third working day, Saturday counts, holidays and Sundays not', () => {
   for (const [received, end] of [
     ['2027-01-05', '2027-03-31'], ['2027-01-06', '2027-04-30'], // New Year's day is a Friday holiday
-    ['2027-04-03', '2027-06-30'], ['2027-04-05', '2027-07-31'], // Saturday is the third working day
+    ['2027-04-03', '2027-06-30'], ['2027-04-06', '2027-07-31'], // Saturday is the third working day
+    ['2027-07-05', '2027-09-30'], ['2027-07-06', '2027-10-31'], // then the next working day still counts
     ['2027-05-05', '2027-07-31'], ['2027-05-06', '2027-08-31'],
     ['2026-11-04', '2027-01-31'], ['2026-11-05', '2027-02-28'], ['2026-12-03', '2027-02-28'], ['2026-12-10', '2027-03-31'],
     ['2028-04-04', '2028-06-30'], // Easter does not move the first days here
-    ['2026-04-04', '2026-06-30'], ['2026-04-07', '2026-07-31'], // Good Friday 3 April 2026
+    ['2026-04-04', '2026-06-30'], ['2026-04-07', '2026-06-30'], ['2026-04-08', '2026-07-31'], // Good Friday 3 April, Easter Monday 6 April
   ]) assert.equal(noticeEnd(received), end, received);
 });
 

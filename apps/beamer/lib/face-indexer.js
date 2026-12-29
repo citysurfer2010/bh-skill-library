@@ -19,7 +19,7 @@ async function round(now = new Date()) {
   try {
     const until = Date.now() + BATCH_MS;
     let result;
-    do result = JSON.parse(await gateway.call('faces_index_step')); while (result.topic && Date.now() < until && !showing());
+    do result = JSON.parse(await gateway.call('faces_index_step')); while ((result.topic || result.places) && Date.now() < until && !showing());
     if (result.paused) return IDLE_MS;
     return result.done ? FINISHED_MS : STEP_GAP_MS;
   } catch (e) { console.error(`[gesichter] ${e.message}`); return ERROR_MS; }

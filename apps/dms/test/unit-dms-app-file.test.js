@@ -28,3 +28,13 @@ test('Datei lesen: nur App-Schlüssel und Admin, nur PDF', async () => {
   assert.equal((await get('D999999', as('admin@beispiel.de'))).http, 404);
   assert.equal((await get(other.number, as('admin@beispiel.de'))).http, 415);
 });
+
+test('Suche nach Art und Wohnung (Kündigung für BH Immobilien), mit Kanal und Eingang', async () => {
+  const links = require('../lib/links');
+  const hit = documents.create({ drive_id: 'd3', file_name: 'kuendigung.pdf', main_cat: 'immobilien', doc_type: 'termination', channel: 'mail' }, 'admin@beispiel.de');
+  documents.create({ drive_id: 'd4', file_name: 'anderes.pdf', main_cat: 'immobilien', doc_type: 'termination' }, 'admin@beispiel.de');
+  links.add(hit.id, { kind: 'unit', ref: 'k-1' });
+  const r = await fetch(`${fx.t.base}/api/external/documents?main=immobilien&type=termination&link=unit:k-1`, { headers: as('admin@beispiel.de') });
+  const { items } = await r.json();
+  assert.deepEqual(items.map((d) => [d.number, d.doc_type, d.channel, !!d.received_at]), [[hit.number, 'termination', 'mail', true]]);
+});

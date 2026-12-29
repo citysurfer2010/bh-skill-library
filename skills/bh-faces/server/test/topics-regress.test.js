@@ -111,13 +111,16 @@ test('Alte Albumliste oder wartende Ortsdaten: der Nachlauf laesst dem Index den
   quiet();
   db().prepare('UPDATE photo SET place_state = NULL').run();
   assert.deepEqual(await run.topicStep(), { topic: 1 });
-  // An older picture without hash still waits: places come before its backfill all the same.
   const c = add('c.jpg'); store.saveResult(c, { faces: [] });
   db().prepare('UPDATE photo SET phash = NULL, place_state = 0, width = 1 WHERE path = ?').run(c);
   db().prepare('UPDATE photo SET place_state = NULL WHERE path <> ?').run(c);
   db().prepare('UPDATE album SET scanned_mtime = mtime').run();
+  store.setMeta('topicLast', 9);
+  assert.deepEqual(await run.topicStep(), { topic: 1 }, 'pictures first, places every tenth time');
+  const d = add('d.jpg'); store.saveResult(d, { faces: [], phash: '' });
+  db().prepare('UPDATE photo SET phash = NULL, place_state = 0, width = 1 WHERE path = ?').run(d);
   assert.equal((await run.topicStep()).places, 2);
-  assert.deepEqual(await run.topicStep(), { topic: 1 });
+  assert.equal((await run.topicStep()).hashed, true);
 });
 
 test('Haengende Datei haelt den Lauf nicht an; ohne Synology zaehlt nichts', async () => {

@@ -1,0 +1,8 @@
+{
+  "skill_id": "bh-dochub",
+  "name": "bh-dochub",
+  "version": "26.12.1",
+  "description": "DocHub: Dokumente zur Unterschrift vorbereiten, Stand anzeigen, nach Vorschau und Ja senden, erinnern oder zurückziehen und fertige PDFs ins DMS legen (unterschreiben tut jede Person selbst)",
+  "author": "bh-platform",
+  "schema_version": "2.0"
+}
