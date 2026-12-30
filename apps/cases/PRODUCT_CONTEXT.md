@@ -66,3 +66,4 @@ Nebenkostenabrechnung: ein Hauptvorgang je Jahr, darunter je Mietverhältnis ein
 | 24.12.2026 | 26.12.17: Regel, wofür ein Vorgang angelegt wird; neue E-Mails und Dokumente werden zugeordnet oder als neuer Vorgang vorgeschlagen | Zu einem Schaden gab es Dokumente, aber keinen Vorgang |
 | 27.12.2026 | 27.12.1: Dokumente (DMS und Drive) haben am Vorgang einen eigenen Bereich mit „Hinzufügen“, getrennt von den übrigen Verknüpfungen | Dokumente waren unter „Verknüpfungen“ nicht zu finden |
 | 27.12.2026 | 27.12.2: `skip_steps` beim Anlegen; Kündigungstermin: dritter Werktag am Samstag zählt bis zum nächsten Werktag; eigene Aktionen nennen ihre Entwurfsnummer | „Kündigung erfassen“ in BH Immobilien und dieselbe Fristregel in beiden Apps |
+| 29.12.2026 | 27.12.3: Das Feld der Abrechnung heißt „Zugegangen am“ | BH Versand trägt den Zugang beim Verschicken ein; bei E-Mail und Brief ist er angenommen, nicht nachgewiesen |

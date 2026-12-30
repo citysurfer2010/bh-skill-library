@@ -3,40 +3,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { shot, skip, me, data, versand, errors, visit, overflow, repairs, last } = require('./browser-stubs');
+const { shot, skip, me, data, versand, errors, visit, overflow, last } = require('./browser-stubs');
 const { more, step, goto } = require('./browser-app');
-
-const utility = () => require('../lib/utility');
-const records = () => require('../lib/records');
-const released = (agreement) => {
-  const draft = utility().saveDraft(agreement, { year: last }, me);
-  utility().release(draft.statement.number, { version: draft.statement.version, confirm_scheduled_prepayments: true, confirm_co2_checked: true, confirm_missing_costs: true, missing_costs_reason: 'Beispielfall' }, me);
-  return draft.statement.number;
-};
-let filled = false;
-function fill() {
-  if (filled) return;
-  repairs(me);
-  // a paper of its own: the owners' statement is never proposed as an attachment
-  records().create('cost_statement', { unit: 'U-0001', period_from: `${last}-01-01`, period_to: `${last}-12-31`, source: 'own', status: 'complete', document_ref: 'D000001' }, me);
-  records().create('link', { agreement: 'RA-0001', kind: 'case', ref: 'V000001', label: 'Nebenkosten' }, me);
-  released('RA-0001');
-  filled = true;
-}
-
-/** A further flat of the year with its own tenant; → number of its released statement. */
-function another(n, tenant) {
-  const make = (object, body) => records().create(object, body, me).number;
-  const unit = make('unit', { building: 'B-0001', unit_no: `WE ${n}`, kind: 'flat', area_sqm: 40 });
-  const start = `${last - 1}-01-01`;
-  const agreement = make('agreement', { utility_arrangement: 'prepayment', heating_arrangement: 'prepayment', start_on: start, children: {
-    agreement_unit: [{ unit, role: 'main' }], agreement_party: [{ role: 'tenant_main', contact_ref: `C00001${n % 10}`, contact_label: tenant }],
-    term: [{ kind: 'cold_rent', amount_cents: 50000, valid_from: start }, { kind: 'service_advance', amount_cents: 1000, valid_from: start }] } });
-  make('property_role', { unit, role: 'owner', contact_ref: 'C000009', contact_label: 'Erika Mustermann', share_pct: 100 });
-  make('account_assignment', { bank_account: 'BA-0001', unit, purpose: 'rent' });
-  make('cost_statement', { unit, period_from: `${last}-01-01`, period_to: `${last}-12-31`, source: 'weg', status: 'complete', children: { cost_item: [{ cost_type: 'water', amount_cents: 36500 }] } });
-  return released(agreement);
-}
+const { utility, records, fill, another } = require('./browser-delivery-fixtures');
 
 /** The draft as the browser gets it; the watermark is read where pdftotext is installed. */
 async function watermarked(page, link) {
@@ -112,9 +81,10 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   await dialog.waitFor({ state: 'detached' });
   await page.locator('.pr-nk-ways').getByText(`E-Mail: Versendet am ${today()}`).waitFor();
   assert.equal(sends().length, 1, 'a double click sends once');
-  assert.deepEqual(versand.calls.filter(([p]) => p !== '/preview' && !p.endsWith('/case/sent')).map(([p]) => p).slice(-2), ['/shipments/VS-0001/review', '/send'], 'checked, then sent');
-  await box.locator('.pr-badge, dd').first().waitFor();
-  await box.getByText(today()).waitFor(); // the date BH Versand reports stands in the statement
+  assert.deepEqual(versand.calls.filter(([p]) => p !== '/preview' && !p.endsWith('/case/sent') && !p.endsWith('/receipt')).map(([p]) => p).slice(-2), ['/shipments/VS-0001/review', '/send'], 'checked, then sent');
+  // the e-mail proves day and receipt: BH Versand entered both (on „Versendet“), and the open dialog shows the new version
+  await box.locator('.pr-badge', { hasText: 'Erledigt' }).waitFor();
+  await box.getByText(today()).first().waitFor();
   assert.equal(data.shipments[0].case_sent, true, 'the case is marked');
   await page.reload();
   await page.locator('.pr-nk-ways').getByText(/E-Mail: Versendet am/).waitFor();
@@ -123,7 +93,7 @@ test('Brief freigeben, mit einem Knopf verschicken (nur einmal), Stand, Vorgang 
   await require('../lib/letter').handOver(require('../lib/records').list('utility_statement', { agreement: 'RA-0001' }).items[0].number, {}, me);
   assert.equal(data.shipments.length, 1, 'handed over twice makes no second shipment');
 
-  await box.getByRole('button', { name: 'Zugang eintragen' }).click();
+  await box.getByRole('button', { name: 'Angaben ändern' }).click(); // saves only with the current version
   await shot(page, '1440-4-zugang');
   await dialog.locator('input[name="received_on"]').fill(today());
   await dialog.getByLabel('Hinweise (freiwillig)').fill('Persönlich bestätigt');
@@ -144,7 +114,6 @@ test('Versand, der scheitert oder unklar bleibt, steht im Klartext da; unklar wi
   const number = another(13, 'Clara Beispiel');
   const letters = require('../lib/letter');
   await letters.release(number, { previous: null, check: (await letters.preview(number, {}, me)).check }, me);
-  const agreement = records().get('utility_statement', number).agreement;
   const page = await visit(`/statements/${number}`, 1440, 900);
   const dialog = page.locator('.bh-modal');
   const confirm = async () => {
@@ -162,7 +131,6 @@ test('Versand, der scheitert oder unklar bleibt, steht im Klartext da; unklar wi
   assert.equal(await step(page, 'Jetzt verschicken').count(), 0);
   await page.locator('.pr-nk-foot [data-main]').getByRole('link', { name: 'In BH Versand klären' }).waitFor();
   versand.outcome = 'gesendet';
-  assert.ok(agreement);
   assert.deepEqual(errors, []);
   await page.context().close();
 });

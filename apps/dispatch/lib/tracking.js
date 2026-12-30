@@ -23,6 +23,8 @@ async function refresh(now = new Date()) {
     else {
       const stand = providerState(job.status);
       if (stand.state !== d.state || stand.error !== d.error) Object.assign(set, stand);
+      // a held letter leaves only now: sent_at so far was the day it was handed to the provider
+      if (d.state === 'angehalten' && stand.state === 'gesendet') set.sent_at = now.toISOString();
     }
     if (!Object.keys(set).length) continue;
     const row = { ...set, updated_at: nowIso() };

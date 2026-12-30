@@ -20,3 +20,9 @@
 | Kein Formular zum Anlegen in der Oberfläche | Anlegen über Skill oder Schnittstelle |
 | Aufladelink und Zahlungsarten stehen fest in `public/components/dispatch-credit.js` (Anbieterseiten, gelesen 22.12.2026) | Ändert der Anbieter etwas, dort nachziehen |
 | Staffel-Erinnerung: eine Sendung je Mietverhältnis und Stufenbeginn; eine verworfene oder nach Fehlschlag inhaltlich veraltete wird nicht neu angelegt | Dann selbst schreiben (Brief oder E-Mail) |
+| Der Zugang bei E-Mail und normalem Brief ist eine Annahme, kein Nachweis | Kommt eine E-Mail als unzustellbar zurück oder ein Brief nicht an, muss die Person das Datum in Vorgang und Abrechnung leeren; ein schon gebuchtes Soll ist zu prüfen |
+| Der Lauf trägt den Zugang nur bis 14 Tage nach dem Zugangstag nach | War die andere App länger weg, von Hand eintragen oder die Abrechnung in BH Immobilien öffnen |
+| „Zugestellt am“ ist der Zeitpunkt, an dem die App die Zustellung beim Anbieter abgefragt hat (alle 30 Minuten) | Beim Einschreiben kann der eingetragene Zugang nach dem wirklichen Tag liegen |
+| Der erste Lauf nach dem Ausliefern trägt den Zugang für die letzten 14 Tage nach | Dabei können Nachzahlungen in die Mieterkonten gebucht werden |
+| Läuft gerade ein Eintrag des Zugangs und antwortet die andere App nicht, wartet „Vorgang auf Versendet setzen“ bis zu deren Zeitlimit (120 Sekunden) | Der Versand selbst ist nicht betroffen, später erneut öffnen |
+| Meldet der Anbieter zwischendurch einen unbekannten Stand, gilt der Brief als angehalten; danach zählt der Tag der nächsten Meldung als Versandtag | Der Zugang wird eher zu spät als zu früh angenommen |

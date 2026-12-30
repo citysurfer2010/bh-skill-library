@@ -1,5 +1,8 @@
 'use strict';
-/** Every 30 minutes: letters under way, archives still open, cases still to be told. Nothing here ever sends. */
+/**
+ * Every 30 minutes: letters under way, archives still open, cases still to be told, days of receipt still to be entered (an
+ * ordinary letter reaches its day three days after sending; archive.after → receipt-entry.js). Nothing here ever sends.
+ */
 const tracking = require('./tracking');
 const archive = require('./archive');
 

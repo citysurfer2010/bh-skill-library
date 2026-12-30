@@ -13,6 +13,7 @@ const address = require('../lib/address');
 const resolve = require('../lib/resolve');
 const archive = require('../lib/archive');
 const caseLink = require('../lib/case-link');
+const receipt = require('../lib/receipt-entry');
 const settings = require('../lib/settings');
 const tracking = require('../lib/tracking');
 const assignments = require('../lib/assignments');
@@ -79,6 +80,7 @@ const PERSON = [
   ['post', '/shipments/:ref/archive', async (req, user) => { await archive.after(shipments.load(req.params.ref).s.number, user); return views.detail(req.params.ref); }],
   ['get', '/shipments/:ref/case', async (req, user) => { const c = await caseLink.state(req.params.ref, user); return c ? { ref: c.ref, title: c.title, status_label: c.status_label, can_mark: c.can_mark } : {}; }],
   ['post', '/shipments/:ref/case/sent', async (req, user) => { await caseLink.markSent(req.params.ref, user); return { ok: true }; }],
+  ['post', '/shipments/:ref/receipt', async (req, user) => { await receipt.enter(shipments.load(req.params.ref).s.number, user, { asked: true }); return { ok: true }; }],
   ['get', '/shipments/:ref/contacts', (req, user) => contactLinks.of(shipments.load(req.params.ref).recipients, user)],
   ['get', '/letter-options', (_req, user) => letters.options(user)],
   ['post', '/letters/:ref/refresh', (req, user) => letters.refresh(req.params.ref, req.body || {}, user)],

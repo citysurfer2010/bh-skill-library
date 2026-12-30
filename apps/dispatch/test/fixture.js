@@ -100,6 +100,7 @@ async function setup() {
   await new Promise((r) => other.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${other.address().port}`;
   Object.assign(process.env, { BH_DMS_URL: url, BH_CONTACTS_URL: url, BH_CASES_URL: url, BH_FINANCE_URL: url });
+  process.env.BH_PROPERTIES_URL ||= url; // never the app running on this machine; rent-notice.test brings its own
   fx.driveBytes = await pdf(1, 'drive');
   fx.t = await startApp();
 }

@@ -54,6 +54,21 @@ test('upgrade: missing fields and statuses arrive, own changes stay, running cas
   assert.equal(types.get('termination').group, 'Mieter');
 });
 
+test('27.12.3: „Zugegangen am“ replaces the old label of the statement; one changed by hand stays', () => {
+  const label = (t) => t.fields.find((f) => f.key === 'received_on').label;
+  assert.equal(label(types.get('utility_statement')), 'Zugegangen am');
+  // a database of version 2: only the label moves, nothing else is raised again
+  const { upgrade } = require('../lib/type-upgrade');
+  for (const [before, after] of [['Zugang nachgewiesen am', 'Zugegangen am'], ['Angekommen (eigener Name)', 'Angekommen (eigener Name)']]) {
+    const conn = new DatabaseSync(':memory:');
+    conn.exec('CREATE TABLE case_types (key TEXT PRIMARY KEY, fields TEXT, grp TEXT); PRAGMA user_version = 2');
+    conn.prepare("INSERT INTO case_types VALUES ('utility_statement', ?, 'Mieter')").run(JSON.stringify([{ key: 'received_on', label: before, kind: 'date' }]));
+    upgrade(conn, []);
+    assert.equal(label({ fields: JSON.parse(conn.prepare('SELECT fields FROM case_types').get().fields) }), after);
+    assert.equal(conn.prepare('PRAGMA user_version').get().user_version, 3);
+  }
+});
+
 test('every type has a group', () => {
   for (const t of types.list()) assert.ok(['Wohnung & Haus', 'Mieter', 'Geld', 'Sonstiges'].includes(t.group), t.key);
 });

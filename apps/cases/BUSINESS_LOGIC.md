@@ -46,7 +46,7 @@ Die Nummer eines E-Mail-Entwurfs (`draft_id`) an einer Aktion sieht nur, wer sie
 - „Nebenkostenabrechnungen <Jahr>“ (Art mit Titelvorlage), darunter je Mietverhältnis eine „Nebenkostenabrechnung“.
 - Status: Unterlagen fehlen, Unterlagen vollständig, In Erstellung, Zur Freigabe, Freigegeben, Versendet, Zahlung offen, Abgeschlossen. Begonnen wird mit „Unterlagen fehlen“.
 - „Versendet“ geht nur nach „Freigegeben“ (oder zurück aus „Zahlung offen“) und mit Versandart und Versanddatum. „Freigegeben“ geht nur nach „Zur Freigabe“. „Zahlung offen“ geht nur nach „Versendet“ und behält Versandart und Versanddatum. „Abgeschlossen“ ohne vorher „Versendet“ oder „Zahlung offen“ verlangt einen Grund, auch beim Mitschließen mit dem Jahresvorgang.
-- Frist: 31.12. des Folgejahres (Zugang beim Mieter, § 556 Abs. 3 BGB), Wiedervorlage 60 Tage vorher. Von Hand gesetzte Daten bleiben. Mit „Zugang nachgewiesen am“ bis zur Frist gilt sie als gewahrt, der Vorgang wird nicht mehr rot.
+- Frist: 31.12. des Folgejahres (Zugang beim Mieter, § 556 Abs. 3 BGB), Wiedervorlage 60 Tage vorher. Von Hand gesetzte Daten bleiben. Mit „Zugegangen am“ bis zur Frist gilt sie als gewahrt, der Vorgang wird nicht mehr rot.
 - Beträge in Cent. Ergebnis = Heizkosten + Sonstige Betriebskosten + Grundsteuer + weitere Kosten − CO2-Anteil Vermieter − Vorauszahlungen. Größer null ist eine Forderung, kleiner ein Guthaben. Ohne Vorauszahlungen und mindestens einen Kostenwert gibt es kein Ergebnis.
 - Unterlagen: Hausgeldabrechnung, Heizkostenabrechnung, Grundsteuerbescheid, Mietvertrag, Vorauszahlungen geprüft. Abhaken oder mit DMS-Dokument, Drive-Datei oder Adresse belegen. Sind alle da, schlägt die App „Unterlagen vollständig“ vor.
 

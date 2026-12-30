@@ -5,9 +5,11 @@
  */
 const apps = require('./apps');
 const shipments = require('./shipments');
+const receipt = require('./receipt-entry');
 const { fail } = require('./errors');
 const { SENT } = require('./rules');
 const { day, berlinDay } = require('./format');
+const { setTimeout: sleep } = require('timers/promises');
 
 const enc = encodeURIComponent;
 
@@ -41,7 +43,15 @@ function between(statuses, from, to) {
   return open(from, to) ? '' : after(to).find((key) => open(from, key)) || '';
 }
 
+/** "Versendet" first, then the day of receipt as far as it is known; both wait for a writer already at work. */
 async function markSent(number, user) {
+  const own = shipments.load(number).s.number;
+  await receipt.serial(own, () => toSent(own, user));
+  // the page waits for this answer: a hanging app does not hold it up, the entry goes on by itself
+  await Promise.race([receipt.enter(own, user, { asked: true }), sleep(4000, undefined, { ref: false })]);
+}
+
+async function toSent(number, user) {
   const found = await state(number, user);
   if (!found?.can_mark) throw fail('Der Vorgang lässt sich nicht auf „Versendet“ setzen', 409);
   const { deliveries } = shipments.load(number);

@@ -12,6 +12,7 @@ const settings = require('./settings');
 const shipments = require('./shipments');
 const { SENT } = require('./rules');
 const caseLink = require('./case-link');
+const receipt = require('./receipt-entry');
 const { amountText, day, berlinDay } = require('./format');
 
 const flights = new Map(); // shipment number → promise: two callers never file at the same time
@@ -68,7 +69,9 @@ async function store(number, user) {
 /** Never throws: the dispatch stays valid whatever happens here. */
 function after(number, user) {
   if (!flights.has(number)) {
-    const flight = store(number, user).catch((e) => console.error(`[dispatch] Archiv ${number}: ${e.message}`)).finally(() => flights.delete(number));
+    // the day of receipt does not depend on the DMS
+    const flight = store(number, user).catch((e) => console.error(`[dispatch] Archiv ${number}: ${e.message}`))
+      .then(() => receipt.enter(number, user)).finally(() => flights.delete(number));
     flights.set(number, flight);
   }
   return flights.get(number);

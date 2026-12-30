@@ -32,7 +32,8 @@ async function call(app, method, route, user, body) {
     });
   } catch { throw fail('Die andere App ist gerade nicht erreichbar', 502); }
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw fail(data?.error || `Die andere App antwortet nicht (${res.status})`, 502);
+  // 502 to the outside; what the other app said stays on the error for callers that must tell a final refusal from a passing one
+  if (!res.ok || !data) throw Object.assign(fail(data?.error || `Die andere App antwortet nicht (${res.status})`, 502), { upstream: res.status, upstreamCode: data?.code });
   return data;
 }
 const get = (app, route, user) => call(app, 'GET', route, user);

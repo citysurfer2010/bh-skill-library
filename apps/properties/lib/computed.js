@@ -155,7 +155,8 @@ function contract(c, now = today()) {
 /** Receipt decides: a statement is done once it arrived; objections are possible for twelve months from then (§ 556 Abs. 3 BGB). */
 function statement(s, now = today()) {
   const deadline = addMonths(s.period_to, 12);
-  return { deadline, done: !!s.received_on, objection_until: s.received_on ? addMonths(s.received_on, 12) : null, late: (s.received_on || now) > deadline };
+  const superseded = !!one("SELECT 1 FROM utility_statement WHERE agreement = ? AND period_from = ? AND period_to = ? AND repairs_only = ? AND revision > ? AND status = 'released' AND archived_at IS NULL", s.agreement, s.period_from, s.period_to, s.repairs_only, s.revision);
+  return { deadline, done: !!s.received_on, objection_until: s.received_on ? addMonths(s.received_on, 12) : null, late: (s.received_on || now) > deadline, superseded };
 }
 
 const ACCOUNT_STATE = { valid: 'Gültig', future: 'Künftig', ended: 'Beendet' };

@@ -22,7 +22,7 @@ const utility = {
     money('co2_landlord', 'CO2-Anteil Vermieter'), money('other_cost', 'Weitere Kosten'), money('prepayments', 'Vorauszahlungen'),
     // cents; "-" is subtracted, "!" must be filled before there is a result
     { key: 'result', label: 'Ergebnis', kind: 'sum', terms: ['heating_cost', 'operating_cost', 'property_tax', 'other_cost', '-co2_landlord', '-prepayments!'], positive: 'Forderung', negative: 'Guthaben' },
-    choice('send_method', 'Versandart', ['Post', 'E-Mail']), 'sent_on|Versendet am|date', 'received_on|Zugang nachgewiesen am|date', 'paid_on|Bezahlt am|date', 'note|Bemerkung',
+    choice('send_method', 'Versandart', ['Post', 'E-Mail']), 'sent_on|Versendet am|date', 'received_on|Zugegangen am|date', 'paid_on|Bezahlt am|date', 'note|Bemerkung',
   ],
   statuses: [
     'docs_missing|Unterlagen fehlen|waiting', 'docs_complete|Unterlagen vollständig|open', 'preparing|In Erstellung|in_progress',

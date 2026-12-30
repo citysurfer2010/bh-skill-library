@@ -76,10 +76,14 @@ test('B1 handover and receipt only for the latest released version that is not c
   await assert.rejects(handed(first), (e) => e.status === 409 && e.message.includes(second));
   await assert.rejects(lettered(first), (e) => e.status === 409);
   refuses(() => noted(first), /neuere Fassung/);
+  // BH Versand reads this before it enters anything into a case
+  const superseded = (ref) => records.get('utility_statement', ref).superseded;
+  assert.deepEqual([superseded(first), superseded(second)], [true, false]);
   await lettered(second);
   utility.cancel(second, { version: current(second).version, reason: 'falsch' }, me);
   await assert.rejects(handed(second), (e) => e.status === 409 && /storniert/.test(e.message));
   refuses(() => noted(second), /storniert/);
+  assert.equal(superseded(second), true, 'the storno is a later version');
   await assert.rejects(handed(first), (e) => e.status === 409);
   assert.deepEqual((await letter.handOverYear({ year: 2025 }, me)).handed_over, [], 'the year handover leaves them alone as well');
   assert.equal(fx.shipments.length, 0);

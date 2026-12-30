@@ -1,6 +1,6 @@
 {
   "name": "cases",
-  "version": "27.12.2",
+  "version": "27.12.3",
   "private": true,
   "description": "BH Vorgänge",
   "main": "server.js",

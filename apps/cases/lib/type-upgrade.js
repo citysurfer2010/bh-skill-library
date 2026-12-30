@@ -3,7 +3,7 @@
  * One versioned raise of the types of an existing database (26.12.2). Missing fields, statuses and sub types are added, an entry
  * still exactly as version 26.12.1 shipped it follows the new default, anything changed by hand stays. Cases are not touched.
  */
-const VERSION = 2;
+const VERSION = 3;
 const status = (s) => { const [key, label, phase] = s.split('|'); return { key, label, phase }; };
 const field = (s) => { const [key, label, kind = 'text'] = s.split('|'); return { key, label, kind }; };
 
@@ -57,16 +57,26 @@ function raise(conn, row, next) {
   if (cols.length) conn.prepare(`UPDATE case_types SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE key = ?`).run(...cols.map((c) => set[c]), row.key);
 }
 
+/** Version 3 (27.12.3): the day of receipt of a statement got a shorter label; one changed by hand stays. */
+function rename(conn) {
+  const row = conn.prepare("SELECT fields FROM case_types WHERE key = 'utility_statement'").get();
+  if (!row) return;
+  const fields = JSON.parse(row.fields).map((f) => (f.key === 'received_on' && f.label === 'Zugang nachgewiesen am' ? { ...f, label: 'Zugegangen am' } : f));
+  conn.prepare("UPDATE case_types SET fields = ? WHERE key = 'utility_statement'").run(JSON.stringify(fields));
+}
+
 function upgrade(conn, rows) {
-  if (conn.prepare('PRAGMA user_version').get().user_version >= VERSION) return;
+  const at = conn.prepare('PRAGMA user_version').get().user_version;
+  if (at >= VERSION) return;
   conn.exec('BEGIN IMMEDIATE');
   try {
-    for (const key of OLD.order) {
+    for (const key of at < 2 ? OLD.order : []) {
       const row = conn.prepare('SELECT * FROM case_types WHERE key = ?').get(key);
       if (row) raise(conn, row, rows.find((r) => r.key === key));
     }
     // types somebody made before there were groups
     conn.exec("UPDATE case_types SET grp = 'Sonstiges' WHERE coalesce(grp, '') = ''");
+    rename(conn);
     conn.exec(`PRAGMA user_version = ${VERSION}; COMMIT`);
   } catch (e) { conn.exec('ROLLBACK'); throw e; }
 }

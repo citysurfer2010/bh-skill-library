@@ -15,6 +15,7 @@ lib/rent-notice.js, pdf-text.js                    Staffel-Erinnerung ohne Klick
 lib/runs.js, address.js                            Stand längerer Läufe, Anschrift prüfen
 lib/postage.js, credit.js, tracking.js             Preis, Guthaben, Anschrift, Sendungsstatus
 lib/archive.js, proof.js, case-link.js             DMS, Versandnachweis, Vorgang
+lib/receipt.js, receipt-entry.js                   Zugang: Regel und Eintrag in Vorgang und Abrechnung (`BH_PROPERTIES_URL`)
 lib/gateway.js, apps.js, jobs.js                   Werkzeuge über das Gateway, andere Apps, Takt (30 Min.)
 public/components/dispatch-*.js                    Liste, Sendung, Bestätigung, Guthaben, Einstellungen
 ```

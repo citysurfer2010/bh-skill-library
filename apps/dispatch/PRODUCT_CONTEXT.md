@@ -30,3 +30,5 @@ Nur Admins. Werkzeuge und andere Apps dürfen vorbereiten (Skill `bh-dispatch`, 
 - 26.12.8: Brief schreiben (`lib/letters.js`, `lib/letter-doc.js`), Werkzeuge `letter` und `letterUpdate`; Briefe aus Vorlagen von BH Immobilien kommen über `POST /letters/document`.
 - 26.12.7: Kosten des Briefs mit eigener Überschrift; das Prepaid-Konto bei LetterXpress in einem Satz erklärt; gesperrter Brief einer Abrechnung führt mit einem Klick zur neuen Brieffassung (`renew_url`); beim Empfänger der Kontakt aus BH Kontakte mit Link, Telefon und Hinweis auf eine andere Anschrift (`lib/contact-links.js`); gewählte Auswahlfelder sind blau hinterlegt.
 - 26.12.6: Seite einer Sendung neu geordnet; Farbe und beidseitig wählbar; Vorgang und Wohnung änderbar; Einschreiben nur, wenn der Code ins Fenster passt.
+
+- 26.12.15: Der Zugang wird mit dem Verschicken eingetragen (Wunsch des Nutzers; ohne ihn bucht das Mieterkonto keine Nachzahlung). Regel in BUSINESS_LOGIC.md, „Zugang“.

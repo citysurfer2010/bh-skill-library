@@ -112,6 +112,15 @@ function deliver(s) {
     s.deliveries.push({ channel, state: versand.outcome, sent_at: versand.outcome === 'gesendet' ? new Date().toISOString() : null, error: versand.outcome === 'unklar' ? 'Die Antwort des Anbieters kam nicht an. Ob es rausging, ist offen.' : '' });
   }
 }
+/** As BH Versand does it (its rule is tested there): day, way and, for an e-mail, receipt into the statement, only while empty. */
+function enterDispatch(s) {
+  const sent = (s.deliveries || []).filter((d) => d.state === 'gesendet');
+  const statement = require('../lib/records').list('utility_statement', {}).items.find((x) => x.dispatch_ref === s.number);
+  if (!sent.length || !statement || statement.received_on) return;
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(sent[0].sent_at));
+  const set = { ...(statement.sent_on ? {} : { sent_on: day, sent_via: s.post_on ? 'post' : 'email' }), ...(sent.some((d) => d.channel === 'email') ? { received_on: day } : {}) };
+  if (Object.keys(set).length) require('../lib/delivery').delivery(statement.number, { version: statement.version, ...set }, { email: 'admin@beispiel.de', name: '', role: 'admin', via: 'web' });
+}
 const shown = (s) => ({ number: s.number, version: s.version, case_ref: s.case_ref || '', email_on: s.email_on !== false, post_on: !!s.post_on, registered: s.registered || 'none', recipients: s.recipients, deliveries: s.deliveries || [],
   status: (s.deliveries || []).length && s.deliveries.every((d) => d.state === 'gesendet') ? 'Versendet' : s.status });
 const quoteOf = (s) => ({ number: s.number, version: s.version, subject: s.subject, body: s.body, body_html: null, registered: s.registered || 'none', color: !!s.color, duplex: !!s.duplex, registered_cents: s.post_on ? 235 : null, problems: [],
@@ -137,7 +146,11 @@ app.routes.push(['**/dispatch/**', async (route) => {
   const s = data.shipments.find((x) => x.number === number);
   if (!s) return json({ error: 'Sendung nicht gefunden' }, 404);
   if (rest === '/case') return json(s.case_ref ? { ref: s.case_ref, can_mark: !s.case_sent && !!s.deliveries?.length } : {});
-  if (rest === '/case/sent') { s.case_sent = true; return json({ ok: true }); }
+  if (rest === '/case/sent' || rest === '/receipt') { // both enter into the statement, as in BH Versand
+    s.case_sent ||= rest === '/case/sent';
+    enterDispatch(s);
+    return json({ ok: true });
+  }
   if (req.method() === 'PATCH' || rest === '/review') {
     if (body.version !== s.version) return json({ error: 'Die Sendung wurde inzwischen geändert, bitte neu laden' }, 409);
     Object.assign(s, rest === '/review' ? { reviewed: true } : body, { version: s.version + 1 });

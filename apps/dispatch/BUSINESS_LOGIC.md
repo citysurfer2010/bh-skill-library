@@ -59,9 +59,15 @@ Ein Fehlversuch zählt nur, solange Weg und Empfänger noch gewollt sind.
 
 Nach dem Versand kommen PDF (als ausgehende Post) und Versandnachweis ins DMS, wiederholbar und nie doppelt; ist das DMS weg, steht „Archivierung offen“ und es wird nachgeholt. Ein Dokument, das aus dem DMS stammt, wird nur verknüpft. Bei Zustellung entsteht ein neuer Nachweis. Ans DMS geht der Zeitraum (`period_from`, `period_to`) mit; eine Nebenkostenabrechnung liegt dort beim Mieter (`tenant`), nur wenn genau ein Mieterordner alle Namen trägt, sonst unter „DMS Ablage/…“; der Versandnachweis liegt daneben, solange das Dokument wirklich dort liegt. Der Vorgang bekommt je Stand des Nachweises Verweise und Kommentar; sein Status ändert sich nur durch die Person: über den Knopf „Vorgang auf Versendet setzen“ oder mit ihrem „Verbindlich versenden“ in BH Immobilien (ab 26.12.5).
 
+## Zugang
+
+Eine Regel (`lib/receipt.js`), frühester Tag über alle gesendeten Wege: E-Mail am Versandtag; Einschreiben erst am Tag der gemeldeten Zustellung; normaler Brief am gemeldeten Zustelltag, sonst drei Kalendertage nach Versand, sobald dieser Tag erreicht ist. Fehlgeschlagene und stornierte Wege zählen nicht.
+
+Eingetragen wird nur in leere Felder (`lib/receipt-entry.js`): im Vorgang (`received_on`, nur bei Vorgangsarten mit `sent_on` und `received_on`, und nur für das Schreiben ihrer Briefart; bei Kündigung und Widerspruch meint „Eingegangen am“ ein Schreiben des Mieters und bleibt unberührt) und in der Nebenkostenabrechnung, zu der die Sendung gehört (dort auch Versandtag und Weg). Wurde der Zugang einmal eingetragen und danach geändert oder geleert, wird dort gar nichts mehr geschrieben. Ist die Abrechnung storniert oder durch eine neue Fassung ersetzt, bleiben Abrechnung und Vorgang unberührt; solange BH Immobilien nicht erreichbar ist, wartet auch der Vorgang. Läge der Zugang vor „Versendet am“, steht das einmal im Verlauf der Sendung. Ein angehaltener Brief gilt erst ab dem Wechsel auf „gesendet“ als verschickt. Ist die andere App nicht erreichbar, gilt der Versand trotzdem; der Lauf alle 30 Minuten holt es nach, bis 14 Tage nach dem Zugangstag.
+
 ## Versand aus BH Immobilien
 
-Das Abrechnungsfenster benutzt im Browser der angemeldeten Person dieselben Adressen wie diese App (`/dispatch/api/…`: Vorschau, Wege, `review`, `send`, Laufstatus, Vorgang). Es gibt keinen weiteren Weg: Apps und Werkzeuge bekommen dort weiter 403.
+Das Abrechnungsfenster benutzt im Browser der angemeldeten Person dieselben Adressen wie diese App (`/dispatch/api/…`: Vorschau, Wege, `review`, `send`, Laufstatus, Vorgang, Zugang). Es gibt keinen weiteren Weg: Apps und Werkzeuge bekommen dort weiter 403.
 
 ## Gültig bis
 

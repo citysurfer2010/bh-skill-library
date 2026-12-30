@@ -34,6 +34,7 @@
 
 ## Stand Version 5
 
+- Den Zugang trägt BH Versand nur ein, wenn die Sendung aus der Abrechnung stammt (`external_key properties:NK-…`) und deren aktuelle Sendung ist. Selbst Verschicktes wird von Hand eingetragen.
 - An BH Versand geht das freigegebene Brief-PDF (höchstens 4 MB mit Anlagen). BH Immobilien legt nichts selbst im DMS ab: BH Versand legt den verschickten Brief selbst ab.
 - Storno und Übergabe des Nachfolgers verwerfen die noch nicht versendete Sendung der früheren Fassung. Ist sie schon (vielleicht) versendet oder BH Versand nicht erreichbar, steht eine Meldung da („Achtung: …“); sie ist dann in BH Versand zu prüfen. Ein Nachfolger, der nie übergeben wird und ohne Storno entstand, lässt die alte Sendung bis dahin stehen.
 - Brief-Freigabe: Sie verlangt den Stand der Prüfung. Beginn, Ende und Art der Vereinbarung werden gegen den Stand bei der Freigabe der Abrechnung geprüft (Verlauf); andere Änderungen am Mietverhältnis fallen dabei nicht auf.

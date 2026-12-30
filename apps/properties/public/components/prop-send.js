@@ -9,9 +9,9 @@ window.PropSend = (() => {
   const REGISTERED = { einwurf: 'Einwurf-Einschreiben', einschreiben: 'Einschreiben' };
   const WAY = { email: 'E-Mail', post: 'Post' };
 
-  async function api(method, path, body) {
+  async function api(method, path, body, signal) {
     let r;
-    try { r = await fetch(`/dispatch/api${path}`, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) }); } catch { throw new Error('BH Versand ist gerade nicht erreichbar'); }
+    try { r = await fetch(`/dispatch/api${path}`, { method, credentials: 'same-origin', signal, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) }); } catch { throw new Error('BH Versand ist gerade nicht erreichbar'); }
     const data = (r.headers.get('content-type') || '').includes('application/json') ? await r.json().catch(() => null) : null;
     if (!r.ok || !data) throw Object.assign(new Error(data?.error || `BH Versand antwortet nicht (${r.status})`), { status: r.status, data });
     return data;
@@ -59,13 +59,11 @@ window.PropSend = (() => {
     try { if ((await api('GET', `${one(number)}/case`)).can_mark) await api('POST', `${one(number)}/case/sent`, {}); } catch (e) { Toast.show(`Vorgang nicht auf „Versendet“ gesetzt: ${e.message}`, 'error'); }
   }
 
-  /** What BH Versand reports as sent goes into the statement once; a date typed by hand stays. */
-  async function record(statement, number) {
-    const sent = (await api('GET', one(number))).deliveries.filter((d) => d.state === 'gesendet' || d.state === 'zugestellt');
-    if (!sent.length || statement.sent_on) return false;
-    await PropApi.delivery(statement.number, { version: statement.version, sent_on: berlin(sent.map((d) => d.sent_at).sort()[0]), sent_via: sent.some((d) => d.channel === 'post') ? 'post' : 'email' });
-    return true;
-  }
+  /**
+   * BH Versand enters day and way of dispatch and the receipt into the statement (its rule). The view of the shipment does not
+   * wait long for it and does not depend on it.
+   */
+  const record = (number) => api('POST', `${one(number)}/receipt`, {}, AbortSignal.timeout(4000)).catch(() => null);
 
   /** Follows a run of BH Versand to its end. → '' or what went wrong, in plain words */
   async function watch(id, alive) {

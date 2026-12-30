@@ -22,6 +22,7 @@ Finanzen (Wohnungen, Verträge: nur für den Abgleich), Kontakte (Personen und F
 ## Änderungen
 
 - 27.12.1: „Kündigung erfassen“ am Mietverhältnis (`/agreements/RA-…?modal=notice`): ein Klick trägt die Kündigung ein, legt in BH Vorgänge Kündigung, Wohnungsabnahme und Neuvermietung an (offene zur Wohnung werden weiterverwendet) und die Bestätigung als Gmail-Entwurf. Hinweise statt Sperren; gesendet wird nur durch den Klick der Person. Zurücknehmen mit Grund, gelöscht wird nichts.
+- 27.12.2: Versandtag, Weg und Zugang kommen von BH Versand, auch wenn die Seite nach dem Senden nicht offen ist.
 - 26.12.18: Mietanpassungen, Teil 1 (Matti 26.12.2026): Regelwerk, Rechner, Objekt MA-… mit Status, täglicher Lauf (nur Vorschläge und Fristen), Schreiben mit Bestätigung durch eine Person, Übergabe an BH Versand. Noch ohne Oberfläche.
 - 26.12.16: Mieterkonten (Matti 26.12.2026): monatliche Sollstellung aus den gültigen Positionen, Zahlungen aus dem Mietkonto und von Hand dagegen gebucht, Buchungsarten, offene Posten, Ratenpläne, Hinweise. Entschieden: Buchungen unveränderlich, Verrechnung wird berechnet statt gespeichert. Ohne Buchungsbeginn wird nichts gebucht. Oberfläche: Module als Reiter, Unterseiten in der Seitenleiste; „Mieterkonten“ mit Liste, Konto, „Buchung erfassen“ und „Zuzuordnen“.
 - 26.12.15: Automatische Erinnerung an Mieter vor jeder Staffel (Anlass: neue Mieten wurden Monate zu spät gezahlt). Einzige E-Mail, die ohne Klick rausgeht; deshalb fester Text, Schalter nur für eine Person, Versand über BH Versand.
